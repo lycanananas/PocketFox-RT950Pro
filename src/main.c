@@ -1,0 +1,71 @@
+/* PocketFoxFT8-RT950Pro: FT8 on 17/15/12/10 m. Receive through the Si4732 (USB), transmit through the BK4829's PA
+ * stage. Tasks: audio (waterfall rows), decode, radio (tuning, calibration, TX), ui, keys, console, guard. */
+#include "app.h"
+#include "bk4829.h"
+#include "board.h"
+#include "capture.h"
+#include "clock.h"
+#include "console.h"
+#include "keys.h"
+#include "qso.h"
+#include "radio.h"
+#include "rx.h"
+#include "si4732.h"
+#include "txleak.h"
+#include "ui.h"
+
+#include "FreeRTOS.h"
+#include "task.h"
+
+void cmd_start(void);
+
+#define GUARD_PERIOD_MS   10u
+#define POWER_OFF_HOLD_MS 100u
+
+static void guard_task(void *p)
+{
+    (void)p;
+    uint32_t off_ms = 0;
+    TickType_t last = xTaskGetTickCount();
+    for (;;) {
+        vTaskDelayUntil(&last, pdMS_TO_TICKS(GUARD_PERIOD_MS));
+        txleak_poll();
+        if (board_power_switch_off()) {
+            off_ms += GUARD_PERIOD_MS;
+            if (off_ms >= POWER_OFF_HOLD_MS) {
+                txleak_stop();
+                board_power_off();
+            }
+        } else {
+            off_ms = 0;
+        }
+        /* LED: red while keyed (TX, or the calibration tone on the PA), green while receiving */
+        bool tx = txleak_keyed();
+        board_led(tx, !tx);
+    }
+}
+
+int main(void)
+{
+    nvic_priority_group_config(NVIC_PRIORITY_GROUP_4);
+    if (!clock_init()) {
+        board_fault("clock", 0);
+    }
+    board_init();
+    console_init(CONSOLE_BAUD_DEFAULT);
+    bk_bus_init();
+    si_bus_init();
+    capture_init();
+    settings_load();
+    qso_init();
+    rx_start();
+    radio_start();
+    keys_start();
+    ui_start();
+    cmd_start();
+    if (xTaskCreate(guard_task, "guard", 256, NULL, PRIO_GUARD, NULL) != pdPASS) {
+        board_fault("tasks", 0);
+    }
+    vTaskStartScheduler();
+    board_fault("scheduler", 0);
+}

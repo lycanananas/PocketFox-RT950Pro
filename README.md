@@ -1,0 +1,87 @@
+# PocketFoxFT8-RT950Pro
+
+A stand-alone FT8 firmware for the Radtel RT-950 Pro handheld. It works without a computer: the radio receives, decodes,
+shows the band and holds QSOs on its own display, from its own keys.
+
+- **RX** on 17 / 15 / 12 / 10 m through the radio's Si4732 (USB). The audio is sampled continuously at 6400 Hz and
+  decoded on the radio's MCU, an AT32F403A at 120 MHz with 96 KB of RAM. The decoder is based on ft8_lib and works
+  over a 4-bit waterfall.
+- **TX** through the BK4829's PA stage, at low power (a few levels, ham bands only). The FT8 tones are written to
+  the chip's frequency registers.
+- **Calibration**: the radio measures its own transmit tone with its receiver and corrects the RX/TX frequency.
+  This runs at boot, at every band change and every 30 minutes.
+- **Time**: set over the console, or kept in step from the DT of decoded signals.
+- **QSO automation**: CQ, replying to a CQ or a caller, reports, RR73 and 73, with the standard Tx1–Tx6 messages.
+- **GUI**: band and clock header, waterfall, message list, QSO screen, detail view (distance, azimuth), menu with the
+  callsign and grid editor, status and help. The LED is green on RX and red on TX.
+- **Debug console** on the programming cable (115200 8N1). Type `help` for the command list.
+
+**Status: prototype (0.1).** RX, TX, calibration and full QSOs in both directions work on the bench. The bench uses a
+HackRF behind 50 dB of attenuation and an independent jt9 decode of the radio's own transmission. It has not been
+used on air yet.
+
+## Measured on the bench
+
+| | |
+|---|---|
+| RX decode rate, 8 signals per slot, file-defined SNR (WSJT-X definition) | −12 dB ≈ 80 %, −14 dB ≈ 70 %, −16 dB ≈ 25 % |
+| Same decoder on a PC, same signals, clean audio | −14 dB 100 %, −16 dB ≈ 70 % |
+| Decode time per slot | 0.6–1.4 s (search 0.58 s) |
+| Calibration repeatability | ±0.2 Hz |
+| Own TX, decoded by jt9 | DT 0.0 s, tones on the 6.25 Hz grid |
+
+The radio's receiver has about 1 Hz rms of fast frequency jitter, seen on a clean carrier and on its own transmitter.
+This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample FFT window, instead of the usual
+2048-sample one that spans two symbols, wins back about 1 dB.
+
+## Building
+
+You need `arm-none-eabi-gcc`, CMake ≥ 3.20 and Python 3. The build expects these libraries in `../ref/` (paths can be
+overridden with `REF_DIR`, `AT32_DIR`, `FREERTOS_DIR` and `FT8LIB_DIR`):
+
+| Directory | Source |
+|---|---|
+| `AT32F403A_407_Firmware_Library` | Artery AT32F403A/407 firmware library |
+| `FreeRTOS-Kernel` | FreeRTOS kernel (MIT) |
+| `ft8_lib` | [kgoba/ft8_lib](https://github.com/kgoba/ft8_lib) (MIT) |
+
+The Si4732 needs the SSB patch for USB reception. The patch is not in this repository. Generate it locally from the
+public PU2CLR SI4735 library:
+
+    tools/gen_ssb_patch.py ../ref/pu2clr-SI4735/src/patch_init.h patch/ssb_patch.c
+
+Then build:
+
+    cmake -B build
+    cmake --build build        # build/pocketfoxft8-rt950pro.bin
+    tools/pack.sh              # build/pocketfoxft8-rt950pro.btf, for the radio's stock bootloader
+
+`tools/pack.sh` uses an external packer (`btf.py`) for the stock bootloader's file format.
+
+## Flashing and safety
+
+The image is loaded by the radio's own bootloader, which stays untouched. Nothing in this firmware writes the radio's
+calibration data or the MCU option bytes. The SPI flash is only read. Settings are kept in the last 2 KB of the MCU's
+internal flash.
+
+You need an amateur radio licence to transmit. The firmware transmits only on the FT8 frequencies of the bands above,
+at low drive, with limits on key time.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/rx.c` | audio stream, waterfall, slot timing, decode task |
+| `src/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
+| `src/radio.c` | radio task: band, calibration, transmit |
+| `src/qso.c` | QSO sequencing |
+| `src/ft8tx.c`, `src/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
+| `src/ui.c`, `src/lcd.c`, `src/keys.c` | GUI, ST7789 display, keypad and encoder |
+| `src/cmd.c` | debug console |
+| `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
+| `tools/` | font generator, SSB patch generator, GUI mock-up, image packer |
+
+## Notes
+
+Hardware facts (pins, chip register sequences, RF path rules) were collected from public documentation and from other
+open RT-950 projects, and checked on the radio. The bitmap font is rendered from Noto Sans Mono (SIL OFL 1.1).

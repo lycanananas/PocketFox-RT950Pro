@@ -1,0 +1,5 @@
+build/
+build-*/
+patch/*.c
+*.btf
+*.bin

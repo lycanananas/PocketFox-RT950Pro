@@ -1,0 +1,48 @@
+/* QSO sequencer: Tx1-Tx6 messages, automatic sequencing from the decodes, TX enable and the slot we use. */
+#ifndef QSO_H
+#define QSO_H
+#include <stdbool.h>
+#include <stdint.h>
+#include "rx.h"
+
+#define QSO_REPEAT_MAX 6 /* the same message without an answer, then TX off */
+
+typedef struct {
+    bool active;       /* a QSO (or CQ) is set up */
+    bool tx_enabled;   /* the radio may transmit */
+    bool cq;           /* calling CQ (Tx6) and waiting for an answer */
+    uint8_t step;      /* 1-6: the message to send next */
+    uint8_t parity;    /* slot parity we transmit in: 0 even (1st), 1 odd (2nd) */
+    uint16_t hz;       /* our audio frequency */
+    uint8_t repeats;   /* times the current step was sent */
+    char dx[12];
+    char dx_grid[8];
+    int8_t rpt_sent, rpt_rcvd;
+    bool have_rcvd;
+    bool done;         /* 73s exchanged */
+} qso_t;
+
+void qso_init(void);
+qso_t qso_get(void);
+
+/* From the decode task, every slot. */
+void qso_on_slot(int32_t slot, const rx_msg_t *m, int n);
+
+/* User actions (UI or console). */
+void qso_call_cq(void);                 /* Tx6, our parity: the next slot */
+bool qso_reply(const rx_msg_t *m);      /* answer this message (CQ or one that calls us) */
+void qso_pick(uint8_t step);            /* 1-6 */
+void qso_set_tx(bool on);
+void qso_toggle_tx(void);
+void qso_halt(void);                    /* TX off now (the radio stops a transmission) */
+void qso_clear(void);
+void qso_set_hz(uint16_t hz);
+
+/* Text of message `step` for the current QSO (Tx1..Tx6). */
+void qso_text(uint8_t step, char out[36]);
+
+/* From the radio task: what to send in `slot`. False: nothing. Counts a repeat when it returns true. */
+bool qso_tx_for(int32_t slot, char text[36], uint16_t *hz);
+void qso_tx_done(int32_t slot, const char *text, int rc);
+
+#endif
