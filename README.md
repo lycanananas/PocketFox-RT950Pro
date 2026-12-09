@@ -12,8 +12,20 @@ shows the band and holds QSOs on its own display, from its own keys.
   This runs at boot, at every band change and every 30 minutes.
 - **Time**: set over the console, or kept in step from the DT of decoded signals.
 - **QSO automation**: CQ, replying to a CQ or a caller, reports, RR73 and 73, with the standard Tx1–Tx6 messages.
-- **GUI**: band and clock header, waterfall, message list, QSO screen, detail view (distance, azimuth), menu with the
-  callsign and grid editor, status and help. The LED is green on RX and red on TX.
+  - When several stations answer our CQ in one slot, one is picked: *auto* (distance and SNR, stations already
+    worked last), *farthest*, *strongest* or *first*. You can also pick a caller from the list by hand.
+  - Replying to a message from someone else's QSO (`SQ9ABC 3Z7ROG -09`) calls the station that sent it (3Z7ROG).
+  - *Auto CQ*: after a QSO that answered our CQ, the radio goes back to calling CQ.
+  - *TX watchdog*: TX turns off after 2–30 minutes (default 6) with no key press and no progress in a QSO.
+- **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time when the
+  clock was set from a PC; otherwise the time is marked unknown and the running number keeps the order. Download it
+  as ADIF with `tools/getlog.py [port] [file.adi]`, or type `log` / `log adif` in the console.
+- **Frequency**: the FT8 frequencies of 17 / 15 / 12 / 10 m, or your own dial frequency (QRG) from 18 to 30 MHz.
+  The radio transmits only inside the amateur bands; elsewhere it only receives. Below 24 MHz is untested: the
+  radio's HF path is built for 12 m and 10 m, and it works best around 11 m.
+- **GUI**: boot splash, band and clock header, waterfall, message list with a filter (all / CQ only / to me, key
+  `0`), QSO screen, detail view (distance, azimuth), menu with the callsign, grid and QRG editors, status, help and
+  About. The LED is green on RX and red on TX.
 - **Debug console** on the programming cable (115200 8N1). Type `help` for the command list.
 
 **Status: prototype (0.1).** RX, TX, calibration and full QSOs in both directions work on the bench. The bench uses a
@@ -62,7 +74,8 @@ Then build:
 
 The image is loaded by the radio's own bootloader, which stays untouched. Nothing in this firmware writes the radio's
 calibration data or the MCU option bytes. The SPI flash is only read. Settings are kept in the last 2 KB of the MCU's
-internal flash.
+internal flash (0x080FF800) and the QSO log just below it (0x080F8000–0x080FF7FF); both survive firmware updates.
+The program stays below 0x080F0000.
 
 You need an amateur radio licence to transmit. The firmware transmits only on the FT8 frequencies of the bands above,
 at low drive, with limits on key time.
@@ -74,12 +87,13 @@ at low drive, with limits on key time.
 | `src/rx.c` | audio stream, waterfall, slot timing, decode task |
 | `src/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
 | `src/radio.c` | radio task: band, calibration, transmit |
-| `src/qso.c` | QSO sequencing |
+| `src/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
+| `src/qlog.c` | QSO log in flash |
 | `src/ft8tx.c`, `src/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
 | `src/ui.c`, `src/lcd.c`, `src/keys.c` | GUI, ST7789 display, keypad and encoder |
 | `src/cmd.c` | debug console |
 | `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
-| `tools/` | font generator, SSB patch generator, GUI mock-up, image packer |
+| `tools/` | log download (`getlog.py`), logo and font generators, SSB patch generator, GUI mock-up, image packer |
 
 ## License
 

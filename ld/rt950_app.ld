@@ -9,7 +9,9 @@ ENTRY(Reset_Handler)
 
 MEMORY
 {
-  FLASH (rx)  : ORIGIN = 0x08003000, LENGTH = 1010K /* the last 2 KB sector (0x080FF800) holds the settings */
+  /* The program ends below 0x080F0000. Not ours above it: 0x080F0000 (a sector other firmware uses as a marker,
+   * left alone); 0x080F8000-0x080FF7FF the QSO log (src/qlog.c); 0x080FF800 the settings (src/app.c). */
+  FLASH (rx)  : ORIGIN = 0x08003000, LENGTH = 948K
   RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 96K
 }
 

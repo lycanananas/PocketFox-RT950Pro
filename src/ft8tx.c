@@ -145,8 +145,12 @@ int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
         TickType_t wake = xTaskGetTickCount();
         uint16_t last = 0;
         for (uint32_t j = 0; j < p->n * UPD_PER; j++) {
-            if (!txleak_keyed() || ft8tx_abort) {
-                rc = -1; /* cut by the guard or halted */
+            if (!txleak_keyed()) {
+                rc = -1; /* cut by the guard (key time, power) */
+                break;
+            }
+            if (ft8tx_abort) {
+                rc = -50; /* halted (BACK / PTT / console / TX off) */
                 break;
             }
             uint16_t v = reg40(p, tone_at(p, j));

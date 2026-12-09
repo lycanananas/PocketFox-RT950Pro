@@ -15,15 +15,27 @@
 #define PRIO_DECODE 1
 #define PRIO_CONSOLE 1
 
-#define NBANDS 4
+#define NBANDS 4             /* preset FT8 frequencies */
+#define BAND_QRG NBANDS      /* the user's own dial frequency (cfg.qrg_hz) */
+#define NBAND_SEL (NBANDS + 1)
+#define QRG_MIN_HZ 18000000u
+#define QRG_MAX_HZ 30000000u
+#define QRG_TESTED_HZ 24000000u /* below: untested (the HF path is built for 12 m / 10 m) */
 typedef struct {
     const char *name;
     uint32_t dial; /* Hz, USB */
 } band_t;
 extern const band_t bands[NBANDS];
+uint32_t band_dial(int b);    /* dial of a preset, or of the QRG */
+const char *band_name(int b); /* "10m", ..., "QRG" */
+bool band_tx_ok(int b);       /* the dial is in a ham band we may transmit in */
 
 typedef enum { CQ_PLAIN = 0, CQ_DX, CQ_POTA, CQ_TEST, CQ_TYPES } cq_type_t;
 extern const char *const cq_names[CQ_TYPES];
+
+/* Answering our CQ: several stations may call in one slot. */
+typedef enum { PICK_AUTO = 0, PICK_FAR, PICK_STRONG, PICK_FIRST, PICK_TYPES } pick_t;
+extern const char *const pick_names[PICK_TYPES];
 
 typedef enum { PWR_LOW = 0, PWR_QRP, PWR_LEVELS } power_t;
 extern const char *const power_names[PWR_LEVELS];
@@ -42,7 +54,11 @@ typedef struct {
     uint8_t time_auto;
     uint8_t backlight; /* 0 off, 1 on */
     uint8_t uart_log;  /* decodes on the console */
-    uint8_t rsv[2];
+    uint8_t cq_pick;   /* which caller to answer when calling CQ: pick_t */
+    uint8_t auto_cq;   /* after a QSO that answered our CQ: call CQ again */
+    uint8_t tot_min;   /* TX watchdog: minutes without activity, then TX off; 0 off */
+    uint8_t rsv;
+    uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;
@@ -51,11 +67,15 @@ void settings_defaults(void);
 bool settings_load(void);  /* false: none or bad, defaults set */
 bool settings_save(void);  /* erases and writes the settings page */
 
+/* Great-circle distance (km) and azimuth (deg) between two 4-character grids. False if either is not a grid. */
+bool grid_dist(const char *a, const char *b, int *km, int *az);
+
 /* UTC: tick (ms) + offset. Valid once set from the PC or adjusted from decodes. */
 uint64_t utc_ms(void);
 void utc_set(uint64_t ms);
 void utc_adjust(int32_t ms);
 bool utc_valid(void);
+bool utc_date_known(void);              /* set from the PC (date and time), not only adjusted from decodes */
 int32_t utc_slot(void);                  /* current 15 s slot number */
 uint32_t utc_tick_of(uint64_t ms);       /* the tick at which UTC is ms */
 uint64_t utc_at_tick(uint32_t tick);
@@ -68,6 +88,6 @@ typedef struct {
     uint8_t valid;
     uint32_t when_s; /* UTC seconds of the day */
 } bandcal_t;
-extern bandcal_t bandcal[NBANDS];
+extern bandcal_t bandcal[NBAND_SEL];
 
 #endif

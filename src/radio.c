@@ -42,7 +42,7 @@ static SemaphoreHandle_t lock;
 static radio_status_t rs;
 static volatile int band_req = -1;
 static volatile bool cal_req;
-static uint32_t cal_tick[NBANDS];
+static uint32_t cal_tick[NBAND_SEL];
 static volatile radio_fn_t call_fn;
 static void *volatile call_arg;
 static TaskHandle_t call_waiter, radio_task_h;
@@ -73,9 +73,19 @@ static void set_state(radio_state_t s, const char *err)
 
 void radio_set_band(int band)
 {
-    if (band >= 0 && band < NBANDS) {
+    if (band >= 0 && band < NBAND_SEL) {
         band_req = band;
     }
+}
+
+void radio_set_qrg(uint32_t hz)
+{
+    if (hz < QRG_MIN_HZ || hz > QRG_MAX_HZ) {
+        return;
+    }
+    cfg.qrg_hz = hz;
+    bandcal[BAND_QRG].valid = 0; /* another frequency: calibrate (or take over the correction) again */
+    band_req = BAND_QRG;
 }
 
 void radio_calibrate(void) { cal_req = true; }
@@ -109,7 +119,7 @@ static void si_retune(void)
 {
     const bandcal_t *c = &bandcal[cfg.band];
     si_set_corr_ppb(c->valid ? c->ppb : SI_CORR_DEFAULT);
-    si_tune(bands[cfg.band].dial);
+    si_tune(band_dial(cfg.band));
 }
 
 static bool rx_path(void)
@@ -156,10 +166,36 @@ static int cmp_i32(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
+/* Outside the ham bands we may not key the PA, not even for calibration: take the correction (ppb, a property
+ * of the Si4732's crystal) from the most recent band that was measured. */
+static void calibrate_borrow(int b)
+{
+    int src = -1;
+    for (int i = 0; i < NBAND_SEL; i++) {
+        if (i != b && bandcal[i].valid && (src < 0 || bandcal[i].when_s > bandcal[src].when_s)) {
+            src = i;
+        }
+    }
+    bandcal[b].ppb = src >= 0 ? bandcal[src].ppb : SI_CORR_DEFAULT;
+    bandcal[b].hz = (int16_t)(((int64_t)bandcal[b].ppb - SI_CORR_DEFAULT) * band_dial(b) / 1000000000);
+    bandcal[b].valid = 1;
+    bandcal[b].when_s = src >= 0 ? bandcal[src].when_s : 0;
+    cal_tick[b] = xTaskGetTickCount();
+    si_retune();
+    if (cfg.uart_log) {
+        console_printf("C %s borrowed ppb %ld from %s (no TX here)\r\n", band_name(b), (long)bandcal[b].ppb,
+                       src >= 0 ? band_name(src) : "default");
+    }
+}
+
 static void calibrate(int32_t slot)
 {
     int b = cfg.band;
-    uint32_t dial = bands[b].dial;
+    uint32_t dial = band_dial(b);
+    if (!band_tx_ok(b)) {
+        calibrate_borrow(b);
+        return;
+    }
     uint32_t fref = dial + CAL_OFFSET_HZ;
     set_state(RS_CAL, NULL);
     rx_skip_slot(slot);
@@ -189,7 +225,7 @@ static void calibrate(int32_t slot)
         uint32_t f = rx_measure_tone(CAL_OFFSET_HZ - 300u, CAL_OFFSET_HZ + 400u, CAL_ROWS);
         ft8tx_cal_stop();
         if (cfg.uart_log) {
-            console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", bands[b].name, k, (unsigned long)f, (int)(rx_meas_std * 100.0f));
+            console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", band_name(b), k, (unsigned long)f, (int)(rx_meas_std * 100.0f));
         }
         if (f) {
             /* expected: CAL_OFFSET_HZ + tone; heard higher = the Si's zero-beat is below the dial */
@@ -239,7 +275,7 @@ static bool tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t *sym)
     }
     ft8_encode(msg.payload, sym);
     /* carrier on a 10 Hz step: tone 0 = carrier + 55.5..65.5 Hz */
-    uint32_t want = bands[cfg.band].dial + hz; /* tone 0, Hz */
+    uint32_t want = band_dial(cfg.band) + hz; /* tone 0, Hz */
     uint32_t c = (want - 56u) / 10u * 10u;
     float off = (float)(want - c);             /* 56..65 Hz */
     float m0 = (off / TONE_B - 1.0f) * 256.0f;

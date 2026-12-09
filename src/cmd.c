@@ -4,6 +4,7 @@
 #include "board.h"
 #include "console.h"
 #include "keys.h"
+#include "qlog.h"
 #include "qso.h"
 #include "radio.h"
 #include "rfpath.h"
@@ -61,7 +62,7 @@ static void cmd_info(const args_t *a)
     OUT("fw %s %s\r\n", FW_NAME, FW_VERSION);
     OUT("utc %s %s s %lu.%03lu slot %ld pos %lu\r\n", hms, utc_valid() ? "set" : "unset", (unsigned long)(u / 1000u),
         (unsigned long)(u % 1000u), (long)(u / RX_SLOT_MS), (unsigned long)(u % RX_SLOT_MS));
-    OUT("band %u %s %lu path %s relay_sw %lu\r\n", cfg.band, bands[cfg.band].name, (unsigned long)bands[cfg.band].dial,
+    OUT("band %u %s %lu path %s relay_sw %lu\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
         path_name(path_get()), (unsigned long)path_relay_switches());
     OUT("radio %s err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
     ok();
@@ -111,26 +112,36 @@ static void cmd_key(const args_t *a)
     ok();
 }
 
+/* band [17m|15m|12m|10m|qrg|0-4] | band qrg <kHz> */
 static void cmd_band(const args_t *a)
 {
-    if (a->argc > 1) {
+    if (a->argc > 2 && !strcasecmp(a->argv[1], "qrg")) {
+        uint32_t khz = (uint32_t)strtoul(a->argv[2], NULL, 10);
+        if (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
+            err("band qrg <18000-30000 kHz>");
+            return;
+        }
+        radio_set_qrg(khz * 1000u);
+        vTaskDelay(pdMS_TO_TICKS(100));
+    } else if (a->argc > 1) {
         int b = -1;
-        for (int i = 0; i < NBANDS; i++) {
-            if (!strcasecmp(a->argv[1], bands[i].name)) {
+        for (int i = 0; i < NBAND_SEL; i++) {
+            if (!strcasecmp(a->argv[1], band_name(i))) {
                 b = i;
             }
         }
         if (b < 0) {
             b = atoi(a->argv[1]);
         }
-        if (b < 0 || b >= NBANDS) {
-            err("band <17m|15m|12m|10m|0-3>");
+        if (b < 0 || b >= NBAND_SEL) {
+            err("band <17m|15m|12m|10m|qrg|0-4> | band qrg <kHz>");
             return;
         }
         radio_set_band(b);
         vTaskDelay(pdMS_TO_TICKS(100));
     }
-    OUT("band %u %s %lu\r\n", cfg.band, bands[cfg.band].name, (unsigned long)bands[cfg.band].dial);
+    OUT("band %u %s %lu tx %s%s\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
+        band_tx_ok(cfg.band) ? "ok" : "no (not a ham band)", band_dial(cfg.band) < QRG_TESTED_HZ ? " untested" : "");
     ok();
 }
 
@@ -146,8 +157,8 @@ static void cmd_cal(const args_t *a)
         }
         radio_cal_mode(d);
     }
-    for (int b = 0; b < NBANDS; b++) {
-        OUT("cal %s valid %u ppb %ld hz %d when %lu\r\n", bands[b].name, bandcal[b].valid, (long)bandcal[b].ppb,
+    for (int b = 0; b < NBAND_SEL; b++) {
+        OUT("cal %s valid %u ppb %ld hz %d when %lu\r\n", band_name(b), bandcal[b].valid, (long)bandcal[b].ppb,
             bandcal[b].hz, (unsigned long)bandcal[b].when_s);
     }
     radio_status_t rs = radio_status();
@@ -188,14 +199,22 @@ static void cmd_set(const args_t *a)
             cfg.backlight = (uint8_t)(atoi(v) != 0);
         } else if (!strcmp(k, "uart")) {
             cfg.uart_log = (uint8_t)(atoi(v) != 0);
+        } else if (!strcmp(k, "pick")) {
+            cfg.cq_pick = (uint8_t)(atoi(v) % PICK_TYPES);
+        } else if (!strcmp(k, "autocq")) {
+            cfg.auto_cq = (uint8_t)(atoi(v) != 0);
+        } else if (!strcmp(k, "tot")) {
+            int m = atoi(v);
+            cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|uart> <value>");
+            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|uart|pick|autocq|tot> <value>");
             return;
         }
     }
     OUT("call %s grid %s band %u power %s txhz %u cq %s autoseq %u calauto %u timeauto %u light %u uart %u\r\n",
         cfg.call, cfg.grid, cfg.band, power_names[cfg.power], cfg.tx_hz, cq_names[cfg.cq_type], cfg.auto_seq,
         cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log);
+    OUT("pick %s autocq %u tot %u\r\n", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0], cfg.auto_cq, cfg.tot_min);
     ok();
 }
 
@@ -238,6 +257,8 @@ static void print_qso(void)
     OUT("qso active %u tx %u cq %u step %u parity %u hz %u rep %u dx %s grid %s sent %d rcvd %d%s done %u\r\n",
         q.active, q.tx_enabled, q.cq, q.step, q.parity, q.hz, q.repeats, q.dx[0] ? q.dx : "-",
         q.dx_grid[0] ? q.dx_grid : "-", q.rpt_sent, q.rpt_rcvd, q.have_rcvd ? "" : "(none)", q.done);
+    OUT("qso from_cq %u callers %u tot_hit %u tot_left %ld last %s\r\n", q.from_cq, q.callers, q.tot_hit,
+        (long)qso_tot_left_s(), q.last_dx[0] ? q.last_dx : "-");
     for (int i = 1; i <= 6; i++) {
         char t[36];
         qso_text((uint8_t)i, t);
@@ -270,6 +291,109 @@ static void cmd_qso(const args_t *a)
         return;
     }
     print_qso();
+    ok();
+}
+
+/* UTC seconds -> "YYYYMMDD" and "HHMMSS" (civil from days, H. Hinnant). */
+static void ymd_hms(uint32_t t, char d[16], char h[12])
+{
+    int32_t z = (int32_t)(t / 86400u) + 719468;
+    int32_t era = z / 146097;
+    uint32_t doe = (uint32_t)(z - era * 146097);
+    uint32_t yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+    int32_t y = (int32_t)yoe + era * 400;
+    uint32_t doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
+    uint32_t mp = (5u * doy + 2u) / 153u;
+    uint32_t dd = doy - (153u * mp + 2u) / 5u + 1u;
+    uint32_t mm = mp < 10u ? mp + 3u : mp - 9u;
+    y += mm <= 2u;
+    uint32_t s = t % 86400u;
+    snprintf(d, 16, "%04lu%02lu%02lu", (unsigned long)((uint32_t)y % 10000u), (unsigned long)(mm % 100u), (unsigned long)(dd % 100u));
+    snprintf(h, 12, "%02lu%02lu%02lu", (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u),
+             (unsigned long)(s % 60u));
+}
+
+static const char *adif_band(uint32_t hz)
+{
+    return hz < 19000000u ? "17m" : hz < 22000000u ? "15m" : hz < 26000000u ? "12m" : hz < 28000000u ? "11m" : "10m";
+}
+
+#define ADIF(tag, val) OUT("<%s:%u>%s ", tag, (unsigned)strlen(val), val)
+
+/* log | log adif | log clear yes */
+static void cmd_log(const args_t *a)
+{
+    const char *s = arg(a, 1);
+    if (!strcmp(s, "clear")) {
+        if (strcmp(arg(a, 2), "yes") != 0) {
+            err("log clear yes  (erases the whole QSO log)");
+            return;
+        }
+        if (!qlog_clear()) {
+            err("flash");
+            return;
+        }
+        ok();
+        return;
+    }
+    bool adif = !strcmp(s, "adif");
+    uint32_t n = qlog_count();
+    if (adif) {
+        OUT("ADIF export from %s %s\r\n<ADIF_VER:5>3.1.4 <PROGRAMID:%u>%s <EOH>\r\n", FW_NAME, FW_VERSION,
+            (unsigned)strlen(FW_NAME), FW_NAME);
+    } else {
+        OUT("log %lu QSOs, last no. %lu\r\n", (unsigned long)n, (unsigned long)qlog_last_seq());
+    }
+    qlog_rec_t r;
+    for (uint32_t i = 0; i < n && qlog_get(i, &r); i++) {
+        char d[16] = "unknown", h[12] = "", d2[16], h2[12] = "", rs[8], rr[8] = "", fq[24], mg[5], no[12];
+        bool tk = (r.flags & QLOG_F_TIME) != 0;
+        if (tk) {
+            ymd_hms(r.t_on, d, h);
+            ymd_hms(r.t_off, d2, h2);
+        }
+        snprintf(rs, sizeof rs, "%+03d", r.rst_sent);
+        if (r.flags & QLOG_F_RCVD) {
+            snprintf(rr, sizeof rr, "%+03d", r.rst_rcvd);
+        }
+        uint32_t f = r.dial + r.tx_hz;
+        snprintf(fq, sizeof fq, "%lu.%06lu", (unsigned long)(f / 1000000u), (unsigned long)(f % 1000000u));
+        snprintf(mg, sizeof mg, "%.4s", r.my_grid);
+        snprintf(no, sizeof no, "%lu", (unsigned long)r.seq);
+        if (!adif) {
+            OUT("Q %lu %s %s %-10s %-4s %s %s %s\r\n", (unsigned long)r.seq, d, tk ? h : "------", r.call,
+                r.grid[0] ? r.grid : "-", rs, rr[0] ? rr : "--", fq);
+            continue;
+        }
+        ADIF("CALL", r.call);
+        if (r.grid[0]) {
+            ADIF("GRIDSQUARE", r.grid);
+        }
+        ADIF("MODE", "FT8");
+        ADIF("BAND", adif_band(r.dial));
+        ADIF("FREQ", fq);
+        if (tk) {
+            ADIF("QSO_DATE", d);
+            ADIF("TIME_ON", h);
+            ADIF("QSO_DATE_OFF", d2);
+            ADIF("TIME_OFF", h2);
+        }
+        ADIF("RST_SENT", rs);
+        if (rr[0]) {
+            ADIF("RST_RCVD", rr);
+        }
+        ADIF("STATION_CALLSIGN", r.my_call);
+        if (mg[0]) {
+            ADIF("MY_GRIDSQUARE", mg);
+        }
+        char cm[64];
+        snprintf(cm, sizeof cm, "%s no. %s%s", FW_NAME, no, tk ? "" : ", time unknown");
+        ADIF("COMMENT", cm);
+        OUT("<EOR>\r\n");
+    }
+    if (adif) {
+        OUT("ADIF end\r\n");
+    }
     ok();
 }
 
@@ -368,12 +492,13 @@ static const cmd_t cmds[] = {
     {"info", cmd_info, "firmware, time, band, radio state"},
     {"time", cmd_time, "[unix ms]  UTC (set from the PC)"},
     {"key", cmd_key, "<key> [long|<knob steps>]  inject a key"},
-    {"band", cmd_band, "[17m|15m|12m|10m]"},
+    {"band", cmd_band, "[17m|15m|12m|10m|qrg] | qrg <kHz>"},
     {"cal", cmd_cal, "[now]  per-band calibration"},
     {"set", cmd_set, "[<name> <value>]  settings"},
     {"save", cmd_save, "settings to the flash page"},
     {"msgs", cmd_msgs, "[n]  last decoded / sent messages"},
     {"qso", cmd_qso, "[cq|reply <seq>|tx on|off|pick <n>|clear|hz <hz>]"},
+    {"log", cmd_log, "[adif | clear yes]  QSO log (ADIF for download)"},
     {"halt", cmd_halt, "TX off now"},
     {"stat", cmd_stat, "receiver, TX, heap, stacks"},
     {"busy", cmd_busy, "[parity]  busy map"},

@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "rx.h"
 
-#define QSO_REPEAT_MAX 6 /* the same message without an answer, then TX off */
+#define QSO_REPEAT_MAX 6 /* the same QSO message without an answer: give up (CQ repeats until the watchdog) */
 
 typedef struct {
     bool active;       /* a QSO (or CQ) is set up */
@@ -20,6 +20,11 @@ typedef struct {
     int8_t rpt_sent, rpt_rcvd;
     bool have_rcvd;
     bool done;         /* 73s exchanged */
+    bool from_cq;      /* this QSO answers our CQ (auto CQ returns to CQ after it) */
+    bool tot_hit;      /* TX was stopped by the watchdog */
+    uint8_t callers;   /* stations that answered our CQ in the slot of the last pick */
+    char last_dx[12];  /* the last completed QSO */
+    uint32_t t_on;     /* UTC seconds at the QSO's first message (0: date not set) */
 } qso_t;
 
 void qso_init(void);
@@ -37,6 +42,9 @@ void qso_toggle_tx(void);
 void qso_halt(void);                    /* TX off now (the radio stops a transmission) */
 void qso_clear(void);
 void qso_set_hz(uint16_t hz);
+
+/* TX watchdog: seconds left before TX goes off for lack of activity; -1 when off or not transmitting. */
+int32_t qso_tot_left_s(void);
 
 /* Text of message `step` for the current QSO (Tx1..Tx6). */
 void qso_text(uint8_t step, char out[36]);

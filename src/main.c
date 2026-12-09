@@ -7,6 +7,7 @@
 #include "clock.h"
 #include "console.h"
 #include "keys.h"
+#include "qlog.h"
 #include "qso.h"
 #include "radio.h"
 #include "rx.h"
@@ -57,6 +58,7 @@ int main(void)
     si_bus_init();
     capture_init();
     settings_load();
+    qlog_init();
     qso_init();
     rx_start();
     radio_start();

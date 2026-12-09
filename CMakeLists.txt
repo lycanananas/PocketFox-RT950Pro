@@ -47,6 +47,8 @@ set(APP_SRC
   src/qso.c
   src/keys.c
   src/ui.c
+  src/logo.c
+  src/qlog.c
   src/txleak.c
   src/dac1.c
   src/ft8tx.c

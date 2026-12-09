@@ -1,5 +1,6 @@
 #include "qso.h"
 #include "app.h"
+#include "qlog.h"
 #include "radio.h"
 
 #include "FreeRTOS.h"
@@ -12,6 +13,53 @@
 static SemaphoreHandle_t lock;
 static qso_t q;
 static char last_sent[36];
+static TickType_t wd_tick; /* the last activity (user action or progress in a QSO): TX watchdog */
+
+/* Calls worked since power-up: the auto pick passes over them. */
+#define WORKED_MAX 16
+static char worked[WORKED_MAX][12];
+static uint8_t worked_n, worked_next;
+
+/* A completed QSO waiting to be written to the log (outside the lock: flash writes take a while). */
+static qlog_rec_t log_pending;
+static bool log_due;
+
+static uint32_t utc_s_or_0(void) { return utc_date_known() ? (uint32_t)(utc_ms() / 1000u) : 0u; }
+
+static void log_flush(void)
+{
+    if (!log_due) {
+        return;
+    }
+    log_due = false;
+    qlog_rec_t r = log_pending;
+    qlog_add(&r);
+}
+
+static void wd_kick(void) { wd_tick = xTaskGetTickCount(); }
+
+static bool was_worked(const char *c)
+{
+    for (int i = 0; i < worked_n; i++) {
+        if (!strcmp(worked[i], c)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void add_worked(const char *c)
+{
+    if (!c[0] || was_worked(c)) {
+        return;
+    }
+    strncpy(worked[worked_next], c, sizeof worked[0] - 1u);
+    worked[worked_next][sizeof worked[0] - 1u] = 0;
+    worked_next = (uint8_t)((worked_next + 1u) % WORKED_MAX);
+    if (worked_n < WORKED_MAX) {
+        worked_n++;
+    }
+}
 
 void qso_init(void)
 {
@@ -130,6 +178,9 @@ static void start_qso(const char *dx, int32_t their_slot, uint8_t step)
     q.active = true;
     q.cq = false;
     q.done = false;
+    q.t_on = utc_s_or_0();
+    q.from_cq = false;
+    q.tot_hit = false;
     q.have_rcvd = false;
     q.step = step;
     q.repeats = 0;
@@ -139,42 +190,130 @@ static void start_qso(const char *dx, int32_t their_slot, uint8_t step)
     }
 }
 
-/* One message to us from the station we work (or anyone, while calling CQ). Locked. */
-static void handle_to_me(const rx_msg_t *m, char w[4][14], int n)
+/* The QSO is over (or given up): remember it, then CQ again (auto CQ, after answering our CQ) or TX off. Locked. */
+static void qso_end(bool completed)
 {
-    if (n < 2) {
-        return;
+    if (completed) {
+        q.done = true;
+        add_worked(q.dx);
+        strcpy(q.last_dx, q.dx);
+        qlog_rec_t *r = &log_pending;
+        memset(r, 0, sizeof *r);
+        r->t_on = q.t_on;
+        r->t_off = utc_s_or_0();
+        r->flags = (uint8_t)((q.t_on && r->t_off ? QLOG_F_TIME : 0u) | (q.have_rcvd ? QLOG_F_RCVD : 0u));
+        if (!(r->flags & QLOG_F_TIME)) {
+            r->t_on = r->t_off = 0;
+        }
+        r->dial = band_dial(cfg.band);
+        r->band = cfg.band;
+        r->tx_hz = q.hz;
+        r->rst_sent = q.rpt_sent;
+        r->rst_rcvd = q.rpt_rcvd;
+        strncpy(r->call, q.dx, sizeof r->call - 1u);
+        strncpy(r->grid, q.dx_grid, sizeof r->grid - 1u);
+        strncpy(r->my_call, cfg.call, sizeof r->my_call - 1u);
+        memcpy(r->my_grid, cfg.grid, strnlen(cfg.grid, sizeof r->my_grid));
+        log_due = true;
     }
+    if (q.from_cq && cfg.auto_cq) {
+        q.cq = true;
+        q.from_cq = false;
+        q.step = 6;
+        q.repeats = 0;
+        q.dx[0] = 0;
+        q.dx_grid[0] = 0;
+        q.have_rcvd = false;
+        /* parity and frequency stay: the CQ goes out in the slots we used */
+    } else {
+        q.tx_enabled = false;
+    }
+}
+
+static bool callable(const char *c)
+{
+    return c[0] && c[0] != '<' && strlen(c) >= 3 && strcmp(c, cfg.call) != 0;
+}
+
+/* A station answering our CQ: its first message (grid, plain, or a report). Starts the QSO. Locked. */
+static bool new_caller(const rx_msg_t *m, char w[4][14], int n)
+{
     const char *de = w[1];
-    bool ours = q.active && !q.cq && strcmp(de, q.dx) == 0;
     const char *x = n >= 3 ? w[2] : "";
     bool r;
     int8_t v;
-    if (!ours) {
-        /* a new caller: only while calling CQ or idle with auto seq, and only if it is a fresh call */
-        if (!q.cq) {
-            return;
-        }
-        if (is_grid(x) || n == 2) {
-            start_qso(de, m->slot, 2);
-            if (is_grid(x)) {
-                strcpy(q.dx_grid, x);
-            }
-            q.rpt_sent = m->snr;
-        } else if (parse_rpt(x, &r, &v)) {
-            start_qso(de, m->slot, r ? 4 : 3);
-            q.rpt_sent = m->snr;
-            q.rpt_rcvd = v;
-            q.have_rcvd = true;
-        } else {
-            return;
-        }
-        q.tx_enabled = q.tx_enabled || cfg.auto_seq;
-        return;
+    if (!callable(de)) {
+        return false;
     }
-    if (!cfg.auto_seq) {
-        return;
+    if (is_grid(x) || n == 2) {
+        start_qso(de, m->slot, 2);
+        if (is_grid(x)) {
+            strcpy(q.dx_grid, x);
+        }
+        q.rpt_sent = m->snr;
+    } else if (parse_rpt(x, &r, &v)) {
+        start_qso(de, m->slot, r ? 4 : 3);
+        q.rpt_sent = m->snr;
+        q.rpt_rcvd = v;
+        q.have_rcvd = true;
+    } else {
+        return false;
     }
+    q.from_cq = true;
+    q.tx_enabled = q.tx_enabled || cfg.auto_seq;
+    wd_kick();
+    return true;
+}
+
+/* How much we want to answer this caller (higher is better): cfg.cq_pick. */
+static int32_t caller_score(const rx_msg_t *m, char w[4][14], int n, int order)
+{
+    const char *x = n >= 3 ? w[2] : "";
+    int km = -1, az;
+    if (!(is_grid(x) && grid_dist(cfg.grid, x, &km, &az))) {
+        km = -1;
+    }
+    int snr = m->snr < -24 ? -24 : m->snr > 20 ? 20 : m->snr;
+    int32_t s;
+    switch (cfg.cq_pick) {
+    case PICK_FAR:
+        s = km < 0 ? 0 : km;
+        break;
+    case PICK_STRONG:
+        s = snr * 100;
+        break;
+    case PICK_FIRST:
+        s = -order;
+        break;
+    default: {
+        /* distance up to 15000 km is worth 0..30 points; signal -20..+10 dB 0..15; an unknown grid counts
+         * as 1500 km. Weak callers (below -18 dB) are a risk to finish: -10. */
+        int d = km < 0 ? 1500 : km > 15000 ? 15000 : km;
+        int sn = snr < -20 ? -20 : snr > 10 ? 10 : snr;
+        s = d / 500 + (sn + 20) / 2;
+        if (snr < -18) {
+            s -= 10;
+        }
+        break;
+    }
+    }
+    if (was_worked(w[1])) {
+        s -= 100000; /* already worked: only if nobody else calls */
+    }
+    return s;
+}
+
+/* A message from the station we work. Locked. */
+static void from_partner(const rx_msg_t *m, char w[4][14], int n)
+{
+    (void)m;
+    const char *x = n >= 3 ? w[2] : "";
+    bool r;
+    int8_t v;
+    if (!cfg.auto_seq || q.done) {
+        return; /* done: a late 73 must not end (and log) it twice */
+    }
+    wd_kick();
     if (is_grid(x)) {
         strcpy(q.dx_grid, x);
         if (q.step == 1) {
@@ -206,8 +345,7 @@ static void handle_to_me(const rx_msg_t *m, char w[4][14], int n)
         }
     } else if (!strcmp(x, "73")) {
         if (q.step == 4 || q.step == 5) {
-            q.done = true;
-            q.tx_enabled = false;
+            qso_end(true);
         }
     }
 }
@@ -215,6 +353,8 @@ static void handle_to_me(const rx_msg_t *m, char w[4][14], int n)
 void qso_on_slot(int32_t slot, const rx_msg_t *m, int n)
 {
     xSemaphoreTake(lock, portMAX_DELAY);
+    int best = -1, ncallers = 0;
+    int32_t best_s = 0;
     for (int i = 0; i < n; i++) {
         if (!(m[i].flags & MSG_TOME)) {
             continue;
@@ -224,9 +364,36 @@ void qso_on_slot(int32_t slot, const rx_msg_t *m, int n)
         }
         char w[4][14];
         int nw = words(m[i].text, w);
-        handle_to_me(&m[i], w, nw);
+        if (nw < 2) {
+            continue;
+        }
+        if (q.active && !q.cq && !strcmp(w[1], q.dx)) {
+            from_partner(&m[i], w, nw);
+        } else if (q.cq && callable(w[1])) {
+            /* answering our CQ: collect them all, pick one after the slot (like choosing in WSJT-X) */
+            const char *x = nw >= 3 ? w[2] : "";
+            bool r;
+            int8_t v;
+            if (!(nw == 2 || is_grid(x) || parse_rpt(x, &r, &v))) {
+                continue;
+            }
+            int32_t sc = caller_score(&m[i], w, nw, ncallers);
+            if (best < 0 || sc > best_s) {
+                best = i;
+                best_s = sc;
+            }
+            ncallers++;
+        }
+    }
+    if (best >= 0 && q.cq) {
+        char w[4][14];
+        int nw = words(m[best].text, w);
+        if (new_caller(&m[best], w, nw)) {
+            q.callers = (uint8_t)ncallers;
+        }
     }
     xSemaphoreGive(lock);
+    log_flush();
 }
 
 void qso_call_cq(void)
@@ -235,6 +402,8 @@ void qso_call_cq(void)
     q.active = true;
     q.cq = true;
     q.done = false;
+    q.from_cq = false;
+    q.tot_hit = false;
     q.dx[0] = 0;
     q.dx_grid[0] = 0;
     q.step = 6;
@@ -248,6 +417,7 @@ void qso_call_cq(void)
     q.parity = (uint8_t)(s & 1);
     q.hz = pick_hz(q.parity);
     q.tx_enabled = true;
+    wd_kick();
     xSemaphoreGive(lock);
 }
 
@@ -256,34 +426,41 @@ bool qso_reply(const rx_msg_t *m)
     char w[4][14];
     int n = words(m->text, w);
     xSemaphoreTake(lock, portMAX_DELAY);
-    bool ok = true;
-    if (m->flags & MSG_TOME) {
-        q.active = false; /* answer it as a new caller */
+    bool ok = false;
+    if ((m->flags & MSG_TOME) && n >= 2) {
+        /* a station calling us, chosen by hand: answer it as a caller to our CQ */
+        bool was_cq = q.cq;
         q.cq = true;
-        handle_to_me(m, w, n);
+        ok = new_caller(m, w, n);
+        if (ok) {
+            q.tx_enabled = true;
+        } else {
+            q.cq = was_cq;
+        }
     } else if (m->flags & MSG_CQ) {
         /* CQ [DX|POTA|..] CALL [GRID] */
         int ci = 1;
         if (n >= 3 && !is_grid(w[2]) && strlen(w[1]) <= 4 && strpbrk(w[1], "0123456789") == NULL) {
             ci = 2;
         }
-        if (ci < n) {
+        if (ci < n && callable(w[ci])) {
             start_qso(w[ci], m->slot, 1);
             if (ci + 1 < n && is_grid(w[ci + 1])) {
                 strcpy(q.dx_grid, w[ci + 1]);
             }
             q.rpt_sent = m->snr;
             q.tx_enabled = true;
-        } else {
-            ok = false;
+            ok = true;
         }
-    } else if (n >= 2) {
-        /* someone else's QSO: call the second station (it sent this) */
+    } else if (n >= 2 && callable(w[1])) {
+        /* someone else's QSO ("SQ9ABC 3Z7ROG -09"): call the station that sent it, the second call (3Z7ROG) */
         start_qso(w[1], m->slot, 1);
         q.rpt_sent = m->snr;
         q.tx_enabled = true;
-    } else {
-        ok = false;
+        ok = true;
+    }
+    if (ok) {
+        wd_kick();
     }
     xSemaphoreGive(lock);
     return ok;
@@ -299,6 +476,7 @@ void qso_pick(uint8_t step)
     q.repeats = 0;
     q.cq = step == 6;
     q.active = true;
+    wd_kick();
     xSemaphoreGive(lock);
 }
 
@@ -308,6 +486,8 @@ void qso_set_tx(bool on)
     q.tx_enabled = on && q.active;
     if (on) {
         q.repeats = 0;
+        q.tot_hit = false;
+        wd_kick();
     }
     xSemaphoreGive(lock);
     if (!on) {
@@ -331,6 +511,7 @@ void qso_clear(void)
     memset(&q, 0, sizeof q);
     q.step = 6;
     q.hz = hz;
+    wd_kick();
     xSemaphoreGive(lock);
 }
 
@@ -341,13 +522,38 @@ void qso_set_hz(uint16_t hz)
     xSemaphoreGive(lock);
 }
 
+static bool tot_expired(void)
+{
+    return cfg.tot_min && (xTaskGetTickCount() - wd_tick) >= pdMS_TO_TICKS((uint32_t)cfg.tot_min * 60000u);
+}
+
+int32_t qso_tot_left_s(void)
+{
+    qso_t c = qso_get();
+    if (!cfg.tot_min || !c.tx_enabled) {
+        return -1;
+    }
+    uint32_t used = (uint32_t)(xTaskGetTickCount() - wd_tick) / configTICK_RATE_HZ;
+    uint32_t lim = (uint32_t)cfg.tot_min * 60u;
+    return used >= lim ? 0 : (int32_t)(lim - used);
+}
+
 bool qso_tx_for(int32_t slot, char text[36], uint16_t *hz)
 {
     bool go = false;
     xSemaphoreTake(lock, portMAX_DELAY);
     if (q.active && q.tx_enabled && (slot & 1) == q.parity) {
-        if (q.repeats >= QSO_REPEAT_MAX) {
-            q.tx_enabled = false; /* no answer */
+        if (tot_expired()) {
+            q.tx_enabled = false;
+            q.tot_hit = true;
+        } else if (q.step != 6 && q.repeats >= QSO_REPEAT_MAX) {
+            qso_end(false); /* no answer: CQ again (auto CQ) or TX off */
+            if (q.tx_enabled && q.cq) {
+                text_locked(q.step, text);
+                *hz = q.hz;
+                q.repeats++;
+                go = true;
+            }
         } else {
             text_locked(q.step, text);
             if (!q.hz) {
@@ -376,15 +582,12 @@ void qso_tx_done(int32_t slot, const char *text, int rc)
     xSemaphoreTake(lock, portMAX_DELAY);
     strncpy(last_sent, text, sizeof last_sent - 1u);
     if (rc == 0 && q.step == 5) {
-        /* 73 sent: the QSO is over */
-        q.done = true;
-        q.tx_enabled = false;
+        qso_end(true); /* 73 sent: the QSO is over */
     } else if (rc == 0 && q.step == 4 && q.repeats >= 2) {
-        /* RR73 twice without a 73: done (as WSJT-X does with RR73) */
-        q.done = true;
-        q.tx_enabled = false;
+        qso_end(true); /* RR73 twice without a 73: done (as WSJT-X does with RR73) */
     } else if (rc != 0) {
         q.tx_enabled = false;
     }
     xSemaphoreGive(lock);
+    log_flush();
 }
