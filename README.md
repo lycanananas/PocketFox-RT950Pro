@@ -81,7 +81,14 @@ at low drive, with limits on key time.
 | `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
 | `tools/` | font generator, SSB patch generator, GUI mock-up, image packer |
 
+## License
+
+GNU General Public License v3.0 (GPL-3.0-only), see [LICENSE](LICENSE).
+
+`src/ft8dec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
+in at build time is MIT-licensed. The bitmap font in `src/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
+
 ## Notes
 
 Hardware facts (pins, chip register sequences, RF path rules) were collected from public documentation and from other
-open RT-950 projects, and checked on the radio. The bitmap font is rendered from Noto Sans Mono (SIL OFL 1.1).
+open RT-950 projects, and checked on the radio.
