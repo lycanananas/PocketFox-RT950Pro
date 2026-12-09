@@ -71,6 +71,15 @@ static void set_state(radio_state_t s, const char *err)
     xSemaphoreGive(lock);
 }
 
+/* back to s after a success: the last error no longer applies */
+static void clear_state(radio_state_t s)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    rs.state = s;
+    rs.err = NULL;
+    xSemaphoreGive(lock);
+}
+
 void radio_set_band(int band)
 {
     if (band >= 0 && band < NBAND_SEL) {
@@ -166,36 +175,10 @@ static int cmp_i32(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
-/* Outside the ham bands we may not key the PA, not even for calibration: take the correction (ppb, a property
- * of the Si4732's crystal) from the most recent band that was measured. */
-static void calibrate_borrow(int b)
-{
-    int src = -1;
-    for (int i = 0; i < NBAND_SEL; i++) {
-        if (i != b && bandcal[i].valid && (src < 0 || bandcal[i].when_s > bandcal[src].when_s)) {
-            src = i;
-        }
-    }
-    bandcal[b].ppb = src >= 0 ? bandcal[src].ppb : SI_CORR_DEFAULT;
-    bandcal[b].hz = (int16_t)(((int64_t)bandcal[b].ppb - SI_CORR_DEFAULT) * band_dial(b) / 1000000000);
-    bandcal[b].valid = 1;
-    bandcal[b].when_s = src >= 0 ? bandcal[src].when_s : 0;
-    cal_tick[b] = xTaskGetTickCount();
-    si_retune();
-    if (cfg.uart_log) {
-        console_printf("C %s borrowed ppb %ld from %s (no TX here)\r\n", band_name(b), (long)bandcal[b].ppb,
-                       src >= 0 ? band_name(src) : "default");
-    }
-}
-
 static void calibrate(int32_t slot)
 {
     int b = cfg.band;
-    uint32_t dial = band_dial(b);
-    if (!band_tx_ok(b)) {
-        calibrate_borrow(b);
-        return;
-    }
+    uint32_t dial = band_dial(b); /* calibration keys (short, low drive) work anywhere 18-30 MHz */
     uint32_t fref = dial + CAL_OFFSET_HZ;
     set_state(RS_CAL, NULL);
     rx_skip_slot(slot);
@@ -217,7 +200,8 @@ static void calibrate(int32_t slot)
         if (tm < 0) {
             ft8tx_cal_stop();
             if (cfg.uart_log) {
-                console_printf("C key failed %ld\r\n", (long)tm);
+                console_printf("C key failed %ld: %s\r\n", (long)tm,
+                               tm <= -100 ? txleak_strerror((txleak_err_t)(-100 - tm)) : "already keyed");
             }
             break;
         }
@@ -252,7 +236,7 @@ static void calibrate(int32_t slot)
         }
         xSemaphoreGive(lock);
         si_retune();
-        set_state(RS_RX, NULL);
+        clear_state(RS_RX);
     } else {
         set_state(RS_RX, "calibration: no tone");
     }
@@ -260,18 +244,22 @@ static void calibrate(int32_t slot)
 }
 
 /* ---- transmit ---- */
-static bool tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t *sym)
+/* NULL: ready to send; else why not */
+static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t *sym)
 {
     ftx_message_t msg;
-    if (!cfg.call[0] || ftx_message_encode(&msg, &rx_hash_if, text) != FTX_MESSAGE_RC_OK) {
-        return false;
+    if (!cfg.call[0]) {
+        return "TX: set your callsign";
+    }
+    if (ftx_message_encode(&msg, &rx_hash_if, text) != FTX_MESSAGE_RC_OK) {
+        return "TX: message not encodable";
     }
     /* ft8_lib packs some calls it cannot represent (e.g. 4 letters after the digit) without an error: decode our
      * own payload and send only what reads back as the text */
     char back[40];
     ftx_message_offsets_t offs;
     if (ftx_message_decode(&msg, &rx_hash_if, back, &offs) != FTX_MESSAGE_RC_OK || strcmp(back, text) != 0) {
-        return false;
+        return "TX: message not encodable";
     }
     ft8_encode(msg.payload, sym);
     /* carrier on a 10 Hz step: tone 0 = carrier + 55.5..65.5 Hz */
@@ -287,7 +275,7 @@ static bool tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t *sym)
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
     p->sym = sym;
     p->n = FT8_SYMBOLS;
-    return txleak_ham_band(c) && txleak_ham_band(c + 120u);
+    return txleak_ham_band(c) && txleak_ham_band(c + 120u) ? NULL : "TX: not an amateur band, RX only";
 }
 
 static void transmit(int32_t slot, const char *text, uint16_t hz)
@@ -299,8 +287,9 @@ static void transmit(int32_t slot, const char *text, uint16_t hz)
     strncpy(rs.tx_text, text, sizeof rs.tx_text - 1u);
     rs.tx_ms = 0;
     xSemaphoreGive(lock);
-    if (!tx_params(text, hz, &p, sym)) {
-        set_state(RS_RX, cfg.call[0] ? "TX: message not encodable" : "TX: set your callsign");
+    const char *why = tx_params(text, hz, &p, sym);
+    if (why) {
+        set_state(RS_RX, why);
         qso_tx_done(slot, text, -100);
         return;
     }
@@ -330,7 +319,11 @@ static void transmit(int32_t slot, const char *text, uint16_t hz)
     }
     rx_path();
     si_retune();
-    set_state(RS_RX, rc == 0 ? NULL : "TX cut or refused");
+    if (rc == 0) {
+        clear_state(RS_RX);
+    } else {
+        set_state(RS_RX, "TX cut or refused");
+    }
     qso_tx_done(slot, text, rc);
 }
 

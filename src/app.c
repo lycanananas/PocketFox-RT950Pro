@@ -19,7 +19,7 @@ const band_t bands[NBANDS] = {
 };
 
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
-const char *const pick_names[PICK_TYPES] = {"auto", "farthest", "strongest", "first"};
+const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
 const char *const power_names[PWR_LEVELS] = {"Low", "QRP"};
 const uint8_t power_drive[PWR_LEVELS] = {0x64, 0x50}; /* PA drive; 0x64 = factory HF Low, the ceiling */
 
@@ -34,7 +34,7 @@ uint32_t band_dial(int b)
     return bands[b >= 0 && b < NBANDS ? b : NBANDS - 1].dial;
 }
 
-const char *band_name(int b) { return b == BAND_QRG ? "QRG" : bands[b >= 0 && b < NBANDS ? b : NBANDS - 1].name; }
+const char *band_name(int b) { return b == BAND_QRG ? "Custom" : bands[b >= 0 && b < NBANDS ? b : NBANDS - 1].name; }
 
 bool band_tx_ok(int b)
 {

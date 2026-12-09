@@ -64,7 +64,7 @@ static void cmd_info(const args_t *a)
         (unsigned long)(u % 1000u), (long)(u / RX_SLOT_MS), (unsigned long)(u % RX_SLOT_MS));
     OUT("band %u %s %lu path %s relay_sw %lu\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
         path_name(path_get()), (unsigned long)path_relay_switches());
-    OUT("radio %s err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
+    OUT("radio %s last_err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
     ok();
 }
 
@@ -112,13 +112,13 @@ static void cmd_key(const args_t *a)
     ok();
 }
 
-/* band [17m|15m|12m|10m|qrg|0-4] | band qrg <kHz> */
+/* band [17m|15m|12m|10m|custom|0-4] | band custom <kHz> */
 static void cmd_band(const args_t *a)
 {
-    if (a->argc > 2 && !strcasecmp(a->argv[1], "qrg")) {
+    if (a->argc > 2 && (!strcasecmp(a->argv[1], "custom") || !strcasecmp(a->argv[1], "qrg"))) {
         uint32_t khz = (uint32_t)strtoul(a->argv[2], NULL, 10);
         if (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
-            err("band qrg <18000-30000 kHz>");
+            err("band custom <18000-30000 kHz>");
             return;
         }
         radio_set_qrg(khz * 1000u);
@@ -134,7 +134,7 @@ static void cmd_band(const args_t *a)
             b = atoi(a->argv[1]);
         }
         if (b < 0 || b >= NBAND_SEL) {
-            err("band <17m|15m|12m|10m|qrg|0-4> | band qrg <kHz>");
+            err("band <17m|15m|12m|10m|custom|0-4> | band custom <kHz>");
             return;
         }
         radio_set_band(b);
@@ -199,6 +199,17 @@ static void cmd_set(const args_t *a)
             cfg.backlight = (uint8_t)(atoi(v) != 0);
         } else if (!strcmp(k, "uart")) {
             cfg.uart_log = (uint8_t)(atoi(v) != 0);
+        } else if (!strcmp(k, "freq")) {
+            uint32_t khz = (uint32_t)strtoul(v, NULL, 10);
+            if (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
+                err("freq 18000-30000 (kHz, the Custom band)");
+                return;
+            }
+            if (cfg.band == BAND_QRG) {
+                radio_set_qrg(khz * 1000u);
+            } else {
+                cfg.qrg_hz = khz * 1000u;
+            }
         } else if (!strcmp(k, "pick")) {
             cfg.cq_pick = (uint8_t)(atoi(v) % PICK_TYPES);
         } else if (!strcmp(k, "autocq")) {
@@ -207,7 +218,7 @@ static void cmd_set(const args_t *a)
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|uart|pick|autocq|tot> <value>");
+            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|uart|freq|pick|autocq|tot> <value>");
             return;
         }
     }
@@ -215,6 +226,20 @@ static void cmd_set(const args_t *a)
         cfg.call, cfg.grid, cfg.band, power_names[cfg.power], cfg.tx_hz, cq_names[cfg.cq_type], cfg.auto_seq,
         cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log);
     OUT("pick %s autocq %u tot %u\r\n", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0], cfg.auto_cq, cfg.tot_min);
+    ok();
+}
+
+/* get: every setting as key=value, one per line (for the web page) */
+static void cmd_get(const args_t *a)
+{
+    (void)a;
+    OUT("fw=%s %s\r\ncall=%s\r\ngrid=%s\r\nband=%u\r\nfreq=%lu\r\npower=%u\r\ntxhz=%u\r\ncq=%u\r\n", FW_NAME,
+        FW_VERSION, cfg.call, cfg.grid, cfg.band, (unsigned long)(cfg.qrg_hz / 1000u), cfg.power, cfg.tx_hz,
+        cfg.cq_type);
+    OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
+        cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
+    OUT("log=%lu\r\nclock=%s\r\n", (unsigned long)qlog_count(),
+        utc_date_known() ? "set" : utc_valid() ? "synced" : "unset");
     ok();
 }
 
@@ -489,23 +514,24 @@ typedef struct {
 
 static const cmd_t cmds[] = {
     {"help", cmd_help, "this list"},
-    {"info", cmd_info, "firmware, time, band, radio state"},
-    {"time", cmd_time, "[unix ms]  UTC (set from the PC)"},
-    {"key", cmd_key, "<key> [long|<knob steps>]  inject a key"},
-    {"band", cmd_band, "[17m|15m|12m|10m|qrg] | qrg <kHz>"},
-    {"cal", cmd_cal, "[now]  per-band calibration"},
-    {"set", cmd_set, "[<name> <value>]  settings"},
-    {"save", cmd_save, "settings to the flash page"},
-    {"msgs", cmd_msgs, "[n]  last decoded / sent messages"},
-    {"qso", cmd_qso, "[cq|reply <seq>|tx on|off|pick <n>|clear|hz <hz>]"},
-    {"log", cmd_log, "[adif | clear yes]  QSO log (ADIF for download)"},
+    {"info", cmd_info, "firmware, clock, band, radio state"},
+    {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
+    {"get", cmd_get, "all settings as key=value"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot"},
+    {"save", cmd_save, "store the settings (the menu saves on exit)"},
+    {"band", cmd_band, "[17m|15m|12m|10m|custom|0-4] | custom <kHz>  change band"},
+    {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
+    {"msgs", cmd_msgs, "[n]  the last n received / sent messages"},
+    {"qso", cmd_qso, "[cq | reply <msg no.> | tx on|off | pick <1-6> | clear | hz <Hz>]  QSO control"},
     {"halt", cmd_halt, "TX off now"},
-    {"stat", cmd_stat, "receiver, TX, heap, stacks"},
-    {"busy", cmd_busy, "[parity]  busy map"},
-    {"wf", cmd_wf, "the last decoded slot's waterfall (binary dump)"},
-    {"tone", cmd_tone, "<lo> <hi> <rows>  strongest tone, mean and spread"},
-    {"ui", cmd_ui, "hold|run  stop / resume drawing (noise tests)"},
-    {"reboot", cmd_reboot, "reset (bootloader window, for flash.py)"},
+    {"log", cmd_log, "[adif | clear yes]  QSO log; adif: for download"},
+    {"key", cmd_key, "<name> [long | knob steps]  press a key (ok back up down left right 0-9 * # abc vm ptt knob)"},
+    {"stat", cmd_stat, "receiver, TX, memory, task stacks"},
+    {"busy", cmd_busy, "[parity]  (test) busy audio channels"},
+    {"wf", cmd_wf, "(test) binary dump of the last slot's waterfall"},
+    {"tone", cmd_tone, "<lo Hz> <hi Hz> <rows>  (test) strongest tone, mean and spread"},
+    {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
+    {"reboot", cmd_reboot, "restart; opens the bootloader window (flashing)"},
 };
 
 static void cmd_help(const args_t *a)

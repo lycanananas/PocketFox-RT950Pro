@@ -20,8 +20,8 @@
 
 #define TXLEAK_MAX_MS   2000u
 #define TXLEAK_PAUSE_MS 2000u
-#define TXLEAK_F_MIN    18068000u
-#define TXLEAK_F_MAX    29700000u
+#define TXLEAK_F_MIN    18000000u /* the HF range we tune (RX 18-30 MHz; calibration keys anywhere in it) */
+#define TXLEAK_F_MAX    30010000u
 #define TXPA_LONG_MAX_MS 15000u /* PA stage, long_tx (an FT8 message, 12.64 s): approved 2026-12-09 */
 #define TXPA_DRIVE_MAX  0x64u /* PA drive (DAC2, 8 bits) ceiling: the factory HF Low level (0x64 on this radio) */
 
@@ -36,7 +36,7 @@ typedef enum {
     TXLEAK_EKEYED,   /* already keyed */
     TXLEAK_EREFUSED, /* the interlock refused a write */
     TXLEAK_EPAPATH,  /* PA stage: not on the hf path with the relay energised, or not chip 1 */
-    TXLEAK_EBAND,    /* PA stage: outside the 17/15/12/10 m amateur bands */
+    TXLEAK_EBAND,    /* PA stage, long key (an FT8 message): outside the 17/15/12/10 m amateur bands */
     TXLEAK_EDRIVE,   /* PA stage: drive above TXPA_DRIVE_MAX, or a stage other than B1 */
 } txleak_err_t;
 

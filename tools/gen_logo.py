@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the splash logo (a fox and a pineapple, pixel art) and write it as a 4-bit indexed bitmap: src/logo.c.
 
-    tools/gen_logo.py [--preview out.png]
+    tools/gen_logo.py [--preview out.png] [--png out.png]   # --png: transparent background, 6x (web page)
 """
 import sys
 from pathlib import Path
@@ -100,5 +100,19 @@ def main():
         im.resize((W * 6, H * 6), Image.NEAREST).save(sys.argv[sys.argv.index("--preview") + 1])
 
 
+def png(path, scale=6):
+    from PIL import Image
+    im = Image.new("RGBA", (W * scale, H * scale), (0, 0, 0, 0))
+    for y in range(H):
+        for x in range(W):
+            if img[y][x] != BG:
+                for dy in range(scale):
+                    for dx in range(scale):
+                        im.putpixel((x * scale + dx, y * scale + dy), PAL[img[y][x]] + (255,))
+    im.save(path)
+
+
 if __name__ == "__main__":
+    if "--png" in sys.argv:
+        png(sys.argv[sys.argv.index("--png") + 1])
     main()

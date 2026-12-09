@@ -146,8 +146,9 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
         if (chip != 1 || path_get() != PATH_HF || !path_relay()) {
             return TXLEAK_EPAPATH;
         }
-        if (!txleak_ham_band(hz)) {
-            return TXLEAK_EBAND;
+        if (long_tx && !txleak_ham_band(hz)) {
+            return TXLEAK_EBAND; /* an FT8 message: amateur bands only. Short keys (calibration, <= 2 s): 18-30 MHz,
+                                  * allowed by the user 2026-12-10 */
         }
         if (drive > (int)TXPA_DRIVE_MAX || stage != TXLEAK_B1) {
             return TXLEAK_EDRIVE;

@@ -27,7 +27,7 @@ typedef struct {
 } band_t;
 extern const band_t bands[NBANDS];
 uint32_t band_dial(int b);    /* dial of a preset, or of the QRG */
-const char *band_name(int b); /* "10m", ..., "QRG" */
+const char *band_name(int b); /* "10m", ..., "Custom" */
 bool band_tx_ok(int b);       /* the dial is in a ham band we may transmit in */
 
 typedef enum { CQ_PLAIN = 0, CQ_DX, CQ_POTA, CQ_TEST, CQ_TYPES } cq_type_t;

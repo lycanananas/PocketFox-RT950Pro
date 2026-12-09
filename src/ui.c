@@ -103,7 +103,7 @@ static void header(void)
     utc_hms(utc_ms(), clk);
     uint32_t dial = band_dial(cfg.band);
     char t[COLS + 1];
-    snprintf(t, sizeof t, "%s %2lu.%03lu USB", band_name(cfg.band), (unsigned long)(dial / 1000000u),
+    snprintf(t, sizeof t, "%s %2lu.%03lu", band_name(cfg.band), (unsigned long)(dial / 1000000u),
              (unsigned long)(dial / 1000u % 1000u));
     /* one text row, then the TX tag and the clock over it in their colours: drawn as segments */
     static char last[48];
@@ -274,16 +274,16 @@ static void txbar(void)
         snprintf(b, sizeof b, " TX %s %lds", rs.tx_text, (long)(left < 0 ? 0 : left));
         row(18, b, C_WHITE, C_RED);
     } else if (rs.state == RS_CAL) {
-        row(18, " Calibrating (BK -> Si)", C_BLACK, C_CY);
+        row(18, " Calibrating frequency", C_BLACK, C_CY);
     } else if (q.active && q.tx_enabled) {
         if (q.cq) {
-            snprintf(b, sizeof b, " CQ armed %s  %u Hz", parity_name(q.parity), q.hz);
+            snprintf(b, sizeof b, " Next: CQ, %s slot, %u Hz", parity_name(q.parity), q.hz);
         } else {
-            snprintf(b, sizeof b, " TX next %s  %u Hz  Tx%u", parity_name(q.parity), q.hz, q.step);
+            snprintf(b, sizeof b, " Next: msg %u, %s slot, %u Hz", q.step, parity_name(q.parity), q.hz);
         }
         row(18, b, C_BLACK, C_YELLOW);
     } else if (q.active && !q.done) {
-        snprintf(b, sizeof b, " TX off  %s Tx%u", q.cq ? "CQ" : q.dx, q.step);
+        snprintf(b, sizeof b, " TX off (%s, msg %u)", q.cq ? "CQ" : q.dx, q.step);
         row(18, b, C_GRAY, C_DGRAY);
     } else if (rs.err) {
         snprintf(b, sizeof b, " %s", rs.err);
@@ -451,9 +451,17 @@ typedef enum {
     MI_BAND, MI_QRG, MI_CALL, MI_GRID, MI_POWER, MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL,
     MI_TIME, MI_LIGHT, MI_UART, MI_LOG, MI_SAVE, MI_ABOUT, MI_COUNT
 } menu_item_t;
-static const char *const menu_names[MI_COUNT] = {"Band", "QRG", "Callsign", "Grid", "TX power", "TX freq", "CQ type",
-                                                 "Answer CQ", "Auto CQ", "TX watchdog", "Auto seq", "Calibration", "Time", "Backlight", "Debug UART",
-                                                 "QSO log", "Save now", "About"};
+static const char *const menu_names[MI_COUNT] = {
+    "Band", "Frequency", "Callsign", "Locator", "TX power", "TX audio", "CQ type", "Pick caller", "After QSO",
+    "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Console log", "QSO log", "Save now", "About"};
+/* One line under the title for the selected item: what it does (30 columns). */
+static const char *const menu_hints[MI_COUNT] = {
+    " Preset FT8 frequency or Custom", " Custom dial frequency, kHz",  " Your callsign (sent on air)",
+    " Your 4-char locator (JO90)",     " Transmit power",              " Where in the audio band we TX",
+    " What your CQ call says",         " Who to answer when many call", " What to do when a QSO ends",
+    " TX stops after this idle time",  " Send the next message itself", " Auto: at start, band change",
+    " Clock from received signals",    " Display backlight",           " Decodes on the cable console",
+    " Download: web page or getlog",   " Settings save on menu exit",  " Version, license, credits"};
 #define MENU_ROWS 15 /* rows 3..17 */
 static int menu_top;
 static char qrg_buf[6]; /* QRG in kHz while it is edited */
@@ -474,8 +482,7 @@ static void menu_value(int i, char *b, size_t n)
         if (edit_pos >= 0 && menu_sel == MI_QRG) {
             snprintf(b, n, "%s kHz", qrg_buf);
         } else {
-            snprintf(b, n, "%lu kHz%s", (unsigned long)(cfg.qrg_hz / 1000u),
-                     !band_tx_ok(BAND_QRG) ? " RX" : cfg.qrg_hz < QRG_TESTED_HZ ? " ?" : "");
+            snprintf(b, n, "%lu kHz%s", (unsigned long)(cfg.qrg_hz / 1000u), !band_tx_ok(BAND_QRG) ? " (RX)" : "");
         }
         break;
     case MI_ABOUT:
@@ -497,7 +504,7 @@ static void menu_value(int i, char *b, size_t n)
         if (cfg.tx_hz) {
             snprintf(b, n, "%u Hz", cfg.tx_hz);
         } else {
-            snprintf(b, n, "auto (free)");
+            snprintf(b, n, "auto (free spot)");
         }
         break;
     case MI_CQ:
@@ -507,7 +514,7 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0]);
         break;
     case MI_AUTOCQ:
-        snprintf(b, n, "%s", cfg.auto_cq ? "CQ after QSO" : "off");
+        snprintf(b, n, "%s", cfg.auto_cq ? "call CQ again" : "stop");
         break;
     case MI_TOT:
         if (cfg.tot_min) {
@@ -523,7 +530,7 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", cfg.cal_auto ? "auto" : "manual");
         break;
     case MI_TIME:
-        snprintf(b, n, "%s", cfg.time_auto ? "from decodes" : "manual");
+        snprintf(b, n, "%s", cfg.time_auto ? "from signals" : "manual");
         break;
     case MI_LIGHT:
         snprintf(b, n, "%s", cfg.backlight ? "on" : "off");
@@ -685,12 +692,12 @@ static const chip_t ch_rx[LF_COUNT][4] = {
 };
 static const chip_t ch_tx[] = {{"BACK", "Halt TX"}, {"#", "Help"}};
 static const chip_t ch_wf[] = {{"OK", "Set TX freq"}, {"LT", "List"}};
-static const chip_t ch_qso[] = {{"OK", "Send"}, {"PTT", "TX on"}, {"BACK", "Back"}};
-static const chip_t ch_qso_on[] = {{"BACK", "Halt"}, {"1-6", "Pick"}, {"#", "Help"}};
+static const chip_t ch_qso[] = {{"OK", "TX on"}, {"UD", "Msg"}, {"BACK", "Back"}};
+static const chip_t ch_qso_on[] = {{"BACK", "TX off"}, {"UD", "Msg"}, {"#", "Help"}};
 static const chip_t ch_det[] = {{"OK", "Reply"}, {"BACK", "List"}};
-static const chip_t ch_menu[] = {{"OK", "Edit"}, {"BACK", "Exit"}};
+static const chip_t ch_menu[] = {{"OK", "Change"}, {"LR", "Value"}, {"BACK", "Exit"}};
 static const chip_t ch_edit[] = {{"UD", "Char"}, {"LR", "Move"}, {"OK", "Done"}};
-static const chip_t ch_stat[] = {{"OK", "Calibrate"}, {"BACK", "Exit"}};
+static const chip_t ch_stat[] = {{"OK", "Calibrate"}, {"BACK", "Back"}};
 static const chip_t ch_help[] = {{"BACK", "Close"}};
 
 static int wf_cursor = 52; /* channel */
@@ -700,26 +707,25 @@ static void screen_rx(void)
     rx_stat_t s = rx_stats();
     radio_status_t rs = radio_status();
     qso_t q = qso_get();
-    char cal[12];
+    char cal[16];
     if (bandcal[cfg.band].valid) {
-        snprintf(cal, sizeof cal, "CAL%+dHz", bandcal[cfg.band].hz);
+        snprintf(cal, sizeof cal, "Cal %+dHz", bandcal[cfg.band].hz);
     } else {
-        snprintf(cal, sizeof cal, "CAL --");
+        snprintf(cal, sizeof cal, "Cal --");
     }
     if (rs.state == RS_TX || (q.active && !q.cq && q.dx[0])) {
         char r2[8] = "--";
         if (q.have_rcvd) {
             snprintf(r2, sizeof r2, "%+d", q.rpt_rcvd);
         }
-        rowf(1, C_YELLOW, C_BLACK, "QSO %s  Tx%u  rpt %+d/%s", q.dx, q.step, q.rpt_sent, r2);
+        rowf(1, C_YELLOW, C_BLACK, "QSO %s msg %u  %+d/%s dB", q.dx, q.step, q.rpt_sent, r2);
     } else if (cfg.band == BAND_QRG && !band_tx_ok(BAND_QRG) && (utc_ms() / 4000u) % 2u) {
-        row(1, cfg.qrg_hz < QRG_TESTED_HZ ? "QRG<24MHz untested, RX only" : "QRG: RX only (not ham band)", C_ORANGE,
+        row(1, cfg.qrg_hz < QRG_TESTED_HZ ? "<24 MHz untested, RX only" : "RX only: not an amateur band", C_ORANGE,
             C_BLACK);
     } else if (cfg.band == BAND_QRG && cfg.qrg_hz < QRG_TESTED_HZ && (utc_ms() / 4000u) % 2u) {
-        row(1, "QRG<24MHz untested (HW 12/10m)", C_ORANGE, C_BLACK);
+        row(1, "<24 MHz untested (HW 12/10 m)", C_ORANGE, C_BLACK);
     } else {
-        rowf(1, C_GRAY, C_BLACK, "%s DT%+.1f dec %u/%u", cal, (double)s.dt_med_ms / 1000.0, s.last_dec,
-             s.last_cands);
+        rowf(1, C_GRAY, C_BLACK, "%s  clk %+.1fs  %u msgs", cal, (double)s.dt_med_ms / 1000.0, s.last_dec);
     }
     progress(2);
     waterfall(3 * CH, 24, 2, 4, -1, scr_drawn != SC_RX);
@@ -763,33 +769,33 @@ static void screen_qso(void)
         bool cur = q.step == i;
         uint16_t bg = cur ? C_SEL : C_BLACK;
         bool usable = i == 6 || q.dx[0];
-        rowf(2 + i, cur ? C_YELLOW : (usable ? C_WHITE : C_GRAY), bg, "%cTx%d %s", cur ? '>' : ' ', i,
+        rowf(2 + i, cur ? C_YELLOW : (usable ? C_WHITE : C_GRAY), bg, "%c%d %s", cur ? '>' : ' ', i,
              usable ? t : "-");
     }
     row(9, "", C_WHITE, C_BLACK);
     char rpt[24];
     if (q.have_rcvd) {
-        snprintf(rpt, sizeof rpt, "sent %+d  rcvd %+d", q.rpt_sent, q.rpt_rcvd);
+        snprintf(rpt, sizeof rpt, "sent %+d  got %+d", q.rpt_sent, q.rpt_rcvd);
     } else {
-        snprintf(rpt, sizeof rpt, "sent %+d  rcvd --", q.rpt_sent);
+        snprintf(rpt, sizeof rpt, "sent %+d  got --", q.rpt_sent);
     }
     rowf(10, C_WHITE, C_BLACK, " report   %s", q.dx[0] ? rpt : "-");
-    rowf(11, C_WHITE, C_BLACK, " TX freq  %u Hz %s", q.hz, cfg.tx_hz ? "(hold)" : "(auto)");
+    rowf(11, C_WHITE, C_BLACK, " TX audio %u Hz %s", q.hz, cfg.tx_hz ? "(fixed)" : "(auto)");
     rowf(12, C_WHITE, C_BLACK, " slot     %s (%s)", parity_name(q.parity), q.parity ? "odd" : "even");
-    rowf(13, C_WHITE, C_BLACK, " auto     seq %s, CQ %s", cfg.auto_seq ? "on" : "off", cfg.auto_cq ? "again" : "once");
+    rowf(13, C_WHITE, C_BLACK, " auto     reply %s, CQ %s", cfg.auto_seq ? "on" : "off", cfg.auto_cq ? "again" : "once");
     if (q.from_cq && q.callers > 1) {
-        rowf(14, C_WHITE, C_BLACK, " answer   %s, %u called", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0],
+        rowf(14, C_WHITE, C_BLACK, " pick     %s, %u called", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0],
              q.callers);
     } else {
-        rowf(14, C_WHITE, C_BLACK, " answer   %s", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0]);
+        rowf(14, C_WHITE, C_BLACK, " pick     %s", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0]);
     }
     int32_t tl = qso_tot_left_s();
     if (q.tot_hit) {
-        row(15, " watchdog TX stopped", C_ORANGE, C_BLACK);
+        row(15, " timeout  TX stopped", C_ORANGE, C_BLACK);
     } else if (tl >= 0) {
-        rowf(15, C_WHITE, C_BLACK, " watchdog %ld:%02ld left  rep %u", (long)(tl / 60), (long)(tl % 60), q.repeats);
+        rowf(15, C_WHITE, C_BLACK, " timeout  %ld:%02ld  sent x%u", (long)(tl / 60), (long)(tl % 60), q.repeats);
     } else {
-        rowf(15, C_WHITE, C_BLACK, " watchdog %s  rep %u", cfg.tot_min ? "idle" : "off", q.repeats);
+        rowf(15, C_WHITE, C_BLACK, " timeout  %s  sent x%u", cfg.tot_min ? "idle" : "off", q.repeats);
     }
     if (q.last_dx[0]) {
         rowf(16, C_LGREEN, C_BLACK, " last QSO %s%s", q.last_dx, q.done && !q.cq ? " (73)" : "");
@@ -841,20 +847,20 @@ static void screen_detail(void)
     utc_hms((uint64_t)m->slot * RX_SLOT_MS, hms);
     rowf(6, C_WHITE, C_BLACK, " time     %s", hms);
     rowf(7, C_WHITE, C_BLACK, " SNR      %+d dB", m->snr);
-    rowf(8, C_WHITE, C_BLACK, " DT       %+.1f s", (double)m->dt10 / 10.0);
+    rowf(8, C_WHITE, C_BLACK, " time off %+.1f s", (double)m->dt10 / 10.0);
     rowf(9, C_WHITE, C_BLACK, " audio    %u Hz", m->hz);
     uint32_t rf = band_dial(cfg.band) + m->hz;
-    rowf(10, C_WHITE, C_BLACK, " RF       %lu.%06lu", (unsigned long)(rf / 1000000u), (unsigned long)(rf % 1000000u));
+    rowf(10, C_WHITE, C_BLACK, " freq     %lu.%06lu", (unsigned long)(rf / 1000000u), (unsigned long)(rf % 1000000u));
     rowf(11, C_WHITE, C_BLACK, " call     %s", call);
     int km, az;
     if (strlen(grid) == 4 && grid_dist(cfg.grid, grid, &km, &az)) {
-        rowf(12, C_WHITE, C_BLACK, " grid     %s", grid);
-        rowf(13, C_WHITE, C_BLACK, " distance %d km az %d", km, az);
+        rowf(12, C_WHITE, C_BLACK, " locator  %s", grid);
+        rowf(13, C_WHITE, C_BLACK, " distance %d km, %d deg", km, az);
     } else {
-        row(12, " grid     -", C_WHITE, C_BLACK);
+        row(12, " locator  -", C_WHITE, C_BLACK);
         row(13, "", C_WHITE, C_BLACK);
     }
-    rowf(14, C_WHITE, C_BLACK, " score    %u", m->score);
+    rowf(14, C_WHITE, C_BLACK, " sync     %u", m->score);
     for (int r = 15; r < 18; r++) {
         row(r, "", C_WHITE, C_BLACK);
     }
@@ -866,16 +872,14 @@ static void screen_detail(void)
 static void screen_menu(void)
 {
     row(1, " Menu", C_YELLOW, C_DARK);
-    if (menu_sel == MI_QRG || menu_sel == MI_BAND) {
-        if (!band_tx_ok(BAND_QRG) && menu_sel == MI_QRG) {
-            row(2, " QRG: RX only (not a ham band)", C_ORANGE, C_BLACK);
-        } else if (cfg.qrg_hz < QRG_TESTED_HZ && menu_sel == MI_QRG) {
-            row(2, " <24 MHz untested (HW 12/10m)", C_ORANGE, C_BLACK);
-        } else {
-            row(2, " 18-30 MHz; best on 11m-10m", C_GRAY, C_BLACK);
-        }
+    if (menu_sel == MI_QRG && edit_pos < 0 && cfg.qrg_hz < QRG_TESTED_HZ) {
+        row(2, " Below 24 MHz: untested", C_ORANGE, C_BLACK);
+    } else if (menu_sel == MI_QRG && edit_pos < 0 && !band_tx_ok(BAND_QRG)) {
+        row(2, " RX only: TX in ham bands only", C_ORANGE, C_BLACK);
+    } else if (menu_sel == MI_QRG) {
+        row(2, " 18-30 MHz, best near 27 MHz", C_GRAY, C_BLACK);
     } else {
-        row(2, "", C_WHITE, C_BLACK);
+        row(2, menu_hints[menu_sel], C_GRAY, C_BLACK);
     }
     if (menu_sel < menu_top) {
         menu_top = menu_sel;
@@ -910,7 +914,7 @@ static void screen_menu(void)
 static void screen_status(void)
 {
     row(1, " Status", C_YELLOW, C_DARK);
-    row(2, " RX/TX calibration", C_WHITE, C_BLACK);
+    row(2, " Frequency calibration", C_WHITE, C_BLACK);
     for (int b = 0; b < NBAND_SEL; b++) {
         uint32_t dial = band_dial(b);
         if (bandcal[b].valid) {
@@ -925,11 +929,12 @@ static void screen_status(void)
     }
     rx_stat_t s = rx_stats();
     radio_status_t rs = radio_status();
-    rowf(8, C_WHITE, C_BLACK, " Time     %s DT%+.1f", utc_valid() ? "set" : "NOT SET", (double)s.dt_med_ms / 1000.0);
-    rowf(9, C_WHITE, C_BLACK, " Slot     cand %u dec %u", s.last_cands, s.last_dec);
-    rowf(10, C_WHITE, C_BLACK, "  decode  %u ms late %lu", s.last_ms, (unsigned long)s.late);
-    rowf(11, C_WHITE, C_BLACK, " ADC      rms %u clip %u", s.adc_rms, s.adc_clip);
-    rowf(12, C_WHITE, C_BLACK, "  lost    %lu err %lu", (unsigned long)s.lost, (unsigned long)s.stream_err);
+    rowf(8, C_WHITE, C_BLACK, " Clock    %s, off %+.1f s", utc_date_known() ? "set" : utc_valid() ? "synced" : "NOT SET",
+         (double)s.dt_med_ms / 1000.0);
+    rowf(9, C_WHITE, C_BLACK, " Decoded  %u of %u found", s.last_dec, s.last_cands);
+    rowf(10, C_WHITE, C_BLACK, "  in %u ms, late %lu", s.last_ms, (unsigned long)s.late);
+    rowf(11, C_WHITE, C_BLACK, " Audio    level %u clip %u", s.adc_rms, s.adc_clip);
+    rowf(12, C_WHITE, C_BLACK, "  gaps %lu errors %lu", (unsigned long)s.lost, (unsigned long)s.stream_err);
     if (rs.tx_slot != INT32_MIN) {
         char hms[9];
         utc_hms((uint64_t)rs.tx_slot * RX_SLOT_MS, hms);
@@ -938,30 +943,83 @@ static void screen_status(void)
     } else {
         row(13, " TX last  -", C_WHITE, C_BLACK);
     }
-    rowf(14, C_WHITE, C_BLACK, " cal last %+ld %+ld %+ld Hz", (long)rs.cal_hz[0], (long)rs.cal_hz[1], (long)rs.cal_hz[2]);
-    rowf(15, C_WHITE, C_BLACK, " Heap     %u free %u min", (unsigned)xPortGetFreeHeapSize(),
+    rowf(14, C_WHITE, C_BLACK, " Cal err  %+ld %+ld %+ld Hz", (long)rs.cal_hz[0], (long)rs.cal_hz[1], (long)rs.cal_hz[2]);
+    rowf(15, C_WHITE, C_BLACK, " Memory   %u free, min %u", (unsigned)xPortGetFreeHeapSize(),
          (unsigned)xPortGetMinimumEverFreeHeapSize());
-    rowf(16, C_WHITE, C_BLACK, " FW       %s", FW_VERSION);
+    rowf(16, C_WHITE, C_BLACK, " Version  %s", FW_VERSION);
     rowf(17, rs.err ? C_LRED : C_GRAY, C_BLACK, " %s", rs.err ? rs.err : "no errors");
     chips(ch_stat, 2);
 }
 
+/* Help: the keys of the screen it was opened from, then the keys that work everywhere. */
+static screen_t help_from = SC_RX;
+
+typedef struct {
+    const char *key, *what;
+} help_t;
+
+static const help_t help_rx[] = {
+    {"UP DN", "select a message (knob too)"}, {"OK", "open it (none: QSO screen)"},
+    {"*", "call CQ"},                         {"0", "show all / CQ / to me"},
+    {"RIGHT", "big waterfall"},               {"BACK", "TX off, unselect"},
+};
+static const help_t help_wf[] = {
+    {"knob", "move the cursor"}, {"UP DN", "move it faster"}, {"OK", "transmit at the cursor"},
+    {"LEFT", "back to the list"},
+};
+static const help_t help_qso[] = {
+    {"UP DN", "choose the next message"}, {"OK", "TX on"}, {"1-6", "choose message 1-6"},
+    {"BACK", "back to the list"},
+};
+static const help_t help_det[] = {{"OK", "reply to this station"}, {"BACK", "back to the list"}};
+static const help_t help_menu[] = {
+    {"UP DN", "choose a setting (knob)"}, {"OK", "change or edit it"}, {"LT RT", "previous / next value"},
+    {"BACK", "exit (settings saved)"},
+};
+static const help_t help_stat[] = {{"OK", "calibrate now"}, {"BACK", "back"}};
+static const help_t help_all[] = {
+    {"PTT", "TX on / off"},     {"OK long", "settings menu"}, {"A/B/C", "next band"},
+    {"V/M", "status"},          {"#", "this help"},
+};
+
 static void screen_help(void)
 {
-    static const char *const k[][2] = {
-        {"OK", "open / reply / send"}, {"OK long", "menu (settings)"}, {"UP DN", "scroll, knob: cursor"},
-        {"LT RT", "list / waterfall"}, {"BACK", "back, HALT TX"},      {"A/B/C", "next band"},
-        {"V/M", "status"},             {"*", "call CQ"},               {"PTT", "TX enable / halt"},
-        {"1-6", "pick Tx1-Tx6"},       {"0", "list: all/CQ/me"},       {"#", "this help"},
-    };
-    row(1, " Keys", C_YELLOW, C_DARK);
-    row(2, "", C_WHITE, C_BLACK);
-    for (int i = 0; i < 12; i++) {
-        rowf(3 + i, C_WHITE, C_BLACK, " %-8s %s", k[i][0], k[i][1]);
+    static const char *const names[] = {"Receive", "Waterfall", "QSO", "Message", "Menu", "Status", "Help", "About"};
+    const help_t *h = help_rx;
+    int n = (int)(sizeof help_rx / sizeof help_rx[0]);
+    switch (help_from) {
+    case SC_WF:
+        h = help_wf, n = (int)(sizeof help_wf / sizeof help_wf[0]);
+        break;
+    case SC_QSO:
+        h = help_qso, n = (int)(sizeof help_qso / sizeof help_qso[0]);
+        break;
+    case SC_DETAIL:
+        h = help_det, n = (int)(sizeof help_det / sizeof help_det[0]);
+        break;
+    case SC_MENU:
+        h = help_menu, n = (int)(sizeof help_menu / sizeof help_menu[0]);
+        break;
+    case SC_STATUS:
+        h = help_stat, n = (int)(sizeof help_stat / sizeof help_stat[0]);
+        break;
+    default:
+        break;
     }
-    row(15, " BACK or PTT always", C_GRAY, C_BLACK);
-    row(16, " halts TX at once.", C_GRAY, C_BLACK);
-    row(17, "", C_WHITE, C_BLACK);
+    rowf(1, C_YELLOW, C_DARK, " Keys: %s screen", names[help_from]);
+    int r = 2;
+    for (int i = 0; i < n; i++) {
+        rowf(r++, C_WHITE, C_BLACK, " %-7s %s", h[i].key, h[i].what);
+    }
+    row(r++, " Everywhere", C_CY, C_BLACK);
+    for (int i = 0; i < (int)(sizeof help_all / sizeof help_all[0]); i++) {
+        rowf(r++, C_WHITE, C_BLACK, " %-7s %s", help_all[i].key, help_all[i].what);
+    }
+    row(r++, " BACK or PTT stop a", C_LRED, C_BLACK);
+    row(r++, " transmission at once.", C_LRED, C_BLACK);
+    while (r < 18) {
+        row(r++, "", C_WHITE, C_BLACK);
+    }
     chips(ch_help, 1);
 }
 
@@ -1084,6 +1142,15 @@ static void on_key(const key_ev_t *e)
     if (e->kind == KE_LONG) {
         return;
     }
+    if (e->key == K_HASH && e->kind == KE_PRESS) {
+        if (scr == SC_HELP) {
+            go(help_from);
+        } else if (scr != SC_ABOUT) {
+            help_from = scr;
+            go(SC_HELP);
+        }
+        return;
+    }
     int d = e->key == K_KNOB ? e->value : e->key == K_UP ? -1 : e->key == K_DOWN ? 1 : 0;
     switch (scr) {
     case SC_RX:
@@ -1189,8 +1256,8 @@ static void on_key(const key_ev_t *e)
         }
         break;
     case SC_HELP:
-        if (e->key == K_BACK || e->key == K_HASH) {
-            go(SC_RX);
+        if (e->key == K_BACK) {
+            go(help_from);
         }
         break;
     case SC_ABOUT:
@@ -1201,9 +1268,7 @@ static void on_key(const key_ev_t *e)
     }
     /* keys that work on most screens */
     if (scr != SC_MENU && e->kind == KE_PRESS) {
-        if (e->key == K_HASH && scr != SC_HELP) {
-            go(SC_HELP);
-        } else if (e->key == K_VM && scr != SC_STATUS) {
+        if (e->key == K_VM && scr != SC_STATUS) {
             go(SC_STATUS);
         } else if (e->key == K_ABC) {
             radio_set_band((cfg.band + 1) % NBAND_SEL);

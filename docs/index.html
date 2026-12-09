@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PocketFoxFT8 - FT8 on the RT-950 Pro, no computer needed</title>
+<meta name="description" content="Stand-alone FT8 firmware for the Radtel RT-950 Pro: decodes, answers and logs on the radio itself.">
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
+  <nav><a href="index.html" aria-current="page">Home</a><a href="tool.html">Radio tool</a><a href="manual.html">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap">
+<div class="hero">
+  <img src="img/logo.png" alt="PocketFox logo: a fox and a pineapple">
+  <div>
+    <h1>FT8 in your pocket</h1>
+    <p class="lead">PocketFoxFT8 is firmware for the Radtel RT-950 Pro handheld. The radio listens, decodes,
+    shows the band and makes FT8 QSOs by itself, with no computer or phone.</p>
+    <p><a class="btn" href="tool.html">Open the radio tool</a> &nbsp; <a class="btn secondary" href="manual.html">Read the manual</a></p>
+  </div>
+</div>
+
+<div class="note warn">Prototype (version 0.1). It works on the bench; on-air use has only begun.</div>
+
+<h2>What it does</h2>
+<div class="grid2">
+  <div class="card"><h3>Receives and decodes</h3>
+    <p>17, 15, 12 and 10 m FT8, or any frequency from 18 to 30 MHz. A waterfall and a list of decoded messages on
+    the radio's screen.</p></div>
+  <div class="card"><h3>Makes QSOs</h3>
+    <p>Answer a CQ with two key presses, or call CQ. When several stations answer, it picks one by distance and
+    signal. Auto reply finishes the QSO for you.</p></div>
+  <div class="card"><h3>Keeps a log</h3>
+    <p>Every QSO is stored in the radio with date and time. Download it as an ADIF file for your logbook.</p></div>
+  <div class="card"><h3>Stays on frequency</h3>
+    <p>The radio measures its own receiver against its transmitter and corrects itself, at start-up and every
+    30 minutes.</p></div>
+</div>
+
+<h2>Quick start</h2>
+<ol>
+  <li>Connect the radio's programming cable to a computer and open the <a href="tool.html">radio tool</a> in
+    Chrome or Edge.</li>
+  <li><b>Connect</b>, then on the <b>Firmware</b> tab install the firmware file (<code>.btf</code>). For now you build
+    it yourself: see the <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro#building">README</a>. Ready-made
+    files aren't published because they would contain the receiver chip's SSB patch, which we don't redistribute.</li>
+  <li>On the <b>Settings</b> tab enter your callsign and locator and press <b>Save</b>. The tool also sets the
+    radio's clock.</li>
+  <li>Unplug the cable, connect an antenna. Decoded messages appear within a minute when the band is open.</li>
+  <li>To answer a CQ: select it with <kbd>UP</kbd>/<kbd>DOWN</kbd>, press <kbd>OK</kbd> twice. To call CQ:
+    <kbd>*</kbd>. To stop transmitting: <kbd>PTT</kbd> or <kbd>BACK</kbd>.</li>
+</ol>
+<p>Everything else is in the <a href="manual.html">manual</a>. On the radio, <kbd>#</kbd> shows the keys of each
+screen.</p>
+
+<h2>Good to know</h2>
+<ul>
+  <li>You need an amateur radio licence to transmit. The radio transmits FT8 only inside the amateur bands, at low
+    power.</li>
+  <li>Set the clock after each power-on (connecting the radio tool does it). FT8 needs it within a second.</li>
+  <li>The radio's bootloader and factory calibration are never changed. Radtel's firmware can be installed back
+    with Radtel's tool at any time.</li>
+  <li>The firmware is open source (GPL-3.0). Building it: see the
+    <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro#building">README</a>.</li>
+</ul>
+</div></main>
+
+<footer><div class="wrap">PocketFoxFT8-RT950Pro, GPL-3.0.
+  <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">Source code</a>.
+  Not affiliated with Radtel.</div></footer>
+</body>
+</html>

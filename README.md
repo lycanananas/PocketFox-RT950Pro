@@ -9,7 +9,8 @@ shows the band and holds QSOs on its own display, from its own keys.
 - **TX** through the BK4829's PA stage, at low power (a few levels, ham bands only). The FT8 tones are written to
   the chip's frequency registers.
 - **Calibration**: the radio measures its own transmit tone with its receiver and corrects the RX/TX frequency.
-  This runs at boot, at every band change and every 30 minutes.
+  This runs at boot, at every band change and every 30 minutes. It uses short, low-power keys (about 1 s) and works
+  anywhere from 18 to 30 MHz, also on frequencies where the radio does not transmit FT8.
 - **Time**: set over the console, or kept in step from the DT of decoded signals.
 - **QSO automation**: CQ, replying to a CQ or a caller, reports, RR73 and 73, with the standard Tx1–Tx6 messages.
   - When several stations answer our CQ in one slot, one is picked: *auto* (distance and SNR, stations already
@@ -19,14 +20,16 @@ shows the band and holds QSOs on its own display, from its own keys.
   - *TX watchdog*: TX turns off after 2–30 minutes (default 6) with no key press and no progress in a QSO.
 - **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time when the
   clock was set from a PC; otherwise the time is marked unknown and the running number keeps the order. Download it
-  as ADIF with `tools/getlog.py [port] [file.adi]`, or type `log` / `log adif` in the console.
-- **Frequency**: the FT8 frequencies of 17 / 15 / 12 / 10 m, or your own dial frequency (QRG) from 18 to 30 MHz.
-  The radio transmits only inside the amateur bands; elsewhere it only receives. Below 24 MHz is untested: the
+  as ADIF from the web tool (below), with `tools/getlog.py [port] [file.adi]`, or type `log adif` in the console.
+- **Frequency**: the FT8 frequencies of 17 / 15 / 12 / 10 m, or a custom dial frequency from 18 to 30 MHz.
+  FT8 is transmitted only inside the amateur bands; elsewhere the radio only receives. Below 24 MHz is untested: the
   radio's HF path is built for 12 m and 10 m, and it works best around 11 m.
 - **GUI**: boot splash, band and clock header, waterfall, message list with a filter (all / CQ only / to me, key
-  `0`), QSO screen, detail view (distance, azimuth), menu with the callsign, grid and QRG editors, status, help and
-  About. The LED is green on RX and red on TX.
-- **Debug console** on the programming cable (115200 8N1). Type `help` for the command list.
+  `0`), QSO screen, detail view (distance, azimuth), menu with the callsign, locator and frequency editors, status, About, and a help screen for
+  each screen (key `#`). The LED is green on RX and red on TX.
+- **Web tool** ([docs/](docs/), served by GitHub Pages): change the settings, download the QSO log as ADIF and
+  install the firmware from Chrome or Edge over Web Serial. With a short manual.
+- **Debug console** on the programming cable (115200 8N1). Type `help` for the command list, `get` for all settings.
 
 **Status: prototype (0.1).** RX, TX, calibration and full QSOs in both directions work on the bench. The bench uses a
 HackRF behind 50 dB of attenuation and an independent jt9 decode of the radio's own transmission. It has not been
@@ -68,17 +71,25 @@ Then build:
     cmake --build build        # build/pocketfoxft8-rt950pro.bin
     tools/pack.sh              # build/pocketfoxft8-rt950pro.btf, for the radio's stock bootloader
 
-`tools/pack.sh` uses an external packer (`btf.py`) for the stock bootloader's file format.
+No prebuilt images are published, because they would contain the SSB patch.
 
-## Flashing and safety
+## Flashing
+
+    tools/flash.py /dev/ttyUSB0 build/pocketfoxft8-rt950pro.btf
+
+`tools/flash.py` (needs pyserial) asks PocketFox to restart into the bootloader. If the radio runs other firmware,
+power-cycle it while the tool waits. The web tool can install the image too: open its Firmware tab and pick the
+`.btf` or `.bin`.
+
+## Safety
 
 The image is loaded by the radio's own bootloader, which stays untouched. Nothing in this firmware writes the radio's
 calibration data or the MCU option bytes. The SPI flash is only read. Settings are kept in the last 2 KB of the MCU's
 internal flash (0x080FF800) and the QSO log just below it (0x080F8000–0x080FF7FF); both survive firmware updates.
 The program stays below 0x080F0000.
 
-You need an amateur radio licence to transmit. The firmware transmits only on the FT8 frequencies of the bands above,
-at low drive, with limits on key time.
+You need an amateur radio licence to transmit. The firmware transmits FT8 only inside the 17 / 15 / 12 / 10 m amateur
+bands, at low drive, with limits on key time. Calibration keys last about 1 s at the lowest drive.
 
 ## Layout
 
@@ -93,7 +104,8 @@ at low drive, with limits on key time.
 | `src/ui.c`, `src/lcd.c`, `src/keys.c` | GUI, ST7789 display, keypad and encoder |
 | `src/cmd.c` | debug console |
 | `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
-| `tools/` | log download (`getlog.py`), logo and font generators, SSB patch generator, GUI mock-up, image packer |
+| `tools/` | image packer and flasher (`pack.py`, `flash.py`), log download (`getlog.py`), logo and font generators, SSB patch generator, GUI mock-up |
+| `docs/` | web tool and manual (static HTML, CSS and JavaScript) |
 
 ## License
 

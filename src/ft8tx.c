@@ -92,7 +92,7 @@ int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive)
                                 : txleak_start_tone(CHIP, hz, TONE_ON, PHASE_WORD);
     if (e != TXLEAK_OK) {
         ft8tx_cal_stop();
-        return -2;
+        return -100 - (int32_t)e; /* -100 - txleak_err_t */
     }
     vTaskDelayUntil(&t_key, pdMS_TO_TICKS(PHASE_MS));
     bk_write(CHIP, 0x71, 0);

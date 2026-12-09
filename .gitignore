@@ -3,3 +3,4 @@ build-*/
 patch/*.c
 *.btf
 *.bin
+__pycache__/
