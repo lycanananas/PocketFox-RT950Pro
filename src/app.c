@@ -20,7 +20,7 @@ const band_t bands[NBANDS] = {
 
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
 const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
-const char *const power_names[PWR_LEVELS] = {"Low", "QRP"};
+const char *const power_names[PWR_LEVELS] = {"Low", "Lowest"};
 const uint8_t power_drive[PWR_LEVELS] = {0x64, 0x50}; /* PA drive; 0x64 = factory HF Low, the ceiling */
 
 settings_t cfg;

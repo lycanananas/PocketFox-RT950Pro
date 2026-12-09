@@ -8,9 +8,9 @@ from pathlib import Path
 
 W, H = 64, 48
 # palette: index -> RGB (0 is the background, drawn in the splash colour)
-PAL = [(0, 0, 0), (255, 128, 16), (200, 80, 0), (255, 255, 255), (20, 20, 20), (255, 210, 40), (150, 90, 20),
-       (60, 190, 40), (20, 120, 30), (255, 170, 80)]
-BG, OR, DOR, WH, BK, YE, BR, GR, DGR, LOR = range(10)
+PAL = [(0, 0, 0), (245, 124, 22), (196, 82, 10), (250, 244, 232), (24, 20, 18), (255, 206, 52), (176, 112, 26),
+       (78, 186, 58), (28, 116, 44), (255, 168, 76), (52, 30, 18)]
+BG, OR, DOR, WH, BK, YE, BR, GR, DGR, LOR, OUT = range(11)
 
 img = [[BG] * W for _ in range(H)]
 
@@ -40,38 +40,49 @@ def ellipse(cx, cy, rx, ry, c, test=None):
 
 # ---- fox head (left), centre x 20 ----
 cx = 20
-tri((5, 6), (13, 16), (3, 20), OR)       # left ear
-tri((35, 6), (27, 16), (37, 20), OR)     # right ear
-tri((6, 10), (11, 16), (5, 18), BK)      # inner ears
-tri((34, 10), (29, 16), (35, 18), BK)
-ellipse(cx, 24, 15, 11, OR)              # head
-tri((5, 24), (35, 24), (cx, 42), OR)     # muzzle down to the chin
-ellipse(cx - 8, 31, 7.5, 6, WH, lambda x, y: y >= 27)   # cheeks
-ellipse(cx + 8, 31, 7.5, 6, WH, lambda x, y: y >= 27)
-tri((12, 29), (28, 29), (cx, 42), WH)    # white muzzle
-ellipse(cx, 24, 4, 7, LOR, lambda x, y: y < 27)          # forehead blaze
-for ex in (cx - 7, cx + 6):              # eyes
-    for dy in range(3):
-        put(ex, 23 + dy, BK); put(ex + 1, 23 + dy, BK)
-    put(ex + 1, 23, WH)
-ellipse(cx, 40, 2.6, 1.8, BK)            # nose
-for x in range(cx - 13, cx - 9):
-    put(x, 34, DOR)
-for x in range(cx + 10, cx + 14):
-    put(x, 34, DOR)
+tri((4, 4), (14, 15), (3, 21), OR)       # left ear
+tri((36, 4), (26, 15), (37, 21), OR)     # right ear
+tri((6, 9), (11, 15), (5, 18), BK)       # inner ears
+tri((34, 9), (29, 15), (35, 18), BK)
+ellipse(cx, 23, 16, 11, OR)              # head
+tri((4, 25), (36, 25), (cx, 43), OR)     # face down to the chin
+tri((4, 26), (cx - 1, 33), (cx, 43), WH)  # white cheeks and muzzle
+tri((36, 26), (cx + 1, 33), (cx, 43), WH)
+for ex in (cx - 8, cx + 5):              # eyes: 3 x 4, highlight top left
+    for dy in range(4):
+        for dx in range(3):
+            put(ex + dx, 23 + dy, BK)
+    put(ex + 1, 24, WH)
+for x, y in [(cx - 9, 22), (cx - 8, 22), (cx + 6, 22), (cx + 7, 22)]:
+    put(x, y, DOR)                       # brows
+ellipse(cx, 40, 2.6, 2, BK)              # nose
+put(cx - 1, 39, WH)                  # nose highlight
 
 # ---- pineapple (right), centre x 51 ----
 px = 51
-for (a, b, c) in [((px, 2), (px - 3, 16), (px + 3, 16)), ((px - 6, 5), (px - 4, 17), (px + 1, 17)),
-                  ((px + 6, 5), (px + 4, 17), (px - 1, 17)), ((px - 10, 10), (px - 3, 18), (px, 18)),
-                  ((px + 10, 10), (px + 3, 18), (px, 18))]:
+for (a, b, c) in [((px, 1), (px - 3, 16), (px + 3, 16)), ((px - 6, 4), (px - 4, 17), (px + 1, 17)),
+                  ((px + 6, 4), (px + 4, 17), (px - 1, 17)), ((px - 10, 9), (px - 3, 18), (px, 18)),
+                  ((px + 10, 9), (px + 3, 18), (px, 18))]:
     tri(a, b, c, GR)
-tri((px, 6), (px - 1, 16), (px + 1, 16), DGR)
-ellipse(px, 31, 9.5, 14, YE, lambda x, y: y >= 17)
-for y in range(17, 46):                  # diamond crosshatch
+tri((px, 5), (px - 1, 16), (px + 1, 16), DGR)
+tri((px - 6, 7), (px - 4, 16), (px - 3, 16), DGR)
+tri((px + 6, 7), (px + 4, 16), (px + 3, 16), DGR)
+ellipse(px, 31, 9.5, 13.5, YE, lambda x, y: y >= 18)
+for y in range(18, 46):                  # diamond crosshatch
     for x in range(px - 10, px + 11):
         if img[y][x] == YE and ((x + y) % 6 == 0 or (x - y) % 6 == 0):
             img[y][x] = BR
+for y in range(18, 46):                  # shade the right side
+    for x in range(px + 4, px + 11):
+        if img[y][x] == YE and ((x - px - 4) * 2 + (y % 2)) > 8:
+            img[y][x] = LOR
+
+# ---- outline: one dark pixel around every shape ----
+edge = [(x, y) for y in range(H) for x in range(W) if img[y][x] == BG and any(
+    0 <= x + dx < W and 0 <= y + dy < H and img[y + dy][x + dx] not in (BG, OUT)
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+for x, y in edge:
+    img[y][x] = OUT
 
 
 def main():

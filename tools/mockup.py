@@ -118,7 +118,7 @@ def txbar(s, row, state):
     elif state == "cq":
         s.bar(row, BLACK, YELLOW, " CQ armed 1st  1460 Hz")
     else:
-        s.bar(row, WHITE, RED, " TX OZ0OF SP9ABC R-03  9s")
+        s.bar(row, WHITE, RED, " TX OZ1ABC SP9ABC R-03  9s")
 
 
 # Busy map: 46 channels x 50 Hz (200-2500 Hz), 3 bits of level; recommended free slot; our TX channel.
@@ -146,11 +146,11 @@ def progress(s, row, frac=0.86, tx=False):
 
 
 DEC = [  # (snr, hz, text): slot A of the 2026-12-09 bench run
-    ("-08", "418", "CQ LZ3ZZN FP38", GREEN), ("-15", "606", "TNX FER QSO", WHITE),
-    ("-19", "725", "DL4CX LY3P -23", WHITE), ("+02", "806", "I2TE S59NMT RR73", WHITE),
-    ("-14", "1118", "CQ DX SQ2JG KE36", GREEN), ("+05", "1206", "CQ NA OH3FCB GN39", GREEN),
-    ("-03", "1625", "SP9ABC OZ0OF -10", RED), ("-11", "1768", "M2PV ZL1T R-05", WHITE),
-    ("-17", "1925", "CQ VP2E/LY0RC", GREEN), ("-09", "2050", "CQ POTA LZ7L JM96", GREEN),
+    ("-08", "418", "CQ LZ1ABC FP38", GREEN), ("-15", "606", "TNX FER QSO", WHITE),
+    ("-19", "725", "DL2ABC LY1ABC -23", WHITE), ("+02", "806", "I1ABC S51ABC RR73", WHITE),
+    ("-14", "1118", "CQ DX SQ2ABC KE36", GREEN), ("+05", "1206", "CQ NA OH1ABC GN39", GREEN),
+    ("-03", "1625", "SP9ABC OZ1ABC -10", RED), ("-11", "1768", "M0ABC ZL1ABC R-05", WHITE),
+    ("-17", "1925", "CQ EA8/LY2ABC", GREEN), ("-09", "2050", "CQ EU LZ2ABC JM96", GREEN),
 ]
 SEL = (50, 50, 90)
 
@@ -182,7 +182,7 @@ def screen_rx():
 def screen_tx():
     s = Screen("2. Transmitting")
     header(s, tx=True)
-    s.text(0, 1, "QSO OZ0OF  Tx3  rpt -10/-03", YELLOW)
+    s.text(0, 1, "QSO OZ1ABC  Tx3  rpt -10/-03", YELLOW)
     progress(s, 2, frac=0.55, tx=True)
     waterfall(s, 3 * CH, 24, 2, agg=4)
     axis(s, 6, tx=57)
@@ -195,9 +195,9 @@ def screen_tx():
 def screen_qso():
     s = Screen("4. QSO (sequencer)")
     header(s)
-    s.bar(1, YELLOW, DARK, " QSO with OZ0OF  JO55")
-    seq = [("Tx1", "OZ0OF SP9ABC JO90", GRAY), ("Tx2", "OZ0OF SP9ABC -03", GRAY), ("Tx3", "OZ0OF SP9ABC R-03", WHITE),
-           ("Tx4", "OZ0OF SP9ABC RR73", WHITE), ("Tx5", "OZ0OF SP9ABC 73", WHITE), ("Tx6", "CQ SP9ABC JO90", WHITE)]
+    s.bar(1, YELLOW, DARK, " QSO with OZ1ABC  JO55")
+    seq = [("Tx1", "OZ1ABC SP9ABC JO90", GRAY), ("Tx2", "OZ1ABC SP9ABC -03", GRAY), ("Tx3", "OZ1ABC SP9ABC R-03", WHITE),
+           ("Tx4", "OZ1ABC SP9ABC RR73", WHITE), ("Tx5", "OZ1ABC SP9ABC 73", WHITE), ("Tx6", "CQ SP9ABC JO90", WHITE)]
     for i, (k, m, c) in enumerate(seq):
         r = 3 + i
         bg = SEL if k == "Tx3" else None
@@ -205,7 +205,7 @@ def screen_qso():
             s.rect(0, r * CH, W, CH, bg)
         s.text(0, r, (">" if k == "Tx3" else " ") + k, YELLOW if bg else GRAY, bg)
         s.text(5, r, m, c, bg)
-    rows = [("got", "SP9ABC OZ0OF -10"), ("report", "sent -03  rcvd -10"), ("TX freq", "1625 Hz (hold)"),
+    rows = [("got", "SP9ABC OZ1ABC -10"), ("report", "sent -03  rcvd -10"), ("TX freq", "1625 Hz (hold)"),
             ("slot", "2nd (odd)"), ("auto seq", "on"), ("power", "Low")]
     for i, (k, v) in enumerate(rows):
         s.text(1, 10 + i, f"{k:<9}", GRAY)
@@ -219,10 +219,10 @@ def screen_detail():
     s = Screen("5. Message (OK on a line)")
     header(s)
     s.bar(1, YELLOW, DARK, " Message")
-    s.text(1, 3, "SP9ABC OZ0OF -10", RED)
+    s.text(1, 3, "SP9ABC OZ1ABC -10", RED)
     s.text(1, 4, "to me: report -10", RED)
     rows = [("time", "12:34:30"), ("SNR", "-3 dB"), ("DT", "+0.08 s"), ("audio", "1625 Hz"),
-            ("RF", "28.075625 MHz"), ("call", "OZ0OF"), ("grid", "JO55 (12:33)"), ("distance", "742 km  az 318"),
+            ("RF", "28.075625 MHz"), ("call", "OZ1ABC"), ("grid", "JO55 (12:33)"), ("distance", "742 km  az 318"),
             ("score", "13  LDPC ok")]
     for i, (k, v) in enumerate(rows):
         s.text(1, 6 + i, f"{k:<9}", GRAY)

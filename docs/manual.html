@@ -15,7 +15,7 @@
 
 <main><div class="wrap">
 <h1>Manual</h1>
-<p class="muted">PocketFoxFT8 firmware 0.1 for the Radtel RT-950 Pro. This firmware is a prototype: it works on the
+<p class="muted">PocketFoxFT8 firmware 0.1 for the RT-950 Pro. This firmware is a prototype: it works on the
 bench and has not been used much on the air yet.</p>
 
 <div class="card toc">
@@ -35,11 +35,11 @@ bench and has not been used much on the air yet.</p>
 
 <h2 id="need">1. What you need</h2>
 <ul>
-  <li>A Radtel RT-950 Pro and its USB programming cable.</li>
+  <li>An RT-950 Pro and its USB programming cable.</li>
   <li>An antenna for 10 m or 12 m (the radio's HF path is built for those bands). Other bands from 18 to 30 MHz
     receive too.</li>
-  <li>A computer with Chrome, Edge or Opera for the <a href="tool.html">radio tool</a> (or Python for the command
-    line tools).</li>
+  <li>A computer with a Web Serial browser for the <a href="tool.html">radio tool</a>: Firefox 151 or newer, or a
+    Chromium-based browser 89 or newer (or Python for the command line tools).</li>
   <li>An amateur radio licence to transmit.</li>
 </ul>
 <p>FT8 is a digital mode: stations take turns in 15-second slots, and each message is short (callsigns, a locator,
@@ -52,11 +52,11 @@ you to turn the radio off and on: its built-in bootloader listens for a moment a
 <p>From a terminal: <code>tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro.btf</code> (Windows: <code>COM3</code>
 or similar).</p>
 <p>The bootloader and the radio's factory calibration are never changed. To go back to the original firmware,
-install Radtel's firmware file with Radtel's own update tool, as for any update.</p>
+install the manufacturer's firmware file with the manufacturer's update tool, as for any update.</p>
 
 <h2 id="first">3. First start</h2>
 <ol>
-  <li>The fox-and-pineapple screen shows for a moment, then the receive screen.</li>
+  <li>The start screen shows for a moment, then the receive screen.</li>
   <li>Hold <kbd>MENU</kbd> (the OK key) to open the settings. Set <b>Callsign</b> and <b>Locator</b>: press
     <kbd>OK</kbd> on the item, change each character with <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob, move with
     <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>, finish with <kbd>OK</kbd>. <kbd>BACK</kbd> leaves the menu and saves. (Or set
@@ -116,22 +116,19 @@ back.</p>
 calibrates now.</p>
 
 <h2 id="qso">5. Making QSOs</h2>
-<p>A QSO is six messages at most. Messages 1 to 5 go to the other station, message 6 is your CQ:</p>
+<p>A QSO is a short exchange of messages. Your radio sends one of six standard messages; keys <kbd>1</kbd> to
+<kbd>6</kbd> choose one by hand:</p>
 <table>
-  <tr><th>No.</th><th>Example</th><th>Means</th></tr>
+  <tr><th>Key</th><th>Example</th><th>Means</th></tr>
+  <tr><td>6</td><td><code>CQ SP9ABC JO90</code></td><td>CQ: calling anyone</td></tr>
   <tr><td>1</td><td><code>DL1ABC SP9ABC JO90</code></td><td>Calling DL1ABC, my locator</td></tr>
   <tr><td>2</td><td><code>DL1ABC SP9ABC -05</code></td><td>Your signal report</td></tr>
   <tr><td>3</td><td><code>DL1ABC SP9ABC R-05</code></td><td>Got yours, here is mine</td></tr>
   <tr><td>4</td><td><code>DL1ABC SP9ABC RR73</code></td><td>Got it, thanks, bye</td></tr>
   <tr><td>5</td><td><code>DL1ABC SP9ABC 73</code></td><td>Bye</td></tr>
-  <tr><td>6</td><td><code>CQ SP9ABC JO90</code></td><td>Calling anyone</td></tr>
 </table>
 <p>With <b>Auto reply</b> on (the default), the radio picks the next message itself from what it receives and
 transmits in every other slot until the QSO is done. Turn TX off any time with <kbd>PTT</kbd> or <kbd>BACK</kbd>.</p>
-
-<h3>Answering a CQ</h3>
-<p>Select a green CQ line, press <kbd>OK</kbd>, then <kbd>OK</kbd> again. The radio sends message 1 in the
-other station's opposite slot and carries on.</p>
 
 <h3>Calling CQ</h3>
 <p>Press <kbd>*</kbd>. The radio calls CQ every other slot. When several stations answer in the same slot, it picks
@@ -141,10 +138,14 @@ you and press <kbd>OK</kbd> twice.</p>
 <p>With <b>After QSO: call CQ again</b>, the radio goes back to CQ after each QSO that answered your CQ. If nobody
 answers, CQ continues until the <b>TX timeout</b>.</p>
 
+<h3>Answering a CQ</h3>
+<p>Select a green CQ line, press <kbd>OK</kbd>, then <kbd>OK</kbd> again. The radio sends message 1 in the
+other station's opposite slot and carries on.</p>
+
 <h3>Calling a station that is busy in a QSO</h3>
-<p>Select one of its messages, for example <code>SQ9ABC 3Z7ROG -09</code>, and press <kbd>OK</kbd> twice. The radio
-calls the station that <i>sent</i> it (3Z7ROG, the second callsign), not the one it was sent to. It repeats your
-call until 3Z7ROG answers you or 6 tries pass.</p>
+<p>Select one of its messages, for example <code>DL1ABC G4ABC -09</code>, and press <kbd>OK</kbd> twice. The radio
+calls the station that <i>sent</i> it (G4ABC, the second callsign), not the one it was sent to. It repeats your
+call until G4ABC answers you or 6 tries pass.</p>
 
 <h3>When does it stop?</h3>
 <ul>
@@ -159,11 +160,11 @@ call until 3Z7ROG answers you or 6 tries pass.</p>
 item. The same settings are on the radio tool's <b>Settings</b> tab.</p>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Band</td><td>17 m, 15 m, 12 m, 10 m, Custom</td><td>The FT8 frequency of a band, or your own.</td></tr>
-  <tr><td>Frequency</td><td>18000-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit).</td></tr>
   <tr><td>Callsign</td><td></td><td>Yours. Without it the radio does not transmit.</td></tr>
   <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator.</td></tr>
-  <tr><td>TX power</td><td>Low, QRP</td><td>Both are low power.</td></tr>
+  <tr><td>Band</td><td>17 m, 15 m, 12 m, 10 m, Custom</td><td>The FT8 frequency of a band, or your own.</td></tr>
+  <tr><td>Frequency</td><td>18000-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit).</td></tr>
+  <tr><td>TX power</td><td>Low, Lowest</td><td>Both are low power.</td></tr>
   <tr><td>TX audio</td><td>auto, 300-2400 Hz</td><td>Where you transmit in the audio band. Auto picks a free spot.</td></tr>
   <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
   <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
@@ -223,7 +224,7 @@ callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmwa
     long calls) can't be sent yet.</td></tr>
   <tr><td>"RX only" on the Custom band</td><td>The frequency is outside the amateur bands.</td></tr>
   <tr><td>Screen dark after an interrupted update</td><td>The radio waits in its bootloader: install again.</td></tr>
-  <tr><td>The radio tool can't connect</td><td>Use Chrome/Edge/Opera on a computer; close other programs using the
+  <tr><td>The radio tool can't connect</td><td>Use Firefox 151+ or a Chromium-based browser on a computer; close other programs using the
     port; on Linux your user needs access to the serial port (group <code>dialout</code> or <code>uucp</code>).</td></tr>
 </table>
 

@@ -370,7 +370,7 @@ void qso_on_slot(int32_t slot, const rx_msg_t *m, int n)
         if (q.active && !q.cq && !strcmp(w[1], q.dx)) {
             from_partner(&m[i], w, nw);
         } else if (q.cq && callable(w[1])) {
-            /* answering our CQ: collect them all, pick one after the slot (like choosing in WSJT-X) */
+            /* answering our CQ: collect them all, pick one after the slot (as common FT8 programs do) */
             const char *x = nw >= 3 ? w[2] : "";
             bool r;
             int8_t v;
@@ -453,7 +453,7 @@ bool qso_reply(const rx_msg_t *m)
             ok = true;
         }
     } else if (n >= 2 && callable(w[1])) {
-        /* someone else's QSO ("SQ9ABC 3Z7ROG -09"): call the station that sent it, the second call (3Z7ROG) */
+        /* someone else's QSO ("DL1ABC G4ABC -09"): call the station that sent it, the second call (G4ABC) */
         start_qso(w[1], m->slot, 1);
         q.rpt_sent = m->snr;
         q.tx_enabled = true;
@@ -584,7 +584,7 @@ void qso_tx_done(int32_t slot, const char *text, int rc)
     if (rc == 0 && q.step == 5) {
         qso_end(true); /* 73 sent: the QSO is over */
     } else if (rc == 0 && q.step == 4 && q.repeats >= 2) {
-        qso_end(true); /* RR73 twice without a 73: done (as WSJT-X does with RR73) */
+        qso_end(true); /* RR73 twice without a 73: done (the usual FT8 convention) */
     } else if (rc != 0) {
         q.tx_enabled = false;
     }

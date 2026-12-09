@@ -448,16 +448,16 @@ static void list_move(int d)
 
 /* ---- menu ---- */
 typedef enum {
-    MI_BAND, MI_QRG, MI_CALL, MI_GRID, MI_POWER, MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL,
+    MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL,
     MI_TIME, MI_LIGHT, MI_UART, MI_LOG, MI_SAVE, MI_ABOUT, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
-    "Band", "Frequency", "Callsign", "Locator", "TX power", "TX audio", "CQ type", "Pick caller", "After QSO",
+    "Callsign", "Locator", "Band", "Frequency", "TX power", "TX audio", "CQ type", "Pick caller", "After QSO",
     "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Console log", "QSO log", "Save now", "About"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
-    " Preset FT8 frequency or Custom", " Custom dial frequency, kHz",  " Your callsign (sent on air)",
-    " Your 4-char locator (JO90)",     " Transmit power",              " Where in the audio band we TX",
+    " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
+    " Custom dial frequency, kHz",     " Transmit power",              " Where in the audio band we TX",
     " What your CQ call says",         " Who to answer when many call", " What to do when a QSO ends",
     " TX stops after this idle time",  " Send the next message itself", " Auto: at start, band change",
     " Clock from received signals",    " Display backlight",           " Decodes on the cable console",

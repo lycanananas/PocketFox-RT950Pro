@@ -103,6 +103,7 @@ function fillSettings(s) {
     else el.value = s[k];
   }
   freqHint();
+  bandView();
 }
 
 const HAM = [[18068, 18168], [21000, 21450], [24890, 24990], [28000, 29700]];
@@ -115,6 +116,11 @@ function freqHint() {
   $('freqhint').textContent = t;
 }
 $('s-freq').addEventListener('input', freqHint);
+function bandView() {
+  for (const el of document.querySelectorAll('.qrg')) el.hidden = $('s-band').value !== '4';
+}
+$('s-band').addEventListener('change', bandView);
+bandView();
 
 $('reload').onclick = async () => {
   try { fillSettings(await radio.settings()); $('savemsg').textContent = ''; } catch (e) { alert(e.message); }

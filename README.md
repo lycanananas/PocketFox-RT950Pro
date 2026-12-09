@@ -1,6 +1,6 @@
 # PocketFoxFT8-RT950Pro
 
-A stand-alone FT8 firmware for the Radtel RT-950 Pro handheld. It works without a computer: the radio receives, decodes,
+A stand-alone FT8 firmware for the RT-950 Pro handheld. It works without a computer: the radio receives, decodes,
 shows the band and holds QSOs on its own display, from its own keys.
 
 - **RX** on 17 / 15 / 12 / 10 m through the radio's Si4732 (USB). The audio is sampled continuously at 6400 Hz and
@@ -15,7 +15,7 @@ shows the band and holds QSOs on its own display, from its own keys.
 - **QSO automation**: CQ, replying to a CQ or a caller, reports, RR73 and 73, with the standard Tx1–Tx6 messages.
   - When several stations answer our CQ in one slot, one is picked: *auto* (distance and SNR, stations already
     worked last), *farthest*, *strongest* or *first*. You can also pick a caller from the list by hand.
-  - Replying to a message from someone else's QSO (`SQ9ABC 3Z7ROG -09`) calls the station that sent it (3Z7ROG).
+  - Replying to a message from someone else's QSO (`DL1ABC G4ABC -09`) calls the station that sent it (G4ABC).
   - *Auto CQ*: after a QSO that answered our CQ, the radio goes back to calling CQ.
   - *TX watchdog*: TX turns off after 2–30 minutes (default 6) with no key press and no progress in a QSO.
 - **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time when the
@@ -28,22 +28,22 @@ shows the band and holds QSOs on its own display, from its own keys.
   `0`), QSO screen, detail view (distance, azimuth), menu with the callsign, locator and frequency editors, status, About, and a help screen for
   each screen (key `#`). The LED is green on RX and red on TX.
 - **Web tool** ([docs/](docs/), served by GitHub Pages): change the settings, download the QSO log as ADIF and
-  install the firmware from Chrome or Edge over Web Serial. With a short manual.
+  install the firmware from a desktop browser over Web Serial. With a short manual.
 - **Debug console** on the programming cable (115200 8N1). Type `help` for the command list, `get` for all settings.
 
-**Status: prototype (0.1).** RX, TX, calibration and full QSOs in both directions work on the bench. The bench uses a
-HackRF behind 50 dB of attenuation and an independent jt9 decode of the radio's own transmission. It has not been
+**Status: prototype (0.1).** RX, TX, calibration and full QSOs in both directions work on the bench. The bench uses an
+SDR transceiver behind 50 dB of attenuation and an independent reference decoder for the radio's own transmission. It has not been
 used on air yet.
 
 ## Measured on the bench
 
 | | |
 |---|---|
-| RX decode rate, 8 signals per slot, file-defined SNR (WSJT-X definition) | −12 dB ≈ 80 %, −14 dB ≈ 70 %, −16 dB ≈ 25 % |
+| RX decode rate, 8 signals per slot, file-defined SNR (2500 Hz noise bandwidth) | −12 dB ≈ 80 %, −14 dB ≈ 70 %, −16 dB ≈ 25 % |
 | Same decoder on a PC, same signals, clean audio | −14 dB 100 %, −16 dB ≈ 70 % |
 | Decode time per slot | 0.6–1.4 s (search 0.58 s) |
 | Calibration repeatability | ±0.2 Hz |
-| Own TX, decoded by jt9 | DT 0.0 s, tones on the 6.25 Hz grid |
+| Own TX, decoded by a reference decoder | DT 0.0 s, tones on the 6.25 Hz grid |
 
 The radio's receiver has about 1 Hz rms of fast frequency jitter, seen on a clean carrier and on its own transmitter.
 This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample FFT window, instead of the usual
@@ -78,7 +78,7 @@ No prebuilt images are published, because they would contain the SSB patch.
     tools/flash.py /dev/ttyUSB0 build/pocketfoxft8-rt950pro.btf
 
 `tools/flash.py` (needs pyserial) asks PocketFox to restart into the bootloader. If the radio runs other firmware,
-power-cycle it while the tool waits. The web tool can install the image too: open its Firmware tab and pick the
+power-cycle it while the tool waits. The web tool can install the image too, from a desktop browser with Web Serial (Firefox 151+ or Chromium-based 89+): open its Firmware tab and pick the
 `.btf` or `.bin`.
 
 ## Safety

@@ -31,7 +31,7 @@
 #define CAL_REPS       3
 #define CAL_EVERY_MS   (30u * 60u * 1000u)
 
-/* TX: tone k at carrier + B (1 + m/256) Hz, REG_40 exponent 2 (measured with the HackRF). */
+/* TX: tone k at carrier + B (1 + m/256) Hz, REG_40 exponent 2 (measured with an SDR). */
 #define TONE_B      55.33f
 #define TX_GLIDE_MS 103   /* ft8tx_run: from the key to symbol 0 */
 #define TX_LATE_MS  2000  /* latest start of symbol 0 after the slot start (decoders accept DT up to 2.5 s) */
