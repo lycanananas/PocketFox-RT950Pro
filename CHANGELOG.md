@@ -40,6 +40,11 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - `BACK` on the receive screen no longer turns TX off; it only unselects.
 
 ### Fixed
+- A late decode corrects the message being sent: the same report was sent again after the other station's RR73,
+  because the radio picked its next message just before the sequencer had read the slot (worst with the console
+  log on). It now waits for the sequencer, at most until the whole message can still start on time; if the decode
+  comes later, the rest of the message being sent is swapped for the right one. In a QSO only the end of a message
+  differs (from about 4.7 s into the slot), so the swap still makes a clean message.
 - Long and compound callsigns: the other station's call stays known through a QSO on a busy band, instead of
   turning into `<...>` after a few slots (the list of recent calls keeps the ones still in use).
 - Menu *About* shows the full build version with the commit (`v0.9.1-1a2b3c4`, `*` for uncommitted changes), the
