@@ -57,6 +57,7 @@ static struct {
     uint16_t fg, bg;
     uint8_t seg0, segn; /* a part in its own colour: columns seg0..seg0+segn-1 */
     uint16_t segfg;
+    bool chip; /* the part is a key name, drawn as a key chip */
     bool valid;
 } rc[ROWS];
 
@@ -68,7 +69,7 @@ static void row_invalidate_all(void)
 }
 
 /* Text row, padded to the full width; columns seg0..seg0+segn-1 in segfg. */
-static void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, int segn, uint16_t segfg)
+static void row_any(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, int segn, uint16_t segfg, bool chip)
 {
     char t[COLS + 1];
     size_t n = strlen(s);
@@ -84,7 +85,7 @@ static void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, in
         segn = (int)COLS - seg0;
     }
     if (rc[r].valid && rc[r].fg == fg && rc[r].bg == bg && rc[r].seg0 == seg0 && rc[r].segn == segn &&
-        (!segn || rc[r].segfg == segfg) && !memcmp(rc[r].t, t, COLS)) {
+        (!segn || (rc[r].segfg == segfg && rc[r].chip == chip)) && !memcmp(rc[r].t, t, COLS)) {
         return;
     }
     lcd_text(0, (uint16_t)(r * CH), t, fg, bg, 1);
@@ -92,7 +93,13 @@ static void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, in
         char g[COLS + 1];
         memcpy(g, t + seg0, (size_t)segn);
         g[segn] = 0;
-        lcd_text((uint16_t)(seg0 * CW), (uint16_t)(r * CH), g, segfg, bg, 1);
+        if (chip) { /* as in the key lines: a light box, black letters */
+            uint16_t x = (uint16_t)(seg0 * CW), y = (uint16_t)(r * CH);
+            lcd_fill(x, (uint16_t)(y + 1u), (uint16_t)(segn * CW + 4), CH - 2, C_CHIP);
+            lcd_text((uint16_t)(x + 2u), y, g, C_BLACK, C_CHIP, 1);
+        } else {
+            lcd_text((uint16_t)(seg0 * CW), (uint16_t)(r * CH), g, segfg, bg, 1);
+        }
     }
     memcpy(rc[r].t, t, COLS + 1);
     rc[r].fg = fg;
@@ -100,7 +107,19 @@ static void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, in
     rc[r].seg0 = (uint8_t)seg0;
     rc[r].segn = (uint8_t)segn;
     rc[r].segfg = segfg;
+    rc[r].chip = chip;
     rc[r].valid = true;
+}
+
+static void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, int segn, uint16_t segfg)
+{
+    row_any(r, s, fg, bg, seg0, segn, segfg, false);
+}
+
+/* Text row with a key name (columns k0..k0+kn-1) drawn as a key chip. */
+static void row_key(int r, const char *s, uint16_t fg, uint16_t bg, int k0, int kn)
+{
+    row_any(r, s, fg, bg, k0, kn, C_BLACK, true);
 }
 
 static void row(int r, const char *s, uint16_t fg, uint16_t bg) { row_seg(r, s, fg, bg, 0, 0, 0); }
@@ -366,11 +385,12 @@ static void txbar(void)
         snprintf(cnt, sizeof cnt, " %lds", (long)(left < 0 ? 0 : left));
         /* a long message (compound calls) gives way to the countdown */
         if (hint) {
-            snprintf(b, sizeof b, " PTT stops TX%s", cnt);
+            snprintf(b, sizeof b, " PTT  stops TX%s", cnt);
+            row_key(r, b, C_WHITE, C_RED, 1, 3);
         } else {
             snprintf(b, sizeof b, " TX %.*s%s", COLS - 4 - (int)strlen(cnt), rs.tx_text, cnt);
+            row(r, b, C_WHITE, C_RED);
         }
-        row(r, b, C_WHITE, C_RED);
     } else if (rs.state == RS_CAL) {
         row(r, " Calibrating frequency", C_BLACK, C_CY);
     } else if (q.active && q.tx_enabled) {
@@ -382,13 +402,17 @@ static void txbar(void)
             snprintf(when, sizeof when, "in %lus", (unsigned long)((w + 999u) / 1000u));
         }
         if (hint) {
-            snprintf(b, sizeof b, " PTT cancels, TX %s", when);
+            snprintf(b, sizeof b, " PTT  cancels, TX %s", when);
         } else if (q.cq) {
             snprintf(b, sizeof b, " CQ %s, %u Hz", when, q.hz);
         } else {
             snprintf(b, sizeof b, " %s msg %u %s", q.dx, q.step, when);
         }
-        row(r, b, C_BLACK, C_YELLOW);
+        if (hint) {
+            row_key(r, b, C_BLACK, C_YELLOW, 1, 3);
+        } else {
+            row(r, b, C_BLACK, C_YELLOW);
+        }
     } else if (q.active && !q.done) {
         snprintf(b, sizeof b, " TX off (%s, msg %u)", q.cq ? "CQ" : q.dx, q.step);
         row(r, b, C_GRAY, C_DGRAY);
@@ -599,6 +623,14 @@ static int menu_lvl;      /* menu_level_t */
 static int menu_pos;      /* position in the current list */
 static int menu_sel;      /* the item there (menu_item_t) */
 static bool menu_dirty;
+/* Band and frequency chosen in the menu take effect when the menu is left (leave_menu), not while scrolling:
+ * every change retunes the receiver and may start a calibration (relay, a short key). */
+static int menu_band = -1;      /* -1: unchanged */
+static uint32_t menu_qrg;       /* 0: unchanged */
+static int band_save = -1;      /* save the settings once the radio has taken this band */
+static int shown_band(void) { return menu_band >= 0 ? menu_band : cfg.band; }
+static uint32_t shown_qrg(void) { return menu_qrg ? menu_qrg : cfg.qrg_hz; }
+static uint32_t shown_dial(void) { return shown_band() == BAND_QRG ? shown_qrg() : band_dial(shown_band()); }
 static int edit_pos = -1; /* text edit cursor (callsign / grid), -1 not editing */
 static const char call_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
 static const char grid_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -633,14 +665,14 @@ static void menu_value(int i, char *b, size_t n)
 {
     switch (i) {
     case MI_BAND:
-        snprintf(b, n, "%s %lu.%03lu", band_name(cfg.band), (unsigned long)(band_dial(cfg.band) / 1000000u),
-                 (unsigned long)(band_dial(cfg.band) / 1000u % 1000u));
+        snprintf(b, n, "%s %lu.%03lu", band_name(shown_band()), (unsigned long)(shown_dial() / 1000000u),
+                 (unsigned long)(shown_dial() / 1000u % 1000u));
         break;
     case MI_QRG:
         if (edit_pos >= 0 && menu_sel == MI_QRG) {
             snprintf(b, n, "%s kHz", qrg_buf);
         } else {
-            snprintf(b, n, "%lu kHz%s", (unsigned long)(cfg.qrg_hz / 1000u), !band_tx_ok(BAND_QRG) ? " (RX)" : "");
+            snprintf(b, n, "%lu kHz%s", (unsigned long)(shown_qrg() / 1000u), !dial_tx_ok(shown_qrg()) ? " (RX)" : "");
         }
         break;
     case MI_ABOUT: {
@@ -740,7 +772,7 @@ static void menu_change(int i, int d)
 {
     switch (i) {
     case MI_BAND:
-        radio_set_band(band_step(cfg.band, d));
+        menu_band = band_step(shown_band(), d);
         break;
     case MI_POWER:
         cfg.power = (uint8_t)((cfg.power + PWR_LEVELS + d) % PWR_LEVELS);
@@ -878,7 +910,8 @@ static void edit_key(const key_ev_t *e)
             if (khz > QRG_MAX_HZ / 1000u) {
                 khz = QRG_MAX_HZ / 1000u;
             }
-            radio_set_qrg((uint32_t)khz * 1000u);
+            menu_qrg = (uint32_t)khz * 1000u; /* the Custom band, from leaving the menu */
+            menu_band = BAND_QRG;
         }
     }
 }
@@ -1109,13 +1142,13 @@ static void screen_detail(void)
 static void screen_menu(void)
 {
     row(1, menus[menu_lvl].title, C_YELLOW, C_DARK);
-    if ((menu_sel == MI_BAND && band_dial(cfg.band) < QRG_TX_MIN_HZ) ||
+    if ((menu_sel == MI_BAND && shown_dial() < QRG_TX_MIN_HZ) ||
         (menu_sel == MI_QRG &&
-         (edit_pos < 0 ? cfg.qrg_hz < QRG_TX_MIN_HZ : strtoul(qrg_buf, NULL, 10) < QRG_TX_MIN_HZ / 1000u))) {
+         (edit_pos < 0 ? shown_qrg() < QRG_TX_MIN_HZ : strtoul(qrg_buf, NULL, 10) < QRG_TX_MIN_HZ / 1000u))) {
         row(2, " RX only below 18 MHz", C_LRED, C_BLACK);
-    } else if (menu_sel == MI_QRG && edit_pos < 0 && cfg.qrg_hz < QRG_TESTED_HZ) {
+    } else if (menu_sel == MI_QRG && edit_pos < 0 && shown_qrg() < QRG_TESTED_HZ) {
         row(2, " Below 24 MHz: untested", C_ORANGE, C_BLACK);
-    } else if (menu_sel == MI_QRG && edit_pos < 0 && !band_tx_ok(BAND_QRG)) {
+    } else if (menu_sel == MI_QRG && edit_pos < 0 && !dial_tx_ok(shown_qrg())) {
         row(2, " RX only: TX in ham bands only", C_ORANGE, C_BLACK);
     } else if (menu_sel == MI_QRG) {
         row(2, " 1.8-30 MHz, TX 18-30 MHz", C_GRAY, C_BLACK);
@@ -1556,8 +1589,27 @@ static void go(screen_t s)
 
 static void leave_menu(void)
 {
+    /* the band and frequency chosen in the menu: now (one retune, one calibration) */
+    int b = shown_band();
+    if (b == BAND_QRG && menu_qrg && menu_qrg != cfg.qrg_hz) {
+        radio_set_qrg(menu_qrg);
+    } else {
+        if (menu_qrg) {
+            cfg.qrg_hz = menu_qrg; /* kept for the Custom band, not in use now */
+        }
+        if (b != cfg.band) {
+            radio_set_band(b);
+        }
+    }
+    bool band_changes = b != cfg.band;
+    menu_band = -1;
+    menu_qrg = 0;
     if (menu_dirty) {
-        settings_save();
+        if (band_changes) {
+            band_save = b; /* the radio sets cfg.band (after a transmission if one is on): save then */
+        } else {
+            settings_save();
+        }
         menu_dirty = false;
     }
     go(SC_RX);
@@ -1769,7 +1821,7 @@ static void on_key(const key_ev_t *e)
             if (menu_sel == MI_CALL || menu_sel == MI_GRID) {
                 edit_pos = 0;
             } else if (menu_sel == MI_QRG) {
-                snprintf(qrg_buf, sizeof qrg_buf, "%05lu", (unsigned long)(cfg.qrg_hz / 1000u % 100000u));
+                snprintf(qrg_buf, sizeof qrg_buf, "%05lu", (unsigned long)(shown_qrg() / 1000u % 100000u));
                 edit_pos = 0;
             } else if (menu_sel == MI_FT8) {
                 menu_goto(ML_FT8, 0);
@@ -1889,6 +1941,10 @@ static void ui_task(void *arg)
     radio_speaker_ready();
     for (;;) {
         gps_poll();
+        if (band_save >= 0 && cfg.band == band_save) {
+            band_save = -1;
+            settings_save();
+        }
         key_ev_t e;
         if (keys_get(&e, 100)) {
             on_key(&e);

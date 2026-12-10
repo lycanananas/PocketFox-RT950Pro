@@ -111,6 +111,7 @@ static const uint64_t T0 = 1796990096000ull; /* 12:34:56 UTC */
 uint32_t band_dial(int b) { return b == BAND_QRG ? cfg.qrg_hz : bands[b].dial; }
 const char *band_name(int b) { return b == BAND_QRG ? "Custom" : bands[b].name; }
 bool band_tx_ok(int b) { return b != BAND_QRG || (cfg.qrg_hz >= 28000000 && cfg.qrg_hz < 29700000); }
+bool dial_tx_ok(uint32_t d) { return d >= 28000000u && d < 29700000u; }
 bool settings_save(void) { return true; }
 uint64_t utc_ms(void) { return T0 + sim_ms; }
 bool utc_valid(void) { return true; }
