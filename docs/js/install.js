@@ -4,7 +4,7 @@
 'use strict';
 
 let firmware = null; // the chosen firmware image (checked), maybe with an SSB patch already in it
-let running = false; // PocketFoxFT8 answers on the console
+let running = false; // PocketFox answers on the console
 
 function canFlash() {
   const ssbOk = !firmware || PocketFox.findPatch(firmware) >= 0 || $('ssb-net').checked || ssbFromFile;
@@ -21,7 +21,7 @@ PocketFox.page = {
     running = false;
     canBackup();
     canFlash();
-    $('fwinfo').textContent = 'Not running PocketFoxFT8: you can install it below.';
+    $('fwinfo').textContent = 'Not running PocketFox: you can install it below.';
   },
   disconnected: () => { running = false; canBackup(); canFlash(); },
 };
@@ -119,7 +119,7 @@ window.PocketFoxRelease.then((rel) => {
   if (rel && rel.firmware && rel.firmware.file) {
     release = rel;
     $('relname').textContent = rel.version + (rel.date ? ` (${rel.date})` : '');
-    $('relnotes').href = rel.url || 'https://github.com/lycanananas/PocketFoxFT8-RT950Pro/releases';
+    $('relnotes').href = rel.url || 'https://github.com/lycanananas/PocketFox-RT950Pro/releases';
     $('src-rel-row').hidden = false;
     useRelease();
   } else {
@@ -170,7 +170,7 @@ $('ssbfile').onchange = async () => {
     if (f) ssbFromFile = PocketFox.patchFromFile(new Uint8Array(await f.arrayBuffer()));
     ssbNote();
     if (ssbFromFile && (await sha256hex(ssbFromFile)) !== PocketFox.SSB.sha256) {
-      $('ssbmsg').textContent += ' Not the patch PocketFoxFT8 is tested with: it may work or not.';
+      $('ssbmsg').textContent += ' Not the patch PocketFox is tested with: it may work or not.';
     }
   } catch (e) {
     $('ssbmsg').textContent = `${f.name}: ${e.message}`;

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 // SPDX-License-Identifier: GPL-3.0-only
-// PocketFoxFT8 radio link over Web Serial (desktop: Firefox 151+, Chromium-based 89+).
+// PocketFox radio link over Web Serial (desktop: Firefox 151+, Chromium-based 89+).
 // Two jobs on one cable: the firmware's text console (commands end with "OK" or "ERR ..."), and the radio's stock
 // bootloader for flashing (binary frames, see flash()).
 'use strict';
@@ -8,7 +8,7 @@
 const BLOCK = 0x400;
 const MODEL_TAG = 'RT-950      ';
 const IMAGE_LIMIT = 948 * 1024; // the program stays below 0x080F0000 (settings and QSO log live above it)
-const FW_MARK = 'PocketFoxFT8';
+const FW_MARK = 'PocketFox';
 
 // Lines the firmware prints by itself (decodes, slot summaries, calibration, keys): not part of a command's reply.
 const ASYNC_LINE = /^(D \d\d:|S \d\d:|C \S+ |K |# )/;
@@ -94,7 +94,7 @@ function toBtf(img) {
 }
 
 // ---- the receiver's SSB patch (src/ssbpatch.h, tools/ssbpatch.py) ----
-// Not part of PocketFoxFT8: added after the program while installing. The default source is the PU2CLR library at
+// Not part of PocketFox: added after the program while installing. The default source is the PU2CLR library at
 // the commit the firmware is tested with.
 const SSB = {
   url: 'https://raw.githubusercontent.com/pu2clr/SI4735/123eccc730dc03c0ccc28526cbea6e305da7d2fc/src/patch_init.h',
@@ -160,7 +160,7 @@ function checkImage(img) {
     throw new Error('no RT-950 model tag: not an RT-950 Pro image');
   }
   if (img.length > IMAGE_LIMIT) throw new Error(`image too big (${img.length} bytes)`);
-  if (findText(img, FW_MARK) < 0) throw new Error('not PocketFoxFT8 firmware: refused');
+  if (findText(img, FW_MARK) < 0) throw new Error('not PocketFox firmware: refused');
 }
 
 class Radio {
@@ -251,7 +251,7 @@ class Radio {
         }
         await sleep(10);
       }
-      throw new Error(`${cmd}: no answer from the radio (is it running PocketFoxFT8?)`);
+      throw new Error(`${cmd}: no answer from the radio (is it running PocketFox?)`);
     };
     const p = this.busy.then(run, run);
     this.busy = p.catch(() => {});
@@ -292,7 +292,7 @@ class Radio {
             throw new Error(l);
           }
         }
-        if (Date.now() - last > 5000) throw new Error('the radio stopped answering (is it running PocketFoxFT8?)');
+        if (Date.now() - last > 5000) throw new Error('the radio stopped answering (is it running PocketFox?)');
         await sleep(5);
       }
     };

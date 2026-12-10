@@ -7,7 +7,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
   set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(pocketfoxft8_rt950pro VERSION 0.9.1 LANGUAGES C ASM)
+project(pocketfox_rt950pro VERSION 0.9.1 LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -142,7 +142,7 @@ target_link_options(${PROJECT_NAME}.elf PRIVATE
 )
 target_link_libraries(${PROJECT_NAME}.elf PRIVATE m)
 
-set(IMG pocketfoxft8-rt950pro)
+set(IMG pocketfox-rt950pro)
 
 add_custom_command(TARGET ${PROJECT_NAME}.elf POST_BUILD
   COMMAND ${CMAKE_OBJCOPY} -O binary --gap-fill 0xFF ${PROJECT_NAME}.elf ${IMG}.bin

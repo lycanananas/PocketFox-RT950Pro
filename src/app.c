@@ -15,10 +15,16 @@
 #include <string.h>
 
 const band_t bands[NBANDS] = {
-    {"17m", 18100000u},
+    {"17m", 18100000u}, /* indices 0-3 as in older settings */
     {"15m", 21074000u},
     {"12m", 24915000u},
     {"10m", 28074000u},
+    {"160m", 1840000u}, /* receive only below 18 MHz */
+    {"80m", 3573000u},
+    {"60m", 5357000u},
+    {"40m", 7074000u},
+    {"30m", 10136000u},
+    {"20m", 14074000u},
 };
 
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
@@ -77,6 +83,16 @@ uint32_t band_dial(int b)
 
 const char *band_name(int b) { return b == BAND_QRG ? "Custom" : bands[b >= 0 && b < NBANDS ? b : NBANDS - 1].name; }
 
+int band_step(int b, int d)
+{
+    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, BAND_QRG};
+    int i = 0;
+    while (i < NBAND_SEL - 1 && order[i] != b) {
+        i++;
+    }
+    return order[((i + d) % NBAND_SEL + NBAND_SEL) % NBAND_SEL];
+}
+
 bool band_tx_ok(int b)
 {
     uint32_t d = band_dial(b);
@@ -85,7 +101,8 @@ bool band_tx_ok(int b)
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
-#define SETTINGS_MAGIC    0x46543803u /* "FT8" v3 */
+#define SETTINGS_MAGIC    0x46543804u /* "FT8" v4: v3's layout, 10 preset bands (Custom 4 -> 10) */
+#define SETTINGS_MAGIC_V3 0x46543803u
 #define SETTINGS_MAGIC_V2 0x46543802u /* v2: the same up to qrg_hz, the CRC at offset 44 */
 #define SETTINGS_V2_SIZE  44u
 #define SETTINGS_MAGIC_V1 0x46543801u /* v1: the same up to uart_log, then rsv[2] and the CRC at offset 36 */
@@ -128,6 +145,16 @@ bool settings_load(void)
     if (f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f) && settings_sane(f) && f->cq_pick < PICK_TYPES &&
         f->qrg_hz >= QRG_MIN_HZ && f->qrg_hz <= QRG_MAX_HZ) {
         cfg = *f;
+    } else if (f->magic == SETTINGS_MAGIC_V3 && f->crc == settings_crc(f) && f->band <= NBANDS_V3 &&
+               settings_sane(f) && f->cq_pick < PICK_TYPES) {
+        cfg = *f;
+        cfg.magic = SETTINGS_MAGIC;
+        if (cfg.band == NBANDS_V3) {
+            cfg.band = BAND_QRG;
+        }
+        if (cfg.qrg_hz < QRG_MIN_HZ || cfg.qrg_hz > QRG_MAX_HZ) {
+            cfg.qrg_hz = 27265000u;
+        }
     } else if (f->magic == SETTINGS_MAGIC_V2 && settings_sane(f) && f->cq_pick < PICK_TYPES &&
                *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V2_SIZE) ==
                    dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V2_SIZE)) {
@@ -135,10 +162,13 @@ bool settings_load(void)
         settings_defaults();
         memcpy(&cfg, f, SETTINGS_V2_SIZE);
         cfg.magic = SETTINGS_MAGIC;
+        if (cfg.band == NBANDS_V3) {
+            cfg.band = BAND_QRG;
+        }
         if (cfg.qrg_hz < QRG_MIN_HZ || cfg.qrg_hz > QRG_MAX_HZ) {
             cfg.qrg_hz = 27265000u;
         }
-    } else if (f->magic == SETTINGS_MAGIC_V1 && f->band < NBANDS && settings_sane(f) &&
+    } else if (f->magic == SETTINGS_MAGIC_V1 && f->band < NBANDS_V3 && settings_sane(f) &&
                *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V1_SIZE) ==
                    dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V1_SIZE)) {
         /* v1: keep what it has, defaults for the rest (saved as v2 on the next save) */

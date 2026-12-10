@@ -135,7 +135,7 @@ static void cmd_key(const args_t *a)
     ok();
 }
 
-/* band [17m|15m|12m|10m|custom|0-4] | band custom <kHz> */
+/* band [160m..10m|custom|0-10] | band custom <kHz> */
 static void cmd_band(const args_t *a)
 {
     if (a->argc > 2 && (!strcasecmp(a->argv[1], "custom") || !strcasecmp(a->argv[1], "qrg"))) {
@@ -157,7 +157,7 @@ static void cmd_band(const args_t *a)
             b = atoi(a->argv[1]);
         }
         if (b < 0 || b >= NBAND_SEL) {
-            err("band <17m|15m|12m|10m|custom|0-4> | band custom <kHz>");
+            err("band <160m|80m|60m|40m|30m|20m|17m|15m|12m|10m|custom|0-10> | band custom <kHz>");
             return;
         }
         radio_set_band(b);
@@ -658,7 +658,7 @@ static const cmd_t cmds[] = {
     {"get", cmd_get, "all settings as key=value"},
     {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
-    {"band", cmd_band, "[17m|15m|12m|10m|custom|0-4] | custom <kHz>  change band"},
+    {"band", cmd_band, "[160m..10m|custom|0-10] | custom <kHz>  change band (TX 17-10 m)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"msgs", cmd_msgs, "[n]  the last n received / sent messages"},
     {"qso", cmd_qso, "[cq | reply <msg no.> | tx on|off | pick <1-6> | clear | hz <Hz>]  QSO control"},

@@ -729,7 +729,7 @@ static void menu_change(int i, int d)
 {
     switch (i) {
     case MI_BAND:
-        radio_set_band((cfg.band + NBAND_SEL + d) % NBAND_SEL);
+        radio_set_band(band_step(cfg.band, d));
         break;
     case MI_POWER:
         cfg.power = (uint8_t)((cfg.power + PWR_LEVELS + d) % PWR_LEVELS);
@@ -929,7 +929,7 @@ static void screen_rx(void)
             snprintf(r2, sizeof r2, "%+d", q.rpt_rcvd);
         }
         rowf(1, C_YELLOW, C_BLACK, "QSO %s msg %u  %+d/%s dB", q.dx, q.step, q.rpt_sent, r2);
-    } else if (cfg.band == BAND_QRG && cfg.qrg_hz < QRG_TX_MIN_HZ && (utc_ms() / 4000u) % 2u) {
+    } else if (band_dial(cfg.band) < QRG_TX_MIN_HZ && (utc_ms() / 4000u) % 2u) {
         row(1, "TX IMPOSSIBLE below 18 MHz", C_LRED, C_BLACK);
     } else if (cfg.band == BAND_QRG && !band_tx_ok(BAND_QRG) && (utc_ms() / 4000u) % 2u) {
         row(1, cfg.qrg_hz < QRG_TESTED_HZ ? "<24 MHz untested, RX only" : "RX only: not an amateur band", C_ORANGE,
@@ -1093,8 +1093,9 @@ static void screen_detail(void)
 static void screen_menu(void)
 {
     row(1, menus[menu_lvl].title, C_YELLOW, C_DARK);
-    if (menu_sel == MI_QRG &&
-        (edit_pos < 0 ? cfg.qrg_hz < QRG_TX_MIN_HZ : strtoul(qrg_buf, NULL, 10) < QRG_TX_MIN_HZ / 1000u)) {
+    if ((menu_sel == MI_BAND && band_dial(cfg.band) < QRG_TX_MIN_HZ) ||
+        (menu_sel == MI_QRG &&
+         (edit_pos < 0 ? cfg.qrg_hz < QRG_TX_MIN_HZ : strtoul(qrg_buf, NULL, 10) < QRG_TX_MIN_HZ / 1000u))) {
         row(2, " TX IMPOSSIBLE below 18 MHz", C_LRED, C_BLACK);
     } else if (menu_sel == MI_QRG && edit_pos < 0 && cfg.qrg_hz < QRG_TESTED_HZ) {
         row(2, " Below 24 MHz: untested", C_ORANGE, C_BLACK);
@@ -1340,15 +1341,17 @@ static void screen_status(void)
 {
     row(1, " Status", C_YELLOW, C_DARK);
     row(2, " Frequency calibration", C_WHITE, C_BLACK);
-    for (int b = 0; b < NBAND_SEL; b++) {
+    static const uint8_t cal_rows[] = {0, 1, 2, 3, BAND_QRG}; /* the bands that calibrate (from 18 MHz) */
+    for (int k = 0; k < (int)sizeof cal_rows; k++) {
+        int b = cal_rows[k];
         uint32_t dial = band_dial(b);
         if (bandcal[b].valid) {
             uint32_t s = bandcal[b].when_s;
-            rowf(3 + b, C_WHITE, C_BLACK, "  %-3s %2lu.%03lu %+5dHz %02lu:%02lu", band_name(b),
+            rowf(3 + k, C_WHITE, C_BLACK, "  %-3s %2lu.%03lu %+5dHz %02lu:%02lu", band_name(b),
                  (unsigned long)(dial / 1000000u), (unsigned long)(dial / 1000u % 1000u), bandcal[b].hz,
                  (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u));
         } else {
-            rowf(3 + b, C_GRAY, C_BLACK, "  %-3s %2lu.%03lu   --", band_name(b), (unsigned long)(dial / 1000000u),
+            rowf(3 + k, C_GRAY, C_BLACK, "  %-3s %2lu.%03lu   --", band_name(b), (unsigned long)(dial / 1000000u),
                  (unsigned long)(dial / 1000u % 1000u));
         }
     }
@@ -1508,11 +1511,11 @@ static void screen_about(void)
         }
     }
     static const char *const t[] = {
-        " PocketFoxFT8-RT950Pro",
+        " PocketFox-RT950Pro",
         " by Lycanananas / SQ5FOX",
         " vibed with Claude",
         " github.com/lycanananas/",
-        "   PocketFoxFT8-RT950Pro",
+        "   PocketFox-RT950Pro",
         " GPL-3.0. ft8_lib, FreeRTOS:",
         " MIT. Font Noto Sans Mono: OFL",
         " Best on 12 m and 10 m;",
@@ -1654,7 +1657,7 @@ static void on_key(const key_ev_t *e)
             sel = -1;
             sel_seq = UINT32_MAX;
         } else if (e->key == K_ABC) {
-            int b = (cfg.band + 1) % NBAND_SEL;
+            int b = band_step(cfg.band, 1);
             radio_set_band(b);
             char t[COLS + 1];
             uint32_t dial = band_dial(b);

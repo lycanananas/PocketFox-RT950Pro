@@ -54,7 +54,7 @@ jobs:
           V: ${{ steps.v.outputs.version }}
         run: |
           mkdir -p out
-          cp build/pocketfoxft8-rt950pro.btf "out/pocketfoxft8-rt950pro-$V.btf"
+          cp build/pocketfox-rt950pro.btf "out/pocketfox-rt950pro-$V.btf"
           (cd out && sha256sum -- *.btf > SHA256SUMS)
           awk -v v="$V" 'index($0, "## " v " ") == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md section $V is empty"; exit 1; }
@@ -63,14 +63,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.v.outputs.version }}
-        run: gh release create "v$V" out/* --target "$GITHUB_SHA" --title "PocketFoxFT8 $V" --notes-file notes.md
+        run: gh release create "v$V" out/* --target "$GITHUB_SHA" --title "PocketFox $V" --notes-file notes.md
       - name: Web page with this release
         env:
           V: ${{ steps.v.outputs.version }}
         run: |
           cp -r docs _site
           mkdir -p _site/fw
-          f="pocketfoxft8-rt950pro-$V.btf"
+          f="pocketfox-rt950pro-$V.btf"
           cp "out/$f" _site/fw/
           sha=$(sha256sum "out/$f" | cut -d' ' -f1)
           cat > _site/release.json <<JSON

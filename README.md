@@ -1,9 +1,9 @@
 <!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
      SPDX-License-Identifier: GPL-3.0-only -->
 
-# PocketFoxFT8-RT950Pro
+# PocketFox-RT950Pro
 
-<p align="center"><img src="docs/img/logo.png" alt="PocketFoxFT8 logo" width="128"></p>
+<p align="center"><img src="docs/img/logo.png" alt="PocketFox logo" width="128"></p>
 
 A stand-alone FT8 firmware for the RT-950 Pro handheld. It works without a computer: the radio receives, decodes,
 shows the band and holds QSOs on its own display, from its own keys.
@@ -48,7 +48,7 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
 - **GUI**: boot splash, band and clock header, waterfall, message list with a filter (all / CQ only / to me, key
   `0`), QSO screen, detail view (distance, azimuth), menu with the callsign, locator and frequency editors, status, About, and a help screen for
   each screen (key `#`). The LED is green on RX and red on TX.
-- **Web pages** ([docs/](docs/), https://lycanananas.github.io/PocketFoxFT8-RT950Pro/), desktop browsers with Web
+- **Web pages** ([docs/](docs/), https://lycanananas.github.io/PocketFox-RT950Pro/), desktop browsers with Web
   Serial: **Install** (flasher, and a backup of the radio's factory data from its SPI flash) and **Workbench** (QSO
   log as ADIF, settings, console). With a manual that shows
   every screen.
@@ -101,17 +101,17 @@ the radio receives, decodes, makes QSOs and logs them on its own.
 Every radio is adjusted at the factory, and the settings are stored in its SPI flash (4 KB): transmit power levels,
 frequency trim and tone levels. They are measured on that one radio, so another radio's file will
 not do, and they cannot be downloaded anywhere. Without them the radio may transmit at the wrong power or off frequency.
-PocketFoxFT8 only reads this data (it takes its HF power levels from it) and never writes it, but a bad flash with
+PocketFox only reads this data (it takes its HF power levels from it) and never writes it, but a bad flash with
 another tool or a fault can overwrite it. With a backup, you or a service shop can put it back. Keep the file safe,
 also off your computer.
 
-This is not the same as PocketFoxFT8's own calibration of the Si4732 (next question): that one is done again
+This is not the same as PocketFox's own calibration of the Si4732 (next question): that one is done again
 while the radio runs and needs no backup.
 
 **What does the calibration at boot do?**
 The Si4732 receiver is not exact: on the test radio it runs about 50 ppm fast (about 1.4 kHz at 28 MHz), and the
 error also changes by up to about ±140 Hz from one kHz to the next. FT8 tones are 6.25 Hz apart, so this has to be
-corrected. PocketFoxFT8 does it while it runs: the BK4829 sends a short tone at low power (about 1 s), the Si4732
+corrected. PocketFox does it while it runs: the BK4829 sends a short tone at low power (about 1 s), the Si4732
 receives it, and the firmware measures the offset and corrects both the RX and the TX frequency. It does this at
 boot, at every band change and every 30 minutes, at the frequency in use, because the error depends on the
 frequency. Repeated measurements agree within ±0.2 Hz. It works anywhere from 18 to 30 MHz, also where the radio
@@ -146,8 +146,8 @@ Other locations: `tools/fetch_deps.sh <dir>` and `cmake -B build -DREF_DIR=<dir>
 Build:
 
     cmake -B build
-    cmake --build build        # build/pocketfoxft8-rt950pro.bin
-    tools/pack.sh              # build/pocketfoxft8-rt950pro.btf, for the radio's stock bootloader
+    cmake --build build        # build/pocketfox-rt950pro.bin
+    tools/pack.sh              # build/pocketfox-rt950pro.btf, for the radio's stock bootloader
 
 The Si4732 needs Silicon Labs' SSB patch to receive FT8 (USB). It is not part of this repository or of any release:
 `tools/flash.py` and the Install page add it after the program while installing, from the public PU2CLR SI4735
@@ -158,7 +158,7 @@ Branches, versions, CI and releases: [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Flashing, backup and log without the web page
 
     tools/backup.py /dev/ttyUSB0                                    # factory calibration, read only
-    tools/flash.py /dev/ttyUSB0 build/pocketfoxft8-rt950pro.btf      # install or update
+    tools/flash.py /dev/ttyUSB0 build/pocketfox-rt950pro.btf      # install or update
     tools/getlog.py /dev/ttyUSB0 mylog.adi                          # QSO log as ADIF
 
 **Back up the factory calibration before anything else, and keep the file safe** (also off this computer: a USB
@@ -166,8 +166,8 @@ stick, cloud storage). It belongs to your radio alone: another radio's file will
 downloaded anywhere.
 
 See [tools/README.md](tools/README.md) for the details, the serial console and the other scripts. The
-[Install](https://lycanananas.github.io/PocketFoxFT8-RT950Pro/install.html) and
-[Workbench](https://lycanananas.github.io/PocketFoxFT8-RT950Pro/workbench.html) pages do the same from a desktop
+[Install](https://lycanananas.github.io/PocketFox-RT950Pro/install.html) and
+[Workbench](https://lycanananas.github.io/PocketFox-RT950Pro/workbench.html) pages do the same from a desktop
 browser with Web Serial (Firefox 151+ or Chromium-based 89+).
 
 ## Safety

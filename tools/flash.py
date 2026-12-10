@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-"""Flash PocketFoxFT8 into the RT-950 Pro over the programming cable, through the radio's stock bootloader.
+"""Flash PocketFox into the RT-950 Pro over the programming cable, through the radio's stock bootloader.
 
     pip install pyserial
-    tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro.btf           # or the .bin (packed on the fly)
+    tools/flash.py /dev/ttyUSB0 pocketfox-rt950pro.btf           # or the .bin (packed on the fly)
     tools/flash.py /dev/ttyUSB0 firmware.btf --ssb patch.bin        # offline: the SSB patch from a file
     tools/flash.py /dev/ttyUSB0 firmware.btf --no-ssb               # as it is (the radio won't receive FT8)
 
@@ -92,8 +92,8 @@ def main():
     port_name, path = args
     try:
         img = ssbpatch.image_of(open(path, "rb").read(), path)
-        if b"PocketFoxFT8" not in img:
-            sys.exit("this file is not PocketFoxFT8 firmware: refused")
+        if b"PocketFox" not in img:
+            sys.exit("this file is not PocketFox firmware: refused")
         if no_ssb:
             print("without the SSB patch: the radio will not receive FT8")
         elif ssb_src or ssbpatch.find(img) is None:

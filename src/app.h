@@ -1,12 +1,12 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* PocketFoxFT8-RT950Pro: shared state (settings, bands, UTC) and the task layout. */
+/* PocketFox-RT950Pro: shared state (settings, bands, UTC) and the task layout. */
 #ifndef APP_H
 #define APP_H
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_NAME    "PocketFoxFT8-RT950Pro"
+#define FW_NAME    "PocketFox-RT950Pro"
 #include "version.h" /* FW_VERSION "0.9.0-<commit>[-dirty]", FW_VERSION_BASE (generated) */
 
 /* Task priorities (configMAX_PRIORITIES 5) */
@@ -17,7 +17,8 @@
 #define PRIO_DECODE 1
 #define PRIO_CONSOLE 1
 
-#define NBANDS 4             /* preset FT8 frequencies */
+#define NBANDS 10            /* preset FT8 frequencies: 0-3 the TX bands 17-10 m, 4-9 receive only 160-20 m */
+#define NBANDS_V3 4          /* settings before v4: band 4 was Custom */
 #define BAND_QRG NBANDS      /* the user's own dial frequency (cfg.qrg_hz) */
 #define NBAND_SEL (NBANDS + 1)
 #define QRG_MIN_HZ 1800000u     /* receive from 1.8 MHz (the Si4732 tunes from 149 kHz) */
@@ -31,6 +32,7 @@ typedef struct {
 extern const band_t bands[NBANDS];
 uint32_t band_dial(int b);    /* dial of a preset, or of the QRG */
 const char *band_name(int b); /* "10m", ..., "Custom" */
+int band_step(int b, int d);  /* the band d steps up or down in frequency order (160 m ... 10 m, Custom) */
 bool band_tx_ok(int b);       /* the dial is in a ham band we may transmit in */
 
 typedef enum { CQ_PLAIN = 0, CQ_DX, CQ_POTA, CQ_TEST, CQ_TYPES } cq_type_t;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-"""Back up the radio's factory data (SPI flash, read only) over the programming cable. Needs PocketFoxFT8 running.
+"""Back up the radio's factory data (SPI flash, read only) over the programming cable. Needs PocketFox running.
 
     tools/backup.py [port]              # calibration area, 4 KB at 0xF000, a few seconds
     tools/backup.py [port] --all        # the whole 4 MB SPI flash, about 9 minutes
@@ -33,7 +33,7 @@ def sfread(p, addr, length):
             last = time.time()
             buf += chunk
         elif time.time() - last > 5:
-            sys.exit("\nthe radio stopped answering (wrong port, or not running PocketFoxFT8?)")
+            sys.exit("\nthe radio stopped answering (wrong port, or not running PocketFox?)")
         *lines, buf = buf.split(b"\n")
         for raw in lines:
             line = raw.decode(errors="replace").strip()

@@ -32,6 +32,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   (date and time) with no computer, and with *time+locator* keeps your locator (4 or 6 characters, as entered).
   The Clock screen shows the GPS state; `info` too. Without a pulse-per-second line the clock it sets is within a
   few tenths of a second; Follow signals fine-tunes it.
+- Receive-only presets 160 m (1.840), 80 m (3.573), 60 m (5.357), 40 m (7.074), 30 m (10.136) and 20 m
+  (14.074 MHz), in the menu, on `A/B/C`, in the Workbench and on the console (`band 40m`); bands go in order of
+  frequency. Old settings keep their band.
 - Receive from 1.8 MHz on the Custom band (was 18 MHz), untested. Below 18 MHz nothing transmits or calibrates:
   *TX IMPOSSIBLE below 18 MHz* shows on the receive screen and while the frequency is chosen. The receiver's
   correction comes from a band calibrated above 18 MHz.
@@ -39,6 +42,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   flash protection (read only).
 
 ### Changed
+- New name: PocketFox (firmware PocketFox-RT950Pro, files `pocketfox-rt950pro-x.y.z.btf`; the repository and the
+  web pages moved to github.com/lycanananas/PocketFox-RT950Pro). The installers still take older PocketFoxFT8
+  firmware files.
 - Signals are decoded from 200 to 3000 Hz above the dial (was 200-2500 Hz): stations in the upper part of the
   FT8 window were never decoded. The waterfall shows the same range.
 - The processor runs at 240 MHz (was 120 MHz, as the original firmware): decoding a busy slot takes about half the

@@ -52,6 +52,8 @@ const fields = {
   gps: 's-gps',
 };
 
+const BAND_NAMES = ['17m', '15m', '12m', '10m', '160m', '80m', '60m', '40m', '30m', '20m'];
+
 function fillSettings(s) {
   $('s-bat').disabled = !('bat' in s); // firmware before 0.9.1 has no battery setting
   $('s-speaker').disabled = !('speaker' in s); // nor a speaker setting
@@ -63,6 +65,10 @@ function fillSettings(s) {
     if (el.type === 'checkbox') el.checked = s[k] === '1';
     else el.value = s[k];
   }
+  // the band by name: the radio numbers 17-10 m 0-3, then (0.9.1 on, with GPS) 160-20 m 4-9 and Custom 10;
+  // before, Custom was 4
+  const n = Number(s.band);
+  $('s-band').value = n === ('gps' in s ? 10 : 4) ? 'custom' : BAND_NAMES[n] || '10m';
   freqHint();
   bandView();
 }
@@ -78,7 +84,7 @@ function freqHint() {
 }
 $('s-freq').addEventListener('input', freqHint);
 function bandView() {
-  for (const el of document.querySelectorAll('.qrg')) el.hidden = $('s-band').value !== '4';
+  for (const el of document.querySelectorAll('.qrg')) el.hidden = $('s-band').value !== 'custom';
 }
 $('s-band').addEventListener('change', bandView);
 bandView();

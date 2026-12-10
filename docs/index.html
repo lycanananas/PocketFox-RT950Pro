@@ -5,20 +5,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PocketFoxFT8 - FT8 on the RT-950 Pro, no computer needed</title>
+<title>PocketFox - FT8 on the RT-950 Pro, no computer needed</title>
 <meta name="description" content="Stand-alone FT8 firmware for the RT-950 Pro: decodes, answers and logs on the radio itself.">
 <link rel="icon" href="img/logo.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
   <nav><a href="index.html" aria-current="page">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html">Manual</a></nav>
 </div></header>
 
 <main><div class="wrap">
 <div class="hero">
-  <img src="img/logo.png" alt="PocketFoxFT8 logo">
+  <img src="img/logo.png" alt="PocketFox logo">
   <h1>FT8 in your pocket</h1>
   <p class="lead">Stand-alone FT8 firmware for the RT-950 Pro. The radio receives, decodes, makes QSOs and logs them by
   itself, with no computer or phone. Best on 12 m and 10 m.</p>
@@ -76,9 +76,9 @@ screen.</p>
     It belongs to your radio alone; another radio's file will not do.</li>
   <li>The radio's bootloader and factory calibration are never changed. The original firmware can be installed back
     with the manufacturer's tool at any time.</li>
-  <li>What changed in each version: the <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/CHANGELOG.md">changelog</a>.</li>
+  <li>What changed in each version: the <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/CHANGELOG.md">changelog</a>.</li>
   <li>The firmware is open source (GPL-3.0). Building it: see the
-    <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro#building">README</a>.</li>
+    <a href="https://github.com/lycanananas/PocketFox-RT950Pro#building">README</a>.</li>
 </ul>
 
 <h2 id="faq">FAQ</h2>
@@ -104,15 +104,15 @@ the radio receives, decodes, makes QSOs and logs them on its own.</p>
 <p>Every radio is adjusted at the factory, and the settings are stored in its SPI flash (4 KB): transmit power levels,
 frequency trim and tone levels. They are measured on that one radio, so another radio's file will
 not do, and they cannot be downloaded anywhere. Without them the radio may transmit at the wrong power or off frequency.
-PocketFoxFT8 only reads this data (it takes its HF power levels from it) and never writes it, but a bad flash with
+PocketFox only reads this data (it takes its HF power levels from it) and never writes it, but a bad flash with
 another tool or a fault can overwrite it. With a backup, you or a service shop can put it back. Keep the file safe,
 also off your computer.</p>
-<p>This is not the same as PocketFoxFT8's own calibration of the Si4732 (next question): that one is done again
+<p>This is not the same as PocketFox's own calibration of the Si4732 (next question): that one is done again
 while the radio runs and needs no backup.</p>
 <h3>What does the calibration at boot do?</h3>
 <p>The Si4732 receiver is not exact: on the test radio it runs about 50 ppm fast (about 1.4 kHz at 28 MHz), and the
 error also changes by up to about ±140 Hz from one kHz to the next. FT8 tones are 6.25 Hz apart, so this has to be
-corrected. PocketFoxFT8 does it while it runs: the BK4829 sends a short tone at low power (about 1 s), the Si4732
+corrected. PocketFox does it while it runs: the BK4829 sends a short tone at low power (about 1 s), the Si4732
 receives it, and the firmware measures the offset and corrects both the RX and the TX frequency. It does this at
 boot, at every band change and every 30 minutes, at the frequency in use, because the error depends on the
 frequency. Repeated measurements agree within ±0.2 Hz. It works anywhere from 18 to 30 MHz, also where the radio
@@ -128,8 +128,8 @@ does the rest. For the same reason it does not help the frequency calibration.</
 back with the manufacturer's tool at any time.</p>
 </div></main>
 
-<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 </body>

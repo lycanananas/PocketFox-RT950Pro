@@ -90,11 +90,22 @@ static void save(const char *dir, const char *name)
 settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
                   .cal_auto = 1, .time_auto = 1, .backlight = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
                   .tot_min = 6, .qrg_hz = 27265000};
-const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000}};
+const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000},
+                              {"160m", 1840000},  {"80m", 3573000},   {"60m", 5357000},   {"40m", 7074000},
+                              {"30m", 10136000},  {"20m", 14074000}};
+int band_step(int b, int d)
+{
+    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, BAND_QRG};
+    int i = 0;
+    while (i < NBAND_SEL - 1 && order[i] != b) {
+        i++;
+    }
+    return order[((i + d) % NBAND_SEL + NBAND_SEL) % NBAND_SEL];
+}
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
 const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
 const char *const power_names[PWR_LEVELS] = {"Low", "Lowest"};
-bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {48000, 12, 1, 43200}, {55375, -122, 1, 45120}, {0, 0, 0, 0}};
+bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {48000, 12, 1, 43200}, {55375, -122, 1, 45120}};
 static const uint64_t T0 = 1796990096000ull; /* 12:34:56 UTC */
 
 uint32_t band_dial(int b) { return b == BAND_QRG ? cfg.qrg_hz : bands[b].dial; }

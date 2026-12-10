@@ -5,19 +5,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workbench - PocketFoxFT8</title>
+<title>Workbench - PocketFox</title>
 <link rel="icon" href="img/logo.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
   <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html" aria-current="page">Workbench</a><a href="manual.html">Manual</a></nav>
 </div></header>
 
 <main><div class="wrap">
 <h1>Workbench</h1>
-<p class="lead muted">The Workbench is for a radio that runs PocketFoxFT8: download the QSO log, change the
+<p class="lead muted">The Workbench is for a radio that runs PocketFox: download the QSO log, change the
 settings and use the console. Connect the programming cable and press <b>Connect</b>; the radio's clock is set from
 this computer. To install or update the firmware, go to <a href="install.html">Install</a>.</p>
 
@@ -55,10 +55,14 @@ this computer. To install or update the firmware, go to <a href="install.html">I
       <label for="s-grid">Locator</label><input type="text" id="s-grid" maxlength="4" placeholder="e.g. JO90">
       <span class="hint">4 characters (Maidenhead). Sent in CQ and used for distances.</span>
       <label for="s-band">Band</label>
-      <select id="s-band"><option value="0">17 m (18.100 MHz)</option><option value="1">15 m (21.074 MHz)</option>
-        <option value="2">12 m (24.915 MHz)</option><option value="3">10 m (28.074 MHz)</option>
-        <option value="4">Custom frequency</option></select>
-      <span class="hint">12 m and 10 m work best.</span>
+      <select id="s-band"><option value="160m">160 m (1.840 MHz, receive only)</option>
+        <option value="80m">80 m (3.573 MHz, receive only)</option><option value="60m">60 m (5.357 MHz, receive only)</option>
+        <option value="40m">40 m (7.074 MHz, receive only)</option><option value="30m">30 m (10.136 MHz, receive only)</option>
+        <option value="20m">20 m (14.074 MHz, receive only)</option>
+        <option value="17m">17 m (18.100 MHz)</option><option value="15m">15 m (21.074 MHz)</option>
+        <option value="12m">12 m (24.915 MHz)</option><option value="10m">10 m (28.074 MHz)</option>
+        <option value="custom">Custom frequency</option></select>
+      <span class="hint">12 m and 10 m work best. Below 17 m the radio only receives.</span>
       <label for="s-freq" class="qrg">Custom frequency</label><span class="qrg"><input type="number" id="s-freq" min="1800" max="30000" step="1"> kHz</span>
       <span class="hint qrg" id="freqhint">18 000 - 30 000 kHz.</span>
       <label for="s-power">TX power</label>
@@ -145,8 +149,8 @@ this computer. To install or update the firmware, go to <a href="install.html">I
 </section>
 </div></main>
 
-<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 

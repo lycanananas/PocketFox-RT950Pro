@@ -37,7 +37,7 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
    in, asks, and pushes one commit to main.
 4. The release workflow (`.github/workflows/release.yml`) then:
    - builds the firmware as `x.y.z` with the libraries pinned in `tools/fetch_deps.sh`;
-   - creates the tag `vx.y.z` and the GitHub release: `pocketfoxft8-rt950pro-x.y.z.btf`, `SHA256SUMS`, and the
+   - creates the tag `vx.y.z` and the GitHub release: `pocketfox-rt950pro-x.y.z.btf`, `SHA256SUMS`, and the
      CHANGELOG section as the notes;
    - publishes the web page with that same firmware (`fw/`) and `release.json`, so the Install page offers it and
      every page shows the version.

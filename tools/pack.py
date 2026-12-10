@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Pack a firmware image (.bin, linked at 0x08003000) into a .btf file for the radio's stock bootloader.
 
-    tools/pack.py build/pocketfoxft8-rt950pro.bin build/pocketfoxft8-rt950pro.btf
+    tools/pack.py build/pocketfox-rt950pro.bin build/pocketfox-rt950pro.btf
 
 The .btf layout the bootloader takes: the image's first 1 KB, a 1 KB key block, then the rest of the image. With an
 all-zero key the bootloader's descrambling changes nothing, so the image goes in as it is. The file is padded with

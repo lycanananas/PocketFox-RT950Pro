@@ -5,19 +5,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manual - PocketFoxFT8</title>
+<title>Manual - PocketFox</title>
 <link rel="icon" href="img/logo.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
   <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
 </div></header>
 
 <main><div class="wrap">
 <h1>Manual</h1>
-<p class="muted">PocketFoxFT8 firmware 0.9 for the RT-950 Pro, by Adrian Grzeca, SQ5FOX (Lycanananas).</p>
+<p class="muted">PocketFox firmware 0.9 for the RT-950 Pro, by Adrian Grzeca, SQ5FOX (Lycanananas).</p>
 
 <div class="card toc">
   <a href="#need">1. What you need</a><br>
@@ -52,15 +52,15 @@ a signal report). The radio does everything itself: it listens, decodes, shows w
 <h2 id="install">2. Installing and going back</h2>
 <p>Open <a href="install.html">Install</a>, press <b>Connect</b>, choose the cable's port, pick the latest release
 (or a firmware file you built) and press <b>Install</b>. The page adds the receiver's SSB patch, which the radio
-needs to receive FT8 and which is not part of PocketFoxFT8: it downloads it from the PU2CLR library once and keeps it
+needs to receive FT8 and which is not part of PocketFox: it downloads it from the PU2CLR library once and keeps it
 in the browser, or takes it from a file. If the radio runs other firmware, turn it off and on when asked: its built-in bootloader
 listens for a moment at every power-on.</p>
 <p>Then, on the same page, <b>back up the factory data</b>: the radio's calibration (4 KB, a few seconds) or the
-whole SPI flash (4 MB, about 9 minutes). PocketFoxFT8 only reads that flash, but the copy lets you restore the radio
+whole SPI flash (4 MB, about 9 minutes). PocketFox only reads that flash, but the copy lets you restore the radio
 if anything else ever overwrites it.</p>
 <div class="note warn"><b>Keep the backup safe:</b> copy the <code>.bin</code> and <code>.txt</code> somewhere other than this computer too (a USB stick, cloud storage). The calibration belongs to your radio alone: another radio's file will not do, and it cannot be downloaded anywhere.</div>
 <p>Without a browser, the same install and backup work from a terminal: see the
-<a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
 <p>The bootloader and the radio's factory calibration are never changed. To go back to the original firmware,
 install the manufacturer's firmware file with the manufacturer's update tool, as for any update.</p>
 
@@ -221,7 +221,8 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Callsign</td><td></td><td>Yours. Without it the radio does not transmit.</td></tr>
   <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator (6 characters work too). With
     <b>GPS</b> on <i>time+locator</i> the GPS keeps it.</td></tr>
-  <tr><td>Band</td><td>17 m, 15 m, 12 m, 10 m, Custom</td><td>The FT8 frequency of a band, or your own.</td></tr>
+  <tr><td>Band</td><td>160 m ... 10 m, Custom</td><td>The FT8 frequency of a band, or your own. 160 m to 20 m
+    receive only (<i>TX IMPOSSIBLE</i> shows).</td></tr>
   <tr><td>Frequency</td><td>1800-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit). Below
     18000 kHz receive only: <i>TX IMPOSSIBLE</i> shows.</td></tr>
   <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
@@ -284,10 +285,12 @@ signals or GPS), how far off the decoded stations say it is, and the GPS: <i>off
 </div></div>
 
 <h2 id="freq">7. Bands and frequencies</h2>
-<p>The presets are the usual FT8 frequencies: 17 m 18.100, 15 m 21.074, 12 m 24.915, 10 m 28.074 MHz.
+<p>The presets are the usual FT8 frequencies: 17 m 18.100, 15 m 21.074, 12 m 24.915, 10 m 28.074 MHz, and for
+receiving only 160 m 1.840, 80 m 3.573, 60 m 5.357, 40 m 7.074, 30 m 10.136, 20 m 14.074 MHz. <kbd>A/B/C</kbd> and
+the menu go through them in order of frequency.
 <b>Custom</b> lets you set any dial frequency from 1.8 to 30 MHz.</p>
 <ul>
-  <li>Below 18 MHz the radio only receives (the transmitter and the calibration are not built for it):
+  <li>Below 18 MHz (the presets 160 m to 20 m, or Custom) the radio only receives (the transmitter and the calibration are not built for it):
     <i>TX IMPOSSIBLE below 18 MHz</i> shows on the receive screen and while you choose the frequency. The
     receiver's frequency correction comes from a band above 18 MHz calibrated earlier. Reception there is
     untested and may be weak (the receiver's input is built for 12 m and 10 m).</li>
@@ -319,7 +322,7 @@ callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmwa
 <p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
 <i>time unknown</i>.</p>
 <p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>, or the
-<a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/tools/README.md#4-download-the-qso-log">command-line tool</a>. ADIF imports into practically every logbook program.</p>
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#4-download-the-qso-log">command-line tool</a>. ADIF imports into practically every logbook program.</p>
 
 <h2 id="tune">10. Tune signal</h2>
 <div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
@@ -361,7 +364,7 @@ the carrier lasted.</p>
 
 <h2 id="console">13. Cable console</h2>
 <p>The programming cable carries a text console (115200 baud, 8N1). The Workbench's <b>Console</b> tab uses it;
-any serial terminal works too (see the <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/tools/README.md#5-settings-and-the-console">command-line tools</a>). Type
+any serial terminal works too (see the <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#5-settings-and-the-console">command-line tools</a>). Type
 <code>help</code> for the list. The useful ones:</p>
 <table>
   <tr><th>Command</th><th>Does</th></tr>
@@ -379,8 +382,8 @@ any serial terminal works too (see the <a href="https://github.com/lycanananas/P
 </table>
 </div></main>
 
-<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 </body>
