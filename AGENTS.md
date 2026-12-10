@@ -39,7 +39,9 @@
 
 ## Branches and releases
 
-- Work on `dev` (or a branch merged into `dev`). Never commit or push to `main` directly: `main` holds only
+- Work on `dev` (or a branch merged into `dev`).
+- New features and research go on a `feature/<name>` branch cut from `dev` (for example `feature/BK4829-receiver`),
+  pushed to GitHub and merged back into `dev` when done; small fixes may go straight to `dev`. Never commit or push to `main` directly: `main` holds only
   "Release x.y.z" commits made by `tools/release.sh`, and a push there starts the release workflow.
 - Only the maintainer starts a release. Agents may prepare one on `dev` (version in CMakeLists.txt, dated CHANGELOG
   section) when asked, but do not run `tools/release.sh`.
