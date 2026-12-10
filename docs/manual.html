@@ -47,14 +47,14 @@
 a signal report). The radio does everything itself: it listens, decodes, shows what it hears and answers.</p>
 
 <h2 id="install">2. Installing and going back</h2>
-<p>Open <a href="install.html">Install</a>, press <b>Connect</b>, choose the cable's port, pick the firmware file
-and press <b>Install</b>. If the radio runs other firmware, turn it off and on when asked: its built-in bootloader
+<p>Open <a href="install.html">Install</a>, press <b>Connect</b>, choose the cable's port, pick the latest release
+(or a firmware file you built) and press <b>Install</b>. If the radio runs other firmware, turn it off and on when asked: its built-in bootloader
 listens for a moment at every power-on.</p>
 <p>Then, on the same page, <b>back up the factory data</b>: the radio's calibration (4 KB, a few seconds) or the
 whole SPI flash (4 MB, about 9 minutes). PocketFoxFT8 only reads that flash, but the copy lets you restore the radio
 if anything else ever overwrites it.</p>
-<p>From a terminal: <code>tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro.btf</code> (Windows: <code>COM3</code>
-or similar).</p>
+<p>Without a browser, the same install and backup work from a terminal: see the
+<a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
 <p>The bootloader and the radio's factory calibration are never changed. To go back to the original firmware,
 install the manufacturer's firmware file with the manufacturer's update tool, as for any update.</p>
 
@@ -239,8 +239,8 @@ turned off: set it again after each power-on.</p>
 callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmware updates keep the log.</p>
 <p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
 <i>time unknown</i>.</p>
-<p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>. Or from a terminal:
-<code>tools/getlog.py /dev/ttyUSB0 mylog.adi</code>. ADIF imports into practically every logbook program.</p>
+<p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>, or the
+<a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/tools/README.md#4-download-the-qso-log">command-line tool</a>. ADIF imports into practically every logbook program.</p>
 
 <h2 id="tune">10. Tune signal</h2>
 <div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
@@ -268,8 +268,8 @@ the carrier lasted.</p>
   <tr><td>Nothing decodes, clock is green</td><td>Antenna? Band open? Look at the waterfall for traces. Check the clock
     against a time source: FT8 needs it right within a second.</td></tr>
   <tr><td>"TX: set your callsign"</td><td>Set your callsign in the menu.</td></tr>
-  <tr><td>"TX: message not encodable"</td><td>Callsigns that don't fit a standard FT8 message (some special or
-    long calls) can't be sent yet.</td></tr>
+  <tr><td>"TX: message not encodable"</td><td>FT8 has room for only one long (non-standard) callsign per
+    message: a QSO between two such calls can't be made.</td></tr>
   <tr><td>"RX only" on the Custom band</td><td>The frequency is outside the amateur bands.</td></tr>
   <tr><td>Screen dark after an interrupted update</td><td>The radio waits in its bootloader: install again.</td></tr>
   <tr><td>The Workbench can't connect</td><td>Use Firefox 151+ or a Chromium-based browser on a computer; close other programs using the
@@ -278,7 +278,8 @@ the carrier lasted.</p>
 
 <h2 id="console">13. Cable console</h2>
 <p>The programming cable carries a text console (115200 baud, 8N1). The Workbench's <b>Console</b> tab uses it;
-any serial terminal works too. Type <code>help</code> for the list. The useful ones:</p>
+any serial terminal works too (see the <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/tools/README.md#5-settings-and-the-console">command-line tools</a>). Type
+<code>help</code> for the list. The useful ones:</p>
 <table>
   <tr><th>Command</th><th>Does</th></tr>
   <tr><td><code>info</code></td><td>Firmware, clock, band, state</td></tr>
@@ -296,6 +297,8 @@ any serial terminal works too. Type <code>help</code> for the list. The useful o
 
 <footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
   GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
-  Nothing is sent anywhere: these pages talk only to the radio on your cable.</div></footer>
+  Nothing is sent anywhere: these pages talk only to the radio on your cable.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
 </body>
 </html>

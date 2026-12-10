@@ -81,13 +81,16 @@ Then build:
 
 No prebuilt images are published, because they would contain the SSB patch.
 
-## Flashing
+## Flashing, backup and log without the web page
 
-    tools/flash.py /dev/ttyUSB0 build/pocketfoxft8-rt950pro.btf
+    tools/backup.py /dev/ttyUSB0                                    # factory calibration, read only
+    tools/flash.py /dev/ttyUSB0 build/pocketfoxft8-rt950pro.btf      # install or update
+    tools/getlog.py /dev/ttyUSB0 mylog.adi                          # QSO log as ADIF
 
-`tools/flash.py` (needs pyserial) asks PocketFox to restart into the bootloader. If the radio runs other firmware,
-power-cycle it while the tool waits. The Install page does the same from a desktop browser with Web Serial (Firefox 151+ or Chromium-based 89+), and
-backs up the factory data (`sfread`, read only).
+See [tools/README.md](tools/README.md) for the details, the serial console and the other scripts. The
+[Install](https://lycanananas.github.io/PocketFoxFT8-RT950Pro/install.html) and
+[Workbench](https://lycanananas.github.io/PocketFoxFT8-RT950Pro/workbench.html) pages do the same from a desktop
+browser with Web Serial (Firefox 151+ or Chromium-based 89+).
 
 ## Safety
 
@@ -113,8 +116,8 @@ Calibration keys last about 1 s at low drive.
 | `src/ui.c`, `src/lcd.c`, `src/keys.c` | GUI, ST7789 display, keypad and encoder |
 | `src/cmd.c` | debug console |
 | `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
-| `tools/` | image packer and flasher (`pack.py`, `flash.py`), log download (`getlog.py`), logo and font generators, SSB patch generator, GUI mock-up |
-| `docs/` | Workbench and manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
+| `tools/` | command-line flasher, backup and log download, image packer, logo and font generators, SSB patch generator ([tools/README.md](tools/README.md)) |
+| `docs/` | the web page: Install, Workbench, manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
 | `sim/` | UI simulator: `sim/build.sh` builds `src/ui.c` on a PC and renders every screen to PNG |
 
 ## License

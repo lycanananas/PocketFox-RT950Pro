@@ -59,15 +59,15 @@ this computer. To install or update the firmware, go to <a href="install.html">I
       <span class="hint">12 m and 10 m work best.</span>
       <label for="s-freq" class="qrg">Custom frequency</label><span class="qrg"><input type="number" id="s-freq" min="18000" max="30000" step="1"> kHz</span>
       <span class="hint qrg" id="freqhint">18 000 - 30 000 kHz.</span>
+      <label for="s-power">TX power</label>
+      <select id="s-power"><option value="0">Low</option><option value="1">Medium</option><option value="2">High (full)</option></select>
+      <span class="hint">Levels come from the radio&#39;s own factory power table. High is full power.</span>
     </div>
 
     <details class="advanced">
       <summary>Advanced</summary>
       <h3>Transmitting</h3>
       <div class="fields">
-        <label for="s-power">TX power</label>
-        <select id="s-power"><option value="0">Low</option><option value="1">Medium</option><option value="2">High (full)</option></select>
-        <span class="hint"></span>
         <label for="s-txhz">TX audio</label><span><input type="number" id="s-txhz" min="0" max="2400" step="25"> Hz</span>
         <span class="hint">Where in the 200-2500 Hz audio band you transmit. 0 = pick a free spot automatically.</span>
         <label for="s-tot">TX timeout</label>
@@ -137,7 +137,9 @@ this computer. To install or update the firmware, go to <a href="install.html">I
 
 <footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
   GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
-  Nothing is sent anywhere: these pages talk only to the radio on your cable.</div></footer>
+  Nothing is sent anywhere: these pages talk only to the radio on your cable.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
 
 <script src="js/radio.js"></script>
 <script src="js/common.js"></script>

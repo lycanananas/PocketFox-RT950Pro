@@ -19,15 +19,18 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   ADIF, settings, console). Manual with pictures of every screen.
 - UI simulator (`sim/build.sh`): builds the firmware's UI code on a PC and renders every screen to PNG, plus an
   animated QSO (`docs/img/qso.gif`).
-- Own image packer and flasher (`tools/pack.py`, `tools/flash.py`).
+- Command-line tools for everything the web pages do: `tools/flash.py`, `tools/backup.py` (factory data),
+  `tools/getlog.py`, documented in `tools/README.md`. Own image packer (`tools/pack.py`).
+- Install page offers the latest release (checked by SHA-256) as well as a local file; every page shows the release
+  it belongs to.
 - Console: `get` (all settings), `set freq`, `tune`.
 
 ### Changed
 - Calibration works anywhere from 18 to 30 MHz (short, low-power keys); FT8 and tuning stay inside the amateur
   bands.
 - Plain wording in the UI and docs (Frequency, Locator, TX timeout...); per-screen help on `#`.
-- Settings menu starts with Callsign and Locator; the web settings show callsign, locator and band first, the rest
-  under *Advanced*.
+- Settings menu starts with Callsign and Locator; the web settings show callsign, locator, band and TX power first,
+  the rest under *Advanced*.
 - New logo; dark web page; author and credits in About.
 
 ### Fixed

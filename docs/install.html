@@ -56,27 +56,36 @@ programming cable and press <b>Connect</b>.</p>
 
 <section class="card">
   <h2 style="margin-top:0">2. Install the firmware</h2>
-  <p>Choose a PocketFoxFT8 firmware file (<code>.btf</code> or <code>.bin</code>) and press <b>Install</b>. The radio
+  <p>Pick the latest release, or a firmware file you built (<code>.btf</code> or <code>.bin</code>), and press
+  <b>Install</b>. The radio
   restarts into its bootloader, takes the new firmware and restarts again (about 15 seconds). Settings and the QSO log
   are kept. If the radio runs other firmware, turn it off and on when asked: its bootloader listens for a moment at
   every power-on.</p>
   <div class="note warn small">Keep the cable connected until it says <i>Done</i>. If it stops halfway, the radio
   stays in its bootloader (the screen stays dark): just install again. The bootloader and the factory calibration are
   never touched.</div>
+  <div class="source">
+    <label id="src-rel-row" hidden><input type="radio" name="src" id="src-rel" value="release" checked>
+      Latest release: <b id="relname"></b> <a id="relnotes" href="#">what's new</a></label>
+    <label><input type="radio" name="src" id="src-file" value="file"> A file from this computer:
+      <input type="file" id="fwfile" accept=".btf,.bin"></label>
+  </div>
   <div class="row">
-    <input type="file" id="fwfile" accept=".btf,.bin">
     <button class="btn" id="flash" disabled>Install</button>
   </div>
   <div class="small" id="fwcheck"></div>
   <div class="progress"><div id="bar"></div></div>
   <pre class="console" id="flashlog" style="height:140px"></pre>
-  <p class="small muted">From a terminal instead: <code>tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro.btf</code>.</p>
+  <p class="small muted">No browser with Web Serial? The same install and backup work from a terminal:
+  <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
 </section>
 </div></main>
 
 <footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
   GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
-  Nothing is sent anywhere: these pages talk only to the radio on your cable.</div></footer>
+  Nothing is sent anywhere: these pages talk only to the radio on your cable.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
 
 <script src="js/radio.js"></script>
 <script src="js/common.js"></script>
