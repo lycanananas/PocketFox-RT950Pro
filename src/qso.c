@@ -614,7 +614,7 @@ bool qso_tx_for(int32_t slot, char text[36], uint16_t *hz)
     return go;
 }
 
-void qso_tx_done(int32_t slot, const char *text, int rc)
+void qso_tx_done(int32_t slot, const char *text, int rc, uint8_t first)
 {
     if (rc == 0) {
         rx_msg_t m;
@@ -627,12 +627,15 @@ void qso_tx_done(int32_t slot, const char *text, int rc)
     }
     xSemaphoreTake(lock, portMAX_DELAY);
     strncpy(last_sent, text, sizeof last_sent - 1u);
+    if (((rc == 0 && first >= QSO_PARTIAL_SYM) || rc == RADIO_TX_TOO_LATE) && q.repeats > 0) {
+        q.repeats--; /* started so late that it hardly counts as a try, or not sent at all */
+    }
     if (rc == 0 && q.step == 5) {
         qso_end(true); /* 73 sent: the QSO is over */
     } else if (rc == 0 && q.step == 4 && q.repeats >= 2) {
         qso_end(true); /* RR73 twice without a 73: done (the usual FT8 convention) */
-    } else if (rc != 0) {
-        q.tx_enabled = false;
+    } else if (rc != 0 && rc != RADIO_TX_TOO_LATE) {
+        q.tx_enabled = false; /* refused, cut or stopped; too late only moves it to the next slot */
     }
     xSemaphoreGive(lock);
     log_flush();

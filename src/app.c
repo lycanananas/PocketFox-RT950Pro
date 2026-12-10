@@ -112,6 +112,7 @@ void settings_defaults(void)
 static uint32_t settings_crc(const settings_t *s) { return dsp_crc32(0, s, offsetof(settings_t, crc)); }
 
 _Static_assert(offsetof(settings_t, cq_pick) == 34u, "settings v1 prefix");
+_Static_assert(offsetof(settings_t, qrg_hz) == 40u && sizeof(settings_t) == 48u, "settings v2 layout");
 
 static bool settings_sane(const settings_t *s)
 {
@@ -166,6 +167,7 @@ bool settings_save(void)
 /* ---- UTC ---- */
 static volatile int64_t utc_off; /* UTC ms = tick + utc_off */
 static volatile bool utc_ok, utc_date;
+static volatile uint8_t utc_src; /* 0 nobody, 1 the PC, 2 by hand, 3 only from signals */
 
 uint64_t utc_ms(void) { return (uint64_t)((int64_t)xTaskGetTickCount() + utc_off); }
 
@@ -174,12 +176,31 @@ void utc_set(uint64_t ms)
     utc_off = (int64_t)ms - (int64_t)xTaskGetTickCount();
     utc_ok = true;
     utc_date = ms > 1600000000000ull; /* after 2020: a real date */
+    utc_src = 1;
+}
+
+void utc_set_manual(uint64_t ms)
+{
+    if (ms < 86400000ull && utc_date) {
+        ms += utc_ms() / 86400000ull * 86400000ull; /* time only: keep the known date */
+    }
+    utc_set(ms);
+    utc_src = 2;
+}
+
+const char *utc_source_name(void)
+{
+    static const char *const n[] = {"nobody", "the PC", "hand", "signals"};
+    return n[utc_src & 3u];
 }
 
 void utc_adjust(int32_t ms)
 {
     utc_off += ms;
     utc_ok = true;
+    if (utc_src == 0) {
+        utc_src = 3;
+    }
 }
 
 bool utc_valid(void) { return utc_ok; }

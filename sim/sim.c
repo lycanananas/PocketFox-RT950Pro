@@ -104,6 +104,8 @@ bool settings_save(void) { return true; }
 uint64_t utc_ms(void) { return T0 + sim_ms; }
 bool utc_valid(void) { return true; }
 bool utc_date_known(void) { return true; }
+void utc_set_manual(uint64_t ms) { (void)ms; }
+const char *utc_source_name(void) { return "signals"; }
 int32_t utc_slot(void) { return (int32_t)(utc_ms() / RX_SLOT_MS); }
 void utc_hms(uint64_t ms, char out[9])
 {
@@ -140,6 +142,16 @@ void radio_calibrate(void) {}
 static int32_t tune_ms = -1;
 void radio_tune(bool on) { tune_ms = on ? 30000 : -1; }
 int32_t radio_tune_left_ms(void) { return tune_ms; }
+uint32_t radio_tx_wait_ms(int parity)
+{
+    uint64_t now = utc_ms();
+    int32_t slot = (int32_t)(now / RX_SLOT_MS);
+    if ((slot & 1) == parity && now % RX_SLOT_MS < 11000u) {
+        return 0;
+    }
+    int32_t next = slot + 1 + (((slot + 1) & 1) != parity);
+    return (uint32_t)((uint64_t)next * RX_SLOT_MS + 500u - now);
+}
 
 /* ---- decoder ---- */
 static rx_msg_t msgs[RX_MSGS];
@@ -357,9 +369,10 @@ int main(int argc, char **argv)
     go(SC_RX);
     key(K_UP);
     key(K_UP);
-    key(K_MENU);
+    key(K_RIGHT);
     shot("detail");
 
+    wf_from = SC_MENU;
     go(SC_WF);
     shot("waterfall");
 
@@ -367,20 +380,32 @@ int main(int argc, char **argv)
     key(K_0);
     shot("rx-cq-only");
     key(K_0);
-    key(K_0);
 
+    menu_goto(false, 0);
     go(SC_MENU);
     shot("menu");
+    menu_goto(true, 0);
+    shot("menu-advanced");
 
     /* tuning an antenna tuner, from the menu */
-    for (int i = 0; i < MI_TUNE; i++) {
-        key(K_DOWN);
-    }
+    menu_goto(true, list_index(menu_adv, (int)sizeof menu_adv, MI_TUNE));
     tune_ms = 21400;
     shot("tune");
     tune_ms = -1;
-    menu_sel = 0;
-    menu_top = 0;
+    menu_goto(false, 0);
+
+    clk_sel = 0;
+    clk_edit = -1;
+    go(SC_CLOCK);
+    shot("clock");
+    key(K_MENU);
+    key(K_RIGHT);
+    key(K_RIGHT);
+    key(K_RIGHT);
+    key(K_RIGHT);
+    key(K_UP);
+    shot("clock-set");
+    clk_edit = -1;
 
     go(SC_STATUS);
     shot("status");

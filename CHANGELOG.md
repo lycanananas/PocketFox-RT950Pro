@@ -11,6 +11,32 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ### Added
 - Battery in the top line as a percentage or a voltage (`8.0V`): menu *Battery*, the Workbench's Settings tab,
   console `set bat percent|volts`. Old settings keep the percentage.
+- Late replies: a transmission chosen after its slot started still goes out in that slot, in step with the slot,
+  from the symbol that is due (the part already past is left out, as if the message had started on time). Up to
+  half a second late the whole message goes out. Before, a reply had about half a second after the decode, and
+  otherwise waited 30 seconds. A reply that started very late does not count as one of the 6 tries.
+- The line above the keys counts down to the next transmission (`DL1ABC msg 1 in 12s`, `CQ now`).
+- Clock screen (menu *Clock*): the time in UTC, the date, who set it, and setting date and time by hand; the clock
+  starts when OK is pressed. *Follow signals* (was menu *Clock*) moved there.
+- Speaker (menu *Advanced*, Workbench, console `set speaker 0|1`): the received audio on the speaker, level by the
+  radio's volume knob; silent while transmitting, calibrating and tuning. Off by default.
+
+### Changed
+- The clock shows UTC with a `Z` (`12:34:56Z`) in the top line, on the list and on the other screens.
+- Two lines of key hints at the bottom of every screen (receive screen: `0 Filter`, `* Call CQ`, `OK Reply`,
+  `OK long Menu`, `# Help`); the TX line moved one row up.
+- Receive screen: `OK` replies to the selected message at once and you stay on the list (calling CQ too);
+  `RIGHT` opens the message details, `LEFT` the QSO screen. Filter `0`: all / CQ only (messages to and from you
+  always show).
+- A short press of `OK` acts when the key is released, so holding it for the menu does nothing else.
+- Menu: the essentials first (Callsign, Locator, Band, Frequency, TX power), then *Advanced*, *Clock*, *About*.
+  The big waterfall is in *Advanced*.
+- `A/B/C` changes the band only on the receive screen and shows which band.
+
+### Removed
+- `PTT` and the side keys do nothing any more (they turned TX on and off). `BACK` stops a transmission.
+- Number keys `1`-`6` (chose the next message and opened the QSO screen); on the QSO screen `UP`/`DOWN` choose.
+- `BACK` on the receive screen no longer turns TX off; it only unselects.
 
 ### Fixed
 - Long and compound callsigns: the other station's call stays known through a QSO on a busy band, instead of

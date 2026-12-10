@@ -37,7 +37,15 @@
 /* TX: tone k at carrier + B (1 + m/256) Hz, REG_40 exponent 2 (measured with an SDR). */
 #define TONE_B      55.33f
 #define TX_GLIDE_MS 103   /* ft8tx_run: from the key to symbol 0 */
-#define TX_LATE_MS  2000  /* latest start of symbol 0 after the slot start (decoders accept DT up to 2.5 s) */
+#define TX_SYM0_MS  500u  /* symbol 0 after the slot start (the FT8 convention) */
+#define TX_SYM_MS   160u
+/* Late in the slot: the whole message may start up to TX_SLIP_MS late (the other station sees DT up to +0.5 s and
+ * still has its time to decode); later than that it starts on the symbol that is due by the clock, the ones before it
+ * left out (like a message that started on time but was not heard at first). The last symbol always ends on time. */
+#define TX_SLIP_MS  500u
+#define TX_LAST_SYM 72u   /* the latest first symbol: at least the last sync block (7 symbols, ~1.1 s) goes out */
+#define TX_PREP_MS  (20u + TX_GLIDE_MS + 10u) /* relay settle, the glide, margin */
+#define TX_DEC_WAIT_MS 3000u /* wait this long for the previous slot's decode at most (it may have been lost) */
 
 extern ftx_callsign_hash_interface_t rx_hash_if;
 
@@ -104,6 +112,20 @@ void radio_calibrate(void) { cal_req = true; }
 
 static bool rx_path(void);
 static void si_retune(void);
+static uint32_t tx_first_sym(uint32_t pos, uint32_t *at_ms);
+
+/* ---- speaker ---- */
+/* Receiver audio on the speaker: the shared audio stage (PB8) and the amplifier (PE4). The Si4732's output feeds the
+ * ADC whether or not they are on; the radio's volume knob sets the level. Off before every key (TX, calibration,
+ * tuning) and while one lasts. */
+static void speaker_set(bool on)
+{
+    static int8_t now = -1;
+    if (now != (int8_t)on) {
+        board_sw_set(SW_AMP, on);
+        now = (int8_t)on;
+    }
+}
 
 /* ---- tuning carrier ---- */
 static volatile bool tune_req, tune_on;
@@ -135,6 +157,7 @@ static void tune(void)
     qso_halt(); /* the sequencer stays off while tuning */
     rx_skip_slot(utc_slot());
     ft8tx_abort = false;
+    speaker_set(false);
     if (path_set(PATH_HF) != PATH_OK) {
         set_state(RS_RX, "Tune: relay");
         return;
@@ -183,6 +206,18 @@ void radio_cal_mode(int drive) { cal_drive = drive; }
 void radio_halt(void)
 {
     ft8tx_abort = true;
+}
+
+uint32_t radio_tx_wait_ms(int parity)
+{
+    uint64_t now = utc_ms();
+    int32_t slot = (int32_t)(now / RX_SLOT_MS);
+    uint32_t pos = (uint32_t)(now % RX_SLOT_MS), at;
+    if ((slot & 1) == parity && tx_first_sym(pos, &at) <= TX_LAST_SYM) {
+        return 0;
+    }
+    int32_t next = slot + 1 + (((slot + 1) & 1) != parity);
+    return (uint32_t)((uint64_t)next * RX_SLOT_MS + TX_SYM0_MS - now);
 }
 
 bool radio_busy(void) { return rs.state == RS_TX || rs.state == RS_CAL; }
@@ -264,6 +299,7 @@ static void calibrate(int32_t slot)
     int32_t err_mhz[CAL_REPS];
     int good = 0;
     int32_t tone_mhz = (int32_t)(TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
+    speaker_set(false);
     if (cal_drive >= 0 && path_set(PATH_HF) != PATH_OK) {
         set_state(RS_RX, "calibration: relay");
         return;
@@ -361,6 +397,24 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     return txleak_ham_band(c) && txleak_ham_band(c + 120u) ? NULL : "TX: not an amateur band, RX only";
 }
 
+/* The first symbol a message can start with if it is keyed at `pos` ms into the slot (+ TX_PREP_MS), and when
+ * (ms into the slot) that symbol starts. */
+static uint32_t tx_first_sym(uint32_t pos, uint32_t *at_ms)
+{
+    uint32_t t = pos + TX_PREP_MS; /* the earliest symbol 0 */
+    if (t <= TX_SYM0_MS) {
+        *at_ms = TX_SYM0_MS;
+        return 0;
+    }
+    if (t <= TX_SYM0_MS + TX_SLIP_MS) {
+        *at_ms = t; /* the whole message, a little late */
+        return 0;
+    }
+    uint32_t k = (t - TX_SYM0_MS + TX_SYM_MS - 1u) / TX_SYM_MS;
+    *at_ms = TX_SYM0_MS + k * TX_SYM_MS;
+    return k;
+}
+
 static void transmit(int32_t slot, const char *text, uint16_t hz)
 {
     static uint8_t sym[FT8_SYMBOLS];
@@ -369,45 +423,63 @@ static void transmit(int32_t slot, const char *text, uint16_t hz)
     rs.tx_slot = slot;
     strncpy(rs.tx_text, text, sizeof rs.tx_text - 1u);
     rs.tx_ms = 0;
+    rs.tx_first = 0;
     xSemaphoreGive(lock);
     const char *why = tx_params(text, hz, &p, sym);
     if (why) {
         set_state(RS_RX, why);
-        qso_tx_done(slot, text, -100);
+        qso_tx_done(slot, text, -100, 0);
         return;
     }
     rx_skip_slot(slot);
     ft8tx_abort = false;
     set_state(RS_TX, NULL);
     int rc = -101;
+    uint32_t first = 0;
+    speaker_set(false);
     if (path_set(PATH_HF) == PATH_OK) {
         vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
-        uint32_t t_sym0 = utc_tick_of((uint64_t)slot * RX_SLOT_MS + 500u);
-        int32_t wait = (int32_t)(t_sym0 - (uint32_t)TX_GLIDE_MS - xTaskGetTickCount());
-        if (wait > 0) {
-            vTaskDelay((TickType_t)wait);
-        }
-        int32_t start = (int32_t)(utc_ms() % RX_SLOT_MS) + TX_GLIDE_MS;
-        uint32_t held = 0;
-        if (!ft8tx_abort) {
-            rc = ft8tx_run(&p, &held);
+        uint64_t s0 = (uint64_t)slot * RX_SLOT_MS;
+        int64_t pos_ms = (int64_t)utc_ms() - (int64_t)s0; /* < 0 if the clock was just set back a little */
+        uint32_t pos = pos_ms < 0 ? 0u : (uint32_t)pos_ms;
+        uint32_t at;
+        first = tx_first_sym(pos > 20u ? pos - 20u : 0u, &at); /* the relay's 20 ms are already spent */
+        if (first > TX_LAST_SYM) {
+            rc = RADIO_TX_TOO_LATE; /* too late for this slot after all */
         } else {
-            rc = -102;
+            uint32_t t_sym = utc_tick_of(s0 + at);
+            int32_t wait = (int32_t)(t_sym - (uint32_t)TX_GLIDE_MS - xTaskGetTickCount());
+            if (wait > 0) {
+                vTaskDelay((TickType_t)wait);
+            }
+            int32_t start = (int32_t)(utc_ms() - s0) + TX_GLIDE_MS;
+            uint32_t held = 0;
+            p.sym = sym + first;
+            p.n = FT8_SYMBOLS - first;
+            if (!ft8tx_abort) {
+                rc = ft8tx_run(&p, &held);
+            } else {
+                rc = -102;
+            }
+            xSemaphoreTake(lock, portMAX_DELAY);
+            rs.tx_ms = held;
+            rs.tx_rc = rc;
+            rs.tx_start_ms = start;
+            rs.tx_first = (uint8_t)first;
+            xSemaphoreGive(lock);
+            if (cfg.uart_log) {
+                console_printf("T slot+%ld ms, from symbol %lu, rc %d\r\n", (long)start, (unsigned long)first, rc);
+            }
         }
-        xSemaphoreTake(lock, portMAX_DELAY);
-        rs.tx_ms = held;
-        rs.tx_rc = rc;
-        rs.tx_start_ms = start;
-        xSemaphoreGive(lock);
     }
     rx_path();
     si_retune();
-    if (rc == 0) {
-        clear_state(RS_RX);
+    if (rc == 0 || rc == RADIO_TX_TOO_LATE) {
+        clear_state(RS_RX); /* too late for this slot, the next one will do */
     } else {
         set_state(RS_RX, "TX cut or refused");
     }
-    qso_tx_done(slot, text, rc);
+    qso_tx_done(slot, text, rc, (uint8_t)first);
 }
 
 static void radio_task(void *arg)
@@ -431,6 +503,7 @@ static void radio_task(void *arg)
         if (rs.state == RS_ERROR || rs.state == RS_INIT) {
             continue;
         }
+        speaker_set(cfg.speaker && rs.state == RS_RX && !tune_on);
         if (tune_req) {
             tune_req = false;
             tune();
@@ -447,18 +520,22 @@ static void radio_task(void *arg)
         uint64_t now = utc_ms();
         int32_t slot = (int32_t)(now / RX_SLOT_MS);
         uint32_t pos = (uint32_t)(now % RX_SLOT_MS);
-        /* transmit in this slot? Decided as late as the decode of the slot before allows */
-        if (slot != tx_checked && pos < (uint32_t)(TX_LATE_MS - TX_GLIDE_MS - 50)) {
-            rx_stat_t s = rx_stats();
-            bool decoded = s.last_slot >= slot - 1 || rs.tx_slot == slot - 1 || pos > 1500u;
-            char text[36];
-            uint16_t hz;
-            /* the off time after the last key: this slot cannot be used (keeps the sequencer's state) */
-            uint32_t sym0 = (uint32_t)(500 > (int32_t)pos ? 500 - (int32_t)pos : 0) + 20u;
-            bool paused = txleak_pause_left_ms() > sym0;
-            if (decoded) {
-                tx_checked = slot;
-                if (!paused && qso_tx_for(slot, text, &hz)) {
+        /* transmit in this slot? Checked again and again until it is too late, so a reply chosen in the middle of
+         * our slot still goes out (from the symbol due by then); but only after the previous slot's decode, so the
+         * sequencer answers what it heard */
+        if (slot != tx_checked) {
+            uint32_t at;
+            if (tx_first_sym(pos, &at) > TX_LAST_SYM) {
+                tx_checked = slot; /* too late: the next slot */
+            } else {
+                rx_stat_t s = rx_stats();
+                bool decoded = s.last_slot >= slot - 1 || rx_slot_skipped(slot - 1) || rs.tx_slot == slot - 1 ||
+                               pos > TX_DEC_WAIT_MS;
+                char text[36];
+                uint16_t hz;
+                /* the off time after the last key (calibration): wait for it */
+                if (decoded && txleak_pause_left_ms() == 0 && qso_tx_for(slot, text, &hz)) {
+                    tx_checked = slot;
                     transmit(slot, text, hz);
                     continue;
                 }

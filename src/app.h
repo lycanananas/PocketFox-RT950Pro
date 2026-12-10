@@ -64,6 +64,8 @@ typedef struct {
     uint8_t auto_cq;   /* after a QSO that answered our CQ: call CQ again */
     uint8_t tot_min;   /* TX watchdog: minutes without activity, then TX off; 0 off */
     uint8_t bat_volts; /* top line battery: 0 percent, 1 voltage (was a reserved 0: old settings show percent) */
+    uint8_t speaker;   /* receiver audio on the speaker (was padding, 0 in old settings: off) */
+    uint8_t rsv;
     uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
     uint32_t crc;
 } settings_t;
@@ -78,7 +80,9 @@ bool grid_dist(const char *a, const char *b, int *km, int *az);
 
 /* UTC: tick (ms) + offset. Valid once set from the PC or adjusted from decodes. */
 uint64_t utc_ms(void);
-void utc_set(uint64_t ms);
+void utc_set(uint64_t ms);               /* from the PC (console) */
+void utc_set_manual(uint64_t ms);        /* by hand (Clock screen); a value below 1 day sets only the time of day */
+const char *utc_source_name(void);       /* who set the clock: "the PC", "hand", "signals", "nobody" */
 void utc_adjust(int32_t ms);
 bool utc_valid(void);
 bool utc_date_known(void);              /* set from the PC (date and time), not only adjusted from decodes */

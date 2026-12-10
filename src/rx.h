@@ -64,6 +64,7 @@ uint16_t rx_free_hz(int parity);
 
 /* Slots we transmit in are not decoded. */
 void rx_skip_slot(int32_t slot);
+bool rx_slot_skipped(int32_t slot); /* the slot was not decoded on purpose (we sent or calibrated in it) */
 
 /* Calibration: the strongest tone between lo and hi Hz, averaged over the rows of the next `rows` rows (80 ms
  * each). Blocks; returns the tone in mHz, or 0 if none. */

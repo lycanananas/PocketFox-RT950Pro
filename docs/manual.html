@@ -69,24 +69,25 @@ install the manufacturer's firmware file with the manufacturer's update tool, as
     <kbd>OK</kbd> on the item, change each character with <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob, move with
     <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>, finish with <kbd>OK</kbd>. <kbd>BACK</kbd> leaves the menu and saves. (Or set
     them in the Workbench.)</li>
-  <li>Set the clock: connect the Workbench once after power-on (it sets the clock automatically). FT8 needs the
-    clock right to within about a second. Without it nothing decodes, and the status line shows
+  <li>Set the clock: connect the Workbench once after power-on (it sets the clock automatically), or set it by hand
+    in <b>Menu, Clock</b>. FT8 needs the clock right to within about a second. Without it nothing decodes, and the status line shows
     <i>time not set</i>.</li>
   <li>The radio calibrates its frequency by itself (a short, very weak tone; the LED blinks red), then decodes.</li>
 </ol>
 
 <h2 id="screens">4. Screens and keys</h2>
-<p>Press <kbd>#</kbd> on any screen for the keys of that screen. These keys work everywhere:</p>
+<p>Press <kbd>#</kbd> on any screen for the keys of that screen. The two lines at the bottom always show the keys
+you need there. These keys work everywhere:</p>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
-  <tr><td><kbd>PTT</kbd></td><td>TX on / off. While transmitting it stops at once.</td></tr>
   <tr><td><kbd>BACK</kbd></td><td>Back. While transmitting it stops at once.</td></tr>
   <tr><td><kbd>OK</kbd> held</td><td>Settings menu.</td></tr>
-  <tr><td><kbd>A/B/C</kbd></td><td>Next band.</td></tr>
   <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
-  <tr><td><kbd>1</kbd> to <kbd>6</kbd></td><td>Choose the next message to send (see <a href="#qso">QSOs</a>).</td></tr>
   <tr><td><kbd>#</kbd></td><td>Help for the current screen.</td></tr>
 </table>
+<p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
+anything else. <kbd>PTT</kbd>, the side keys and the number keys other than <kbd>0</kbd> do nothing in this
+firmware.</p>
 <p>The LED is green while receiving and red while transmitting.</p>
 
 <h3>Receive screen</h3>
@@ -95,15 +96,19 @@ install the manufacturer's firmware file with the manufacturer's update tool, as
 Below: the calibration, the clock offset and the number of messages in the last slot; a progress bar for the
 current 15-second slot; a small waterfall; and the list of messages, newest at the bottom, grouped by slot. Each line
 shows the signal in dB, the audio frequency and the text. Green lines are CQ calls, red ones are addressed to you,
-yellow ones are what you sent.</p>
+yellow ones are what you sent. The line above the keys says what you transmit next and when (for example
+<i>DL1ABC msg 1 in 12s</i>), or <i>TX off</i>.</p>
+<p>Everything for a QSO happens on this screen: you stay on the list while you call CQ or reply.</p>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td><kbd>UP</kbd> <kbd>DOWN</kbd>, knob</td><td>Select a message.</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>Open the selected message. With none selected: the QSO screen.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Reply to the selected message (see <a href="#qso">QSOs</a>).</td></tr>
   <tr><td><kbd>*</kbd></td><td>Call CQ.</td></tr>
-  <tr><td><kbd>0</kbd></td><td>Show all messages / CQ calls only / only those to and from you.</td></tr>
-  <tr><td><kbd>RIGHT</kbd></td><td>Big waterfall.</td></tr>
-  <tr><td><kbd>BACK</kbd></td><td>TX off and unselect.</td></tr>
+  <tr><td><kbd>0</kbd></td><td>Filter: all messages / CQ calls only (messages to and from you always show).</td></tr>
+  <tr><td><kbd>RIGHT</kbd></td><td>Details of the selected message.</td></tr>
+  <tr><td><kbd>LEFT</kbd></td><td>QSO screen.</td></tr>
+  <tr><td><kbd>A/B/C</kbd></td><td>Next band (a note on the screen shows which).</td></tr>
+  <tr><td><kbd>BACK</kbd></td><td>Unselect. While transmitting: stop at once.</td></tr>
 </table>
 <p>The top line also shows the battery, as a percentage or a voltage (menu <b>Battery</b>): green, yellow below
 40 %, red below 15 %.</p>
@@ -111,22 +116,23 @@ yellow ones are what you sent.</p>
 
 <h3>Message screen</h3>
 <div class="side"><img class="screen" src="img/screens/detail.png" alt="Message screen"><div>
-<p>Time, signal, timing offset, audio and radio frequency, the sender's callsign and locator, distance and bearing.
-<kbd>OK</kbd> replies to the station (see below), <kbd>BACK</kbd> goes back.</p>
+<p>Opened with <kbd>RIGHT</kbd> on a selected message. Time, signal, timing offset, audio and radio frequency, the
+sender's callsign and locator, distance and bearing. <kbd>OK</kbd> replies to the station (see below),
+<kbd>BACK</kbd> goes back.</p>
 </div></div>
 
 <h3>Waterfall screen</h3>
 <div class="side"><img class="screen" src="img/screens/waterfall.png" alt="Waterfall screen"><div>
-<p>The last 16 seconds of the 200-2500 Hz audio band. The cyan mark is a free spot, the red one is where you
-transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd> faster); <kbd>OK</kbd> fixes your TX
-audio there; <kbd>LEFT</kbd> goes back.</p>
+<p>Menu, <b>Advanced</b>, <b>Waterfall</b>. The last 16 seconds of the 200-2500 Hz audio band. The cyan mark is a
+free spot, the red one is where you transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd>
+faster); <kbd>OK</kbd> fixes your TX audio there; <kbd>BACK</kbd> goes back.</p>
 </div></div>
 
 <h3>QSO screen</h3>
 <div class="side"><img class="screen" src="img/screens/qso.png" alt="QSO screen"><div>
-<p>The six messages of a QSO with the next one marked, the reports, your TX audio and slot, and the automation
-state. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose the next message, <kbd>OK</kbd> turns TX on, <kbd>BACK</kbd> goes
-back.</p>
+<p>Opened with <kbd>LEFT</kbd> on the receive screen. The six messages of a QSO with the next one marked, the
+reports, your TX audio and slot, and the automation state. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose the next message,
+<kbd>OK</kbd> turns TX on or off, <kbd>BACK</kbd> goes back.</p>
 </div></div>
 
 <h3>Status screen</h3>
@@ -141,10 +147,10 @@ back.</p>
 </div></div>
 
 <h2 id="qso">5. Making QSOs</h2>
-<p>A QSO is a short exchange of messages. Your radio sends one of six standard messages; keys <kbd>1</kbd> to
-<kbd>6</kbd> choose one by hand:</p>
+<p>A QSO is a short exchange of messages. Your radio sends one of six standard messages; on the QSO screen
+<kbd>UP</kbd>/<kbd>DOWN</kbd> choose one by hand:</p>
 <table>
-  <tr><th>Key</th><th>Example</th><th>Means</th></tr>
+  <tr><th>No.</th><th>Example</th><th>Means</th></tr>
   <tr><td>6</td><td><code>CQ SP9ABC JO90</code></td><td>CQ: calling anyone</td></tr>
   <tr><td>1</td><td><code>DL1ABC SP9ABC JO90</code></td><td>Calling DL1ABC, my locator</td></tr>
   <tr><td>2</td><td><code>DL1ABC SP9ABC -05</code></td><td>Your signal report</td></tr>
@@ -153,24 +159,30 @@ back.</p>
   <tr><td>5</td><td><code>DL1ABC SP9ABC 73</code></td><td>Bye</td></tr>
 </table>
 <p>With <b>Auto reply</b> on (the default), the radio picks the next message itself from what it receives and
-transmits in every other slot until the QSO is done. Turn TX off any time with <kbd>PTT</kbd> or <kbd>BACK</kbd>.</p>
+transmits in every other slot until the QSO is done. <kbd>BACK</kbd> stops a transmission at once and turns TX
+off; between transmissions, turn TX off with <kbd>OK</kbd> on the QSO screen.</p>
 
 <h3>Calling CQ</h3>
 <div class="side"><img class="screen" src="img/qso.gif" alt="Animated QSO after a CQ"><div>
 <p>Press <kbd>*</kbd>. The radio calls CQ every other slot. When several stations answer in the same slot, it picks
 one by <b>Pick caller</b>: <i>best</i> (far away and strong enough to finish; stations you already worked come
 last), <i>farthest</i>, <i>strongest</i> or <i>first decoded</i>. To choose yourself, select a red line addressed to
-you and press <kbd>OK</kbd> twice.</p>
+you and press <kbd>OK</kbd>.</p>
 <p>With <b>After QSO: call CQ again</b>, the radio goes back to CQ after each QSO that answered your CQ. If nobody
 answers, CQ continues until the <b>TX timeout</b>.</p>
 </div></div>
 
 <h3>Answering a CQ</h3>
-<p>Select a green CQ line, press <kbd>OK</kbd>, then <kbd>OK</kbd> again. The radio sends message 1 in the
-other station's opposite slot and carries on.</p>
+<p>Select a green CQ line and press <kbd>OK</kbd>. The radio sends message 1 in the other station's opposite slot
+and carries on.</p>
+<p>That slot is usually the one already running when the CQ appears on the list. The radio still transmits in it:
+it starts at once, in step with the slot, and leaves out the part of the message that is already past, as if the
+message had started on time. The other station often still decodes such a late reply; if not, the radio repeats
+the full message in your next slot. The line above the keys shows <i>now</i> or the seconds until it goes out.
+A message that is a little late (up to half a second) goes out whole.</p>
 
 <h3>Calling a station that is busy in a QSO</h3>
-<p>Select one of its messages, for example <code>DL1ABC G4ABC -09</code>, and press <kbd>OK</kbd> twice. The radio
+<p>Select one of its messages, for example <code>DL1ABC G4ABC -09</code>, and press <kbd>OK</kbd>. The radio
 calls the station that <i>sent</i> it (G4ABC, the second callsign), not the one it was sent to. It repeats your
 call until G4ABC answers you or 6 tries pass.</p>
 
@@ -188,15 +200,17 @@ radio has not yet heard that call in full. The radio does this by itself; the pr
 <h3>When does it stop?</h3>
 <ul>
   <li>The QSO ends after 73, or after your RR73 was sent twice. It is then written to the log.</li>
-  <li>The same message 6 times with no answer: TX off (or back to CQ, see above).</li>
+  <li>The same message 6 times with no answer: TX off (or back to CQ, see above). A reply that started very late
+    (most of it left out) does not count.</li>
   <li><b>TX timeout</b> (default 6 minutes): no key pressed and no progress in a QSO for that long.</li>
 </ul>
 
 <h2 id="menu">6. Settings</h2>
 <div class="side"><img class="screen" src="img/screens/menu.png" alt="Settings menu"><div>
 <p>Hold <kbd>OK</kbd> to open. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose, <kbd>OK</kbd> or <kbd>RIGHT</kbd> changes,
-<kbd>LEFT</kbd> changes back, <kbd>BACK</kbd> leaves and saves. The line under the title explains the selected
-item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
+<kbd>LEFT</kbd> changes back, <kbd>BACK</kbd> goes back and, from the first page, leaves and saves. The line under
+the title explains the selected item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
+<p>The first page has the essentials; everything else is under <b>Advanced</b>.</p>
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
@@ -205,6 +219,15 @@ item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
   <tr><td>Band</td><td>17 m, 15 m, 12 m, 10 m, Custom</td><td>The FT8 frequency of a band, or your own.</td></tr>
   <tr><td>Frequency</td><td>18000-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit).</td></tr>
   <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
+  <tr><td>Advanced</td><td></td><td>The page below.</td></tr>
+  <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
+  <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
+</table>
+<div class="side"><img class="screen" src="img/screens/menu-advanced.png" alt="Advanced settings"><div>
+<p><b>Advanced</b>:</p>
+</div></div>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>TX audio</td><td>auto, 300-2400 Hz</td><td>Where you transmit in the audio band. Auto picks a free spot.</td></tr>
   <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
   <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
@@ -212,15 +235,29 @@ item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
   <tr><td>TX timeout</td><td>off, 2-30 min</td><td>TX stops after this long without activity.</td></tr>
   <tr><td>Auto reply</td><td>on, off</td><td>Off: you choose every message yourself.</td></tr>
   <tr><td>Calibration</td><td>auto, manual</td><td>Auto: at start-up, at band change, every 30 minutes.</td></tr>
-  <tr><td>Clock</td><td>from signals, manual</td><td>Keeps the clock in step with the stations it decodes.</td></tr>
+  <tr><td>Speaker</td><td>off, on</td><td>The received audio on the speaker; the radio's volume knob sets the level.
+    Silent while transmitting and calibrating.</td></tr>
+  <tr><td>Waterfall</td><td></td><td>OK: the big waterfall, to set your TX audio by eye.</td></tr>
   <tr><td>Backlight</td><td>on, off</td><td></td></tr>
   <tr><td>Battery</td><td>percent, voltage</td><td>How the top line shows the battery.</td></tr>
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
   <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
   <tr><td>QSO log</td><td></td><td>Shows how many QSOs are stored.</td></tr>
   <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
-  <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
 </table>
+
+<h3 id="clock">Clock screen</h3>
+<div class="side"><img class="screen" src="img/screens/clock-set.png" alt="Setting the clock by hand"><div>
+<p>Menu, <b>Clock</b>. The time in UTC (the <i>Z</i> after it), the date if known, who set the clock, and how far
+off the decoded stations say it is.</p>
+<ul>
+  <li><b>Set the time</b>, <kbd>OK</kbd>: date and time digits appear. <kbd>LEFT</kbd>/<kbd>RIGHT</kbd> move,
+    <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob change a digit. <b>The clock starts when you press <kbd>OK</kbd></b>:
+    set the seconds a little ahead of an exact clock and press <kbd>OK</kbd> on that second. <kbd>BACK</kbd>
+    cancels. Leave the date alone if you don't know it; then only the time is set.</li>
+  <li><b>Follow signals</b>: on keeps the clock in step with the stations it decodes.</li>
+</ul>
+</div></div>
 
 <h2 id="freq">7. Bands and frequencies</h2>
 <p>The presets are the usual FT8 frequencies: 17 m 18.100, 15 m 21.074, 12 m 24.915, 10 m 28.074 MHz.
@@ -236,8 +273,8 @@ item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
 <p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone
 (about one second, three times) and measures it with its own receiver. This happens at start-up, at a band change,
 every 30 minutes and when you press <kbd>OK</kbd> on the status screen. It works anywhere from 18 to 30 MHz.</p>
-<p>The clock is set from the Workbench (or the console). After that, <b>Clock: from signals</b> keeps it within a
-fraction of a second by watching the timing of decoded stations. The firmware forgets the clock when the radio is
+<p>The clock is set from the Workbench (or the console), or by hand on the <a href="#clock">Clock screen</a>. After
+that, <b>Follow signals</b> keeps it within a fraction of a second by watching the timing of decoded stations. The firmware forgets the clock when the radio is
 turned off: set it again after each power-on.</p>
 
 <h2 id="log">9. QSO log</h2>
@@ -263,7 +300,7 @@ the carrier lasted.</p>
   <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
   <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds; each is followed by at least
     as long a pause.</li>
-  <li><kbd>PTT</kbd> or <kbd>BACK</kbd> stop a transmission at once.</li>
+  <li><kbd>BACK</kbd> stops a transmission at once. (<kbd>PTT</kbd> does nothing in this firmware.)</li>
   <li>The firmware never writes the radio's factory calibration or the processor's option bytes.</li>
 </ul>
 

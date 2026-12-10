@@ -115,6 +115,8 @@ rx_stat_t rx_stats(void)
 
 void rx_skip_slot(int32_t slot) { skip_slot = slot; }
 
+bool rx_slot_skipped(int32_t slot) { return skip_slot == slot; }
+
 /* ---- GUI history and busy map ---- */
 static volatile uint32_t wf_n;     /* blocks stored since start: block g sits at ring block g % RING */
 static uint8_t busy_cnt[RX_WF_CH];    /* blocks with signal, this slot */

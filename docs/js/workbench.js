@@ -48,11 +48,12 @@ PocketFox.page = {
 const fields = {
   call: 's-call', grid: 's-grid', band: 's-band', freq: 's-freq', power: 's-power', txhz: 's-txhz', cq: 's-cq',
   pick: 's-pick', autocq: 's-autocq', tot: 's-tot', autoseq: 's-autoseq', calauto: 's-calauto',
-  timeauto: 's-timeauto', light: 's-light', bat: 's-bat', uart: 's-uart',
+  timeauto: 's-timeauto', light: 's-light', speaker: 's-speaker', bat: 's-bat', uart: 's-uart',
 };
 
 function fillSettings(s) {
   $('s-bat').disabled = !('bat' in s); // firmware before 0.9.1 has no battery setting
+  $('s-speaker').disabled = !('speaker' in s); // nor a speaker setting
   for (const [k, id] of Object.entries(fields)) {
     const el = $(id);
     if (!(k in s)) continue;
@@ -102,6 +103,7 @@ $('save').onclick = async () => {
     'set light ' + b('s-light'), 'set uart ' + b('s-uart'));
   // firmware before 0.9.1 has no battery setting: send it only when the radio reported one
   if (!$('s-bat').disabled) cmds.push('set bat ' + $('s-bat').value);
+  if (!$('s-speaker').disabled) cmds.push('set speaker ' + b('s-speaker'));
   cmds.push('band ' + $('s-band').value, 'save');
   $('savemsg').textContent = 'Saving...';
   try {

@@ -7,6 +7,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define RADIO_TX_TOO_LATE (-103) /* qso_tx_done rc: the slot had passed by the key; not sent, TX stays on */
+
 typedef enum { RS_INIT = 0, RS_RX, RS_TX, RS_CAL, RS_ERROR } radio_state_t;
 
 typedef struct {
@@ -14,7 +16,8 @@ typedef struct {
     int32_t tx_slot;      /* slot of the current / last transmission */
     uint32_t tx_ms;       /* how long it was keyed */
     int tx_rc;            /* ft8tx_run's result, 0 = sent */
-    int32_t tx_start_ms;  /* first symbol, ms after the slot start */
+    int32_t tx_start_ms;  /* first symbol sent, ms after the slot start */
+    uint8_t tx_first;     /* the first symbol sent (0: the whole message; more: started late, the rest sent) */
     char tx_text[36];
     int32_t cal_hz[3];    /* last calibration: the three measurements' errors, Hz at the dial */
     const char *err;      /* last error, NULL if none */
@@ -30,6 +33,9 @@ void radio_cal_mode(int drive); /* -1: BK stage B1 without the PA (default); els
 void radio_tune(bool on);       /* steady carrier for an antenna tuner: on (30 s at most) / off now */
 int32_t radio_tune_left_ms(void); /* ms of tuning left, -1 when not tuning */
 void radio_halt(void);          /* stops a transmission at once (and the sequencer's TX enable) */
+/* When the next transmission in a slot of `parity` can start, in ms from now (0: in the current slot, late if need
+ * be); for the TX bar's countdown. */
+uint32_t radio_tx_wait_ms(int parity);
 bool radio_busy(void);          /* keyed or calibrating */
 
 /* For the console: run something that needs the radio's bus in the radio task. */
