@@ -75,6 +75,7 @@ extern float rx_meas_std; /* Hz: row spread of the last rx_measure_tone */
 /* Debug: the last decoded slot's waterfall (89 blocks x 738 bytes, 0.5 dB from -120 dB); returns its slot. While
  * it runs the ring is not written (that slot is lost). */
 int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n));
+void rx_dump_dims(uint32_t *blocks, uint32_t *row); /* the dump's size: blocks x row bytes */
 
 /* decoder knobs for tests (console `dectune`) */
 extern int rx_dec_min, rx_dec_osd, rx_dec_sub, rx_dec_ap;

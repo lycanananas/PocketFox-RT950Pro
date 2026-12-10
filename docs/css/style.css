@@ -54,8 +54,11 @@ main { padding: 24px 0 60px; }
 h1 { font-size: 30px; line-height: 1.2; margin: 8px 0 12px; }
 h2 { font-size: 22px; margin: 36px 0 10px; }
 h3 { font-size: 18px; margin: 24px 0 8px; }
-p, li { max-width: 72ch; }
-p.small { max-width: none; }
+/* Body text fills the column, the same width as the notes and tables, justified with hyphenation so the right
+ * edge is straight. Centred, short and form texts keep their own alignment. */
+main p, main li, .note { text-align: justify; hyphens: auto; -webkit-hyphens: auto; text-wrap: pretty; }
+.hero p, .hint, figcaption, td, th, .actions { text-align: left; hyphens: manual; }
+.hero p { text-align: center; }
 a { color: var(--link); }
 code, kbd { font-family: var(--mono); font-size: 0.9em; }
 kbd {
@@ -97,6 +100,7 @@ kbd {
 .btn.secondary { background: transparent; color: var(--accent); }
 .btn.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.small { padding: 2px 10px; font-size: 13px; }
 
 .note { border-left: 4px solid var(--accent); background: #2a2118; padding: 10px 14px; border-radius: 4px; }
 .note.warn { border-color: var(--warn); background: #2a2416; }

@@ -898,6 +898,12 @@ static void decode_task(void *arg)
 }
 
 /* Debug: the last decoded slot's waterfall, DEC_BLOCKS x ROW bytes (0.5 dB units), written by `put`. */
+void rx_dump_dims(uint32_t *blocks, uint32_t *row)
+{
+    *blocks = DEC_BLOCKS;
+    *row = ROW;
+}
+
 int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n))
 {
     frozen = true;

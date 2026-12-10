@@ -141,20 +141,40 @@ $('adif').onclick = async () => {
   } catch (e) { alert(e.message); }
 };
 
+async function showLog() {
+  const rows = (await radio.command('log', 30000)).filter((l) => l.startsWith('Q '));
+  if (!rows.length) { $('logtable').innerHTML = '<p>The log is empty.</p>'; return []; }
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let h = '<table><tr><th>No.</th><th>Date</th><th>Time UTC</th><th>Call</th><th>Locator</th><th>Sent</th><th>Got</th><th>MHz</th><th></th></tr>';
+  const nos = [];
+  for (const r of rows) {
+    const [, no, d, t, call, grid, sent, got, f] = r.split(/\s+/);
+    nos.push(no);
+    const date = d === 'unknown' ? 'unknown' : `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+    const time = /^\d{6}$/.test(t) ? `${t.slice(0, 2)}:${t.slice(2, 4)}` : '';
+    h += `<tr><td>${esc(no)}</td><td>${date}</td><td>${time}</td><td><b>${esc(call)}</b></td><td>${esc(grid)}</td>` +
+      `<td>${esc(sent)}</td><td>${esc(got)}</td><td>${esc(f || '')}</td>` +
+      `<td><button class="btn danger small" data-del="${esc(no)}" data-call="${esc(call)}">Delete</button></td></tr>`;
+  }
+  $('logtable').innerHTML = h + '</table>';
+  return nos;
+}
+
 $('readlog').onclick = async () => {
+  try { await showLog(); } catch (e) { alert(e.message); }
+};
+
+// one QSO: the radio deletes it by its number (firmware 0.9.3 and later; older firmware just lists the log)
+$('logtable').onclick = async (ev) => {
+  const b = ev.target.closest('button[data-del]');
+  if (!b) return;
+  const no = b.dataset.del;
+  if (!/^\d+$/.test(no)) return;
+  if (!confirm(`Delete the QSO with ${b.dataset.call} (no. ${no}) from the radio's log? It cannot be brought back.`)) return;
   try {
-    const rows = (await radio.command('log', 30000)).filter((l) => l.startsWith('Q '));
-    if (!rows.length) { $('logtable').innerHTML = '<p>The log is empty.</p>'; return; }
-    const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    let h = '<table><tr><th>No.</th><th>Date</th><th>Time UTC</th><th>Call</th><th>Locator</th><th>Sent</th><th>Got</th><th>MHz</th></tr>';
-    for (const r of rows) {
-      const [, no, d, t, call, grid, sent, got, f] = r.split(/\s+/);
-      const date = d === 'unknown' ? 'unknown' : `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
-      const time = /^\d{6}$/.test(t) ? `${t.slice(0, 2)}:${t.slice(2, 4)}` : '';
-      h += `<tr><td>${esc(no)}</td><td>${date}</td><td>${time}</td><td><b>${esc(call)}</b></td><td>${esc(grid)}</td>` +
-        `<td>${esc(sent)}</td><td>${esc(got)}</td><td>${esc(f || '')}</td></tr>`;
-    }
-    $('logtable').innerHTML = h + '</table>';
+    await radio.command('log del ' + no, 10000);
+    const nos = await showLog();
+    if (nos.includes(no)) alert('The radio did not delete it: deleting single QSOs needs PocketFox 0.9.3 or newer.');
   } catch (e) { alert(e.message); }
 };
 

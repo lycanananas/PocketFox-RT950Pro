@@ -4,7 +4,9 @@
 """Turn the pixel-art logo in tools/logo.txt (one character per pixel, see PAL) into src/logo.c and src/logo.h,
 4 bits per pixel, and optionally a PNG with a transparent background for the web page.
 
-    tools/gen_logo.py [--png docs/img/logo.png] [--scale 8]
+    tools/gen_logo.py [--png docs/img/logo.png] [--scale 8] [--favicon docs/img/favicon.png]
+
+--favicon writes the fox alone (the left FOX_W x FOX_W pixels, no pineapple) at 2x for the browser tab.
 """
 import sys
 from pathlib import Path
@@ -28,6 +30,7 @@ PAL = {
     'n': (212, 145, 40),   # ochre
 }
 KEYS = list(PAL)  # index = position; 0 is the background
+FOX_W = 26        # the fox fills the left 26 x 26 pixels of logo.txt
 
 
 def load():
@@ -90,9 +93,15 @@ def write_png(img, path, scale):
     im.resize((w * scale, h * scale), Image.NEAREST).save(path, optimize=True)
 
 
+def write_favicon(img, path):
+    write_png([row[:FOX_W] for row in img[:FOX_W]], path, 2)
+
+
 if __name__ == "__main__":
     img = load()
     write_c(img)
     if "--png" in sys.argv:
         s = int(sys.argv[sys.argv.index("--scale") + 1]) if "--scale" in sys.argv else 8
         write_png(img, sys.argv[sys.argv.index("--png") + 1], s)
+    if "--favicon" in sys.argv:
+        write_favicon(img, sys.argv[sys.argv.index("--favicon") + 1])

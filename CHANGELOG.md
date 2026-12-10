@@ -6,6 +6,29 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
+## 0.9.3 (2026-12-10)
+
+### Added
+- QSO log on the radio (menu *QSO log*, `OK`): the list newest first, each QSO in full (locator with distance and
+  bearing, date and time, frequency, reports), deleting one QSO (`*` in its details) or the whole log (`*` on the
+  list), each after a question. Console `log del <number>`; in the Workbench, a *Delete* button on each QSO of
+  *Show log*.
+
+### Changed
+- `PTT` turns TX off from any screen: a transmission on the air stops at once, a message waiting for its slot is
+  cancelled, and the tune signal stops. It never starts a transmission. The receive screen shows `PTT Stop TX`
+  while a message waits or goes out, and the TX line says it every few seconds on every screen (`PTT` drawn as a key).
+- Band and frequency chosen in the menu take effect when you leave the menu, with one retune and one calibration,
+  instead of at every step while scrolling through the bands.
+- `BACK` no longer stops a transmission: it only goes back, so leaving the menu during a QSO does not end it.
+- Web pages: body text is justified and as wide as the notes and tables; the tab icon is the fox alone.
+
+### Fixed
+- Counting the QSOs (menu) no longer reads the log's flash while a sector of it is being erased, which can
+  stop the processor.
+- Console `wf` (test): the size in its header is the real one (`DUMP <bytes> <blocks>x<row>`); it still said the
+  size from before the decoder went up to 3000 Hz.
+
 ## 0.9.2 (2026-12-10)
 
 0.9.1 was never released: its changes are listed here, with 0.9.2's.

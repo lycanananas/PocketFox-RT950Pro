@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Manual - PocketFox</title>
-<link rel="icon" href="img/logo.png">
+<link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -83,14 +83,15 @@ install the manufacturer's firmware file with the manufacturer's update tool, as
 you need there. These keys work everywhere:</p>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
-  <tr><td><kbd>BACK</kbd></td><td>Back. While transmitting it stops at once.</td></tr>
+  <tr><td><kbd>PTT</kbd></td><td>Stop: a transmission on the air stops at once, a message waiting for its slot is
+    cancelled (TX off), and the tune signal stops. It never starts a transmission.</td></tr>
+  <tr><td><kbd>BACK</kbd></td><td>Back (it does not touch TX, so leaving the menu never stops a QSO).</td></tr>
   <tr><td><kbd>OK</kbd> held</td><td>Settings menu.</td></tr>
   <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
   <tr><td><kbd>#</kbd></td><td>Help for the current screen.</td></tr>
 </table>
 <p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
-anything else. <kbd>PTT</kbd>, the side keys and the number keys other than <kbd>0</kbd> do nothing in this
-firmware.</p>
+anything else. The side keys and the number keys other than <kbd>0</kbd> do nothing in this firmware.</p>
 <p>The LED is green while receiving and red while transmitting.</p>
 
 <h3>Receive screen</h3>
@@ -111,7 +112,7 @@ yellow ones are what you sent. The line above the keys says what you transmit ne
   <tr><td><kbd>RIGHT</kbd></td><td>Details of the selected message.</td></tr>
   <tr><td><kbd>LEFT</kbd></td><td>QSO screen.</td></tr>
   <tr><td><kbd>A/B/C</kbd></td><td>Next band (a note on the screen shows which).</td></tr>
-  <tr><td><kbd>BACK</kbd></td><td>Unselect. While transmitting: stop at once.</td></tr>
+  <tr><td><kbd>BACK</kbd></td><td>Unselect.</td></tr>
 </table>
 <p>The top line also shows the battery, as a percentage or a voltage (menu <b>Battery</b>): green, yellow below
 40 %, red below 15 %.</p>
@@ -163,8 +164,15 @@ back.</p>
 </table>
 <p>With <b>Auto reply</b> on (the default), the radio picks the next message itself from what it receives and
 transmits in every other slot until the QSO is done. If the other station's message is decoded only after your transmission started, the radio
-changes the rest of what it is sending to the right answer (in a QSO the messages differ only near their end). <kbd>BACK</kbd> stops a transmission at once and turns TX
-off; between transmissions, turn TX off with <kbd>OK</kbd> on the QSO screen.</p>
+changes the rest of what it is sending to the right answer (in a QSO the messages differ only near their end). <kbd>PTT</kbd> turns TX off from any screen: a transmission on the air stops at once, and a message
+waiting for its slot (the yellow line above the keys) is cancelled. Every few seconds that line itself says so (<i>PTT stops TX ; TX in 12s</i>, <i>PTT stops TX ; 7s left</i>), on every screen. <kbd>OK</kbd> on the QSO screen also turns TX
+on and off.</p>
+<div class="shots">
+  <figure><img src="img/screens/tx-stop.png" alt="The menu while transmitting: the red TX line says PTT stops TX">
+    <figcaption>Transmitting, here with the menu open: the red line says how to stop.</figcaption></figure>
+  <figure><img src="img/screens/tx-cancel.png" alt="A message waiting for its slot: the yellow line says PTT stops TX">
+    <figcaption>A message waiting for its slot: <kbd>PTT</kbd> stops it before it goes out.</figcaption></figure>
+</div>
 
 <h3>Calling CQ</h3>
 <div class="side"><img class="screen" src="img/qso.gif" alt="Animated QSO after a CQ"><div>
@@ -223,7 +231,8 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator (6 characters work too). With
     <b>GPS</b> on <i>time+locator</i> the GPS keeps it.</td></tr>
   <tr><td>Band</td><td>160 m ... 10 m, Custom</td><td>The FT8 frequency of a band, or your own. 160 m to 20 m
-    receive only (<i>RX only below 18 MHz</i> shows).</td></tr>
+    receive only (<i>RX only below 18 MHz</i> shows). The radio changes over (and calibrates) when you leave the
+    menu.</td></tr>
   <tr><td>Frequency</td><td>1800-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit). Below
     18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</td></tr>
   <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
@@ -231,7 +240,8 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
   <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
     your locator too (see <a href="#cal">Calibration and clock</a>). Off by default.</td></tr>
-  <tr><td>QSO log</td><td></td><td>How many QSOs are stored (download them with the Workbench).</td></tr>
+  <tr><td>QSO log</td><td></td><td>How many QSOs are stored; <kbd>OK</kbd> opens the <a href="#log">QSO log</a> (list,
+    details, delete one or all).</td></tr>
   <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
 </table>
 <div class="side"><img class="screen" src="img/screens/menu-ft8.png" alt="FT8 settings"><div>
@@ -322,7 +332,21 @@ battery: turn it off when the clock is set and you stay in one place.</p>
 <p>Every finished QSO is stored in the radio: callsign, locator, reports, frequency, start and end time, your
 callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmware updates keep the log.</p>
 <p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
-<i>time unknown</i>.</p>
+<i>time unknown</i> (on the radio's list they show as <i>#number</i>).</p>
+<p>On the radio: Menu, <b>QSO log</b>, <kbd>OK</kbd>. The list shows the newest first (date, UTC, callsign, band);
+<kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob choose, <kbd>OK</kbd> shows the QSO in full (locator with distance and
+bearing, date, start and end time, frequency, reports, your call), and there <kbd>UP</kbd>/<kbd>DOWN</kbd> go to
+the newer or older one, and <kbd>*</kbd> deletes that one QSO. On the list, <kbd>*</kbd> deletes the whole log.
+Both ask first: <kbd>OK</kbd> deletes, <kbd>BACK</kbd> keeps. Deleted QSOs cannot be brought back, so download
+them first if you need them. In the Workbench: <b>QSO log</b>, <b>Show log</b>, <b>Delete</b> next to the QSO. From the console: <code>log del &lt;number&gt;</code>.</p>
+<div class="shots">
+  <figure><img src="img/screens/log.png" alt="QSO log list"><figcaption>The list, newest first.</figcaption></figure>
+  <figure><img src="img/screens/log-qso.png" alt="One QSO in full"><figcaption>One QSO in full.</figcaption></figure>
+  <figure><img src="img/screens/log-delete-one.png" alt="Delete one QSO, asked first"><figcaption>Deleting one QSO
+    asks first.</figcaption></figure>
+  <figure><img src="img/screens/log-delete.png" alt="Delete all, asked first"><figcaption>So does deleting
+    all.</figcaption></figure>
+</div>
 <p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>, or the
 <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#4-download-the-qso-log">command-line tool</a>. ADIF imports into practically every logbook program.</p>
 
@@ -331,7 +355,7 @@ callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmwa
 <p>Menu, <b>Advanced</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
 the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
 counts down. It stops by itself
-after 30 seconds; any key on the front stops it sooner (<kbd>PTT</kbd> and the side keys do nothing). From the console: <code>tune on</code> / <code>tune off</code>.</p>
+after 30 seconds; any key stops it sooner (except the side keys). From the console: <code>tune on</code> / <code>tune off</code>.</p>
 <p>Like FT8, the tune signal works only inside the amateur bands. After it the radio stays off the air at least as long as
 the carrier lasted.</p>
 </div></div>
@@ -341,7 +365,7 @@ the carrier lasted.</p>
   <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
   <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds; each is followed by at least
     as long a pause.</li>
-  <li><kbd>BACK</kbd> stops a transmission at once. (<kbd>PTT</kbd> does nothing in this firmware.)</li>
+  <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one.</li>
   <li>The firmware never writes the radio's factory calibration or the processor's option bytes.</li>
 </ul>
 
@@ -376,7 +400,7 @@ any serial terminal works too (see the <a href="https://github.com/lycanananas/P
   <tr><td><code>band 10m</code>, <code>band custom 27265</code></td><td>Change band</td></tr>
   <tr><td><code>msgs</code></td><td>The last messages</td></tr>
   <tr><td><code>qso cq</code>, <code>qso reply &lt;no.&gt;</code>, <code>halt</code></td><td>QSO control, TX off</td></tr>
-  <tr><td><code>log</code>, <code>log adif</code></td><td>QSO log</td></tr>
+  <tr><td><code>log</code>, <code>log adif</code>, <code>log del &lt;no.&gt;</code></td><td>QSO log; delete one QSO by its number</td></tr>
   <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
   <tr><td><code>set gps off|time|locator</code></td><td>GPS; <code>info</code> shows its state</td></tr>
   <tr><td><code>tune on</code>, <code>tune off</code></td><td>Tune signal (steady carrier)</td></tr>

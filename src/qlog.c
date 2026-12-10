@@ -51,6 +51,11 @@ void qlog_init(void)
             pos = (i + 1u) % QLOG_N;
         }
     }
+    /* deleted records (number 0, qlog_delete) written after the newest one: the next write goes after them, not
+     * onto them (a written place means "the ring came round" to qlog_add, which would erase the whole sector) */
+    for (uint32_t k = 0; k < QLOG_N && !blank(rec_at(pos)) && !valid(rec_at(pos)); k++) {
+        pos = (pos + 1u) % QLOG_N;
+    }
 }
 
 uint32_t qlog_last_seq(void) { return last_seq; }
@@ -101,11 +106,40 @@ bool qlog_add(qlog_rec_t *r)
 
 uint32_t qlog_count(void)
 {
+    /* under the lock: reading this flash (bank 2, not zero-wait) while a sector of it is erased can fault the CPU
+     * (AT32F403A errata ES0002, 1.12.2) */
+    xSemaphoreTake(lock, portMAX_DELAY);
     uint32_t n = 0;
     for (uint32_t i = 0; i < QLOG_N; i++) {
         n += valid(rec_at(i));
     }
+    xSemaphoreGive(lock);
     return n;
+}
+
+bool qlog_delete(uint32_t seq)
+{
+    /* One QSO: its first word (the number) is programmed to 0, which the flash allows over written bits (RM 5.2.3:
+     * an all-zero write is carried out on a word that is not erased). valid() then skips it; its place is reused
+     * when the ring comes round. Checked by reading back, as the flash may still flag a programming error. */
+    if (seq == 0 || seq == 0xFFFFFFFFu) {
+        return false;
+    }
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool ok = false;
+    for (uint32_t i = 0; i < QLOG_N; i++) {
+        const qlog_rec_t *r = rec_at(i);
+        if (valid(r) && r->seq == seq) {
+            flash_unlock();
+            flash_word_program(QLOG_ADDR + i * sizeof(qlog_rec_t) + offsetof(qlog_rec_t, seq), 0u);
+            flash_flag_clear(FLASH_BANK2_PRGMERR_FLAG);
+            flash_lock();
+            ok = r->seq == 0u;
+            break;
+        }
+    }
+    xSemaphoreGive(lock);
+    return ok;
 }
 
 bool qlog_get(uint32_t i, qlog_rec_t *r)

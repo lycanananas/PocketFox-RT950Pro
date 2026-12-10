@@ -94,11 +94,9 @@ int band_step(int b, int d)
     return order[((i + d) % NBAND_SEL + NBAND_SEL) % NBAND_SEL];
 }
 
-bool band_tx_ok(int b)
-{
-    uint32_t d = band_dial(b);
-    return txleak_ham_band(d + 200u) && txleak_ham_band(d + 3000u);
-}
+bool dial_tx_ok(uint32_t d) { return txleak_ham_band(d + 200u) && txleak_ham_band(d + 3000u); }
+
+bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
