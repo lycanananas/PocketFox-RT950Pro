@@ -3,6 +3,7 @@
 #include "spiflash.h"
 #include "app.h"
 #include "dsp.h"
+#include "qlog.h"
 #include "txleak.h"
 
 #include "at32f403a_407.h"
@@ -158,7 +159,7 @@ bool settings_load(void)
     } else if (f->magic == SETTINGS_MAGIC_V2 && settings_sane(f) && f->cq_pick < PICK_TYPES &&
                *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V2_SIZE) ==
                    dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V2_SIZE)) {
-        /* v2: all of it, the GPS off (saved as v3 on the next save) */
+        /* v2: all of it, the GPS off (saved as v4 on the next save) */
         settings_defaults();
         memcpy(&cfg, f, SETTINGS_V2_SIZE);
         cfg.magic = SETTINGS_MAGIC;
@@ -171,7 +172,7 @@ bool settings_load(void)
     } else if (f->magic == SETTINGS_MAGIC_V1 && f->band < NBANDS_V3 && settings_sane(f) &&
                *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V1_SIZE) ==
                    dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V1_SIZE)) {
-        /* v1: keep what it has, defaults for the rest (saved as v2 on the next save) */
+        /* v1: keep what it has, defaults for the rest (saved as v4 on the next save) */
         settings_defaults();
         memcpy(&cfg, f, offsetof(settings_t, cq_pick));
         cfg.magic = SETTINGS_MAGIC;
@@ -194,6 +195,7 @@ bool settings_save(void)
     const uint32_t *w = (const uint32_t *)(const void *)&cfg;
     _Static_assert(sizeof(settings_t) % 4u == 0, "settings: whole words");
     bool ok = true;
+    flash_write_begin();
     flash_unlock();
     if (flash_sector_erase(SETTINGS_ADDR) != FLASH_OPERATE_DONE) {
         ok = false;
@@ -204,39 +206,45 @@ bool settings_save(void)
         }
     }
     flash_lock();
+    flash_write_end();
     return ok && memcmp((const void *)SETTINGS_ADDR, &cfg, sizeof cfg) == 0;
 }
 
 /* ---- UTC ---- */
+/* utc_off is 64-bit: written by several tasks (PC, GPS, by hand, decodes) and read by the radio loop, so every
+ * access goes through a critical section (a 64-bit load or store is two instructions on the Cortex-M4). */
 static volatile int64_t utc_off; /* UTC ms = tick + utc_off */
 static volatile bool utc_ok, utc_date;
-static volatile uint8_t utc_src; /* 0 nobody, 1 the PC, 2 by hand, 3 only from signals */
+static volatile uint8_t utc_src; /* utc_src_t */
 
-uint64_t utc_ms(void) { return (uint64_t)((int64_t)xTaskGetTickCount() + utc_off); }
-
-void utc_set(uint64_t ms)
+static int64_t utc_off_get(void)
 {
-    utc_off = (int64_t)ms - (int64_t)xTaskGetTickCount();
-    utc_ok = true;
-    utc_date = ms > 1600000000000ull; /* after 2020: a real date */
-    utc_src = UTC_SRC_PC;
+    taskENTER_CRITICAL();
+    int64_t o = utc_off;
+    taskEXIT_CRITICAL();
+    return o;
 }
+
+uint64_t utc_ms(void) { return (uint64_t)((int64_t)xTaskGetTickCount() + utc_off_get()); }
 
 void utc_set_at(uint64_t ms, uint32_t tick, utc_src_t src)
 {
+    taskENTER_CRITICAL();
     utc_off = (int64_t)ms - (int64_t)tick;
     utc_ok = true;
-    utc_date = ms > 1600000000000ull;
+    utc_date = ms > 1600000000000ull; /* after 2020: a real date */
     utc_src = (uint8_t)src;
+    taskEXIT_CRITICAL();
 }
+
+void utc_set(uint64_t ms) { utc_set_at(ms, xTaskGetTickCount(), UTC_SRC_PC); }
 
 void utc_set_manual(uint64_t ms)
 {
     if (ms < 86400000ull && utc_date) {
         ms += utc_ms() / 86400000ull * 86400000ull; /* time only: keep the known date */
     }
-    utc_set(ms);
-    utc_src = UTC_SRC_HAND;
+    utc_set_at(ms, xTaskGetTickCount(), UTC_SRC_HAND);
 }
 
 const char *utc_source_name(void)
@@ -247,11 +255,13 @@ const char *utc_source_name(void)
 
 void utc_adjust(int32_t ms)
 {
+    taskENTER_CRITICAL();
     utc_off += ms;
     utc_ok = true;
     if (utc_src == UTC_SRC_NONE) {
         utc_src = UTC_SRC_SIGNALS;
     }
+    taskEXIT_CRITICAL();
 }
 
 bool utc_valid(void) { return utc_ok; }
@@ -260,9 +270,9 @@ bool utc_date_known(void) { return utc_date; }
 
 int32_t utc_slot(void) { return (int32_t)(utc_ms() / 15000u); }
 
-uint64_t utc_at_tick(uint32_t tick) { return (uint64_t)((int64_t)tick + utc_off); }
+uint64_t utc_at_tick(uint32_t tick) { return (uint64_t)((int64_t)tick + utc_off_get()); }
 
-uint32_t utc_tick_of(uint64_t ms) { return (uint32_t)((int64_t)ms - utc_off); }
+uint32_t utc_tick_of(uint64_t ms) { return (uint32_t)((int64_t)ms - utc_off_get()); }
 
 void utc_hms(uint64_t ms, char out[9])
 {

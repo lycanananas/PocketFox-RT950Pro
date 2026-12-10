@@ -11,7 +11,7 @@
 #define RX_SLOT_MS  15000u
 #define RX_MSGS     48u   /* decoded messages kept */
 #define RX_WF_CH    112u  /* GUI channels: 25 Hz from 200 Hz */
-#define RX_WF_LINES 107u  /* GUI history lines (160 ms each): the decoder's ring */
+#define RX_WF_LINES 99u   /* GUI history lines (160 ms each) rx_wf_line serves: the decoder ring (RING) - 2 */
 #define RX_HZ_MIN   200u
 #define RX_HZ_MAX   3000u
 

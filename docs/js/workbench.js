@@ -77,7 +77,11 @@ const HAM = [[18068, 18168], [21000, 21450], [24890, 24990], [28000, 29700]];
 function freqHint() {
   const f = Number($('s-freq').value);
   const inHam = HAM.some(([a, b]) => f + 0.2 >= a && f + 3 <= b);
-  let t = '18 000 - 30 000 kHz. ';
+  let t = '1 800 - 30 000 kHz. ';
+  if (f < 18000) {
+    $('freqhint').textContent = t + 'Below 18 MHz: receive only, and untested.';
+    return;
+  }
   if (f < 24000) t += 'Below 24 MHz is untested (the radio\'s HF path is built for 12 m and 10 m). ';
   t += inHam ? 'Inside an amateur band: receive and transmit.' : 'Outside the amateur bands: receive only.';
   $('freqhint').textContent = t;

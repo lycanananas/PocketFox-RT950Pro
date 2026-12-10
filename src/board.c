@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "board.h"
+#include "clock.h"
 #include "console.h"
 
 #include <stdio.h>
@@ -102,8 +103,8 @@ void board_power_off(void)
 
 static void busy_ms(uint32_t ms)
 {
-    /* Interrupts are off here: a plain loop, roughly right at 8-240 MHz is good enough for a debounce. */
-    for (volatile uint32_t i = 0; i < ms * 12000u; i++) {
+    /* Interrupts are off here: a plain loop of about 10 cycles a turn at SYSCLK_HZ, good enough for a debounce. */
+    for (volatile uint32_t i = 0; i < ms * (SYSCLK_HZ / 10000u); i++) {
     }
 }
 

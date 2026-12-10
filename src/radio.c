@@ -308,6 +308,9 @@ static void calibrate(int32_t slot)
         return; /* receive only: the correction of another band is used (si_retune) */
     }
     uint32_t fref = dial + CAL_OFFSET_HZ;
+    if (fref + 100u > QRG_MAX_HZ) {
+        return; /* the key (carrier + tone) would be above 30 MHz: the top 1 kHz is not calibrated */
+    }
     set_state(RS_CAL, NULL);
     rx_skip_slot(slot);
     int32_t err_mhz[CAL_REPS];
@@ -418,7 +421,7 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
     p->sym = sym;
     p->first = 0;
-    return txleak_ham_band(c) && txleak_ham_band(c + 120u) ? NULL : "TX: not an amateur band, RX only";
+    return txleak_ham_band(c) && txleak_ham_band(c + 120u) ? NULL : "TX refused: RX-only band";
 }
 
 /* The first symbol a message can start with if it is keyed at `pos` ms into the slot (+ TX_PREP_MS), and when
@@ -460,10 +463,16 @@ void radio_tx_recheck(int32_t decoded_slot)
     if (tx_encode(text, swap_sym) != NULL) {
         return;
     }
-    strcpy(swap_text, text);
-    swap_posted = true;
-    ft8tx_swap(swap_sym);
-    if (cfg.uart_log) {
+    /* post it only to the transmission it was made for: transmit() clears any swap when it starts the next one */
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool same = rs.state == RS_TX && rs.tx_slot == s.tx_slot && !swap_posted;
+    if (same) {
+        strcpy(swap_text, text);
+        swap_posted = true;
+        ft8tx_swap(swap_sym);
+    }
+    xSemaphoreGive(lock);
+    if (same && cfg.uart_log) {
         console_printf("T swap asked: %s\r\n", text);
     }
 }
@@ -475,8 +484,12 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     strncpy(text, text_in, sizeof text - 1u);
     text[sizeof text - 1u] = 0;
     ft8tx_t p;
-    /* state and slot together: radio_tx_recheck looks at both */
+    /* state and slot together: radio_tx_recheck looks at both. A swap left from an earlier transmission is dropped,
+     * and BACK (ft8tx_abort) counts from here on: the UI sees RS_TX from this point. */
     xSemaphoreTake(lock, portMAX_DELAY);
+    ft8tx_swap_clear();
+    swap_posted = false;
+    ft8tx_abort = false;
     rs.tx_slot = slot;
     strncpy(rs.tx_text, text, sizeof rs.tx_text - 1u);
     rs.tx_ms = 0;
@@ -490,7 +503,6 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
         return;
     }
     rx_skip_slot(slot);
-    ft8tx_abort = false;
     int rc = -101;
     uint32_t first = 0;
     speaker_set(false);
@@ -513,7 +525,8 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
             uint32_t held = 0;
             p.sym = sym;
             p.first = first;
-            if (!ft8tx_abort) {
+            /* BACK between qso_tx_for() and RS_TX turned TX off before ft8tx_abort counted: check it here too */
+            if (!ft8tx_abort && qso_get().tx_enabled) {
                 rc = ft8tx_run(&p, &held);
             } else {
                 rc = -102;

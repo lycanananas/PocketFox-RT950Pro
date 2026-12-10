@@ -40,7 +40,8 @@
 <ul>
   <li>An RT-950 Pro and its USB programming cable.</li>
   <li>An antenna for 10 m or 12 m, where the radio works best. FT8 is also transmitted on 17 m and 15 m (which may
-    work worse), and the radio receives on any dial frequency from 18 to 30 MHz (the Custom band).</li>
+    work worse), and the radio receives from 1.8 to 30 MHz (160 m to 10 m, or the Custom band; below 18 MHz receive only and
+    untested).</li>
   <li>A computer with a Web Serial browser for <a href="install.html">Install</a> and the
     <a href="workbench.html">Workbench</a>: Firefox 151 or newer, or a
     Chromium-based browser 89 or newer (or Python for the command line tools).</li>
@@ -95,7 +96,7 @@ firmware.</p>
 <h3>Receive screen</h3>
 <div class="side"><img class="screen" src="img/screens/rx.png" alt="Receive screen"><div>
 <p>The top line shows the band, the frequency, TX when transmitting, and the clock (green: set, yellow: not set).
-Below: the calibration, the clock offset and the number of messages in the last slot; a progress bar for the
+Below: the signal level (its colour says how loud the band noise is), the calibration and the clock offset; a progress bar for the
 current 15-second slot; a small waterfall; and the list of messages, newest at the bottom, grouped by slot. Each line
 shows the signal in dB, the audio frequency and the text. Green lines are CQ calls, red ones are addressed to you,
 yellow ones are what you sent. The line above the keys says what you transmit next and when (for example
@@ -222,9 +223,9 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator (6 characters work too). With
     <b>GPS</b> on <i>time+locator</i> the GPS keeps it.</td></tr>
   <tr><td>Band</td><td>160 m ... 10 m, Custom</td><td>The FT8 frequency of a band, or your own. 160 m to 20 m
-    receive only (<i>TX IMPOSSIBLE</i> shows).</td></tr>
+    receive only (<i>RX only below 18 MHz</i> shows).</td></tr>
   <tr><td>Frequency</td><td>1800-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit). Below
-    18000 kHz receive only: <i>TX IMPOSSIBLE</i> shows.</td></tr>
+    18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</td></tr>
   <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
   <tr><td>FT8, Display, Advanced</td><td></td><td>The groups below.</td></tr>
   <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
@@ -238,7 +239,7 @@ the title explains the selected item. The same settings are on the Workbench's <
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>TX freq</td><td>auto, 300-2400 Hz</td><td>How far above the dial frequency you transmit. Auto picks a free spot.</td></tr>
+  <tr><td>TX freq</td><td>auto, 200-2400 Hz</td><td>How far above the dial frequency you transmit. Auto picks a free spot.</td></tr>
   <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
   <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
   <tr><td>After QSO</td><td>stop, call CQ again</td><td>For QSOs that answered your CQ.</td></tr>
@@ -291,7 +292,8 @@ the menu go through them in order of frequency.
 <b>Custom</b> lets you set any dial frequency from 1.8 to 30 MHz.</p>
 <ul>
   <li>Below 18 MHz (the presets 160 m to 20 m, or Custom) the radio only receives (the transmitter and the calibration are not built for it):
-    <i>TX IMPOSSIBLE below 18 MHz</i> shows on the receive screen and while you choose the frequency. The
+    <i>RX only below 18 MHz</i> shows on the receive screen and while you choose the frequency, and replying or
+    calling CQ there shows the same note instead of starting a QSO. The
     receiver's frequency correction comes from a band above 18 MHz calibrated earlier. Reception there is
     untested and may be weak (the receiver's input is built for 12 m and 10 m).</li>
   <li>The radio transmits FT8 only inside the amateur bands (17, 15, 12 and 10 m). Elsewhere it only receives,
@@ -329,7 +331,7 @@ callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmwa
 <p>Menu, <b>Advanced</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
 the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
 counts down. It stops by itself
-after 30 seconds; any key stops it sooner. From the console: <code>tune on</code> / <code>tune off</code>.</p>
+after 30 seconds; any key on the front stops it sooner (<kbd>PTT</kbd> and the side keys do nothing). From the console: <code>tune on</code> / <code>tune off</code>.</p>
 <p>Like FT8, the tune signal works only inside the amateur bands. After it the radio stays off the air at least as long as
 the carrier lasted.</p>
 </div></div>

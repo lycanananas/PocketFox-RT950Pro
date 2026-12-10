@@ -73,7 +73,7 @@ static bool digits(const char *p, int n, uint32_t *v)
 static bool coord(const char *p, int deg, int32_t *out)
 {
     uint32_t d, m;
-    if (!p || !digits(p, deg, &d) || !digits(p + deg, 2, &m)) {
+    if (!p || !digits(p, deg, &d) || !digits(p + deg, 2, &m) || m > 59u || d > (deg == 2 ? 90u : 180u)) {
         return false;
     }
     p += deg + 2;
@@ -133,7 +133,8 @@ static void sentence(void)
         }
     }
     int32_t lat, lon;
-    if (!coord(field(3), 2, &lat) || !coord(field(5), 3, &lon) || !ns || !ew) {
+    if (!coord(field(3), 2, &lat) || !coord(field(5), 3, &lon) || !ns || !ew || (*ns != 'N' && *ns != 'S') ||
+        (*ew != 'E' && *ew != 'W')) {
         return;
     }
     g.tick = cur_burst;
@@ -254,7 +255,8 @@ void gps_poll(void)
     seen_seq = seq;
     /* the clock */
     int dd = (int)(date / 10000u), mo = (int)(date / 100u % 100u), yy = (int)(date % 100u);
-    if (dd >= 1 && dd <= 31 && mo >= 1 && mo <= 12) {
+    /* yy < 25: a module that lost its almanac or has the week-number rollover (2006...): not a date to trust */
+    if (dd >= 1 && dd <= 31 && mo >= 1 && mo <= 12 && yy >= 25) {
         uint64_t ms = (uint64_t)days_civil(2000 + yy, mo, dd) * 86400000ull + tod + GPS_LAG_MS;
         int64_t diff = (int64_t)ms - (int64_t)utc_at_tick(tick);
         if (!clock_done || !utc_valid() || diff > RESET_MS || diff < -RESET_MS) {
@@ -271,8 +273,10 @@ void gps_poll(void)
         size_t n = strlen(cfg.grid) >= 6u ? 6u : 4u;
         if (strncmp(cfg.grid, loc, n) != 0 || strlen(cfg.grid) != n) {
             bool square = strncmp(cfg.grid, loc, 4) != 0;
+            taskENTER_CRITICAL(); /* the radio and decode tasks read it for messages */
             memcpy(cfg.grid, loc, n);
             cfg.grid[n] = 0;
+            taskEXIT_CRITICAL();
             uint32_t now = xTaskGetTickCount();
             if (square && !radio_busy() && (last_save == 0 || now - last_save >= pdMS_TO_TICKS(GRID_SAVE_MS))) {
                 settings_save();

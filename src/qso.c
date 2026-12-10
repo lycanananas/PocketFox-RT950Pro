@@ -644,7 +644,12 @@ void qso_tx_done(int32_t slot, const char *text, int rc, uint8_t first, bool swa
     if (((rc == 0 && first >= QSO_PARTIAL_SYM) || rc == RADIO_TX_TOO_LATE) && q.repeats > 0) {
         q.repeats--; /* started so late that it hardly counts as a try, or not sent at all */
     }
-    if (rc == 0 && q.step == 5) {
+    char want[36];
+    text_locked(q.step, want);
+    bool sent_step = !strcmp(text, want); /* a late decode moved the step on but the swap came too late */
+    if (rc == 0 && q.done) {
+        /* already ended by a 73 decoded during this transmission: logged once */
+    } else if (rc == 0 && q.step == 5 && sent_step) {
         qso_end(true); /* 73 sent: the QSO is over */
     } else if (rc == 0 && q.step == 4 && q.repeats >= 2) {
         qso_end(true); /* RR73 twice without a 73: done (the usual FT8 convention) */

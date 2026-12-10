@@ -20,16 +20,17 @@ By **Adrian Grzeca, SQ5FOX** (Lycanananas), vibed with Claude.
 
 The screens come from the firmware's own drawing code, run on a PC (`sim/build.sh`).
 
-- **RX** on 17 / 15 / 12 / 10 m through the radio's Si4732 (USB). The audio is sampled continuously at 6400 Hz and
+- **RX** from 1.8 to 30 MHz through the radio's Si4732 (USB); below 18 MHz receive only and untested. The audio is sampled continuously at 6400 Hz and
   decoded on the radio's MCU, an AT32F403A at 240 MHz with 96 KB of RAM. The decoder is based on ft8_lib and works
   over a 4-bit waterfall.
 - **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory HF power table (High is
-  full power), FT8 inside the amateur bands only. The FT8 tones are written to
-  the chip's frequency registers.
+  full power), FT8 inside the amateur bands only. The FT8 tones come from the chip's own tone generator,
+  phase-continuous and shaped (GFSK) as the protocol defines.
 - **Calibration**: the radio measures its own transmit tone with its receiver and corrects the RX/TX frequency.
   This runs at boot, at every band change and every 30 minutes. It uses short, low-power keys (about 1 s) and works
   anywhere from 18 to 30 MHz, also on frequencies where the radio does not transmit FT8.
-- **Time**: set over the console, or kept in step from the DT of decoded signals.
+- **Time**: from the radio's GPS (menu *GPS*, off by default), from the Workbench or the console, and kept in step
+  from the DT of decoded signals.
 - **QSO automation**: CQ, replying to a CQ or a caller, reports, RR73 and 73, with the standard Tx1–Tx6 messages.
   - When several stations answer our CQ in one slot, one is picked: *auto* (distance and SNR, stations already
     worked last), *farthest*, *strongest* or *first*. You can also pick a caller from the list by hand.
@@ -39,14 +40,15 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
 - **Long callsigns** (`PJ4/SP9ABC`, `SP9ABC/MM`): sent in full or hashed the way the FT8 protocol defines.
 - **Tune signal**: a steady carrier for up to 30 s (menu *Tune signal*); any key stops it.
 - **Battery** level in the top line, the voltage on the Status screen.
-- **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time when the
-  clock was set from a PC; otherwise the time is marked unknown and the running number keeps the order. Download it
+- **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time once the clock
+  has a date (from the GPS, the Workbench, the console or the Clock screen); otherwise the time is marked unknown and
+  the running number keeps the order. Download it
   as ADIF from the web tool (below), with `tools/getlog.py [port] [file.adi]`, or type `log adif` in the console.
-- **Frequency**: the FT8 frequencies of 17 / 15 / 12 / 10 m, or a custom dial frequency from 18 to 30 MHz.
-  FT8 is transmitted only inside the amateur bands; elsewhere the radio only receives. 12 m and 10 m work best;
+- **Frequency**: the FT8 frequencies of 160 to 10 m, or a custom dial frequency from 1.8 to 30 MHz. FT8 is
+  transmitted only inside the 17 / 15 / 12 / 10 m amateur bands; elsewhere the radio only receives. 12 m and 10 m work best;
   17 m and 15 m may work noticeably worse and still need more testing and measurements.
-- **GUI**: boot splash, band and clock header, waterfall, message list with a filter (all / CQ only / to me, key
-  `0`), QSO screen, detail view (distance, azimuth), menu with the callsign, locator and frequency editors, status, About, and a help screen for
+- **GUI**: boot splash, band and clock header, waterfall, message list with a filter (all / CQ only, key `0`;
+  messages to and from you always show), QSO screen, detail view (distance, azimuth), menu with the callsign, locator and frequency editors, status, About, and a help screen for
   each screen (key `#`). The LED is green on RX and red on TX.
 - **Web pages** ([docs/](docs/), https://lycanananas.github.io/PocketFox-RT950Pro/), desktop browsers with Web
   Serial: **Install** (flasher, and a backup of the radio's factory data from its SPI flash) and **Workbench** (QSO
@@ -54,17 +56,17 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
   every screen.
 - **Debug console** on the programming cable (115200 8N1). Type `help` for the command list, `get` for all settings.
 
-**Status: beta (0.9.0).** See [CHANGELOG.md](CHANGELOG.md). Builds carry the git commit in their version
-(`0.9.0-1a2b3c4`, `-dirty` with uncommitted changes). RX, TX, calibration and full QSOs in both directions are tested against an SDR transceiver and an
+**Status: beta (0.9.2).** See [CHANGELOG.md](CHANGELOG.md). Builds carry the git commit in their version
+(`0.9.2-1a2b3c4`, `-dirty` with uncommitted changes). RX, TX, calibration and full QSOs in both directions are tested against an SDR transceiver and an
 independent reference decoder.
 
 ## Measured on the bench
 
 | | |
 |---|---|
-| RX decode rate, 8 signals per slot, file-defined SNR (2500 Hz noise bandwidth) | −12 dB ≈ 80 %, −14 dB ≈ 70 %, −16 dB ≈ 25 % |
-| Same decoder on a PC, same signals, clean audio | −14 dB 100 %, −16 dB ≈ 70 % |
-| Decode time per slot | 0.6–1.4 s (search 0.58 s) |
+| RX: half of the signals decoded, 10 signals per slot, file-defined SNR (2500 Hz noise bandwidth) | about −17 dB |
+| Same decoder on a PC, same signals, clean audio | about −18 dB |
+| Decode time per slot | under the 1.3 s limit, also on busy slots (240 MHz) |
 | Calibration repeatability | ±0.2 Hz |
 | Own TX, decoded by a reference decoder | DT 0.0 s, tones on the 6.25 Hz grid |
 
@@ -78,8 +80,7 @@ This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample
 Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 96 KB of RAM.
 The chip has 224 KB of RAM, but the other 128 KB can only be switched on by
 rewriting the MCU's option bytes, and a mistake there could brick the radio, so this firmware does not do it; the
-gain is not worth the risk. Receivers built on an ESP32, such as the ATS Mini, have a second core and several times more RAM, and a PC has far
-more of both. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
+gain is not worth the risk. A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
 memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
 that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own (see
 [Measured on the bench](#measured-on-the-bench)).
@@ -94,7 +95,8 @@ The radio's HF filters are made mainly for CB (27 MHz). 12 m and 10 m are close 
 are further away, so they may work noticeably worse and still need more testing and measurements.
 
 **Do I need a computer or a phone?**
-Only to install the firmware and to enter your callsign and locator (the Workbench also sets the clock). After that
+Only to install the firmware and to enter your callsign. The clock (and, if you want, the locator) can come from the
+radio's GPS, or from the Workbench. After that
 the radio receives, decodes, makes QSOs and logs them on its own.
 
 **What is the factory calibration, and why back it up?**
@@ -123,6 +125,14 @@ indoors it often finds no satellites). With a fix it sets the clock (date and ti
 *time+locator* it also keeps your locator. The radio's GPS sends only time messages (NMEA), with no
 pulse-per-second line to the processor, so the clock it sets is within a few tenths of a second; Follow signals
 does the rest. For the same reason it does not help the frequency calibration.
+
+**What may come later?**
+Ideas, not promises. The radio has two transceiver chips: one fixed on VHF, the other on either HF or UHF. The aim is for the
+firmware to use more of that hardware:
+
+- CW and FM on the same HF bands as FT8;
+- SSB voice reception on the same bands;
+- maybe FT8, CW and FM on 2 m and 70 cm (no SSB there).
 
 **Can I go back to the original firmware?**
 Yes. The radio's bootloader and factory calibration are never changed, so the original firmware can be installed back

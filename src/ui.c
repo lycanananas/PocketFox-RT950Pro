@@ -360,7 +360,10 @@ static void txbar(void)
         row(r, b, C_WHITE, C_RED);
     } else if (rs.state == RS_TX) {
         int32_t left = 13 - (int32_t)(utc_ms() % RX_SLOT_MS) / 1000;
-        snprintf(b, sizeof b, " TX %s %lds", rs.tx_text, (long)(left < 0 ? 0 : left));
+        char cnt[8];
+        snprintf(cnt, sizeof cnt, " %lds", (long)(left < 0 ? 0 : left));
+        /* a long message (compound calls) gives way to the countdown */
+        snprintf(b, sizeof b, " TX %.*s%s", COLS - 4 - (int)strlen(cnt), rs.tx_text, cnt);
         row(r, b, C_WHITE, C_RED);
     } else if (rs.state == RS_CAL) {
         row(r, " Calibrating frequency", C_BLACK, C_CY);
@@ -502,7 +505,7 @@ static void draw_list(int r0, int nrows)
         if (lines[li].seq == UINT32_MAX) {
             char hms[9];
             utc_hms((uint64_t)lines[li].slot * RX_SLOT_MS, hms);
-            rowf(r, C_GRAY, C_BLACK, "--- %sZ -----------------", hms);
+            rowf(r, C_GRAY, C_BLACK, "--- %sZ ----------------", hms);
             continue;
         }
         rx_msg_t m;
@@ -737,8 +740,8 @@ static void menu_change(int i, int d)
     case MI_TXHZ: {
         int hz = cfg.tx_hz ? cfg.tx_hz : 0;
         hz += d * 25;
-        if (hz < 300) {
-            hz = d > 0 ? 300 : 0;
+        if (hz < 200) {
+            hz = d > 0 ? 200 : 0;
         }
         if (hz > 2400) {
             hz = 2400;
@@ -928,9 +931,14 @@ static void screen_rx(void)
         if (q.have_rcvd) {
             snprintf(r2, sizeof r2, "%+d", q.rpt_rcvd);
         }
-        rowf(1, C_YELLOW, C_BLACK, "QSO %s msg %u  %+d/%s dB", q.dx, q.step, q.rpt_sent, r2);
+        char t[48];
+        snprintf(t, sizeof t, "QSO %s msg %u  %+d/%s dB", q.dx, q.step, q.rpt_sent, r2);
+        if (strlen(t) > COLS) { /* long callsigns */
+            snprintf(t, sizeof t, "QSO %s msg %u %+d/%s", q.dx, q.step, q.rpt_sent, r2);
+        }
+        row(1, t, C_YELLOW, C_BLACK);
     } else if (band_dial(cfg.band) < QRG_TX_MIN_HZ && (utc_ms() / 4000u) % 2u) {
-        row(1, "TX IMPOSSIBLE below 18 MHz", C_LRED, C_BLACK);
+        row(1, "RX only below 18 MHz", C_LRED, C_BLACK);
     } else if (cfg.band == BAND_QRG && !band_tx_ok(BAND_QRG) && (utc_ms() / 4000u) % 2u) {
         row(1, cfg.qrg_hz < QRG_TESTED_HZ ? "<24 MHz untested, RX only" : "RX only: not an amateur band", C_ORANGE,
             C_BLACK);
@@ -939,7 +947,7 @@ static void screen_rx(void)
     } else {
         char sig[12], t[64];
         sig_text(sig, sizeof sig, rs.rssi);
-        snprintf(t, sizeof t, "%s  %s  clk %+.1fs", sig, cal, (double)s.dt_med_ms / 1000.0);
+        snprintf(t, sizeof t, "%s %s  clk %+.1fs", sig, cal, (double)s.dt_med_ms / 1000.0);
         row_seg(1, t, C_GRAY, C_BLACK, 0, (int)strlen(sig), sig_colour(rs.rssi));
     }
     progress(2);
@@ -960,7 +968,7 @@ static void screen_wf(void)
     qso_t q = qso_get();
     uint16_t fr = rx_free_hz(q.active ? q.parity : (utc_slot() + 1) & 1);
     rowf(1, C_GRAY, C_BLACK, "cursor %u Hz  free: %u", RX_HZ_MIN + (unsigned)wf_cursor * 25u, fr);
-    waterfall(2 * CH, 104, 2, 1, wf_cursor, scr_drawn != SC_WF);
+    waterfall(2 * CH, (int)RX_WF_LINES, 2, 1, wf_cursor, scr_drawn != SC_WF);
     for (int r = 2; r < 15; r++) {
         row_gfx(r);
     }
@@ -1096,7 +1104,7 @@ static void screen_menu(void)
     if ((menu_sel == MI_BAND && band_dial(cfg.band) < QRG_TX_MIN_HZ) ||
         (menu_sel == MI_QRG &&
          (edit_pos < 0 ? cfg.qrg_hz < QRG_TX_MIN_HZ : strtoul(qrg_buf, NULL, 10) < QRG_TX_MIN_HZ / 1000u))) {
-        row(2, " TX IMPOSSIBLE below 18 MHz", C_LRED, C_BLACK);
+        row(2, " RX only below 18 MHz", C_LRED, C_BLACK);
     } else if (menu_sel == MI_QRG && edit_pos < 0 && cfg.qrg_hz < QRG_TESTED_HZ) {
         row(2, " Below 24 MHz: untested", C_ORANGE, C_BLACK);
     } else if (menu_sel == MI_QRG && edit_pos < 0 && !band_tx_ok(BAND_QRG)) {
@@ -1221,7 +1229,11 @@ static bool clk_apply(void)
 {
     int y = clk_num(0, 4), mo = clk_num(4, 2), d = clk_num(6, 2);
     int h = clk_num(8, 2), mi = clk_num(10, 2), se = clk_num(12, 2);
-    if (h > 23 || mi > 59 || se > 59 || y < 2020 || mo < 1 || mo > 12 || d < 1 || d > 31) {
+    static const uint8_t mdays[12] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    bool leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    /* from 2021: the clock counts a date as known only after 2020-09-13 (utc_set) */
+    if (h > 23 || mi > 59 || se > 59 || y < 2021 || mo < 1 || mo > 12 || d < 1 || d > mdays[mo - 1] ||
+        (mo == 2 && d == 29 && !leap)) {
         return false;
     }
     uint64_t ms = ((uint64_t)h * 3600u + (uint64_t)mi * 60u + (uint64_t)se) * 1000u;
@@ -1365,7 +1377,7 @@ static void screen_status(void)
     char t10[64];
     snprintf(t10, sizeof t10, " Signal   %s, audio %u", sig, s.adc_rms);
     row_seg(10, t10, C_WHITE, C_BLACK, 10, (int)strlen(sig), sig_colour(rs.rssi));
-    rowf(11, C_WHITE, C_BLACK, "  clip %u gaps %lu err %lu late %lu", s.adc_clip, (unsigned long)s.lost,
+    rowf(11, C_WHITE, C_BLACK, " clip %u gap %lu err %lu late %lu", s.adc_clip, (unsigned long)s.lost,
          (unsigned long)s.stream_err, (unsigned long)s.late);
     if (rs.tx_slot != INT32_MIN) {
         char hms[9];
@@ -1545,10 +1557,21 @@ static void leave_menu(void)
     go(SC_RX);
 }
 
+/* On a receive-only band (below 18 MHz, or a custom frequency outside the amateur bands) say so instead of
+ * starting a QSO that the radio would refuse at its first slot. */
+static bool rx_only_toast(void)
+{
+    if (band_tx_ok(cfg.band)) {
+        return false;
+    }
+    toast(band_dial(cfg.band) < QRG_TX_MIN_HZ ? "RX only below 18 MHz" : "RX only: not an amateur band");
+    return true;
+}
+
 /* Reply to the selected message, staying on the list. */
 static void reply_selected(void)
 {
-    if (sel < 0) {
+    if (sel < 0 || rx_only_toast()) {
         return;
     }
     rx_msg_t m;
@@ -1649,7 +1672,7 @@ static void on_key(const key_ev_t *e)
             }
         } else if (e->key == K_LEFT) {
             go(SC_QSO);
-        } else if (e->key == K_STAR) {
+        } else if (e->key == K_STAR && !rx_only_toast()) {
             qso_call_cq();
             toast("Calling CQ");
         } else if (e->key == K_0) {
@@ -1699,14 +1722,18 @@ static void on_key(const key_ev_t *e)
             }
             qso_pick((uint8_t)st);
         } else if (e->key == K_MENU) {
-            qso_toggle_tx();
+            if (qso_get().tx_enabled || !rx_only_toast()) {
+                qso_toggle_tx();
+            }
         } else if (e->key == K_BACK || e->key == K_LEFT) {
             go(SC_RX);
         }
         break;
     case SC_DETAIL:
         if (e->key == K_MENU) {
-            if (qso_reply(&detail)) {
+            if (rx_only_toast()) {
+                go(SC_RX);
+            } else if (qso_reply(&detail)) {
                 go(SC_RX);
                 toast("Reply queued");
                 sel = -1;
@@ -1775,6 +1802,7 @@ static void on_key(const key_ev_t *e)
             radio_calibrate();
         } else if (e->key == K_BACK || e->key == K_VM) {
             go(SC_RX);
+            return; /* V/M: back to the list, not into Status again below */
         }
         break;
     case SC_HELP:

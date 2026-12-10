@@ -71,7 +71,9 @@ screen.</p>
 <ul>
   <li>You need an amateur radio licence to transmit. The radio transmits FT8 only inside the amateur bands.</li>
   <li>12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and measurements.</li>
-  <li>Set the clock after each power-on (connecting the Workbench does it). FT8 needs it within a second.</li>
+  <li>The radio has no clock that runs while it is off. Turn on <b>Menu, GPS</b> once and it sets the clock by itself
+    outdoors after every power-on; otherwise connect the Workbench after each power-on. FT8 needs the clock within a
+    second.</li>
   <li>Back up the radio's factory calibration on the <a href="install.html">Install</a> page and keep the file safe.
     It belongs to your radio alone; another radio's file will not do.</li>
   <li>The radio's bootloader and factory calibration are never changed. The original firmware can be installed back
@@ -86,8 +88,7 @@ screen.</p>
 <p>Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 96 KB of RAM.
 The chip has 224 KB of RAM, but the other 128 KB can only be switched on by
 rewriting the MCU's option bytes, and a mistake there could brick the radio, so this firmware does not do it; the
-gain is not worth the risk. Receivers built on an ESP32, such as the ATS Mini, have a second core and several times more RAM, and a PC has far
-more of both. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
+gain is not worth the risk. A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
 memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
 that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own.</p>
 <h3>Why only HF, and not 2 m and 70 cm?</h3>
@@ -98,7 +99,8 @@ receive FT8 through them.</p>
 <p>The radio's HF filters are made mainly for CB (27 MHz). 12 m and 10 m are close to it and work well; 17 m and 15 m
 are further away, so they may work noticeably worse and still need more testing and measurements.</p>
 <h3>Do I need a computer or a phone?</h3>
-<p>Only to install the firmware and to enter your callsign and locator (the Workbench also sets the clock). After that
+<p>Only to install the firmware and to enter your callsign. The clock (and, if you want, the locator) can come from the
+radio's GPS, or from the Workbench. After that
 the radio receives, decodes, makes QSOs and logs them on its own.</p>
 <h3>What is the factory calibration, and why back it up?</h3>
 <p>Every radio is adjusted at the factory, and the settings are stored in its SPI flash (4 KB): transmit power levels,
@@ -123,6 +125,14 @@ indoors it often finds no satellites). With a fix it sets the clock (date and ti
 <i>time+locator</i> it also keeps your locator. The radio's GPS sends only time messages (NMEA), with no
 pulse-per-second line to the processor, so the clock it sets is within a few tenths of a second; Follow signals
 does the rest. For the same reason it does not help the frequency calibration.</p>
+<h3>What may come later?</h3>
+<p>Ideas, not promises. The radio has two transceiver chips: one fixed on VHF, the other on either HF or UHF. The aim is for the
+firmware to use more of that hardware:</p>
+<ul>
+  <li>CW and FM on the same HF bands as FT8;</li>
+  <li>SSB voice reception on the same bands;</li>
+  <li>maybe FT8, CW and FM on 2 m and 70 cm (no SSB there).</li>
+</ul>
 <h3>Can I go back to the original firmware?</h3>
 <p>Yes. The radio's bootloader and factory calibration are never changed, so the original firmware can be installed
 back with the manufacturer's tool at any time.</p>

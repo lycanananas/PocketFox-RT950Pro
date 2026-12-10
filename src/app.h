@@ -92,7 +92,7 @@ void utc_set_manual(uint64_t ms);        /* by hand (Clock screen); a value belo
 const char *utc_source_name(void);       /* who set the clock: "the PC", "hand", "signals", "GPS", "nobody" */
 void utc_adjust(int32_t ms);
 bool utc_valid(void);
-bool utc_date_known(void);              /* set from the PC (date and time), not only adjusted from decodes */
+bool utc_date_known(void);              /* a real date set (PC, GPS or by hand), not only adjusted from decodes */
 int32_t utc_slot(void);                  /* current 15 s slot number */
 uint32_t utc_tick_of(uint64_t ms);       /* the tick at which UTC is ms */
 uint64_t utc_at_tick(uint32_t tick);

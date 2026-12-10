@@ -49,7 +49,7 @@ extern const uint8_t ft8dec_level[16];
 extern int ft8dec_base, ft8dec_nring;
 static const ftx_waterfall_t* g_wf;
 /* Logical block -> its bytes and floor, set once per decode (ring_map). */
-#define FT8DEC_MAXBLK 96
+/* FT8DEC_MAXBLK: ft8dec.h */
 static const uint8_t* blk_ptr[FT8DEC_MAXBLK];
 static uint8_t blk_floor[FT8DEC_MAXBLK];
 #define NIB(p, i) (((p)[(i) >> 1] >> (((i) & 1) << 2)) & 15)
@@ -544,6 +544,8 @@ bool ftx_decode_candidate(const ftx_waterfall_t* wf, const ftx_candidate_t* cand
     return finish(wf, plain174, message, status);
 }
 
+#define FT8DEC_FILL 2u
+
 void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, const uint8_t payload[10], int row0, int rows,
                      int bins)
 {
@@ -571,8 +573,11 @@ void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, con
                     continue;
                 }
                 int i = sub * wf->num_bins + bin;
-                uint8_t* p = (uint8_t*)blk_ptr[b] + (i >> 1); /* the ring itself (rx.c's ws.mag) */
-                *p &= (uint8_t)((i & 1) ? 0x0Fu : 0xF0u);
+                /* The ring itself (rx.c's ws.mag, also the GUI waterfall and `dump`: they show the slot after
+                 * subtraction). Filled with the typical noise level (nibble 2, floor + 10 against a median of about
+                 * floor + 8), not the darkest one: a hole below the noise would give its neighbours false sync. */
+                uint8_t* p = (uint8_t*)blk_ptr[b] + (i >> 1);
+                *p = (i & 1) ? (uint8_t)((*p & 0x0Fu) | (FT8DEC_FILL << 4)) : (uint8_t)((*p & 0xF0u) | FT8DEC_FILL);
             }
         }
     }
@@ -612,7 +617,15 @@ bool ft8dec_decode_ap(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, in
     LDPC(log174, max_iterations, plain174, &status->ldpc_errors);
     if (status->ldpc_errors > 0)
     {
-        if (!ft8dec_osd_max || ft8dec_osd(log174, plain174) < 0)
+        /* the same distance gate as without known bits: false a-priori OSD decodes on noise come out at 3300-5700
+         * (host bench), above OSD_MAX_D */
+        if (!ft8dec_osd_max)
+        {
+            return false;
+        }
+        int d = ft8dec_osd(log174, plain174);
+        ft8dec_last_osd = d;
+        if (d < 0 || d > ft8dec_osd_max)
         {
             return false;
         }

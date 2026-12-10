@@ -41,6 +41,33 @@ static void ok(void) { console_puts("OK\r\n"); }
 static void err(const char *why) { OUT("ERR %s\r\n", why); }
 static const char *arg(const args_t *a, int i) { return i < a->argc ? a->argv[i] : ""; }
 
+/* A setting's value: a number 0..n-1, or one of the words in `names` (one entry per value, separated by spaces;
+ * aliases of one value separated by '|', e.g. "off|no on|yes"). -1 if it is neither. */
+static int choice(const char *v, int n, const char *names)
+{
+    if (*v >= '0' && *v <= '9') {
+        char *end;
+        long x = strtol(v, &end, 10);
+        return *end == 0 && x < n ? (int)x : -1;
+    }
+    size_t len = strlen(v);
+    int i = 0;
+    for (const char *p = names; *p && i < n;) {
+        size_t w = strcspn(p, "| ");
+        if (w == len && !strncmp(p, v, len)) {
+            return i;
+        }
+        p += w;
+        if (*p == ' ') {
+            i++;
+        }
+        if (*p) {
+            p++;
+        }
+    }
+    return -1;
+}
+
 static bool parse_u64(const char *s, uint64_t *v)
 {
     char *e;
@@ -164,7 +191,7 @@ static void cmd_band(const args_t *a)
         vTaskDelay(pdMS_TO_TICKS(100));
     }
     OUT("band %u %s %lu tx %s%s\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
-        band_tx_ok(cfg.band) ? "ok" : "no (not a ham band)", band_dial(cfg.band) < QRG_TESTED_HZ ? " untested" : "");
+        band_tx_ok(cfg.band) ? "ok" : "no (receive-only band)", band_dial(cfg.band) < QRG_TESTED_HZ ? " untested" : "");
     ok();
 }
 
@@ -300,7 +327,12 @@ static void cmd_set(const args_t *a)
         } else if (!strcmp(k, "grid") && strlen(v) < sizeof cfg.grid) {
             strcpy(cfg.grid, v);
         } else if (!strcmp(k, "power")) {
-            cfg.power = (uint8_t)(atoi(v) % PWR_LEVELS);
+            int c = choice(v, PWR_LEVELS, "low|Low medium|Medium high|High");
+            if (c < 0) {
+                err("power 0-2 (low|medium|high)");
+                return;
+            }
+            cfg.power = (uint8_t)c;
         } else if (!strcmp(k, "txhz")) {
             int hz = atoi(v);
             if (hz != 0 && (hz < 200 || hz > 2400)) {
@@ -312,27 +344,75 @@ static void cmd_set(const args_t *a)
                 qso_set_hz((uint16_t)hz);
             }
         } else if (!strcmp(k, "cq")) {
-            cfg.cq_type = (uint8_t)(atoi(v) % CQ_TYPES);
+            int c = choice(v, CQ_TYPES, "");
+            if (c < 0) {
+                err("cq 0-3 (CQ, CQ DX, CQ POTA, CQ TEST)");
+                return;
+            }
+            cfg.cq_type = (uint8_t)c;
         } else if (!strcmp(k, "autoseq")) {
-            cfg.auto_seq = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("autoseq 0|1 (off|on)");
+                return;
+            }
+            cfg.auto_seq = (uint8_t)(c);
         } else if (!strcmp(k, "calauto")) {
-            cfg.cal_auto = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("calauto 0|1 (off|on)");
+                return;
+            }
+            cfg.cal_auto = (uint8_t)(c);
         } else if (!strcmp(k, "timeauto")) {
-            cfg.time_auto = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("timeauto 0|1 (off|on)");
+                return;
+            }
+            cfg.time_auto = (uint8_t)(c);
         } else if (!strcmp(k, "light")) {
-            cfg.backlight = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("light 0|1 (off|on)");
+                return;
+            }
+            cfg.backlight = (uint8_t)(c);
         } else if (!strcmp(k, "speaker")) {
-            cfg.spk_off = (uint8_t)(atoi(v) == 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("speaker 0|1 (off|on)");
+                return;
+            }
+            cfg.spk_off = (uint8_t)(c == 0);
         } else if (!strcmp(k, "signal")) {
-            cfg.sig_s = (uint8_t)(!strcmp(v, "s") || !strcmp(v, "S") || atoi(v) != 0);
+            int c = choice(v, 2, "dbm|dBm s|S");
+            if (c < 0) {
+                err("signal dbm|s");
+                return;
+            }
+            cfg.sig_s = (uint8_t)c;
         } else if (!strcmp(k, "gps")) {
-            int m = !strcmp(v, "off") ? GPS_OFF : !strcmp(v, "time") ? GPS_TIME : !strcmp(v, "locator") ? GPS_TIME_GRID
-                                                                                                          : atoi(v);
-            cfg.gps = (uint8_t)(m >= 0 && m < GPS_MODES ? m : GPS_OFF);
+            int m = choice(v, GPS_MODES, "off time locator|time+locator");
+            if (m < 0) {
+                err("gps off|time|locator");
+                return;
+            }
+            cfg.gps = (uint8_t)m;
         } else if (!strcmp(k, "bat")) {
-            cfg.bat_volts = (uint8_t)(!strcmp(v, "volts") || atoi(v) != 0);
+            int c = choice(v, 2, "percent volts|voltage");
+            if (c < 0) {
+                err("bat percent|volts");
+                return;
+            }
+            cfg.bat_volts = (uint8_t)c;
         } else if (!strcmp(k, "uart")) {
-            cfg.uart_log = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("uart 0|1 (off|on)");
+                return;
+            }
+            cfg.uart_log = (uint8_t)(c);
         } else if (!strcmp(k, "freq")) {
             uint32_t khz = (uint32_t)strtoul(v, NULL, 10);
             if (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
@@ -345,9 +425,19 @@ static void cmd_set(const args_t *a)
                 cfg.qrg_hz = khz * 1000u;
             }
         } else if (!strcmp(k, "pick")) {
-            cfg.cq_pick = (uint8_t)(atoi(v) % PICK_TYPES);
+            int c = choice(v, PICK_TYPES, "best farthest strongest first");
+            if (c < 0) {
+                err("pick 0-3 (best|farthest|strongest|first)");
+                return;
+            }
+            cfg.cq_pick = (uint8_t)c;
         } else if (!strcmp(k, "autocq")) {
-            cfg.auto_cq = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("autocq 0|1 (off|on)");
+                return;
+            }
+            cfg.auto_cq = (uint8_t)(c);
         } else if (!strcmp(k, "tot")) {
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);

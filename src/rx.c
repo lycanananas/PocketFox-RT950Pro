@@ -41,6 +41,8 @@
 /* Decoded after block 88 (14.24 s): signals with DT up to +0.9 s are whole, and the answer is ready about 1.5 s
  * into the next slot. */
 #define DEC_BLOCKS  89u
+_Static_assert(DEC_BLOCKS <= FT8DEC_MAXBLK, "ft8dec.c maps at most FT8DEC_MAXBLK blocks of a slot");
+_Static_assert(RX_WF_LINES == RING - 2u, "rx.h RX_WF_LINES: the lines rx_wf_line serves");
 _Static_assert(ROW == 898u, "ft8dec.c MAG4 assumes a 898-value block");
 _Static_assert(RX_HZ_MAX == (MAX_BIN - 1u) * 25u / 4u && RX_HZ_MIN == MIN_BIN * 25u / 4u, "rx.h: the band");
 _Static_assert(RX_WF_CH * 4u <= NUM_BINS, "GUI channels: 4 bins each");
@@ -85,8 +87,10 @@ static volatile bool frozen;          /* debug dump: the ring is not written */
 static volatile uint32_t last_base;   /* ring block of the last decoded slot's block 0 */
 static volatile int32_t last_dec_slot = INT32_MIN;
 static float peak_db;
-static uint32_t nb_ms = 230u * 230u; /* impulse blanker: running mean square, ADC counts^2 */
-static uint32_t nb_hold, nb_run;
+/* impulse blanker: running mean square x 2048 (acc += y2 - acc/2048: no rounding bias, also at low audio levels),
+ * the sum of squares over a run of loud samples */
+static uint64_t nb_acc = 2048ull * 230u * 230u;
+static uint32_t nb_hold, nb_run, nb_sum;
 
 /* ---- messages ---- */
 static rx_msg_t msgs[RX_MSGS];
@@ -466,15 +470,19 @@ static void audio_task(void *arg)
                  * rms is zeroed with the 2 after it. Host bench: clicks at -12 dB 56 -> 94 % decoded, no loss on
                  * clean or crowded slots (3x costs a little on crowded ones). */
                 uint32_t y2 = (uint32_t)(y * y);
-                if (y2 > 16u * nb_ms && nb_run < 32u) {
+                /* y2 > 16 x mean square; at least 16 (|y| > 4) so a silent input never blanks */
+                uint64_t thr = nb_acc >> 7;
+                if (y2 > (thr > 16u ? thr : 16u) && nb_run < 32u) {
                     nb_hold = 3u;
                     nb_run++; /* longer than 5 ms is no click: a new level (signal back after TX, a strong station) */
+                    nb_sum += y2;
                 } else {
                     if (nb_run >= 32u) {
-                        nb_ms = y2;
+                        nb_acc = (uint64_t)(nb_sum / nb_run) << 11; /* the new level: the run's mean */
                     }
                     nb_run = 0;
-                    nb_ms += (int32_t)(y2 - nb_ms) >> 11;
+                    nb_sum = 0;
+                    nb_acc += y2 - (nb_acc >> 11);
                 }
                 if (nb_hold) {
                     nb_hold--;
@@ -866,6 +874,16 @@ static void decode_task(void *arg)
         xSemaphoreGive(lock);
         /* a decode that ran into the next slot's writes may have read overwritten blocks */
         dec_busy = false;
+        if (cfg.time_auto && nd >= 2 && med != 0) {
+            int32_t adj = -med / 2; /* half a step a slot: robust against one odd slot */
+            utc_adjust(adj);
+        }
+        qso_on_slot(slot, out, nd);
+        xSemaphoreTake(lock, portMAX_DELAY);
+        st.seq_slot = slot; /* the radio decides its next message only after this */
+        xSemaphoreGive(lock);
+        radio_tx_recheck(slot);
+        /* the console log last: a slow cable must not delay the sequencer (late replies, wrong swaps) */
         if (cfg.uart_log) {
             char hms[9];
             utc_hms((uint64_t)slot * RX_SLOT_MS, hms);
@@ -876,15 +894,6 @@ static void decode_task(void *arg)
             console_printf("S %s dec %d cand %d ms %lu search %lu dt %d\r\n", hms, nd, n, (unsigned long)ms,
                            (unsigned long)ms_cand, med);
         }
-        if (cfg.time_auto && nd >= 2 && med != 0) {
-            int32_t adj = -med / 2; /* half a step a slot: robust against one odd slot */
-            utc_adjust(adj);
-        }
-        qso_on_slot(slot, out, nd);
-        xSemaphoreTake(lock, portMAX_DELAY);
-        st.seq_slot = slot; /* the radio decides its next message only after this */
-        xSemaphoreGive(lock);
-        radio_tx_recheck(slot);
     }
 }
 
