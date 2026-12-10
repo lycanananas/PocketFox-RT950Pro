@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 #ifndef POC_SPIFLASH_H
 #define POC_SPIFLASH_H
 #include <stdint.h>

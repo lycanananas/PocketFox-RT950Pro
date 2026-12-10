@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 #include "keys.h"
 #include "app.h"
 #include "board.h"

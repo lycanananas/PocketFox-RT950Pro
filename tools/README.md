@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+
 # Command-line tools
 
 Everything the [Install](https://lycanananas.github.io/PocketFoxFT8-RT950Pro/install.html) and

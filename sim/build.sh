@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
 # Build the UI simulator on the PC and render every screen to docs/img/screens/*.png (needs gcc and Python with Pillow).
 set -e
 cd "$(dirname "$0")/.."

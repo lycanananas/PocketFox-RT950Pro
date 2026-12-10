@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Faults, kernel hooks: every path ends in board_fault (safe state, red LED, message on the cable). */
 #include "board.h"
 #include "FreeRTOS.h"

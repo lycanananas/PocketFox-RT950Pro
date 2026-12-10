@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
 """Back up the radio's factory data (SPI flash, read only) over the programming cable. Needs PocketFoxFT8 running.
 
     tools/backup.py [port]              # calibration area, 4 KB at 0xF000, a few seconds

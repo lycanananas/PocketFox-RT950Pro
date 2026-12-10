@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* FT8 symbols on the PA stage (TXLEAK image only): 8-GFSK, 6.25 baud, BT 2 (the FT8 pulse), through the BK4829's
  * tone generator held at a fixed phase and REG_40's mantissa (d = K * 2^E * (1 + m/256), measured 2026-12-09).
  * The caller gives the tone-0 mantissa and the mantissa step per tone, both x16. */

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
 """Pack a firmware image (.bin, linked at 0x08003000) into a .btf file for the radio's stock bootloader.
 
     tools/pack.py build/pocketfoxft8-rt950pro.bin build/pocketfoxft8-rt950pro.btf

@@ -1,4 +1,6 @@
-/* FreeRTOS configuration for the RT-950 Pro PoC (AT32F403A, Cortex-M4F at 120 MHz). */
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* FreeRTOS configuration for PocketFoxFT8 on the RT-950 Pro (AT32F403A, Cortex-M4F at 120 MHz). */
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 

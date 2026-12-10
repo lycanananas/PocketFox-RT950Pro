@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 #include "clock.h"
 #include "at32f403a_407.h"
 

@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* SPI flash (W25Q on PB12 CS, PB13 SCK, PB14 MISO, PB15 MOSI), read only.
  * Bit-banged SPI mode 0. Only JEDEC ID (0x9F) and READ (0x03) are ever sent: no write enable, program, erase or
  * status write opcode exists in this file, so the image cannot change the flash (calibration lives at 0xF000). */

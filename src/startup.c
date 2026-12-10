@@ -1,4 +1,6 @@
-/* Vector table and reset entry for the RT-950 Pro PoC (AT32F403A). Interrupt names from Artery's
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* Vector table and reset entry for PocketFoxFT8 on the RT-950 Pro (AT32F403A). Interrupt names from Artery's
  * startup_at32f403a_407.s (BSD-3, ref/AT32F403A_407_Firmware_Library); written in C so the safe state runs
  * before RAM is initialised. Generated list; edit with care. */
 #include <stdint.h>

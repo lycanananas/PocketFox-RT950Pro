@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+// SPDX-License-Identifier: GPL-3.0-only
 // Workbench page: settings, QSO log, console (the connection bar is in common.js).
 'use strict';
 

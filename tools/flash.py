@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
 """Flash PocketFoxFT8 into the RT-950 Pro over the programming cable, through the radio's stock bootloader.
 
     pip install pyserial

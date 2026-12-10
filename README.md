@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+
 # PocketFoxFT8-RT950Pro
 
 A stand-alone FT8 firmware for the RT-950 Pro handheld. It works without a computer: the radio receives, decodes,
@@ -59,14 +62,19 @@ This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample
 
 ## Building
 
-You need `arm-none-eabi-gcc`, CMake ≥ 3.20 and Python 3. The build expects these libraries in `../ref/` (paths can be
-overridden with `REF_DIR`, `AT32_DIR`, `FREERTOS_DIR` and `FT8LIB_DIR`):
+You need `arm-none-eabi-gcc` (with newlib), CMake ≥ 3.20, git and Python 3. The libraries are fetched at the exact
+commits CI uses:
+
+    tools/fetch_deps.sh            # into ../ref (the build's default REF_DIR)
 
 | Directory | Source |
 |---|---|
 | `AT32F403A_407_Firmware_Library` | Artery AT32F403A/407 firmware library |
 | `FreeRTOS-Kernel` | FreeRTOS kernel (MIT) |
 | `ft8_lib` | [kgoba/ft8_lib](https://github.com/kgoba/ft8_lib) (MIT) |
+| `pu2clr-SI4735` | PU2CLR SI4735 library, only for the SSB patch below |
+
+Other locations: `tools/fetch_deps.sh <dir>` and `cmake -B build -DREF_DIR=<dir>`.
 
 The Si4732 needs the SSB patch for USB reception. The patch is not in this repository. Generate it locally from the
 public PU2CLR SI4735 library:
@@ -79,7 +87,7 @@ Then build:
     cmake --build build        # build/pocketfoxft8-rt950pro.bin
     tools/pack.sh              # build/pocketfoxft8-rt950pro.btf, for the radio's stock bootloader
 
-No prebuilt images are published, because they would contain the SSB patch.
+Branches, versions, CI and releases: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Flashing, backup and log without the web page
 

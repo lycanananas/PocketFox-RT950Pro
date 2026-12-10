@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Battery voltage: PA1 through the radio's divider, read with ADC2 (ADC1 samples the audio). */
 #ifndef BATTERY_H
 #define BATTERY_H

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+// SPDX-License-Identifier: GPL-3.0-only
 // PocketFoxFT8 radio link over Web Serial (desktop: Firefox 151+, Chromium-based 89+).
 // Two jobs on one cable: the firmware's text console (commands end with "OK" or "ERR ..."), and the radio's stock
 // bootloader for flashing (binary frames, see flash()).

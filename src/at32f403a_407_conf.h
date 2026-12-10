@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Artery library configuration: only the modules this firmware uses. */
 #ifndef AT32F403A_407_CONF_H
 #define AT32F403A_407_CONF_H

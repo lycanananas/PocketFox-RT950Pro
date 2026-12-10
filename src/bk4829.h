@@ -1,6 +1,8 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* BK4829 transceivers (two on one bit-banged 3-wire bus).
  *
- * Register meanings: Beken's table (ref/docs/BK4829.Registers.Table.pdf). Start-up and receive values: the ones
+ * Register meanings: Beken's BK4829 register table (PDF). Start-up and receive values: the ones
  * the stock firmware writes, as documented by other open RT-950 projects.
  *
  * Transmit interlock: bk_write refuses any write that could key the chip (REG_30 bits 3:1, REG_36 non-zero,

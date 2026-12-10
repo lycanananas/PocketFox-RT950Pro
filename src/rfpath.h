@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* RF receive paths and the band relay. The only code that moves the receive selects, the relay and the Si4732
  * input selects. Transmit selects and the PA drive are never set here (or anywhere in the RX image).
  *

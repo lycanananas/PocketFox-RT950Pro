@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+# Every push and pull request: build the firmware, build and run the UI simulator, check scripts, web code and
+# licence headers. Nothing is published from here (see release.yml).
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+          arm-none-eabi-gcc --version | head -1
+      - name: Cache libraries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .deps
+          key: deps-${{ hashFiles('tools/fetch_deps.sh') }}
+      - name: Libraries (pinned commits)
+        run: tools/fetch_deps.sh .deps
+      # The receiver's SSB patch is not in this repository. Embedded only if the repository variable SSB_PATCH is
+      # "embed" (see CONTRIBUTING.md); otherwise the image builds without it and cannot receive FT8.
+      - name: SSB patch
+        if: vars.SSB_PATCH == 'embed'
+        run: python3 tools/gen_ssb_patch.py .deps/pu2clr-SI4735/src/patch_init.h patch/ssb_patch.c
+      - name: Build
+        run: |
+          cmake -B build -DREF_DIR="$PWD/.deps"
+          cmake --build build -j4 2>&1 | tee build.log
+          if grep -E 'warning:' build.log; then echo '::error::compiler warnings'; exit 1; fi
+          tools/pack.sh
+      - name: Firmware file
+        if: vars.SSB_PATCH == 'embed'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pocketfoxft8-rt950pro-${{ github.sha }}
+          path: build/pocketfoxft8-rt950pro.btf
+          retention-days: 14
+
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-pil
+          pipx install 'reuse[charset-normalizer]==6.3.0'
+      - name: Licence headers (REUSE)
+        run: reuse lint
+      - name: UI simulator builds and renders every screen
+        run: sim/build.sh build-sim/out
+      - name: Python scripts
+        run: python3 -m py_compile tools/*.py
+      - name: Web page scripts
+        run: for f in docs/js/*.js; do node --check "$f"; done

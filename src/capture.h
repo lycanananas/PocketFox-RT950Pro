@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Audio capture: ADC1 (PA2 = channel 2, the receive audio; PA3 = channel 3, the spare pin), triggered by TMR4
  * channel 4's compare event at any rate from about 2 kHz to 240 kHz, DMA1 channel 1 into a RAM buffer.
  * One burst at a time (blocking). TMR4 CH4's pin (PB9, Bluetooth power) stays a GPIO: the channel output never

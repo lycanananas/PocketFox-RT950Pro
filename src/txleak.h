@@ -1,6 +1,8 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Option B (TXLEAK image only): the BK4829 keyed without the PA, as a weak reference carrier for the Si4732.
  *
- * Safety (claude-agent/plan-poc.md, section 5):
+ * Safety:
  *  - B0/B1/B1M: PA drive (PA5) held low, TX selects (PB1, PE7, PE14) held low, before and during every key;
  *    the PA stage (txleak_start_pa, below) is the one exception;
  *  - only with the Si4732 path selected and the relay released;

@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Debug console on the programming cable (115200 8N1): one command per line, replies end with "OK" or "ERR ...".
  * Decodes (D lines) and slot summaries (S lines) are printed as they come when cfg.uart_log is on. */
 #include "spiflash.h"

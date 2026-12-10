@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Minimal newlib hooks. FreeRTOS has its own heap (heap_4); newlib's heap is a small fixed area from the linker
  * script, used only if something in libc allocates (vsnprintf with the nano specs should not). */
 #include <errno.h>

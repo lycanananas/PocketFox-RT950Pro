@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
 """Download the radio's QSO log as an ADIF file over the programming cable (debug console, 115200 8N1).
 
     tools/getlog.py [port] [out.adi]        # defaults: /dev/ttyUSB0, pocketfox-YYYYMMDD-HHMMSS.adi

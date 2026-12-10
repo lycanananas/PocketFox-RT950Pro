@@ -1,5 +1,7 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Si4732 broadcast receiver: bit-banged I2C on PB6/PB7, reset PA6, analog audio out (reaches PA2).
- * Commands and properties: Silicon Labs AN332 (ref/docs/AN332.pdf).
+ * Commands and properties: Silicon Labs AN332.
  *
  * SSB needs the patch (PU2CLR / V. Afonkin's public "patch_init"), built in from patch/ssb_patch.c when present.
  */

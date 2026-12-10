@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* FT8 message encoding with non-standard (long or compound) callsigns.
  *
  * A standard call fits FT8's 28-bit call field. A non-standard one (PJ4/K1ABC, SP9ABCD) is sent in full only in a

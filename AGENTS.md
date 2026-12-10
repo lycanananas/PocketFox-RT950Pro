@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+
 # Rules for agents working in this repository
 
 ## Writing (code, comments, UI, docs, web page)
@@ -13,12 +16,35 @@
   logos, no "like program X" comparisons; describe the behaviour instead. Don't name other RT-950 firmware
   projects. Amateur radio activity programs (POTA, SOTA, IOTA...) are fine.
 - Browser support for the web tool: desktop browsers with Web Serial, Firefox 151+ or Chromium-based 89+.
-- The web page (docs/) uses a dark theme. Settings show the essentials first (callsign, locator, band); everything
-  else goes under "Advanced".
+- The web page (docs/) uses a dark theme. Settings show the essentials first (callsign, locator, band, TX power);
+  everything else goes under "Advanced". On the web page, link to `tools/README.md` instead of quoting terminal
+  commands.
 - In the manual, calling CQ comes before answering a CQ.
 - Every user-visible change goes into CHANGELOG.md. The version base is `project(... VERSION x.y.z)` in
   CMakeLists.txt; builds add the commit and `-dirty` (cmake/version.cmake).
 - After a UI change run `sim/build.sh` and commit the new `docs/img/screens/*.png`; text must fit 30 columns.
+
+## Licence headers (SPDX)
+
+- Every file starts with SPDX tags, in the file's own comment style (after a `#!` line, after `<!DOCTYPE html>`):
+
+      SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+      SPDX-License-Identifier: GPL-3.0-only
+
+- Code from elsewhere keeps its own licence and copyright holder next to ours: `src/ft8dec.c` is MIT (ft8_lib),
+  `src/font8x16.c` is OFL-1.1 (Noto Sans Mono). Files that cannot carry a header (images, `tools/logo.txt`) are
+  listed in `REUSE.toml`. Licence texts live in `LICENSES/`.
+- Generators write the tags into what they generate (`tools/gen_logo.py`, `tools/gen_font.py`).
+- `reuse lint` must pass (CI runs it). No e-mail addresses in the tags.
+
+## Branches and releases
+
+- Work on `dev` (or a branch merged into `dev`). Never commit or push to `main` directly: `main` holds only
+  "Release x.y.z" commits made by `tools/release.sh`, and a push there starts the release workflow.
+- Only the maintainer starts a release. Agents may prepare one on `dev` (version in CMakeLists.txt, dated CHANGELOG
+  section) when asked, but do not run `tools/release.sh`.
+- Library versions are pinned in `tools/fetch_deps.sh`; change a pin only on purpose, in its own commit.
+- CI must stay green: no compiler warnings in our code, the simulator renders, `reuse lint` passes.
 
 ## Hardware safety (never relax these)
 

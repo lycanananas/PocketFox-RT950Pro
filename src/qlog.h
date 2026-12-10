@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* QSO log in the MCU's internal flash (bank 2, 0x080F8000-0x080FF7FF): a ring of 64-byte records, the oldest
  * sector erased when the ring is full. Read back over the console ("log", "log adif"; tools/getlog.py). */
 #ifndef QLOG_H

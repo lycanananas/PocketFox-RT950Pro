@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* DAC1 (PA4) into the BK4829 microphone input through PC12, TXLEAK image only: FSK by DC-coupled FM.
  *
  * Channel 2 (PA5, the PA drive) only while txleak's PA stage is keyed (txleak_pa_keyed), at most TXPA_DRIVE_MAX;

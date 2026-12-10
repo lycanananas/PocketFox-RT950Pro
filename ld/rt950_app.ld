@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* RT-950 Pro application image, started by the stock bootloader.
  *
  * - The bootloader owns 0x08000000-0x08002FFF and jumps to the image at 0x08003000.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+// SPDX-License-Identifier: GPL-3.0-only
 // Install page: back up the radio's factory data (SPI flash, read only) and install the firmware.
 'use strict';
 

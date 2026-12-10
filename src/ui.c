@@ -1,4 +1,6 @@
-/* GUI (mock-up v3, docs/mockup.png): 240 x 320, 8x16 text = 30 x 20 cells. Rows are cached and drawn only when
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* GUI: 240 x 320, 8x16 text = 30 x 20 cells. Rows are cached and drawn only when
  * they change; the waterfall is drawn when a new line arrives. */
 #include "battery.h"
 #include "ui.h"

@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* PocketFoxFT8-RT950Pro: FT8 on 17/15/12/10 m. Receive through the Si4732 (USB), transmit through the BK4829's PA
  * stage. Tasks: audio (waterfall rows), decode, radio (tuning, calibration, TX), ui, keys, console, guard. */
 #include "battery.h"

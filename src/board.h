@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* RT-950 Pro board: pins, safe state, power, LEDs.
  *
  * Pin roles are hardware facts collected from other open RT-950 projects, cross-checked between them.

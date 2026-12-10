@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* The radio task: owns the Si4732, both BK4829s and the RF path. Band changes, calibration and transmissions are
  * requests that it carries out at the right moment of the slot. */
 #ifndef RADIO_H

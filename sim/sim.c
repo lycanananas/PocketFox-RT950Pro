@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* UI simulator: builds the real src/ui.c on a PC against a made-up band and writes every screen as an image.
  *
  *     sim/build.sh            (images go to docs/img/screens)

@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Continuous FT8 receive: the receive audio (ADC PA2, 6400 Hz) streamed without gaps; every 15 s slot of UTC
  * goes into a ring of 4-bit waterfall blocks and is decoded by its own task while the next slot is coming in.
  * Also keeps the GUI's waterfall history (25 Hz channels, 4 bits, one line per 160 ms) and a busy map. */

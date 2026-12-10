@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+// SPDX-License-Identifier: GPL-3.0-only
 // Shared by the Install and Workbench pages: the connection bar (connect, disconnect, clock) and small helpers.
 // A page sets PocketFox.page = { needRadio: [ids], connected(settings), notRunning(), disconnected() } first.
 'use strict';

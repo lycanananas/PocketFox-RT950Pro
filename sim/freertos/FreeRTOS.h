@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Host stand-in for FreeRTOS, just enough for the UI simulator (single thread, simulated clock). */
 #ifndef SIM_FREERTOS_H
 #define SIM_FREERTOS_H

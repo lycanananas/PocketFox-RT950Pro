@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
 """Generate patch/ssb_patch.c from the public PU2CLR patch_init.h (V. Afonkin's SSB patch for Si4735/32).
 
 The patch is not part of this repository (patch/*.c is gitignored); regenerate it locally:

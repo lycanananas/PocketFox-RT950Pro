@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
 build/
 build-*/
 patch/*.c
@@ -5,3 +7,5 @@ patch/*.c
 *.bin
 __pycache__/
 build-sim/
+.deps/
+*.log

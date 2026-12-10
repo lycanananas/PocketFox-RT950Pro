@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* PocketFoxFT8-RT950Pro: shared state (settings, bands, UTC) and the task layout. */
 #ifndef APP_H
 #define APP_H

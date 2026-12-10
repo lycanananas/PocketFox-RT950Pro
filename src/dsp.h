@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Measurements on captured audio (12-bit ADC samples in cap_buf).
  *
  * Results are integers in fixed units so the console can print them without float printf.

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
 cmake_minimum_required(VERSION 3.20)
 
 # Toolchain must be chosen before project().
@@ -100,9 +102,12 @@ set(FT8_SRC
   ${FT8LIB_DIR}/ft8/encode.c
 )
 
-# version.h: the project version plus the git commit, "-dirty" with uncommitted changes (cmake/version.cmake)
+# version.h: the project version plus the git commit, "-dirty" with uncommitted changes (cmake/version.cmake).
+# Release builds (-DFW_RELEASE=ON, the release workflow) carry the plain version and refuse a dirty tree.
+option(FW_RELEASE "Release build: plain x.y.z version" OFF)
 add_custom_target(fw_version ALL
-  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBASE=${PROJECT_VERSION} -DOUT=${CMAKE_BINARY_DIR}/gen/version.h
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBASE=${PROJECT_VERSION} -DRELEASE=${FW_RELEASE}
+          -DOUT=${CMAKE_BINARY_DIR}/gen/version.h
           -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
   BYPRODUCTS ${CMAKE_BINARY_DIR}/gen/version.h)
 add_executable(${PROJECT_NAME}.elf ${APP_SRC} ${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC})
@@ -119,12 +124,6 @@ target_include_directories(${PROJECT_NAME}.elf PRIVATE
   ${FT8LIB_DIR}
 )
 
-execute_process(COMMAND git describe --always --dirty --tags
-  WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
-  OUTPUT_VARIABLE GIT_DESC OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT GIT_DESC)
-  set(GIT_DESC "nogit")
-endif()
 
 target_compile_definitions(${PROJECT_NAME}.elf PRIVATE
   AT32F403AVGT7
@@ -132,7 +131,6 @@ target_compile_definitions(${PROJECT_NAME}.elf PRIVATE
   HEXT_VALUE=8000000
   POC_TXLEAK=1
   HAVE_SSB_PATCH=${HAVE_SSB_PATCH}
-  POC_VERSION="${GIT_DESC}"
 )
 
 # Our code: strict warnings. Vendor code: as it comes.

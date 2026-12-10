@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* FT8 message encoding with non-standard callsigns (see ft8msg.h). */
 #include "ft8msg.h"
 

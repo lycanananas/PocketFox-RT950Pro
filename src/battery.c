@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* Battery voltage (see battery.h). The scale, 48.2 mV per step of the 12-bit reading >> 4, is the stock firmware's,
  * as documented by other open RT-950 projects; a full pack reads about 8.3 V. */
 #include "battery.h"

@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+
 # Changelog
 
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
@@ -24,6 +27,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Install page offers the latest release (checked by SHA-256) as well as a local file; every page shows the release
   it belongs to.
 - Console: `get` (all settings), `set freq`, `tune`.
+- CI on GitHub (firmware, simulator, checks) and a release workflow: tag, GitHub release with the `.btf` and
+  checksums, and the web page published with the same firmware. Libraries pinned in `tools/fetch_deps.sh`;
+  releases made with `tools/release.sh` (CONTRIBUTING.md).
+- SPDX licence headers on every file (REUSE 3.3); issue and pull request templates.
 
 ### Changed
 - Calibration works anywhere from 18 to 30 MHz (short, low-power keys); FT8 and tuning stay inside the amateur

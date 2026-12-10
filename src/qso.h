@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* QSO sequencer: Tx1-Tx6 messages, automatic sequencing from the decodes, TX enable and the slot we use. */
 #ifndef QSO_H
 #define QSO_H

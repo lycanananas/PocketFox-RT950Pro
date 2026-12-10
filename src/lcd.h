@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* ST7789V display (240 x 320 portrait, RGB565) on the bit-banged 8080 8-bit bus, and 8x16 text. */
 #ifndef POC_LCD_H
 #define POC_LCD_H

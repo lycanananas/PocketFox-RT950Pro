@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
 /* The programming cable's UART4 (PC10 TX, PC11 RX): a line console for the PC tools.
  *
  * Protocol: one command per line (CR or LF). Every command answers with any number of lines, then a final line

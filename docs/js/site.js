@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+// SPDX-License-Identifier: GPL-3.0-only
 // Every page: the release this site belongs to. The release workflow writes release.json next to the pages and puts
 // the firmware file under fw/; a site built from a plain checkout has neither and calls itself a development version.
 'use strict';
