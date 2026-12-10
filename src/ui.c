@@ -355,6 +355,8 @@ static void txbar(void)
     qso_t q = qso_get();
     char b[48];
     int32_t tune_left = radio_tune_left_ms();
+    /* 2 s in every 6 the TX line says how to stop: it is on every screen, the key hints are not */
+    bool hint = (utc_ms() / 2000u) % 3u == 0u;
     if (tune_left >= 0) {
         snprintf(b, sizeof b, " TUNE %lds  any key stops", (long)((tune_left + 999) / 1000));
         row(r, b, C_WHITE, C_RED);
@@ -363,7 +365,11 @@ static void txbar(void)
         char cnt[8];
         snprintf(cnt, sizeof cnt, " %lds", (long)(left < 0 ? 0 : left));
         /* a long message (compound calls) gives way to the countdown */
-        snprintf(b, sizeof b, " TX %.*s%s", COLS - 4 - (int)strlen(cnt), rs.tx_text, cnt);
+        if (hint) {
+            snprintf(b, sizeof b, " PTT stops TX%s", cnt);
+        } else {
+            snprintf(b, sizeof b, " TX %.*s%s", COLS - 4 - (int)strlen(cnt), rs.tx_text, cnt);
+        }
         row(r, b, C_WHITE, C_RED);
     } else if (rs.state == RS_CAL) {
         row(r, " Calibrating frequency", C_BLACK, C_CY);
@@ -375,7 +381,9 @@ static void txbar(void)
         } else {
             snprintf(when, sizeof when, "in %lus", (unsigned long)((w + 999u) / 1000u));
         }
-        if (q.cq) {
+        if (hint) {
+            snprintf(b, sizeof b, " PTT cancels, TX %s", when);
+        } else if (q.cq) {
             snprintf(b, sizeof b, " CQ %s, %u Hz", when, q.hz);
         } else {
             snprintf(b, sizeof b, " %s msg %u %s", q.dx, q.step, when);

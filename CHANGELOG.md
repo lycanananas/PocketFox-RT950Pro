@@ -11,9 +11,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ### Changed
 - `PTT` turns TX off from any screen: a transmission on the air stops at once, a message waiting for its slot is
   cancelled, and the tune signal stops. It never starts a transmission. The receive screen shows `PTT Stop TX`
-  while a message waits or goes out.
+  while a message waits or goes out, and the TX line says it every few seconds on every screen.
 - `BACK` no longer stops a transmission: it only goes back, so leaving the menu during a QSO does not end it.
-- Web pages: body text is justified and as wide as the notes and tables.
+- Web pages: body text is justified and as wide as the notes and tables; the tab icon is the fox alone.
 
 ### Fixed
 - Console `wf` (test): the size in its header is the real one (`DUMP <bytes> <blocks>x<row>`); it still said the
