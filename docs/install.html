@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install - PocketFoxFT8</title>
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
+  <nav><a href="index.html">Home</a><a href="install.html" aria-current="page">Install</a><a href="workbench.html">Workbench</a><a href="manual.html">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap">
+<h1>Install</h1>
+<p class="lead muted">Install or update PocketFoxFT8, and keep a copy of the radio's factory data. Connect the
+programming cable and press <b>Connect</b>.</p>
+
+<div id="unsupported" class="note bad" hidden>
+  This browser can't talk to a serial port. Use a desktop browser with Web Serial: Firefox 151 or newer, or a
+  Chromium-based browser (version 89 or newer). Phones and tablets are not supported.
+</div>
+
+<div class="card">
+  <div class="status-line">
+    <span class="dot" id="dot"></span>
+    <b id="state">Not connected</b>
+    <span class="muted small" id="fwinfo"></span>
+    <span style="margin-left:auto"></span>
+    <button class="btn" id="connect">Connect</button>
+    <button class="btn secondary" id="disconnect" hidden>Disconnect</button>
+  </div>
+  <div class="row small">
+    <label><input type="checkbox" id="autoclock" checked> Set the radio's clock from this computer when connecting</label>
+  </div>
+  <div class="row small muted" id="clockline"></div>
+</div>
+
+<section class="card">
+  <h2 style="margin-top:0">1. Back up the factory data</h2>
+  <p>The radio keeps its factory calibration (transmit power, frequency trim, tone levels) in its SPI flash. PocketFoxFT8
+  only reads that flash and never writes it, but a copy is cheap insurance: it lets you or a service shop restore the
+  radio if anything ever overwrites it.</p>
+  <p class="small muted">The backup needs PocketFoxFT8 running. On a radio that still has the original firmware,
+  install first (step 2) and back up right after: the factory data is untouched by the install.</p>
+  <div class="row">
+    <button class="btn" id="bk-cal" disabled>Back up calibration (4 KB, seconds)</button>
+    <button class="btn secondary" id="bk-all" disabled>Back up the whole flash (4 MB, about 9 min)</button>
+  </div>
+  <div class="progress"><div id="bkbar"></div></div>
+  <div class="small" id="bkmsg"></div>
+  <p class="small muted">You get a <code>.bin</code> file and a <code>.txt</code> with its CRC-32 and SHA-256.</p>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0">2. Install the firmware</h2>
+  <p>Choose a PocketFoxFT8 firmware file (<code>.btf</code> or <code>.bin</code>) and press <b>Install</b>. The radio
+  restarts into its bootloader, takes the new firmware and restarts again (about 15 seconds). Settings and the QSO log
+  are kept. If the radio runs other firmware, turn it off and on when asked: its bootloader listens for a moment at
+  every power-on.</p>
+  <div class="note warn small">Keep the cable connected until it says <i>Done</i>. If it stops halfway, the radio
+  stays in its bootloader (the screen stays dark): just install again. The bootloader and the factory calibration are
+  never touched.</div>
+  <div class="row">
+    <input type="file" id="fwfile" accept=".btf,.bin">
+    <button class="btn" id="flash" disabled>Install</button>
+  </div>
+  <div class="small" id="fwcheck"></div>
+  <div class="progress"><div id="bar"></div></div>
+  <pre class="console" id="flashlog" style="height:140px"></pre>
+  <p class="small muted">From a terminal instead: <code>tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro.btf</code>.</p>
+</section>
+</div></main>
+
+<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+  Nothing is sent anywhere: these pages talk only to the radio on your cable.</div></footer>
+
+<script src="js/radio.js"></script>
+<script src="js/common.js"></script>
+<script src="js/install.js"></script>
+</body>
+</html>

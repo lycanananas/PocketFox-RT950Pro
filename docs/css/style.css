@@ -63,14 +63,9 @@ kbd {
   background: var(--card2);
 }
 
-.hero {
-  display: flex;
-  gap: 28px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.hero img { width: 288px; image-rendering: pixelated; }
-.hero .lead { font-size: 19px; color: var(--muted); }
+.hero { text-align: center; padding: 10px 0 6px; }
+.hero img { width: 296px; max-width: 80%; image-rendering: pixelated; display: block; margin: 0 auto 8px; }
+.hero .lead { font-size: 19px; color: var(--muted); max-width: 60ch; margin: 0 auto 16px; }
 
 .card {
   background: var(--card);
@@ -170,7 +165,7 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px
 .toc { columns: 2; font-size: 15px; }
 
 /* radio screenshots (rendered by sim/build.sh from the firmware's own UI code) */
-.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; margin: 16px 0; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, 252px); justify-content: center; gap: 22px 18px; margin: 16px 0; }
 figure { margin: 0; }
 figure img, img.screen {
   width: 240px; max-width: 100%;

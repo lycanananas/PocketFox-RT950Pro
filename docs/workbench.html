@@ -10,13 +10,14 @@
 <body>
 <header class="top"><div class="wrap">
   <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
-  <nav><a href="index.html">Home</a><a href="workbench.html" aria-current="page">Workbench</a><a href="manual.html">Manual</a></nav>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html" aria-current="page">Workbench</a><a href="manual.html">Manual</a></nav>
 </div></header>
 
 <main><div class="wrap">
 <h1>Workbench</h1>
-<p class="lead muted">Flasher, settings, QSO log and console in one page. Connect the radio's programming cable
-and press <b>Connect</b>; the radio's clock is set from this computer.</p>
+<p class="lead muted">The Workbench is for a radio that runs PocketFoxFT8: download the QSO log, change the
+settings and use the console. Connect the programming cable and press <b>Connect</b>; the radio's clock is set from
+this computer. To install or update the firmware, go to <a href="install.html">Install</a>.</p>
 
 <div id="unsupported" class="note bad" hidden>
   This browser can't talk to a serial port. Use a desktop browser with Web Serial: Firefox 151 or newer, or a
@@ -41,7 +42,6 @@ and press <b>Connect</b>; the radio's clock is set from this computer.</p>
 <div class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-tab="settings">Settings</button>
   <button role="tab" aria-selected="false" data-tab="log">QSO log</button>
-  <button role="tab" aria-selected="false" data-tab="firmware">Firmware</button>
   <button role="tab" aria-selected="false" data-tab="console">Console</button>
 </div>
 
@@ -66,7 +66,7 @@ and press <b>Connect</b>; the radio's clock is set from this computer.</p>
       <h3>Transmitting</h3>
       <div class="fields">
         <label for="s-power">TX power</label>
-        <select id="s-power"><option value="0">Low</option><option value="1">Lowest</option></select>
+        <select id="s-power"><option value="0">Low</option><option value="1">Medium</option><option value="2">High (full)</option></select>
         <span class="hint"></span>
         <label for="s-txhz">TX audio</label><span><input type="number" id="s-txhz" min="0" max="2400" step="25"> Hz</span>
         <span class="hint">Where in the 200-2500 Hz audio band you transmit. 0 = pick a free spot automatically.</span>
@@ -124,22 +124,6 @@ and press <b>Connect</b>; the radio's clock is set from this computer.</p>
   <div id="logtable"></div>
 </section>
 
-<section class="panel card" id="p-firmware">
-  <p>Choose a PocketFoxFT8 firmware file (<code>.btf</code> or <code>.bin</code>) and press <b>Install</b>. The
-  radio restarts into its bootloader, takes the new firmware and restarts again (about 15 seconds).
-  Settings and the QSO log are kept.</p>
-  <div class="note warn small">Keep the cable connected until it says <i>Done</i>. If it stops halfway, the radio
-  stays in its bootloader (the screen stays dark): just install again. The bootloader and the radio's calibration
-  are never touched.</div>
-  <div class="row">
-    <input type="file" id="fwfile" accept=".btf,.bin">
-    <button class="btn" id="flash" disabled>Install</button>
-  </div>
-  <div class="small" id="fwcheck"></div>
-  <div class="progress"><div id="bar"></div></div>
-  <pre class="console" id="flashlog" style="height:140px"></pre>
-</section>
-
 <section class="panel card" id="p-console">
   <div class="row">
     <input type="text" id="cmd" placeholder="command, e.g. help" style="flex:1" disabled>
@@ -151,11 +135,12 @@ and press <b>Connect</b>; the radio's clock is set from this computer.</p>
 </section>
 </div></main>
 
-<footer><div class="wrap">PocketFoxFT8-RT950Pro, GPL-3.0.
-  <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">Source code</a>.
-  Nothing is sent anywhere: this page talks only to the radio on your cable.</div></footer>
+<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+  Nothing is sent anywhere: these pages talk only to the radio on your cable.</div></footer>
 
 <script src="js/radio.js"></script>
+<script src="js/common.js"></script>
 <script src="js/workbench.js"></script>
 </body>
 </html>

@@ -470,7 +470,7 @@ typedef enum {
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Band", "Frequency", "TX power", "TX audio", "CQ type", "Pick caller", "After QSO",
-    "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Console log", "Tune ATU", "QSO log", "Save now", "About"};
+    "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Console log", "Tune signal", "QSO log", "Save now", "About"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
@@ -478,7 +478,7 @@ static const char *const menu_hints[MI_COUNT] = {
     " What your CQ call says",         " Who to answer when many call", " What to do when a QSO ends",
     " TX stops after this idle time",  " Send the next message itself", " Auto: at start, band change",
     " Clock from received signals",    " Display backlight",           " Decodes on the cable console",
-    " Steady carrier, any key stops",
+    " Steady carrier, 30 s at most",
     " Download: web page or getlog",   " Settings save on menu exit",  " Version, license, credits"};
 #define MENU_ROWS 15 /* rows 3..17 */
 static int menu_top;
@@ -560,7 +560,7 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", menu_dirty ? "unsaved" : "saved");
         break;
     case MI_TUNE:
-        snprintf(b, n, "%s", band_tx_ok(cfg.band) ? "OK: 30 s tone" : "(RX only)");
+        snprintf(b, n, "%s", band_tx_ok(cfg.band) ? "OK: send" : "(RX only)");
         break;
     default:
         b[0] = 0;
@@ -1052,8 +1052,9 @@ static void draw_logo(uint16_t x, uint16_t y, uint8_t scale, uint16_t bg)
     for (uint32_t r = 0; r < LOGO_H; r++) {
         for (uint8_t sy = 0; sy < scale; sy++) {
             for (uint32_t c = 0; c < LOGO_W; c++) {
-                uint8_t b = logo_px[(r * LOGO_W + c) / 2u];
-                uint8_t i = (c & 1u) ? (uint8_t)(b >> 4) : (uint8_t)(b & 15u);
+                uint32_t n = r * LOGO_W + c;
+                uint8_t b = logo_px[n / 2u];
+                uint8_t i = (n & 1u) ? (uint8_t)(b >> 4) : (uint8_t)(b & 15u);
                 uint16_t px = i ? logo_pal[i] : bg;
                 for (uint8_t sx = 0; sx < scale; sx++) {
                     lcd_pixels(&px, 1);
@@ -1074,7 +1075,7 @@ static void center(uint16_t y, const char *t, uint16_t fg, uint16_t bg, uint8_t 
 static void splash(void)
 {
     lcd_fill(0, 0, LCD_W, LCD_H, C_HEAD);
-    draw_logo((LCD_W - LOGO_W * 3u) / 2u, 40, 3, C_HEAD);
+    draw_logo((LCD_W - LOGO_W * 5u) / 2u, 50, 5, C_HEAD);
     center(200, "PocketFox", C_ORANGE, C_HEAD, 2);
     center(234, "FT8 for RT-950 Pro", C_WHITE, C_HEAD, 1);
     char v[40];
@@ -1086,25 +1087,25 @@ static void splash(void)
 static void screen_about(void)
 {
     if (scr_drawn != SC_ABOUT) {
-        draw_logo((LCD_W - LOGO_W * 2u) / 2u, CH + 4u, 2, C_BLACK);
+        draw_logo((LCD_W - LOGO_W * 3u) / 2u, CH + 12u, 3, C_BLACK);
         for (int r = 1; r < 8; r++) {
             row_gfx(r);
         }
     }
     static const char *const t[] = {
         " PocketFoxFT8-RT950Pro",
-        " Stand-alone FT8 firmware",
+        " by Lycanananas / SQ5FOX",
+        " vibed with Claude",
         " github.com/lycanananas/",
         "   PocketFoxFT8-RT950Pro",
-        " License: GPL-3.0",
-        " ft8_lib (MIT), FreeRTOS (MIT)",
-        " Font: Noto Sans Mono (OFL)",
-        " Custom freq 18-30 MHz; <24",
-        " untested. Best: 12 m, 10 m.",
+        " GPL-3.0. ft8_lib, FreeRTOS:",
+        " MIT. Font Noto Sans Mono: OFL",
+        " Best on 12 m and 10 m;",
+        " 17 m, 15 m: less tested.",
     };
     rowf(8, C_ORANGE, C_BLACK, " v%s", FW_VERSION);
     for (int i = 0; i < 9; i++) {
-        row(9 + i, t[i], i == 0 ? C_WHITE : i >= 7 ? C_YELLOW : C_GRAY, C_BLACK);
+        row(9 + i, t[i], i <= 1 ? C_WHITE : i >= 7 ? C_YELLOW : C_GRAY, C_BLACK);
     }
     chips(ch_help, 1);
 }

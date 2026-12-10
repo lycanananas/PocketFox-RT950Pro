@@ -8,12 +8,15 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ### Added
 - Long and compound callsigns (`PJ4/SP9ABC`, `SP9ABC/MM`): sent in full or as a hash the way the FT8 protocol
   defines, for your own call and for the other station's. Messages with a hashed call are recognised as yours.
-- Tuning an antenna tuner: a steady carrier for up to 30 s (menu *Tune ATU*, console `tune on|off`); any key stops
-  it. Amateur bands only, at the TX power setting.
+- Tune signal: a steady carrier for up to 30 s (menu *Tune signal*, console `tune on|off`); any key stops it.
+  Amateur bands only, at the TX power setting.
+- TX power Low / Medium / High from the radio's own factory HF power table (SPI 0xF190); High is full power.
+- Factory data backup: console `sfread` (read only) and the Install page save the calibration (4 KB) or the whole
+  SPI flash (4 MB) with CRC-32 and SHA-256.
 - Battery level in the top line (percent, coloured), the voltage on the Status screen and in `info`.
 - Version with the git commit and `-dirty`, generated at every build; `PROGRAMVERSION` in ADIF exports.
-- Workbench (web page, desktop browsers with Web Serial): flasher, settings, QSO log as ADIF, console. Manual with
-  pictures of every screen.
+- Web pages for desktop browsers with Web Serial: Install (flasher, factory data backup) and Workbench (QSO log as
+  ADIF, settings, console). Manual with pictures of every screen.
 - UI simulator (`sim/build.sh`): builds the firmware's UI code on a PC and renders every screen to PNG.
 - Own image packer and flasher (`tools/pack.py`, `tools/flash.py`).
 - Console: `get` (all settings), `set freq`, `tune`.
@@ -23,8 +26,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   bands.
 - Plain wording in the UI and docs (Frequency, Locator, TX timeout...); per-screen help on `#`.
 - Settings menu starts with Callsign and Locator; the web settings show callsign, locator and band first, the rest
-  under *Advanced*. Power level "QRP" is now "Lowest".
-- Logo redrawn; dark web page.
+  under *Advanced*.
+- New logo; dark web page; author and credits in About.
 
 ### Fixed
 - The pause between calibration keys follows the length of the last key, so a slow measurement no longer gets the

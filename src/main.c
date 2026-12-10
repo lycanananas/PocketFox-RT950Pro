@@ -59,6 +59,7 @@ int main(void)
     si_bus_init();
     capture_init();
     battery_init();
+    power_table_load();
     settings_load();
     qlog_init();
     qso_init();

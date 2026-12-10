@@ -144,7 +144,7 @@ static void tune(void)
     rs.tx_slot = utc_slot();
     xSemaphoreGive(lock);
     TickType_t t0 = xTaskGetTickCount();
-    int32_t tm = ft8tx_tune_start(hz, power_drive[cfg.power]);
+    int32_t tm = ft8tx_tune_start(hz, power_drive(cfg.power, hz));
     if (tm < 0) {
         ft8tx_cal_stop();
         rx_path();
@@ -350,7 +350,7 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     float m0 = (off / TONE_B - 1.0f) * 256.0f;
     float step = 6.25f / TONE_B * 256.0f;
     p->hz = c;
-    p->drive = power_drive[cfg.power];
+    p->drive = power_drive(cfg.power, c);
     p->exp = 2;
     p->m0_x16 = (uint32_t)(m0 * 16.0f + 0.5f);
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);

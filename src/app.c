@@ -1,3 +1,4 @@
+#include "spiflash.h"
 #include "app.h"
 #include "dsp.h"
 #include "txleak.h"
@@ -20,8 +21,46 @@ const band_t bands[NBANDS] = {
 
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
 const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
-const char *const power_names[PWR_LEVELS] = {"Low", "Lowest"};
-const uint8_t power_drive[PWR_LEVELS] = {0x64, 0x50}; /* PA drive; 0x64 = factory HF Low, the ceiling */
+const char *const power_names[PWR_LEVELS] = {"Low", "Medium", "High"};
+
+/* HF PA drive per level (Low, Medium, High) and 5 MHz row from 15 MHz. SPI 0xF190 holds the rows High, Mid, Low,
+ * 16 bytes each (documented stock layout; the bench radio has 0xFA / 0x96 / 0x64 in every entry). */
+static uint8_t hf_pa[PWR_LEVELS][16];
+static bool hf_pa_factory;
+
+void power_table_load(void)
+{
+    static const uint8_t dflt[PWR_LEVELS] = {0x64, 0x96, 0xFA};
+    uint8_t t[48];
+    sf_read(0xF190u, t, sizeof t);
+    bool ok = true;
+    for (unsigned i = 0; i < sizeof t; i++) {
+        if (t[i] < 0x30u || t[i] > 0xFAu) {
+            ok = false; /* erased or out of range: keep the stock values */
+        }
+    }
+    for (int l = 0; l < PWR_LEVELS; l++) {
+        for (int k = 0; k < 16; k++) {
+            hf_pa[l][k] = ok ? t[(PWR_LEVELS - 1 - l) * 16 + k] : dflt[l];
+        }
+    }
+    hf_pa_factory = ok;
+}
+
+bool power_table_factory(void) { return hf_pa_factory; }
+
+uint8_t power_drive(int level, uint32_t hz)
+{
+    if (level < 0 || level >= PWR_LEVELS) {
+        level = PWR_LOW;
+    }
+    int row = hz > 15000000u ? (int)((hz - 15000000u) / 5000000u) : 0;
+    if (row > 15) {
+        row = 15;
+    }
+    uint8_t d = hf_pa[level][row];
+    return d ? d : 0x64u;
+}
 
 settings_t cfg;
 bandcal_t bandcal[NBAND_SEL];

@@ -1,5 +1,6 @@
 /* Debug console on the programming cable (115200 8N1): one command per line, replies end with "OK" or "ERR ...".
  * Decodes (D lines) and slot summaries (S lines) are printed as they come when cfg.uart_log is on. */
+#include "spiflash.h"
 #include "battery.h"
 #include "app.h"
 #include "board.h"
@@ -66,6 +67,8 @@ static void cmd_info(const args_t *a)
     OUT("band %u %s %lu path %s relay_sw %lu\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
         path_name(path_get()), (unsigned long)path_relay_switches());
     OUT("battery %u mV %u %%\r\n", battery_mv(), battery_pct(battery_mv()));
+    OUT("power %s drive 0x%02X (%s table)\r\n", power_names[cfg.power], power_drive(cfg.power, band_dial(cfg.band)),
+        power_table_factory() ? "factory" : "default");
     OUT("radio %s last_err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
     ok();
 }
@@ -144,6 +147,46 @@ static void cmd_band(const args_t *a)
     }
     OUT("band %u %s %lu tx %s%s\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
         band_tx_ok(cfg.band) ? "ok" : "no (not a ham band)", band_dial(cfg.band) < QRG_TESTED_HZ ? " untested" : "");
+    ok();
+}
+
+/* sfread <addr> <len>: read the radio's SPI flash (read only: the driver has no write command), for a backup of the
+ * factory data. Lines "F <addr hex> <base64 of up to 48 bytes>", then "crc32 <hex> len <n>". */
+static void cmd_sfread(const args_t *a)
+{
+    uint32_t addr = (uint32_t)strtoul(arg(a, 1), NULL, 0);
+    uint32_t len = (uint32_t)strtoul(arg(a, 2), NULL, 0);
+    uint32_t size = sf_size(sf_jedec());
+    if (!size || !len || addr >= size || len > size - addr) {
+        err("sfread <addr> <len> (inside the SPI flash)");
+        return;
+    }
+    static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    uint32_t crc = 0xFFFFFFFFu;
+    uint8_t buf[48];
+    char line[16 + 64 + 4];
+    for (uint32_t off = 0; off < len; off += sizeof buf) {
+        uint32_t n = len - off < sizeof buf ? len - off : sizeof buf;
+        sf_read(addr + off, buf, n);
+        for (uint32_t i = 0; i < n; i++) {
+            crc ^= buf[i];
+            for (int k = 0; k < 8; k++) {
+                crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+            }
+        }
+        int p = snprintf(line, sizeof line, "F %06lX ", (unsigned long)(addr + off));
+        for (uint32_t i = 0; i < n; i += 3) {
+            uint32_t v = (uint32_t)buf[i] << 16 | (i + 1 < n ? (uint32_t)buf[i + 1] << 8 : 0) | (i + 2 < n ? buf[i + 2] : 0);
+            line[p++] = b64[v >> 18 & 63];
+            line[p++] = b64[v >> 12 & 63];
+            line[p++] = i + 1 < n ? b64[v >> 6 & 63] : '=';
+            line[p++] = i + 2 < n ? b64[v & 63] : '=';
+        }
+        line[p++] = '\r';
+        line[p++] = '\n';
+        console_write(line, (size_t)p);
+    }
+    OUT("crc32 %08lx len %lu\r\n", (unsigned long)~crc, (unsigned long)len);
     ok();
 }
 
@@ -547,6 +590,7 @@ static const cmd_t cmds[] = {
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"msgs", cmd_msgs, "[n]  the last n received / sent messages"},
     {"qso", cmd_qso, "[cq | reply <msg no.> | tx on|off | pick <1-6> | clear | hz <Hz>]  QSO control"},
+    {"sfread", cmd_sfread, "<addr> <len>  read the SPI flash (factory data backup; read only)"},
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"halt", cmd_halt, "TX off now"},
     {"log", cmd_log, "[adif | clear yes]  QSO log; adif: for download"},

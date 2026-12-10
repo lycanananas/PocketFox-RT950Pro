@@ -11,39 +11,17 @@
 <body>
 <header class="top"><div class="wrap">
   <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
-  <nav><a href="index.html" aria-current="page">Home</a><a href="workbench.html">Workbench</a><a href="manual.html">Manual</a></nav>
+  <nav><a href="index.html" aria-current="page">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html">Manual</a></nav>
 </div></header>
 
 <main><div class="wrap">
 <div class="hero">
   <img src="img/logo.png" alt="PocketFoxFT8 logo">
-  <div>
-    <h1>FT8 in your pocket</h1>
-    <p class="lead">PocketFoxFT8 is firmware for the RT-950 Pro handheld. The radio listens, decodes,
-    shows the band and makes FT8 QSOs by itself, with no computer or phone.</p>
-    <p><a class="btn" href="workbench.html">Open the Workbench</a> &nbsp; <a class="btn secondary" href="manual.html">Read the manual</a></p>
-  </div>
-</div>
-
-<div class="note warn">Version 0.9 (beta). It works on the bench; on-air use has only begun.</div>
-
-<h2>What it does</h2>
-<div class="grid2">
-  <div class="card"><h3>Receives and decodes</h3>
-    <p>17, 15, 12 and 10 m FT8, or any frequency from 18 to 30 MHz. A waterfall and a list of decoded messages on
-    the radio's screen.</p></div>
-  <div class="card"><h3>Makes QSOs</h3>
-    <p>Call CQ with one key, or answer a CQ with two. When several stations answer, it picks one by distance and
-    signal. Auto reply finishes the QSO for you.</p></div>
-  <div class="card"><h3>Keeps a log</h3>
-    <p>Every QSO is stored in the radio with date and time. Download it as an ADIF file for your logbook.</p></div>
-  <div class="card"><h3>Tunes your antenna</h3>
-    <p>A steady carrier for up to 30 seconds to set an antenna tuner; any key stops it.</p></div>
-  <div class="card"><h3>Long callsigns</h3>
-    <p>Portable and compound calls like SP9ABC/P or PJ4/SP9ABC, sent the way the FT8 protocol defines.</p></div>
-  <div class="card"><h3>Stays on frequency</h3>
-    <p>The radio measures its own receiver against its transmitter and corrects itself, at start-up and every
-    30 minutes.</p></div>
+  <h1>FT8 in your pocket</h1>
+  <p class="lead">Stand-alone FT8 firmware for the RT-950 Pro. The radio receives, decodes, makes QSOs and logs them by
+  itself, with no computer or phone. Best on 12 m and 10 m.</p>
+  <p><a class="btn" href="install.html">Install</a> &nbsp; <a class="btn secondary" href="workbench.html">Workbench</a>
+  &nbsp; <a class="btn secondary" href="manual.html">Manual</a></p>
 </div>
 
 <h2>On the radio</h2>
@@ -59,12 +37,12 @@
 
 <h2>Quick start</h2>
 <ol>
-  <li>Connect the radio's programming cable to a computer and open the <a href="workbench.html">Workbench</a> in
+  <li>Connect the radio's programming cable to a computer and open <a href="install.html">Install</a> in
     a desktop browser with Web Serial (Firefox 151+ or Chromium-based 89+).</li>
-  <li><b>Connect</b>, then on the <b>Firmware</b> tab install the firmware file (<code>.btf</code>). For now you build
+  <li><b>Connect</b> and install the firmware file (<code>.btf</code>). For now you build
     it yourself: see the <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro#building">README</a>. Ready-made
     files aren't published because they would contain the receiver chip's SSB patch, which we don't redistribute.</li>
-  <li>On the <b>Settings</b> tab enter your callsign and locator and press <b>Save</b>. The tool also sets the
+  <li>In the <a href="workbench.html">Workbench</a>, <b>Settings</b>: enter your callsign and locator and press <b>Save</b>. It also sets the
     radio's clock.</li>
   <li>Unplug the cable, connect an antenna. Decoded messages appear within a minute when the band is open.</li>
   <li>To call CQ: <kbd>*</kbd>. To answer a CQ: select it with <kbd>UP</kbd>/<kbd>DOWN</kbd>, press
@@ -75,8 +53,8 @@ screen.</p>
 
 <h2>Good to know</h2>
 <ul>
-  <li>You need an amateur radio licence to transmit. The radio transmits FT8 only inside the amateur bands, at low
-    power.</li>
+  <li>You need an amateur radio licence to transmit. The radio transmits FT8 only inside the amateur bands.</li>
+  <li>12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and measurements.</li>
   <li>Set the clock after each power-on (connecting the Workbench does it). FT8 needs it within a second.</li>
   <li>The radio's bootloader and factory calibration are never changed. The original firmware can be installed back
     with the manufacturer's tool at any time.</li>
@@ -86,8 +64,8 @@ screen.</p>
 </ul>
 </div></main>
 
-<footer><div class="wrap">PocketFoxFT8-RT950Pro, GPL-3.0.
-  <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">Source code</a>.
-  Not affiliated with the radio's manufacturer.</div></footer>
+<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+  Nothing is sent anywhere: these pages talk only to the radio on your cable.</div></footer>
 </body>
 </html>

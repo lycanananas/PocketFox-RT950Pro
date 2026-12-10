@@ -27,7 +27,8 @@
 - MCU flash the firmware may write: settings page 0x080FF800 and QSO log 0x080F8000-0x080FF7FF. Leave the page at
   0x080F0000 alone. The program stays below 0x080F0000 (linker LENGTH 948K).
 - RF relay: switch only when muted, 10 ms settle, at most 10 switches per minute.
-- PA: drive <= 0x64; FT8 messages (key <= 15 s) and the tuning carrier (key <= 30 s) only inside the
+- PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
+  FT8 messages (key <= 15 s) and the tuning carrier (key <= 30 s) only inside the
   17/15/12/10 m amateur bands; short calibration keys (<= 2 s) anywhere 18-30 MHz; pause after a key >= the key
   length.
 

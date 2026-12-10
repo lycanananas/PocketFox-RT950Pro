@@ -1,129 +1,89 @@
 #!/usr/bin/env python3
-"""Draw the splash logo (a fox and a pineapple, pixel art) and write it as a 4-bit indexed bitmap: src/logo.c.
+"""Turn the pixel-art logo in tools/logo.txt (one character per pixel, see PAL) into src/logo.c and src/logo.h,
+4 bits per pixel, and optionally a PNG with a transparent background for the web page.
 
-    tools/gen_logo.py [--preview out.png] [--png out.png]   # --png: transparent background, 6x (web page)
+    tools/gen_logo.py [--png docs/img/logo.png] [--scale 8]
 """
 import sys
 from pathlib import Path
 
-W, H = 64, 48
-# palette: index -> RGB (0 is the background, drawn in the splash colour)
-PAL = [(0, 0, 0), (245, 124, 22), (196, 82, 10), (250, 244, 232), (24, 20, 18), (255, 206, 52), (176, 112, 26),
-       (78, 186, 58), (28, 116, 44), (255, 168, 76), (52, 30, 18)]
-BG, OR, DOR, WH, BK, YE, BR, GR, DGR, LOR, OUT = range(11)
-
-img = [[BG] * W for _ in range(H)]
-
-
-def put(x, y, c):
-    if 0 <= x < W and 0 <= y < H:
-        img[y][x] = c
-
-
-def tri(p, q, r, c):
-    xs = [p[0], q[0], r[0]]; ys = [p[1], q[1], r[1]]
-    for y in range(min(ys), max(ys) + 1):
-        for x in range(min(xs), max(xs) + 1):
-            def s(a, b):
-                return (b[0] - a[0]) * (y + .5 - a[1]) - (b[1] - a[1]) * (x + .5 - a[0])
-            d1, d2, d3 = s(p, q), s(q, r), s(r, p)
-            if (d1 >= 0 and d2 >= 0 and d3 >= 0) or (d1 <= 0 and d2 <= 0 and d3 <= 0):
-                put(x, y, c)
+ROOT = Path(__file__).resolve().parent.parent
+# character -> RGB; '.' is the background (drawn in the screen's colour, transparent in the PNG)
+PAL = {
+    '.': None,
+    'K': (66, 36, 24),     # outline, dark brown
+    'O': (245, 128, 40),   # fox orange
+    'o': (210, 95, 30),    # dark orange
+    'B': (28, 28, 28),     # black
+    'W': (255, 255, 255),  # white
+    'w': (220, 214, 204),  # light grey
+    'G': (45, 112, 55),    # green, dark
+    'g': (80, 150, 60),    # green
+    'L': (112, 182, 78),   # green, light
+    'Y': (250, 205, 50),   # yellow
+    'y': (236, 176, 36),   # yellow, dark
+    'N': (180, 110, 40),   # pineapple brown
+    'n': (212, 145, 40),   # ochre
+}
+KEYS = list(PAL)  # index = position; 0 is the background
 
 
-def ellipse(cx, cy, rx, ry, c, test=None):
-    for y in range(H):
-        for x in range(W):
-            if ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 <= 1 and (test is None or test(x, y)):
-                put(x, y, c)
+def load():
+    rows = [l.rstrip('\n') for l in (ROOT / 'tools' / 'logo.txt').read_text().splitlines() if l.strip()]
+    w = max(len(r) for r in rows)
+    return [[KEYS.index(ch) for ch in r.ljust(w, '.')] for r in rows]
 
 
-# ---- fox head (left), centre x 20 ----
-cx = 20
-tri((4, 4), (14, 15), (3, 21), OR)       # left ear
-tri((36, 4), (26, 15), (37, 21), OR)     # right ear
-tri((6, 9), (11, 15), (5, 18), BK)       # inner ears
-tri((34, 9), (29, 15), (35, 18), BK)
-ellipse(cx, 23, 16, 11, OR)              # head
-tri((4, 25), (36, 25), (cx, 43), OR)     # face down to the chin
-tri((4, 26), (cx - 1, 33), (cx, 43), WH)  # white cheeks and muzzle
-tri((36, 26), (cx + 1, 33), (cx, 43), WH)
-for ex in (cx - 8, cx + 5):              # eyes: 3 x 4, highlight top left
-    for dy in range(4):
-        for dx in range(3):
-            put(ex + dx, 23 + dy, BK)
-    put(ex + 1, 24, WH)
-for x, y in [(cx - 9, 22), (cx - 8, 22), (cx + 6, 22), (cx + 7, 22)]:
-    put(x, y, DOR)                       # brows
-ellipse(cx, 40, 2.6, 2, BK)              # nose
-put(cx - 1, 39, WH)                  # nose highlight
-
-# ---- pineapple (right), centre x 51 ----
-px = 51
-for (a, b, c) in [((px, 1), (px - 3, 16), (px + 3, 16)), ((px - 6, 4), (px - 4, 17), (px + 1, 17)),
-                  ((px + 6, 4), (px + 4, 17), (px - 1, 17)), ((px - 10, 9), (px - 3, 18), (px, 18)),
-                  ((px + 10, 9), (px + 3, 18), (px, 18))]:
-    tri(a, b, c, GR)
-tri((px, 5), (px - 1, 16), (px + 1, 16), DGR)
-tri((px - 6, 7), (px - 4, 16), (px - 3, 16), DGR)
-tri((px + 6, 7), (px + 4, 16), (px + 3, 16), DGR)
-ellipse(px, 31, 9.5, 13.5, YE, lambda x, y: y >= 18)
-for y in range(18, 46):                  # diamond crosshatch
-    for x in range(px - 10, px + 11):
-        if img[y][x] == YE and ((x + y) % 6 == 0 or (x - y) % 6 == 0):
-            img[y][x] = BR
-for y in range(18, 46):                  # shade the right side
-    for x in range(px + 4, px + 11):
-        if img[y][x] == YE and ((x - px - 4) * 2 + (y % 2)) > 8:
-            img[y][x] = LOR
-
-# ---- outline: one dark pixel around every shape ----
-edge = [(x, y) for y in range(H) for x in range(W) if img[y][x] == BG and any(
-    0 <= x + dx < W and 0 <= y + dy < H and img[y + dy][x + dx] not in (BG, OUT)
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
-for x, y in edge:
-    img[y][x] = OUT
+def rgb565(c):
+    r, g, b = c
+    return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
 
 
-def main():
-    out = Path(__file__).resolve().parent.parent / "src" / "logo.c"
-    data = []
-    for y in range(H):
-        for x in range(0, W, 2):
-            data.append(img[y][x] | (img[y][x + 1] << 4))
-    lines = ["/* Generated by tools/gen_logo.py: the splash logo, a fox and a pineapple (pixel art). */",
-             "#include \"logo.h\"", "", "const uint16_t logo_pal[%d] = {" % len(PAL)]
-    def rgb565(r, g, b):
-        return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
-    lines.append("    " + ", ".join("0x%04X" % rgb565(*c) for c in PAL) + ",")
-    lines += ["};", "", "/* %d x %d, 4 bits per pixel, two pixels per byte (low nibble left), row by row */" % (W, H),
-              "const uint8_t logo_px[%d] = {" % len(data)]
+def write_c(img):
+    h, w = len(img), len(img[0])
+    flat = [v for row in img for v in row]
+    if len(flat) % 2:
+        flat.append(0)
+    data = [flat[i] | (flat[i + 1] << 4) for i in range(0, len(flat), 2)]
+    pal = [0] + [rgb565(PAL[k]) for k in KEYS[1:]]
+    c = ["/* Generated by tools/gen_logo.py from tools/logo.txt: the logo, a fox and a pineapple (pixel art). */",
+         '#include "logo.h"', "", "const uint16_t logo_pal[%d] = {" % len(pal),
+         "    " + ", ".join("0x%04X" % v for v in pal) + ",", "};", "",
+         "/* %d x %d, 4 bits per pixel, two pixels per byte (low nibble first), row after row */" % (w, h),
+         "const uint8_t logo_px[%d] = {" % len(data)]
     for i in range(0, len(data), 16):
-        lines.append("    " + ", ".join("0x%02X" % v for v in data[i:i + 16]) + ",")
-    lines.append("};")
-    out.write_text("\n".join(lines) + "\n")
-    if "--preview" in sys.argv:
-        from PIL import Image
-        im = Image.new("RGB", (W, H))
-        for y in range(H):
-            for x in range(W):
-                im.putpixel((x, y), (16, 40, 96) if img[y][x] == BG else PAL[img[y][x]])
-        im.resize((W * 6, H * 6), Image.NEAREST).save(sys.argv[sys.argv.index("--preview") + 1])
+        c.append("    " + ", ".join("0x%02X" % v for v in data[i:i + 16]) + ",")
+    c.append("};")
+    (ROOT / 'src' / 'logo.c').write_text("\n".join(c) + "\n")
+    hdr = f"""/* The logo (generated by tools/gen_logo.py from tools/logo.txt). */
+#ifndef PF_LOGO_H
+#define PF_LOGO_H
+#include <stdint.h>
+
+#define LOGO_W {w}u
+#define LOGO_H {h}u
+extern const uint16_t logo_pal[];  /* RGB565; index 0 is the background (not drawn from here) */
+extern const uint8_t logo_px[];    /* pixel i = row * LOGO_W + column: byte i / 2, low nibble for even i */
+
+#endif
+"""
+    (ROOT / 'src' / 'logo.h').write_text(hdr)
 
 
-def png(path, scale=6):
+def write_png(img, path, scale):
     from PIL import Image
-    im = Image.new("RGBA", (W * scale, H * scale), (0, 0, 0, 0))
-    for y in range(H):
-        for x in range(W):
-            if img[y][x] != BG:
-                for dy in range(scale):
-                    for dx in range(scale):
-                        im.putpixel((x * scale + dx, y * scale + dy), PAL[img[y][x]] + (255,))
-    im.save(path)
+    h, w = len(img), len(img[0])
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    for y in range(h):
+        for x in range(w):
+            if img[y][x]:
+                im.putpixel((x, y), PAL[KEYS[img[y][x]]] + (255,))
+    im.resize((w * scale, h * scale), Image.NEAREST).save(path, optimize=True)
 
 
 if __name__ == "__main__":
+    img = load()
+    write_c(img)
     if "--png" in sys.argv:
-        png(sys.argv[sys.argv.index("--png") + 1])
-    main()
+        s = int(sys.argv[sys.argv.index("--scale") + 1]) if "--scale" in sys.argv else 8
+        write_png(img, sys.argv[sys.argv.index("--png") + 1], s)

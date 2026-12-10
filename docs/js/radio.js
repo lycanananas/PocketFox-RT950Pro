@@ -57,6 +57,15 @@ function findText(bytes, text) {
 }
 
 // A firmware file (.bin image or .btf) -> the .btf bytes to send. Throws with a readable reason.
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const b of bytes) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
 function prepareFirmware(name, bytes) {
   let btf;
   if (/\.btf$/i.test(name)) {
@@ -183,6 +192,49 @@ class Radio {
     return p;
   }
 
+  // Read the radio's SPI flash with the firmware's read-only "sfread" command. Resolves to the bytes; checks the
+  // address of every line and the CRC-32 the radio sends at the end. progress(fraction).
+  sfRead(addr, len, progress = () => {}) {
+    const run = async () => {
+      if (!this.port) throw new Error('not connected');
+      this.lines = [];
+      await this.write(`sfread ${addr} ${len}\r\n`);
+      const out = new Uint8Array(len);
+      let got = 0;
+      let crcLine = null;
+      let last = Date.now();
+      for (;;) {
+        while (this.lines.length) {
+          const l = this.lines.shift();
+          last = Date.now();
+          if (l.startsWith('F ')) {
+            const [, a, b64] = l.split(' ');
+            const off = parseInt(a, 16) - addr;
+            const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+            if (off !== got) throw new Error(`data out of order at 0x${a}`);
+            out.set(bytes, off);
+            got += bytes.length;
+            progress(got / len);
+          } else if (l.startsWith('crc32 ')) {
+            crcLine = l;
+          } else if (l === 'OK') {
+            if (got !== len || !crcLine) throw new Error('incomplete read');
+            const want = parseInt(crcLine.split(' ')[1], 16) >>> 0;
+            if (crc32(out) !== want) throw new Error('CRC mismatch: the cable dropped data, try again');
+            return out;
+          } else if (l.startsWith('ERR')) {
+            throw new Error(l);
+          }
+        }
+        if (Date.now() - last > 5000) throw new Error('the radio stopped answering (is it running PocketFoxFT8?)');
+        await sleep(5);
+      }
+    };
+    const p = this.busy.then(run, run);
+    this.busy = p.catch(() => {});
+    return p;
+  }
+
   async settings() {
     const out = {};
     for (const l of await this.command('get')) {
@@ -276,4 +328,4 @@ class Radio {
   }
 }
 
-window.PocketFox = { Radio, prepareFirmware };
+window.PocketFox = { Radio, prepareFirmware, crc32 };

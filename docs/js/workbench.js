@@ -1,9 +1,5 @@
-// Workbench page: connect, clock, settings, QSO log, firmware, console.
+// Workbench page: settings, QSO log, console (the connection bar is in common.js).
 'use strict';
-
-const $ = (id) => document.getElementById(id);
-const radio = new PocketFox.Radio();
-let firmware = null; // prepared .btf bytes
 
 // ---- tabs ----
 for (const b of document.querySelectorAll('.tabs button')) {
@@ -41,51 +37,9 @@ async function sendCmd() {
 $('send').onclick = sendCmd;
 $('cmd').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendCmd(); });
 
-// ---- connection ----
-const needRadio = ['save', 'reload', 'adif', 'readlog', 'clearlog', 'cmd', 'send'];
-function setConnected(on, text) {
-  $('dot').classList.toggle('on', on);
-  $('state').textContent = text || (on ? 'Connected' : 'Not connected');
-  $('connect').hidden = on;
-  $('disconnect').hidden = !on;
-  for (const id of needRadio) $(id).disabled = !on;
-  $('flash').disabled = !(on && firmware);
-}
-
-async function setClock() {
-  await radio.command('time ' + Date.now());
-  $('clockline').textContent = 'Clock set from this computer at ' + new Date().toISOString().slice(11, 19) + ' UTC.';
-}
-
-async function afterConnect() {
-  try {
-    const s = await radio.settings();
-    $('fwinfo').textContent = s.fw || '';
-    if ($('autoclock').checked) await setClock();
-    else $('clockline').textContent = 'Radio clock: ' + (s.clock || '?');
-    fillSettings(s);
-    setConnected(true, 'Connected');
-  } catch (e) {
-    setConnected(true, 'Connected, but the radio does not answer');
-    $('fwinfo').textContent = 'Not running PocketFoxFT8? You can still install it on the Firmware tab.';
-    $('flash').disabled = !firmware;
-  }
-}
-
-$('connect').onclick = async () => {
-  try {
-    await radio.connect();
-    setConnected(true, 'Connecting...');
-    await afterConnect();
-  } catch (e) {
-    if (e.name !== 'NotFoundError') alert('Could not open the port: ' + e.message);
-    setConnected(false);
-  }
-};
-$('disconnect').onclick = async () => {
-  await radio.disconnect();
-  setConnected(false);
-  $('fwinfo').textContent = '';
+PocketFox.page = {
+  needRadio: ['save', 'reload', 'adif', 'readlog', 'clearlog', 'cmd', 'send'],
+  connected: (st) => fillSettings(st),
 };
 
 // ---- settings ----
@@ -154,21 +108,12 @@ $('save').onclick = async () => {
 };
 
 // ---- QSO log ----
-function download(name, text) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-
 $('adif').onclick = async () => {
   try {
     const lines = await radio.command('log adif', 30000);
     const keep = lines.filter((l) => l.startsWith('ADIF export') || l.includes('<EOH>') || l.includes('<EOR>'));
     const n = keep.filter((l) => l.includes('<EOR>')).length;
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
-    download(`pocketfox-${stamp}.adi`, keep.join('\n') + '\n');
+    download(`pocketfox-${stamp()}.adi`, keep.join('\n') + '\n');
     $('logtable').innerHTML = `<p>${n} QSO${n === 1 ? '' : 's'} downloaded.</p>`;
   } catch (e) { alert(e.message); }
 };
@@ -195,40 +140,3 @@ $('clearlog').onclick = async () => {
   try { await radio.command('log clear yes', 10000); $('logtable').innerHTML = '<p>The log is erased.</p>'; } catch (e) { alert(e.message); }
 };
 
-// ---- firmware ----
-$('fwfile').onchange = async () => {
-  firmware = null;
-  const f = $('fwfile').files[0];
-  if (!f) return;
-  try {
-    firmware = PocketFox.prepareFirmware(f.name, new Uint8Array(await f.arrayBuffer()));
-    $('fwcheck').textContent = `${f.name}: ${(firmware.length / 1024).toFixed(0)} KB, looks right.`;
-  } catch (e) {
-    $('fwcheck').textContent = `${f.name}: ${e.message}`;
-  }
-  $('flash').disabled = !(radio.connected && firmware);
-};
-
-$('flash').onclick = async () => {
-  if (!firmware) return;
-  const log = (t) => { $('flashlog').textContent += t + '\n'; };
-  $('flashlog').textContent = '';
-  $('bar').style.width = '0';
-  $('flash').disabled = true;
-  try {
-    await radio.flash(firmware, log, (x) => { $('bar').style.width = (x * 100).toFixed(1) + '%'; });
-    log('Waiting for the radio to start...');
-    await new Promise((r) => setTimeout(r, 4000));
-    await afterConnect();
-  } catch (e) {
-    log('Stopped: ' + e.message);
-  }
-  $('flash').disabled = !(radio.connected && firmware);
-};
-
-// ---- start ----
-if (!PocketFox.Radio.supported()) {
-  $('unsupported').hidden = false;
-  $('connect').disabled = true;
-}
-setConnected(false);

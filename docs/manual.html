@@ -10,13 +10,12 @@
 <body>
 <header class="top"><div class="wrap">
   <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
-  <nav><a href="index.html">Home</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
 </div></header>
 
 <main><div class="wrap">
 <h1>Manual</h1>
-<p class="muted">PocketFoxFT8 firmware 0.9 for the RT-950 Pro. This firmware is a prototype: it works on the
-bench and has not been used much on the air yet.</p>
+<p class="muted">PocketFoxFT8 firmware 0.9 for the RT-950 Pro, by Adrian Grzeca, SQ5FOX (Lycanananas).</p>
 
 <div class="card toc">
   <a href="#need">1. What you need</a><br>
@@ -28,7 +27,7 @@ bench and has not been used much on the air yet.</p>
   <a href="#freq">7. Bands and frequencies</a><br>
   <a href="#cal">8. Calibration and clock</a><br>
   <a href="#log">9. QSO log</a><br>
-  <a href="#tune">10. Tuning an antenna tuner</a><br>
+  <a href="#tune">10. Tune signal</a><br>
   <a href="#safety">11. Transmitting safely</a><br>
   <a href="#trouble">12. Troubleshooting</a><br>
   <a href="#console">13. Cable console</a>
@@ -37,9 +36,10 @@ bench and has not been used much on the air yet.</p>
 <h2 id="need">1. What you need</h2>
 <ul>
   <li>An RT-950 Pro and its USB programming cable.</li>
-  <li>An antenna for 10 m or 12 m (the radio's HF path is built for those bands). Other bands from 18 to 30 MHz
+  <li>An antenna for 10 m or 12 m (the radio works best there). Other bands from 18 to 30 MHz
     receive too.</li>
-  <li>A computer with a Web Serial browser for the <a href="workbench.html">Workbench</a>: Firefox 151 or newer, or a
+  <li>A computer with a Web Serial browser for <a href="install.html">Install</a> and the
+    <a href="workbench.html">Workbench</a>: Firefox 151 or newer, or a
     Chromium-based browser 89 or newer (or Python for the command line tools).</li>
   <li>An amateur radio licence to transmit.</li>
 </ul>
@@ -47,9 +47,12 @@ bench and has not been used much on the air yet.</p>
 a signal report). The radio does everything itself: it listens, decodes, shows what it hears and answers.</p>
 
 <h2 id="install">2. Installing and going back</h2>
-<p>Open the <a href="workbench.html">Workbench</a>, press <b>Connect</b>, choose the cable's port, then on the
-<b>Firmware</b> tab pick the firmware file and press <b>Install</b>. If the radio runs other firmware, the tool asks
-you to turn the radio off and on: its built-in bootloader listens for a moment at every power-on.</p>
+<p>Open <a href="install.html">Install</a>, press <b>Connect</b>, choose the cable's port, pick the firmware file
+and press <b>Install</b>. If the radio runs other firmware, turn it off and on when asked: its built-in bootloader
+listens for a moment at every power-on.</p>
+<p>Then, on the same page, <b>back up the factory data</b>: the radio's calibration (4 KB, a few seconds) or the
+whole SPI flash (4 MB, about 9 minutes). PocketFoxFT8 only reads that flash, but the copy lets you restore the radio
+if anything else ever overwrites it.</p>
 <p>From a terminal: <code>tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro.btf</code> (Windows: <code>COM3</code>
 or similar).</p>
 <p>The bootloader and the radio's factory calibration are never changed. To go back to the original firmware,
@@ -194,7 +197,7 @@ item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
   <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator.</td></tr>
   <tr><td>Band</td><td>17 m, 15 m, 12 m, 10 m, Custom</td><td>The FT8 frequency of a band, or your own.</td></tr>
   <tr><td>Frequency</td><td>18000-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit).</td></tr>
-  <tr><td>TX power</td><td>Low, Lowest</td><td>Both are low power.</td></tr>
+  <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
   <tr><td>TX audio</td><td>auto, 300-2400 Hz</td><td>Where you transmit in the audio band. Auto picks a free spot.</td></tr>
   <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
   <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
@@ -205,7 +208,7 @@ item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
   <tr><td>Clock</td><td>from signals, manual</td><td>Keeps the clock in step with the stations it decodes.</td></tr>
   <tr><td>Backlight</td><td>on, off</td><td></td></tr>
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
-  <tr><td>Tune ATU</td><td></td><td>OK: a steady carrier for an antenna tuner (see <a href="#tune">Tuning</a>).</td></tr>
+  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
   <tr><td>QSO log</td><td></td><td>Shows how many QSOs are stored.</td></tr>
   <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
   <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
@@ -217,7 +220,8 @@ item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
 <ul>
   <li>The radio transmits FT8 only inside the amateur bands (17, 15, 12 and 10 m). Elsewhere it only receives,
     and the screen says so.</li>
-  <li>Below 24 MHz is untested: the radio's HF path is built for 12 m and 10 m, and works best around 27 MHz.</li>
+  <li>12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and
+    measurements.</li>
 </ul>
 
 <h2 id="cal">8. Calibration and clock</h2>
@@ -236,19 +240,20 @@ callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmwa
 <p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>. Or from a terminal:
 <code>tools/getlog.py /dev/ttyUSB0 mylog.adi</code>. ADIF imports into practically every logbook program.</p>
 
-<h2 id="tune">10. Tuning an antenna tuner</h2>
-<div class="side"><img class="screen" src="img/screens/tune.png" alt="Tuning"><div>
-<p>Menu, <b>Tune ATU</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at the
-<b>TX power</b> setting, so an antenna tuner can find its match. The bottom line counts down. It stops by itself
+<h2 id="tune">10. Tune signal</h2>
+<div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
+<p>Menu, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
+the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
+counts down. It stops by itself
 after 30 seconds; any key stops it sooner. From the console: <code>tune on</code> / <code>tune off</code>.</p>
-<p>Like FT8, tuning works only inside the amateur bands. After it the radio stays off the air at least as long as
+<p>Like FT8, the tune signal works only inside the amateur bands. After it the radio stays off the air at least as long as
 the carrier lasted.</p>
 </div></div>
 
 <h2 id="safety">11. Transmitting safely</h2>
 <ul>
-  <li>Power is low in both settings. Use a proper antenna or a dummy load; don't transmit into nothing.</li>
-  <li>An FT8 transmission lasts about 13 seconds, a tuning carrier at most 30 seconds; each is followed by at least
+  <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
+  <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds; each is followed by at least
     as long a pause.</li>
   <li><kbd>PTT</kbd> or <kbd>BACK</kbd> stop a transmission at once.</li>
   <li>The firmware never writes the radio's factory calibration or the processor's option bytes.</li>
@@ -282,11 +287,13 @@ any serial terminal works too. Type <code>help</code> for the list. The useful o
   <tr><td><code>qso cq</code>, <code>qso reply &lt;no.&gt;</code>, <code>halt</code></td><td>QSO control, TX off</td></tr>
   <tr><td><code>log</code>, <code>log adif</code></td><td>QSO log</td></tr>
   <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
-  <tr><td><code>tune on</code>, <code>tune off</code></td><td>Carrier for an antenna tuner</td></tr>
+  <tr><td><code>tune on</code>, <code>tune off</code></td><td>Tune signal (steady carrier)</td></tr>
+  <tr><td><code>sfread &lt;addr&gt; &lt;len&gt;</code></td><td>Read the SPI flash (used by the factory data backup)</td></tr>
 </table>
 </div></main>
 
-<footer><div class="wrap">PocketFoxFT8-RT950Pro, GPL-3.0.
-  <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">Source code</a>.</div></footer>
+<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+  Nothing is sent anywhere: these pages talk only to the radio on your cable.</div></footer>
 </body>
 </html>

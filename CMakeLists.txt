@@ -51,6 +51,7 @@ set(APP_SRC
   src/qlog.c
   src/ft8msg.c
   src/battery.c
+  src/spiflash.c
   src/txleak.c
   src/dac1.c
   src/ft8tx.c

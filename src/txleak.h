@@ -24,7 +24,7 @@
 #define TXLEAK_F_MAX    30010000u
 #define TXPA_LONG_MAX_MS 15000u /* PA stage: an FT8 message (12.64 s), approved 2026-12-09 */
 #define TXPA_TUNE_MAX_MS 30000u /* PA stage: a steady carrier for tuning an antenna tuner, asked for 2026-12-10 */
-#define TXPA_DRIVE_MAX  0x64u /* PA drive (DAC2, 8 bits) ceiling: the factory HF Low level (0x64 on this radio) */
+#define TXPA_DRIVE_MAX  0xFAu /* PA drive (DAC2, 8 bits) ceiling: the factory HF High level (user: full power, 2026-12-10) */
 
 typedef enum { TXLEAK_B0 = 0, TXLEAK_B1 = 1, TXLEAK_B1M = 2 } txleak_stage_t;
 
