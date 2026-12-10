@@ -810,7 +810,8 @@ extern volatile bool ui_hold;
 static void cmd_tone(const args_t *a)
 {
     uint32_t f = rx_measure_tone((uint32_t)atoi(arg(a, 1)), (uint32_t)atoi(arg(a, 2)), (uint32_t)atoi(arg(a, 3)));
-    OUT("tone %lu mHz std %.2f Hz\r\n", (unsigned long)f, (double)rx_meas_std);
+    extern float rx_meas_pk_db;
+    OUT("tone %lu mHz std %.2f Hz pk %.1f dB\r\n", (unsigned long)f, (double)rx_meas_std, (double)rx_meas_pk_db);
     ok();
 }
 

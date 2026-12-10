@@ -421,18 +421,23 @@ static uint32_t meas_lo, meas_hi;   /* 3.125 Hz bins */
 static float meas_acc, meas_acc2;
 static uint32_t meas_n;
 float rx_meas_std; /* Hz: spread of the last measurement's rows */
+float rx_meas_pk_db; /* (test) mean peak power over the mean power of the window, dB */
+static float meas_pk, meas_avg;
 
 static void measure_row(void)
 {
-    float best = 0;
+    float best = 0, sum = 0;
     uint32_t bk = 0;
     for (uint32_t k = meas_lo; k <= meas_hi; k++) {
         float p = mag2_k(ws.buf, k);
+        sum += p;
         if (p > best) {
             best = p;
             bk = k;
         }
     }
+    meas_pk += best;
+    meas_avg += sum / (float)(meas_hi - meas_lo + 1u);
     if (bk > meas_lo && bk < meas_hi && best > 0) {
         /* parabolic interpolation on log power (Hann: accurate to a few % of a bin) */
         float a = logf(mag2_k(ws.buf, bk - 1) + 1e-20f), b = logf(best), c = logf(mag2_k(ws.buf, bk + 1) + 1e-20f);
@@ -464,6 +469,8 @@ uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
     meas_acc = 0;
     meas_acc2 = 0;
     meas_n = 0;
+    meas_pk = 0;
+    meas_avg = 0;
     __asm volatile("" ::: "memory"); /* the settings above are in place before the audio task sees meas_rows */
     meas_rows = rows;
     /* polled: the caller's task notifications belong to others (console RX, radio_call) */
@@ -475,6 +482,7 @@ uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
         meas_rows = 0;
         return 0;
     }
+    rx_meas_pk_db = meas_avg > 0 ? 10.0f * log10f(meas_pk / meas_avg + 1e-12f) : 0.0f;
     if (meas_n < rows / 2u) {
         return 0;
     }
