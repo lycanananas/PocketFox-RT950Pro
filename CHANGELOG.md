@@ -8,6 +8,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ## 0.9.4 (unreleased)
 
+### Changed
+- Manual: the Status screen line by line; the manual, the README and the FAQ explain why the signal level reads
+  far too high.
+
 ## 0.9.3 (2026-12-10)
 
 ### Added

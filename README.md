@@ -90,6 +90,11 @@ FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si47
 covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
 receive FT8 through them.
 
+**Why does the signal level read so high?**
+The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about −45 dBm (S9+25) on plain band noise, where a calibrated
+receiver would show S3 or less. It is useful to compare (antenna or none, band to band), not as a real level. What
+decides whether a station decodes is its own signal-to-noise ratio, shown next to each decoded message.
+
 **Why do 17 m and 15 m work worse than 12 m and 10 m?**
 The radio's HF filters are made mainly for CB (27 MHz). 12 m and 10 m are close to it and work well; 17 m and 15 m
 are further away, so they may work noticeably worse and still need more testing and measurements.

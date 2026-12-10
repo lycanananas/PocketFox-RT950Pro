@@ -141,9 +141,33 @@ reports, your TX freq and slot, and the automation state. <kbd>UP</kbd>/<kbd>DOW
 
 <h3>Status screen</h3>
 <div class="side"><img class="screen" src="img/screens/status.png" alt="Status screen"><div>
-<p>Calibration per band, clock, decoder, audio level, the last transmission, the battery voltage and errors. <kbd>OK</kbd>
-calibrates now.</p>
+<p><kbd>V/M</kbd> opens it from any screen except the menu and the Clock screen; <kbd>V/M</kbd> or
+<kbd>BACK</kbd> goes back to the receive screen. <kbd>OK</kbd> calibrates the frequency now (three short,
+low-power keys).</p>
 </div></div>
+<table>
+  <tr><th>Line</th><th>What it shows</th></tr>
+  <tr><td>Frequency calibration</td><td>One line per band the radio can calibrate (17, 15, 12, 10 m and Custom): the
+    correction in Hz and when it was measured (UTC). <i>--</i>: not calibrated since power-on. The receive-only bands
+    below 18 MHz are not listed: they use the correction of a band above 18 MHz.</td></tr>
+  <tr><td>Clock</td><td>Set or not, and how far decoded stations are off on average (should stay within a few tenths
+    of a second).</td></tr>
+  <tr><td>Decoded</td><td>The last slot: messages decoded, of how many candidates, and how long the decoder took.</td></tr>
+  <tr><td>Signal</td><td>The signal level (see <a href="#signal">below</a>) and the audio level into the processor
+    (about 200 is right).</td></tr>
+  <tr><td>clip, gap, err, late</td><td>Audio problems since power-on: samples at the limit (too loud), lost
+    samples, read errors, slots decoded late. All should stay at or near 0.</td></tr>
+  <tr><td>TX last</td><td>When the last transmission started and how long it lasted.</td></tr>
+  <tr><td>Cal err</td><td>The three readings of the last calibration, in Hz; they should agree within a few Hz.</td></tr>
+  <tr><td>Memory</td><td>Free memory now and the lowest so far.</td></tr>
+  <tr><td>Battery</td><td>Voltage and percentage.</td></tr>
+  <tr><td>last line</td><td>The last error (a refused transmission, a calibration that heard no tone), or <i>no
+    errors</i>.</td></tr>
+</table>
+<p id="signal"><b>The signal level reads high.</b> It is the receiver chip's own reading and it is not calibrated. On the test radio it shows about &minus;45 dBm (S9+25) on
+plain band noise, where a calibrated receiver would show S3 or less. Use it to compare (antenna or none, one band
+against another, a noise source on or off), not as a real level; its colour likewise. Whether a station decodes
+depends on its own signal-to-noise ratio, which the decoded list shows.</p>
 <h3>Help</h3>
 <div class="side"><img class="screen" src="img/screens/help.png" alt="Help screen"><div>
 <p><kbd>#</kbd> shows the keys of the screen you are on, then the keys that work everywhere. <kbd>#</kbd> again goes
@@ -262,8 +286,8 @@ the title explains the selected item. The same settings are on the Workbench's <
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>Signal</td><td>dBm, S units</td><td>The signal level on the receive screen (S9 = &minus;73 dBm). It is the
-    receiver chip's own reading, not calibrated. Its colour shows how loud the band noise is: green S3 or less,
-    yellow S4&ndash;S5, orange S6&ndash;S7, red S8 and up.</td></tr>
+    receiver chip's own reading, not calibrated, and it reads far too high (<a href="#signal">why</a>). Its colour:
+    green S3 or less, yellow S4&ndash;S5, orange S6&ndash;S7, red S8 and up.</td></tr>
   <tr><td>Battery</td><td>percent, voltage</td><td>How the top line shows the battery.</td></tr>
   <tr><td>Backlight</td><td>on, off</td><td></td></tr>
   <tr><td>Speaker</td><td>on, off</td><td>The received signal on the speaker; the radio's volume knob sets the level.
