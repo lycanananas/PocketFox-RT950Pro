@@ -63,7 +63,7 @@ typedef struct {
     uint8_t cq_pick;   /* which caller to answer when calling CQ: pick_t */
     uint8_t auto_cq;   /* after a QSO that answered our CQ: call CQ again */
     uint8_t tot_min;   /* TX watchdog: minutes without activity, then TX off; 0 off */
-    uint8_t rsv;
+    uint8_t bat_volts; /* top line battery: 0 percent, 1 voltage (was a reserved 0: old settings show percent) */
     uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
     uint32_t crc;
 } settings_t;

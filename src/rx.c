@@ -66,7 +66,7 @@ const uint8_t ft8dec_level[16] = {2, 6, 10, 14, 18, 22, 26, 31, 37, 44, 52, 61, 
 const uint8_t *ft8dec_floor = ws.floor_;
 int ft8dec_base, ft8dec_nring = RING;
 
-static SemaphoreHandle_t lock; /* messages, stats, GUI history */
+static SemaphoreHandle_t lock; /* messages, stats, GUI history, call hashes */
 static TaskHandle_t dec_task;
 static volatile uint32_t dec_req_base;
 static volatile int32_t dec_req_slot;
@@ -367,13 +367,25 @@ static void measure_row(void)
     meas_rows--;
 }
 
+#define MEAS_MAX_ROWS 750u /* 60 s */
+
 uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
 {
-    meas_lo = lo_hz * NFFT / RATE;
-    meas_hi = hi_hz * NFFT / RATE;
+    /* mag2_k is valid for bins 1..NCPX-1, and measure_row reads one bin either side of the peak */
+    uint32_t lo = lo_hz < RATE / 2u ? lo_hz * NFFT / RATE : NCPX;
+    uint32_t hi = hi_hz < RATE / 2u ? hi_hz * NFFT / RATE : NCPX - 1u;
+    if (lo < 1u) {
+        lo = 1u;
+    }
+    if (rows == 0 || rows > MEAS_MAX_ROWS || lo + 2u > hi) {
+        return 0;
+    }
+    meas_lo = lo;
+    meas_hi = hi;
     meas_acc = 0;
     meas_acc2 = 0;
     meas_n = 0;
+    __asm volatile("" ::: "memory"); /* the settings above are in place before the audio task sees meas_rows */
     meas_rows = rows;
     /* polled: the caller's task notifications belong to others (console RX, radio_call) */
     TickType_t t0 = xTaskGetTickCount();
@@ -523,36 +535,58 @@ static void audio_task(void *arg)
 }
 
 /* ---- decode task ---- */
+/* Calls by 22-bit hash, for messages that carry a call as a hash ("<PJ4/K1ABC>"). ft8_lib saves every call it
+ * decodes, so on a busy band the table turns over in a few slots: entries are replaced least recently used, and a
+ * call seen or looked up again is refreshed, so the station being worked stays. Used by the decode task and the
+ * radio task (encoding), under lock. */
 #define HASH_N 64u
-static uint8_t hash_n;
+static uint32_t hash_clock;
 static struct {
     char call[12];
     uint32_t hash;
+    uint32_t used; /* hash_clock when last saved or found; 0: empty */
 } htab[HASH_N];
 
 static void hash_save(const char *call, uint32_t hash)
 {
+    xSemaphoreTake(lock, portMAX_DELAY);
+    unsigned old = 0;
     for (unsigned i = 0; i < HASH_N; i++) {
-        if (htab[i].hash == hash && strcmp(htab[i].call, call) == 0) {
+        if (htab[i].used && htab[i].hash == hash && strcmp(htab[i].call, call) == 0) {
+            htab[i].used = ++hash_clock;
+            xSemaphoreGive(lock);
             return;
         }
+        if (htab[i].used < htab[old].used) {
+            old = i;
+        }
     }
-    strncpy(htab[hash_n].call, call, sizeof htab[0].call - 1u);
-    htab[hash_n].call[sizeof htab[0].call - 1u] = '\0';
-    htab[hash_n].hash = hash;
-    hash_n = (uint8_t)((hash_n + 1u) % HASH_N);
+    strncpy(htab[old].call, call, sizeof htab[0].call - 1u);
+    htab[old].call[sizeof htab[0].call - 1u] = '\0';
+    htab[old].hash = hash;
+    htab[old].used = ++hash_clock;
+    xSemaphoreGive(lock);
 }
 
 static bool hash_lookup(ftx_callsign_hash_type_t type, uint32_t hash, char *call)
 {
     unsigned shift = type == FTX_CALLSIGN_HASH_10_BITS ? 12u : type == FTX_CALLSIGN_HASH_12_BITS ? 10u : 0u;
+    bool found = false;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    /* the most recently used match: the shorter hashes can match more than one call */
+    unsigned best = 0;
     for (unsigned i = 0; i < HASH_N; i++) {
-        if (htab[i].call[0] && (htab[i].hash >> shift) == hash) {
-            strcpy(call, htab[i].call);
-            return true;
+        if (htab[i].used && (htab[i].hash >> shift) == hash && (!found || htab[i].used > htab[best].used)) {
+            best = i;
+            found = true;
         }
     }
-    return false;
+    if (found) {
+        strcpy(call, htab[best].call);
+        htab[best].used = ++hash_clock;
+    }
+    xSemaphoreGive(lock);
+    return found;
 }
 
 ftx_callsign_hash_interface_t rx_hash_if = {.lookup_hash = hash_lookup, .save_hash = hash_save};

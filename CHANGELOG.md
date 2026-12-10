@@ -8,6 +8,17 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ## 0.9.1 (unreleased)
 
+### Added
+- Battery in the top line as a percentage or a voltage (`8.0V`): menu *Battery*, the Workbench's Settings tab,
+  console `set bat percent|volts`. Old settings keep the percentage.
+
+### Fixed
+- Long and compound callsigns: the other station's call stays known through a QSO on a busy band, instead of
+  turning into `<...>` after a few slots (the list of recent calls keeps the ones still in use).
+- Menu *About* shows the full build version with the commit (`v0.9.1-1a2b3c4`, `*` for uncommitted changes), the
+  same as the start screen, so a test build is not mistaken for a release.
+- Console `tone`: a frequency range or row count out of bounds is refused instead of reading past the FFT buffer.
+
 ## 0.9.0 (2026-12-10)
 
 First public test release. Tested on one radio; please report how it works on yours (issue template "Test report").

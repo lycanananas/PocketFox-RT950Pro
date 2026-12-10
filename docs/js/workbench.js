@@ -48,10 +48,11 @@ PocketFox.page = {
 const fields = {
   call: 's-call', grid: 's-grid', band: 's-band', freq: 's-freq', power: 's-power', txhz: 's-txhz', cq: 's-cq',
   pick: 's-pick', autocq: 's-autocq', tot: 's-tot', autoseq: 's-autoseq', calauto: 's-calauto',
-  timeauto: 's-timeauto', light: 's-light', uart: 's-uart',
+  timeauto: 's-timeauto', light: 's-light', bat: 's-bat', uart: 's-uart',
 };
 
 function fillSettings(s) {
+  $('s-bat').disabled = !('bat' in s); // firmware before 0.9.1 has no battery setting
   for (const [k, id] of Object.entries(fields)) {
     const el = $(id);
     if (!(k in s)) continue;
@@ -98,7 +99,10 @@ $('save').onclick = async () => {
   cmds.push('set freq ' + freq, 'set power ' + $('s-power').value, 'set txhz ' + txhz, 'set cq ' + $('s-cq').value,
     'set pick ' + $('s-pick').value, 'set autocq ' + $('s-autocq').value, 'set tot ' + $('s-tot').value,
     'set autoseq ' + b('s-autoseq'), 'set calauto ' + b('s-calauto'), 'set timeauto ' + b('s-timeauto'),
-    'set light ' + b('s-light'), 'set uart ' + b('s-uart'), 'band ' + $('s-band').value, 'save');
+    'set light ' + b('s-light'), 'set uart ' + b('s-uart'));
+  // firmware before 0.9.1 has no battery setting: send it only when the radio reported one
+  if (!$('s-bat').disabled) cmds.push('set bat ' + $('s-bat').value);
+  cmds.push('band ' + $('s-band').value, 'save');
   $('savemsg').textContent = 'Saving...';
   try {
     for (const c of cmds) await radio.command(c);

@@ -122,8 +122,17 @@ static void header(void)
     }
     uint8_t pct = battery_pct(battery_mv());
     uint16_t bc = pct > 40u ? C_LGREEN : pct > 15u ? C_YELLOW : C_LRED;
-    char bat[6];
-    snprintf(bat, sizeof bat, "%3u%%", pct);
+    char bat[8]; /* 4 columns: " 85%" or "7.9V" */
+    if (cfg.bat_volts) {
+        unsigned dv = (battery_mv() + 50u) / 100u; /* 0.1 V */
+        if (dv < 100u) {
+            snprintf(bat, sizeof bat, "%u.%uV", dv / 10u, dv % 10u);
+        } else {
+            snprintf(bat, sizeof bat, "%3uV", dv / 10u);
+        }
+    } else {
+        snprintf(bat, sizeof bat, "%3u%%", pct);
+    }
     char full[48];
     snprintf(full, sizeof full, "%-14s%-2s%s%s", t, tx ? "TX" : "", bat, clk);
     if (rc[0].valid && !strcmp(last, full) && last_clk_col == cc && last_tx == tx) {
@@ -468,18 +477,19 @@ static void list_move(int d)
 /* ---- menu ---- */
 typedef enum {
     MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL,
-    MI_TIME, MI_LIGHT, MI_UART, MI_TUNE, MI_LOG, MI_SAVE, MI_ABOUT, MI_COUNT
+    MI_TIME, MI_LIGHT, MI_BATT, MI_UART, MI_TUNE, MI_LOG, MI_SAVE, MI_ABOUT, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Band", "Frequency", "TX power", "TX audio", "CQ type", "Pick caller", "After QSO",
-    "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Console log", "Tune signal", "QSO log", "Save now", "About"};
+    "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Battery", "Console log", "Tune signal", "QSO log", "Save now", "About"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
     " Custom dial frequency, kHz",     " Transmit power",              " Where in the audio band we TX",
     " What your CQ call says",         " Who to answer when many call", " What to do when a QSO ends",
     " TX stops after this idle time",  " Send the next message itself", " Auto: at start, band change",
-    " Clock from received signals",    " Display backlight",           " Decodes on the cable console",
+    " Clock from received signals",    " Display backlight",           " Top line: percent or voltage",
+    " Decodes on the cable console",
     " Steady carrier, 30 s at most",
     " Download: web page or getlog",   " Settings save on menu exit",  " Version, license, credits"};
 #define MENU_ROWS 15 /* rows 3..17 */
@@ -505,9 +515,15 @@ static void menu_value(int i, char *b, size_t n)
             snprintf(b, n, "%lu kHz%s", (unsigned long)(cfg.qrg_hz / 1000u), !band_tx_ok(BAND_QRG) ? " (RX)" : "");
         }
         break;
-    case MI_ABOUT:
-        snprintf(b, n, "v%s", FW_VERSION_BASE);
+    case MI_ABOUT: {
+        /* the full build version, so a dev build is never mistaken for a release; "-dirty" shortened to "*" to fit
+         * the 16-character value column ("v0.9.1-def306d*") */
+        static const char dirty[] = "-dirty";
+        size_t l = strlen(FW_VERSION);
+        bool d = l >= sizeof dirty - 1 && strcmp(FW_VERSION + l - (sizeof dirty - 1), dirty) == 0;
+        snprintf(b, n, "v%.*s%s", (int)(d ? l - (sizeof dirty - 1) : l), FW_VERSION, d ? "*" : "");
         break;
+    }
     case MI_LOG:
         snprintf(b, n, "%lu QSOs", (unsigned long)qlog_count());
         break;
@@ -554,6 +570,9 @@ static void menu_value(int i, char *b, size_t n)
         break;
     case MI_LIGHT:
         snprintf(b, n, "%s", cfg.backlight ? "on" : "off");
+        break;
+    case MI_BATT:
+        snprintf(b, n, "%s", cfg.bat_volts ? "voltage" : "percent");
         break;
     case MI_UART:
         snprintf(b, n, "%s", cfg.uart_log ? "on" : "off");
@@ -626,6 +645,9 @@ static void menu_change(int i, int d)
     case MI_LIGHT:
         cfg.backlight ^= 1u;
         lcd_backlight(cfg.backlight);
+        break;
+    case MI_BATT:
+        cfg.bat_volts ^= 1u;
         break;
     case MI_UART:
         cfg.uart_log ^= 1u;

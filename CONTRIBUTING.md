@@ -31,8 +31,10 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
 
 1. On dev: everything committed and pushed, CI green, and the CI firmware file tested on a radio (receive, a QSO, the
    features changed in this release).
-2. In CHANGELOG.md change `## x.y.z (unreleased)` to `## x.y.z (YYYY-MM-DD)`; commit and push.
-3. `tools/release.sh x.y.z`. It checks all of the above, shows what goes in, asks, and pushes one commit to main.
+2. In CHANGELOG.md change `## x.y.z (unreleased)` to `## x.y.z (YYYY-MM-DD)` (the section must not be empty), run
+   `sim/build.sh` so the screenshots in `docs/img/screens` show the new version; commit and push.
+3. `tools/release.sh x.y.z`. It checks all of the above (it renders the screens again and compares), shows what goes
+   in, asks, and pushes one commit to main.
 4. The release workflow (`.github/workflows/release.yml`) then:
    - builds the firmware as `x.y.z` with the libraries pinned in `tools/fetch_deps.sh`;
    - creates the tag `vx.y.z` and the GitHub release: `pocketfoxft8-rt950pro-x.y.z.btf`, `SHA256SUMS`, and the
