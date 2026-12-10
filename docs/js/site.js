@@ -15,7 +15,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (rel && rel.version) {
     el.textContent = '';
     const a = document.createElement('a');
-    a.href = rel.url || 'https://github.com/lycanananas/PocketFoxFT8-RT950Pro/releases';
+    a.href = rel.url || 'https://github.com/lycanananas/PocketFox-RT950Pro/releases';
     a.textContent = 'Version ' + rel.version + (rel.date ? ' (' + rel.date + ')' : '');
     el.append(a, '. The pages and the firmware come from the same release.');
   } else {

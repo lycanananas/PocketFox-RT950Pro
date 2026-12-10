@@ -6,6 +6,97 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
+## 0.9.2 (2026-12-10)
+
+0.9.1 was never released: its changes are listed here, with 0.9.2's.
+
+### Added
+- Battery in the top line as a percentage or a voltage (`8.0V`): menu *Battery*, the Workbench's Settings tab,
+  console `set bat percent|volts`. Old settings keep the percentage.
+- Late replies: a transmission chosen after its slot started still goes out in that slot, in step with the slot,
+  from the symbol that is due (the part already past is left out, as if the message had started on time). Up to
+  half a second late the whole message goes out. Before, a reply had about half a second after the decode, and
+  otherwise waited 30 seconds. A reply that started very late does not count as one of the 6 tries.
+- The line above the keys counts down to the next transmission (`DL1ABC msg 1 in 12s`, `CQ now, 1500 Hz`).
+- Clock screen (menu *Clock*): the time in UTC, the date, who set it, and setting date and time by hand; the clock
+  starts when OK is pressed. *Follow signals* (was menu *Clock*) moved there.
+- Speaker (menu *Display*, Workbench, console `set speaker off|on`): the received audio on the speaker, level by the
+  radio's volume knob; silent while transmitting, calibrating and tuning. On by default.
+- Weaker signals decode: on the bench, half the stations decode at about -17 dB (was -15 dB), and messages to
+  you a little lower still:
+  - messages to you, and in a QSO from your partner, are tried again with the known calls filled in;
+  - a second, slower decoding method for the strongest candidates that the first one misses (checked for false
+    decodes on 1200 slots of noise: none);
+  - the decoded stations are taken out of the waterfall and the slot searched again for weaker ones under them;
+  - clicks (power lines, ignition, switching) are blanked before decoding;
+  - the candidate search is 3 times faster, so all of this fits before the next slot.
+- GPS (menu *GPS*, console `set gps off|time|locator`, off by default): the radio's GPS module sets the clock
+  (date and time) with no computer, and with *time+locator* keeps your locator (4 or 6 characters, as entered).
+  The Clock screen shows the GPS state; `info` too. Without a pulse-per-second line the clock it sets is within a
+  few tenths of a second; Follow signals fine-tunes it.
+- Receive-only presets 160 m (1.840), 80 m (3.573), 60 m (5.357), 40 m (7.074), 30 m (10.136) and 20 m
+  (14.074 MHz), in the menu, on `A/B/C`, in the Workbench and on the console (`band 40m`); bands go in order of
+  frequency. Old settings keep their band.
+- Receive from 1.8 MHz on the Custom band (was 18 MHz), untested. Below 18 MHz nothing transmits or calibrates:
+  *RX only below 18 MHz* shows on the receive screen and while the frequency is chosen, and replying or calling
+  CQ there says so at once. The receiver's correction comes from a band calibrated above 18 MHz.
+- Console `dectune` and `usd` (test commands): decoder settings for measurements, and the MCU option bytes and
+  flash protection (read only).
+
+### Changed
+- New name: PocketFox (firmware PocketFox-RT950Pro, files `pocketfox-rt950pro-x.y.z.btf`; the repository and the
+  web pages moved to github.com/lycanananas/PocketFox-RT950Pro). The installers still take older PocketFoxFT8
+  firmware files.
+- Signals are decoded from 200 to 3000 Hz above the dial (was 200-2500 Hz): stations in the upper part of the
+  FT8 window were never decoded. The waterfall shows the same range.
+- The processor runs at 240 MHz (was 120 MHz, as the original firmware): decoding a busy slot takes about half the
+  time, so strong slots no longer run out of decoding time.
+- Signal level in dBm on the receive screen (line under the band) and on the Status screen; console `stat` shows
+  it too (`rssi`). Shown as dBm or S units (S9 = −73 dBm): menu *Display*, *Signal*, the Workbench, console
+  `set signal dbm|s`. It is the receiver chip's own reading, not calibrated against a signal generator yet. Its
+  colour says how loud the band noise is: green S3 or less, yellow S4-S5, orange S6-S7, red S8 and up.
+- *TX audio* is now *TX freq* (menu, Workbench, QSO screen, waterfall): how far above the dial you transmit.
+- The clock shows UTC with a `Z` (`12:34:56Z`) in the top line, on the list and on the other screens.
+- Two lines of key hints at the bottom of every screen (receive screen: `0 Filter: All`, `* Call CQ`, `OK Reply`,
+  `OK long Menu`, `# Help`); the TX line moved one row up.
+- Receive screen: `OK` replies to the selected message at once and you stay on the list (calling CQ too);
+  `RIGHT` opens the message details, `LEFT` the QSO screen. Filter `0`: all / CQ only (messages to and from you
+  always show).
+- A short press of `OK` acts when the key is released, so holding it for the menu does nothing else.
+- Menu: the essentials first (Callsign, Locator, Band, Frequency, TX power), then the groups *FT8* (TX freq, CQ
+  type, Pick caller, After QSO, Auto reply, TX timeout), *Display* (Signal, Battery, Backlight, Speaker, the big
+  waterfall) and *Advanced* (Calibration, Tune signal, Console log, Save now), then *Clock*, *GPS*, *QSO log*, *About*.
+- `A/B/C` changes the band only on the receive screen and shows which band.
+
+### Removed
+- `PTT` and the side keys do nothing any more (they turned TX on and off). `BACK` stops a transmission.
+- Number keys `1`-`6` (chose the next message and opened the QSO screen); on the QSO screen `UP`/`DOWN` choose.
+- `BACK` on the receive screen no longer turns TX off; it only unselects.
+
+### Fixed
+- `V/M` on the Status screen goes back to the receive screen (it opened Status again).
+- Console `set`: out-of-range numbers (`set power`, `set cq`, `set pick`) are refused instead of breaking the
+  stored settings, which were then reset at the next power-on; the switches also take words (`set speaker on`,
+  `set bat volts`, `set power high`).
+- TX freq is 200-2400 Hz everywhere (the menu started at 300 Hz, the Workbench said 2500 Hz).
+- The QSO line on the receive screen fits the 30 columns with long callsigns.
+- Calibration is skipped in the top kilohertz below 30 MHz, where its key would go over 30 MHz.
+- A late decode corrects the message being sent: the same report was sent again after the other station's RR73,
+  because the radio picked its next message just before the sequencer had read the slot (worst with the console
+  log on). It now waits for the sequencer, at most until the whole message can still start on time; if the decode
+  comes later, the rest of the message being sent is swapped for the right one. In a QSO only the end of a message
+  differs (from about 4.7 s into the slot), so the swap still makes a clean message.
+- Long and compound callsigns: the other station's call stays known through a QSO on a busy band, instead of
+  turning into `<...>` after a few slots (the list of recent calls keeps the ones still in use).
+- Menu *About* shows the full build version with the commit (`v0.9.2-1a2b3c4`, `*` for uncommitted changes), the
+  same as the start screen, so a test build is not mistaken for a release.
+- Console `tone`: a frequency range or row count out of bounds is refused instead of reading past the FFT buffer.
+- The waterfall starts right after power-on, instead of at the start of the first slot (up to 15 s later).
+- The speaker stays silent until the start screen is gone.
+- Installing (tools/flash.py, the Install page): the SSB patch could be left out when the firmware itself
+  happened to hold the patch's marker at a 1 KB boundary, so the radio could not receive. The patch is now
+  recognised only by its length and checksum.
+
 ## 0.9.0 (2026-12-10)
 
 First public test release. Tested on one radio; please report how it works on yours (issue template "Test report").

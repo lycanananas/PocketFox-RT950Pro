@@ -27,18 +27,18 @@ extern const uint8_t font8x16[95][16];
 
 /* One byte on the bus: WR low, data on PD8-PD15, WR high (the panel latches on the rising edge).
  * Each step is read back so the writes are not merged; nops stretch WR low to about 120 ns and high to about
- * 200 ns at 120 MHz, well inside the 8080 limits and close to stock's timing. */
+ * 200 ns at 240 MHz, well inside the 8080 limits and close to stock's timing. */
+#define NOP10 "nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n"
 static inline void bus_byte(uint8_t b)
 {
     DATA_PORT->clr = 1u << 0; /* WR low */
     (void)DATA_PORT->odt;
     DATA_PORT->scr = ((uint32_t)b << 8) | ((uint32_t)(uint8_t)~b << 24);
     (void)DATA_PORT->odt;
-    __asm volatile("nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop");
+    __asm volatile(NOP10 NOP10);
     DATA_PORT->scr = 1u << 0; /* WR high */
     (void)DATA_PORT->odt;
-    __asm volatile("nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n"
-                   "nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop");
+    __asm volatile(NOP10 NOP10 NOP10 NOP10);
 }
 
 static void cmd(uint8_t c)

@@ -10,10 +10,10 @@
 
 #define RX_SLOT_MS  15000u
 #define RX_MSGS     48u   /* decoded messages kept */
-#define RX_WF_CH    92u   /* GUI channels: 25 Hz from 200 Hz */
-#define RX_WF_LINES 107u  /* GUI history lines (160 ms each): the decoder's ring */
+#define RX_WF_CH    112u  /* GUI channels: 25 Hz from 200 Hz */
+#define RX_WF_LINES 99u   /* GUI history lines (160 ms each) rx_wf_line serves: the decoder ring (RING) - 2 */
 #define RX_HZ_MIN   200u
-#define RX_HZ_MAX   2500u
+#define RX_HZ_MAX   3000u
 
 /* Message flags */
 #define MSG_CQ    0x01u /* CQ ... */
@@ -37,6 +37,7 @@ typedef struct {
     uint32_t late;       /* decodes that ran past their deadline */
     uint32_t stream_err; /* stream timeouts */
     int32_t last_slot;
+    int32_t seq_slot;    /* the last slot whose decodes the QSO sequencer has seen */
     uint16_t last_dec, last_cands, last_ms;
     int16_t dt_med_ms;   /* median DT of the last slot with decodes */
     uint16_t adc_rms;    /* raw ADC units, last slot */
@@ -64,6 +65,7 @@ uint16_t rx_free_hz(int parity);
 
 /* Slots we transmit in are not decoded. */
 void rx_skip_slot(int32_t slot);
+bool rx_slot_skipped(int32_t slot); /* the slot was not decoded on purpose (we sent or calibrated in it) */
 
 /* Calibration: the strongest tone between lo and hi Hz, averaged over the rows of the next `rows` rows (80 ms
  * each). Blocks; returns the tone in mHz, or 0 if none. */
@@ -73,5 +75,8 @@ extern float rx_meas_std; /* Hz: row spread of the last rx_measure_tone */
 /* Debug: the last decoded slot's waterfall (89 blocks x 738 bytes, 0.5 dB from -120 dB); returns its slot. While
  * it runs the ring is not written (that slot is lost). */
 int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n));
+
+/* decoder knobs for tests (console `dectune`) */
+extern int rx_dec_min, rx_dec_osd, rx_dec_sub, rx_dec_ap;
 
 #endif

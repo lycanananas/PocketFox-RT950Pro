@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include "rx.h"
 
+#define QSO_PARTIAL_SYM 43 /* sent from this symbol on (both first sync blocks missed): not counted as a try */
 #define QSO_REPEAT_MAX 6 /* the same QSO message without an answer: give up (CQ repeats until the watchdog) */
 
 typedef struct {
@@ -53,6 +54,9 @@ void qso_text(uint8_t step, char out[36]);
 
 /* From the radio task: what to send in `slot`. False: nothing. Counts a repeat when it returns true. */
 bool qso_tx_for(int32_t slot, char text[36], uint16_t *hz);
-void qso_tx_done(int32_t slot, const char *text, int rc);
+/* After a transmission: rc 0 sent; first = the first symbol sent (late start). */
+void qso_tx_done(int32_t slot, const char *text, int rc, uint8_t first, bool swapped);
+/* What we would send in `slot` now (no side effects); false if nothing. For a swap during a transmission. */
+bool qso_text_now(int32_t slot, char text[36]);
 
 #endif

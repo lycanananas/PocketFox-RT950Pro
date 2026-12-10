@@ -16,12 +16,21 @@ typedef struct {
     uint8_t exp;      /* REG_40[10:8] */
     uint32_t m0_x16;  /* tone 0's mantissa x16 */
     uint32_t step_x16;/* mantissa per tone x16 */
-    const uint8_t *sym;
-    uint32_t n;
+    const uint8_t *sym; /* the whole message, FT8_SYMBOLS */
+    uint32_t first;     /* start with this symbol (a late start); the ones before are not sent */
 } ft8tx_t;
 
 /* 0 sent; <0 refused or cut (see the message printed). Blocks for the whole message. */
 int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms);
+
+/* From another task, during ft8tx_run: carry on with another message (FT8_SYMBOLS symbols, kept by the caller until
+ * the run ends). At the next symbol boundary the symbols still to come are replaced, if every symbol already sent
+ * (or about to be: the pulse reaches 2 symbols ahead) is the same in both; otherwise the old message goes on. */
+void ft8tx_swap(const uint8_t *sym);
+/* After the run: FT8TX_SWAP_NONE (none asked), _DONE (the new message went out), _LATE (refused: too late). */
+enum { FT8TX_SWAP_NONE = 0, FT8TX_SWAP_DONE, FT8TX_SWAP_LATE };
+int ft8tx_swap_result(void);
+void ft8tx_swap_clear(void);
 
 /* Calibration reference: tone m held; drive < 0: stage B1 without the PA (path si-am), else the PA stage at that
  * drive (path hf). Returns the tone offset in mHz, < 0 on error. */

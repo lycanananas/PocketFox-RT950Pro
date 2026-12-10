@@ -34,7 +34,8 @@ jobs:
         run: |
           v=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           [ "$(printf '%s' "$MSG" | head -1)" = "Release $v" ] || { echo "::error::commit says '$(printf '%s' "$MSG" | head -1)', CMakeLists.txt says $v"; exit 1; }
-          grep -Eq "^## $v \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" CHANGELOG.md || { echo "::error::CHANGELOG.md has no dated section for $v"; exit 1; }
+          v_re=$(printf %s "$v" | sed 's/\./\\./g')
+          grep -Eq "^## $v_re \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" CHANGELOG.md || { echo "::error::CHANGELOG.md has no dated section for $v"; exit 1; }
           ! gh release view "v$v" >/dev/null 2>&1 || { echo "::error::v$v is already released"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
       - name: Toolchain
@@ -53,22 +54,23 @@ jobs:
           V: ${{ steps.v.outputs.version }}
         run: |
           mkdir -p out
-          cp build/pocketfoxft8-rt950pro.btf "out/pocketfoxft8-rt950pro-$V.btf"
+          cp build/pocketfox-rt950pro.btf "out/pocketfox-rt950pro-$V.btf"
           (cd out && sha256sum -- *.btf > SHA256SUMS)
-          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          awk -v v="$V" 'index($0, "## " v " ") == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md section $V is empty"; exit 1; }
           echo "Install from the web page or with \`tools/flash.py\` (tools/README.md): both add the receiver's SSB patch from the PU2CLR library, which is not part of this file. Checksums: \`SHA256SUMS\`." >> notes.md
       - name: Tag and release
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.v.outputs.version }}
-        run: gh release create "v$V" out/* --target "$GITHUB_SHA" --title "PocketFoxFT8 $V" --notes-file notes.md
+        run: gh release create "v$V" out/* --target "$GITHUB_SHA" --title "PocketFox $V" --notes-file notes.md
       - name: Web page with this release
         env:
           V: ${{ steps.v.outputs.version }}
         run: |
           cp -r docs _site
           mkdir -p _site/fw
-          f="pocketfoxft8-rt950pro-$V.btf"
+          f="pocketfox-rt950pro-$V.btf"
           cp "out/$f" _site/fw/
           sha=$(sha256sum "out/$f" | cut -d' ' -f1)
           cat > _site/release.json <<JSON

@@ -55,6 +55,20 @@ void qlog_init(void)
 
 uint32_t qlog_last_seq(void) { return last_seq; }
 
+void flash_write_begin(void)
+{
+    if (lock) {
+        xSemaphoreTake(lock, portMAX_DELAY);
+    }
+}
+
+void flash_write_end(void)
+{
+    if (lock) {
+        xSemaphoreGive(lock);
+    }
+}
+
 bool qlog_add(qlog_rec_t *r)
 {
     xSemaphoreTake(lock, portMAX_DELAY);

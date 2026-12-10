@@ -25,7 +25,7 @@ void capture_init(void)
     crm_periph_clock_enable(CRM_ADC1_PERIPH_CLOCK, TRUE);
     crm_periph_clock_enable(CRM_DMA1_PERIPH_CLOCK, TRUE);
     crm_periph_clock_enable(CRM_TMR4_PERIPH_CLOCK, TRUE);
-    crm_adc_clock_div_set(CRM_ADC_DIV_6); /* 60 MHz / 6 = 10 MHz, stock's */
+    crm_adc_clock_div_set(CRM_ADC_DIV_12); /* 120 MHz / 12 = 10 MHz, as stock */
 
     adc_base_config_type b;
     adc_base_default_para_init(&b);
@@ -89,7 +89,7 @@ int capture_run(uint32_t n, uint32_t rate_hz, uint8_t channel)
 
 static int setup(uint32_t n, uint32_t rate_hz, uint8_t channel, bool loop)
 {
-    if (n == 0 || n > CAP_MAX || rate_hz < 2000u || rate_hz > 240000u || (channel != 2 && channel != 3)) {
+    if (n == 0 || n > CAP_MAX || rate_hz < 4000u || rate_hz > 240000u || (channel != 2 && channel != 3)) {
         return -1;
     }
     uint32_t pr = (TMR_HZ + rate_hz / 2u) / rate_hz;

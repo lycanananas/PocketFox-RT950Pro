@@ -1,12 +1,12 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* PocketFoxFT8-RT950Pro: shared state (settings, bands, UTC) and the task layout. */
+/* PocketFox-RT950Pro: shared state (settings, bands, UTC) and the task layout. */
 #ifndef APP_H
 #define APP_H
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_NAME    "PocketFoxFT8-RT950Pro"
+#define FW_NAME    "PocketFox-RT950Pro"
 #include "version.h" /* FW_VERSION "0.9.0-<commit>[-dirty]", FW_VERSION_BASE (generated) */
 
 /* Task priorities (configMAX_PRIORITIES 5) */
@@ -17,10 +17,12 @@
 #define PRIO_DECODE 1
 #define PRIO_CONSOLE 1
 
-#define NBANDS 4             /* preset FT8 frequencies */
+#define NBANDS 10            /* preset FT8 frequencies: 0-3 the TX bands 17-10 m, 4-9 receive only 160-20 m */
+#define NBANDS_V3 4          /* settings before v4: band 4 was Custom */
 #define BAND_QRG NBANDS      /* the user's own dial frequency (cfg.qrg_hz) */
 #define NBAND_SEL (NBANDS + 1)
-#define QRG_MIN_HZ 18000000u
+#define QRG_MIN_HZ 1800000u     /* receive from 1.8 MHz (the Si4732 tunes from 149 kHz) */
+#define QRG_TX_MIN_HZ 18000000u /* below: receive only, nothing keys (calibration neither; txleak refuses too) */
 #define QRG_MAX_HZ 30000000u
 #define QRG_TESTED_HZ 24000000u /* below: untested (the HF path is built for 12 m / 10 m) */
 typedef struct {
@@ -30,6 +32,7 @@ typedef struct {
 extern const band_t bands[NBANDS];
 uint32_t band_dial(int b);    /* dial of a preset, or of the QRG */
 const char *band_name(int b); /* "10m", ..., "Custom" */
+int band_step(int b, int d);  /* the band d steps up or down in frequency order (160 m ... 10 m, Custom) */
 bool band_tx_ok(int b);       /* the dial is in a ham band we may transmit in */
 
 typedef enum { CQ_PLAIN = 0, CQ_DX, CQ_POTA, CQ_TEST, CQ_TYPES } cq_type_t;
@@ -63,8 +66,12 @@ typedef struct {
     uint8_t cq_pick;   /* which caller to answer when calling CQ: pick_t */
     uint8_t auto_cq;   /* after a QSO that answered our CQ: call CQ again */
     uint8_t tot_min;   /* TX watchdog: minutes without activity, then TX off; 0 off */
-    uint8_t rsv;
+    uint8_t bat_volts; /* top line battery: 0 percent, 1 voltage (was a reserved 0: old settings show percent) */
+    uint8_t spk_off;   /* 1: speaker off (was padding: 0 in old settings, so the speaker is on by default) */
+    uint8_t sig_s;     /* signal level shown as 0: dBm, 1: S units (was padding: 0 in old settings) */
     uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
+    uint8_t gps;       /* gps_mode_t (v3) */
+    uint8_t rsv[3];
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;
@@ -78,10 +85,14 @@ bool grid_dist(const char *a, const char *b, int *km, int *az);
 
 /* UTC: tick (ms) + offset. Valid once set from the PC or adjusted from decodes. */
 uint64_t utc_ms(void);
-void utc_set(uint64_t ms);
+typedef enum { UTC_SRC_NONE = 0, UTC_SRC_PC, UTC_SRC_HAND, UTC_SRC_SIGNALS, UTC_SRC_GPS } utc_src_t;
+void utc_set(uint64_t ms);               /* from the PC (console) */
+void utc_set_at(uint64_t ms, uint32_t tick, utc_src_t src); /* UTC was ms at that tick */
+void utc_set_manual(uint64_t ms);        /* by hand (Clock screen); a value below 1 day sets only the time of day */
+const char *utc_source_name(void);       /* who set the clock: "the PC", "hand", "signals", "GPS", "nobody" */
 void utc_adjust(int32_t ms);
 bool utc_valid(void);
-bool utc_date_known(void);              /* set from the PC (date and time), not only adjusted from decodes */
+bool utc_date_known(void);              /* a real date set (PC, GPS or by hand), not only adjusted from decodes */
 int32_t utc_slot(void);                  /* current 15 s slot number */
 uint32_t utc_tick_of(uint64_t ms);       /* the tick at which UTC is ms */
 uint64_t utc_at_tick(uint32_t tick);

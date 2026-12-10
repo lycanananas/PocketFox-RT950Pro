@@ -5,11 +5,11 @@
 
 #include <stdint.h>
 
-#define SYSCLK_HZ 120000000u /* HEXT 8 MHz x 15, as stock */
-#define APB_HZ    60000000u  /* APB1 and APB2 /2 */
-#define TMR_HZ    120000000u /* timers on either APB run at twice the APB clock */
+#define SYSCLK_HZ 240000000u /* HEXT 8 MHz / 2 x 60: the AT32F403A's rated maximum (stock runs at 120 MHz) */
+#define APB_HZ    120000000u /* APB1 and APB2 /2: their rated maximum */
+#define TMR_HZ    240000000u /* timers on either APB run at twice the APB clock */
 
-/* Stock's clock tree: HEXT 8 MHz x 15 = 120 MHz, AHB /1, APB1 /2, APB2 /2. Returns 0 when the crystal or the PLL
+/* Clock tree as in Artery's 240 MHz template: HEXT 8 MHz / 2 x 60, AHB /1, APB1 /2, APB2 /2. Returns 0 when the crystal or the PLL
  * fails to start (the caller faults). Also starts the DWT cycle counter used by the delays. */
 int clock_init(void);
 

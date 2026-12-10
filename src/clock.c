@@ -15,7 +15,8 @@ int clock_init(void)
     if (crm_hext_stable_wait() == ERROR) {
         return 0;
     }
-    crm_pll_config(CRM_PLL_SOURCE_HEXT, CRM_PLL_MULT_15, CRM_PLL_OUTPUT_RANGE_GT72MHZ);
+    crm_pll_config(CRM_PLL_SOURCE_HEXT_DIV, CRM_PLL_MULT_60, CRM_PLL_OUTPUT_RANGE_GT72MHZ);
+    crm_hext_clock_div_set(CRM_HEXT_DIV_2);
     crm_clock_source_enable(CRM_CLOCK_SOURCE_PLL, TRUE);
     for (uint32_t n = 0; crm_flag_get(CRM_PLL_STABLE_FLAG) != SET; n++) {
         if (n > 0x100000u) {

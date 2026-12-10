@@ -7,7 +7,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
   set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(pocketfoxft8_rt950pro VERSION 0.9.0 LANGUAGES C ASM)
+project(pocketfox_rt950pro VERSION 0.9.2 LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -35,6 +35,7 @@ set(APP_SRC
   src/console.c
   src/main.c
   src/app.c
+  src/gps.c
   src/cmd.c
   src/rfpath.c
   src/bk4829.c
@@ -58,6 +59,8 @@ set(APP_SRC
   src/txleak.c
   src/dac1.c
   src/ft8tx.c
+  src/tables.c
+  src/ft8dec_ldpc.c
 )
 # ft8_lib's decode.c, modified to read rx.c's 4-bit ring waterfall (MIT, notice kept in the file)
 set(FT8DEC_SRC src/ft8dec.c)
@@ -126,6 +129,9 @@ target_compile_definitions(${PROJECT_NAME}.elf PRIVATE
 # Our code: strict warnings. Vendor code: as it comes.
 set_source_files_properties(${APP_SRC} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter")
 set_source_files_properties(${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w")
+# The decoder's hot loops (sync search, LDPC, OSD): speed over size.
+set_source_files_properties(${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w;-O2")
+set_source_files_properties(src/ft8dec_ldpc.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter;-O2")
 
 target_link_options(${PROJECT_NAME}.elf PRIVATE
   -T${CMAKE_CURRENT_LIST_DIR}/ld/rt950_app.ld
@@ -136,7 +142,7 @@ target_link_options(${PROJECT_NAME}.elf PRIVATE
 )
 target_link_libraries(${PROJECT_NAME}.elf PRIVATE m)
 
-set(IMG pocketfoxft8-rt950pro)
+set(IMG pocketfox-rt950pro)
 
 add_custom_command(TARGET ${PROJECT_NAME}.elf POST_BUILD
   COMMAND ${CMAKE_OBJCOPY} -O binary --gap-fill 0xFF ${PROJECT_NAME}.elf ${IMG}.bin

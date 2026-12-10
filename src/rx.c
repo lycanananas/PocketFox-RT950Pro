@@ -1,10 +1,12 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "rx.h"
+#include "radio.h"
 #include "app.h"
 #include "capture.h"
 #include "console.h"
 #include "qso.h"
+#include "tables.h"
 
 #include "FreeRTOS.h"
 #include "semphr.h"
@@ -14,6 +16,7 @@
 #include <ft8/decode.h>
 #include <ft8/encode.h>
 #include <ft8/message.h>
+#include "ft8dec.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -26,34 +29,41 @@
 #define WIN         1536u                 /* Hann length inside NFFT (zero-padded) */
 #define NCPX        (NFFT / 2u)
 #define MIN_BIN     32u                   /* 200 Hz / 6.25 Hz */
-#define MAX_BIN     401u                  /* 2500 Hz / 6.25 Hz + 1 */
-#define NUM_BINS    (MAX_BIN - MIN_BIN)   /* 369 */
+#define MAX_BIN     481u                  /* 3000 Hz / 6.25 Hz + 1 */
+#define NUM_BINS    (MAX_BIN - MIN_BIN)   /* 449 */
 #define TSUB        2u                    /* rows per symbol, 80 ms apart */
 #define ROW         (TSUB * NUM_BINS)     /* values per block */
 #define BLK_BYTES   (ROW / 2u)            /* 4 bits per value */
 #define BLOCKS      93u                   /* per slot: 14.88 s */
 #define ROWS        (BLOCKS * TSUB)
-#define RING        109u                  /* blocks: one slot + 16 (2.56 s for the decoder) */
+#define RING        101u                  /* blocks: DEC_BLOCKS + 12 (1.92 s for the decoder, which needs up to
+                                           * the 1.3 s budget plus the search: ~0.3 s at 240 MHz) */
 /* Decoded after block 88 (14.24 s): signals with DT up to +0.9 s are whole, and the answer is ready about 1.5 s
  * into the next slot. */
 #define DEC_BLOCKS  89u
-_Static_assert(ROW == 738u, "ft8dec.c MAG4 assumes a 738-value block");
+_Static_assert(DEC_BLOCKS <= FT8DEC_MAXBLK, "ft8dec.c maps at most FT8DEC_MAXBLK blocks of a slot");
+_Static_assert(RX_WF_LINES == RING - 2u, "rx.h RX_WF_LINES: the lines rx_wf_line serves");
+_Static_assert(ROW == 898u, "ft8dec.c MAG4 assumes a 898-value block");
+_Static_assert(RX_HZ_MAX == (MAX_BIN - 1u) * 25u / 4u && RX_HZ_MIN == MIN_BIN * 25u / 4u, "rx.h: the band");
+_Static_assert(RX_WF_CH * 4u <= NUM_BINS, "GUI channels: 4 bins each");
 
-#define MIN_SCORE  10   /* 6 helps -18 dB on the host, but live the extra candidates only ate the time budget */
+#define MIN_SCORE  6    /* host bench: -18 dB 30 -> 39 % against 10; affordable since 240 MHz */
 #define DEC_BUDGET_MS 1300u /* stop trying candidates (best first) after this: the answer must fit the next slot */
 #define MAX_CANDS  100
 #define LDPC_ITERS 25
+#define AP_MAX_HARD 28 /* host bench: true a-priori decodes overrule 8-26 received bits; a false one had 30 */
+#define OSD_MAX_D   2500 /* host bench: true OSD decodes 1242-3103, false ones on noise from 1809 (only odd types) */
+#define OSD_CANDS   30   /* OSD (a few ms each) for the best candidates only */
 #define MAXDEC     24
 
 /* DT: a signal starting 0.5 s into the slot is reported at this t (ms) by the decoder (window centre lag). */
 #define DT0_MS 540 /* window centre 40 ms nearer the row end than with a full 2048 window */
-/* SNR: signal-to-median in a 6.25 Hz bin, to 2500 Hz. */
+/* SNR: signal-to-median in a 6.25 Hz bin, scaled to the 2500 Hz reference bandwidth. */
 #define SNR_BW_DB 25.75f /* 10 log(2500 / 6.25) - 1 dB, + 0.75 dB for the 1536 window: checked live (file -14 dB) */
 
 static struct {
-    int16_t hist[NFFT];          /* the last NFFT samples */
+    int16_t hist[WIN];           /* the last WIN samples (the window; the FFT's other NFFT - WIN are zeros) */
     float buf[NFFT];             /* FFT, re/im interleaved */
-    float sin_q[NFFT / 4u + 1u]; /* sin(2 pi k / NFFT), first quarter */
     uint8_t row[ROW];            /* the block being built, 8-bit (0.5 dB from -120 dB) */
     uint8_t mag[RING * BLK_BYTES];
     uint8_t floor_[RING];
@@ -66,7 +76,7 @@ const uint8_t ft8dec_level[16] = {2, 6, 10, 14, 18, 22, 26, 31, 37, 44, 52, 61, 
 const uint8_t *ft8dec_floor = ws.floor_;
 int ft8dec_base, ft8dec_nring = RING;
 
-static SemaphoreHandle_t lock; /* messages, stats, GUI history */
+static SemaphoreHandle_t lock; /* messages, stats, GUI history, call hashes */
 static TaskHandle_t dec_task;
 static volatile uint32_t dec_req_base;
 static volatile int32_t dec_req_slot;
@@ -77,6 +87,10 @@ static volatile bool frozen;          /* debug dump: the ring is not written */
 static volatile uint32_t last_base;   /* ring block of the last decoded slot's block 0 */
 static volatile int32_t last_dec_slot = INT32_MIN;
 static float peak_db;
+/* impulse blanker: running mean square x 2048 (acc += y2 - acc/2048: no rounding bias, also at low audio levels),
+ * the sum of squares over a run of loud samples */
+static uint64_t nb_acc = 2048ull * 230u * 230u;
+static uint32_t nb_hold, nb_run, nb_sum;
 
 /* ---- messages ---- */
 static rx_msg_t msgs[RX_MSGS];
@@ -114,6 +128,8 @@ rx_stat_t rx_stats(void)
 }
 
 void rx_skip_slot(int32_t slot) { skip_slot = slot; }
+
+bool rx_slot_skipped(int32_t slot) { return skip_slot == slot; }
 
 /* ---- GUI history and busy map ---- */
 static volatile uint32_t wf_n;     /* blocks stored since start: block g sits at ring block g % RING */
@@ -203,7 +219,7 @@ static void busy_slot_end(int32_t slot)
 /* ---- DSP ---- */
 static float sin_k(uint32_t k)
 {
-    const float *s = ws.sin_q;
+    const float *s = dsp_sin_q;
     k &= NFFT - 1u;
     if (k <= NFFT / 4u) {
         return s[k];
@@ -283,7 +299,7 @@ static void do_fft(void)
             c = cosf(2.0f * 3.14159265f * (float)j / (float)WIN);
             sn = sinf(2.0f * 3.14159265f * (float)j / (float)WIN);
         }
-        ws.buf[z + j] = (float)ws.hist[z + j] * g * 0.5f * (1.0f - c);
+        ws.buf[z + j] = (float)ws.hist[j] * g * 0.5f * (1.0f - c);
         float t = c * dc - sn * ds;
         sn = sn * dc + c * ds;
         c = t;
@@ -367,13 +383,25 @@ static void measure_row(void)
     meas_rows--;
 }
 
+#define MEAS_MAX_ROWS 750u /* 60 s */
+
 uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
 {
-    meas_lo = lo_hz * NFFT / RATE;
-    meas_hi = hi_hz * NFFT / RATE;
+    /* mag2_k is valid for bins 1..NCPX-1, and measure_row reads one bin either side of the peak */
+    uint32_t lo = lo_hz < RATE / 2u ? lo_hz * NFFT / RATE : NCPX;
+    uint32_t hi = hi_hz < RATE / 2u ? hi_hz * NFFT / RATE : NCPX - 1u;
+    if (lo < 1u) {
+        lo = 1u;
+    }
+    if (rows == 0 || rows > MEAS_MAX_ROWS || lo + 2u > hi) {
+        return 0;
+    }
+    meas_lo = lo;
+    meas_hi = hi;
     meas_acc = 0;
     meas_acc2 = 0;
     meas_n = 0;
+    __asm volatile("" ::: "memory"); /* the settings above are in place before the audio task sees meas_rows */
     meas_rows = rows;
     /* polled: the caller's task notifications belong to others (console RX, radio_call) */
     TickType_t t0 = xTaskGetTickCount();
@@ -397,9 +425,6 @@ uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
 static void audio_task(void *arg)
 {
     (void)arg;
-    for (uint32_t k = 0; k <= NFFT / 4u; k++) {
-        ws.sin_q[k] = sinf(2.0f * 3.14159265f * (float)k / (float)NFFT);
-    }
     static int16_t x[CHUNK];
     for (;;) {
         if (capture_stream_start(RATE, 2, CHUNK) != 0) {
@@ -410,6 +435,7 @@ static void audio_task(void *arg)
         int32_t dc = -1;
         int32_t slot = INT32_MIN;  /* slot being built */
         uint32_t first = 0;        /* chunk index of that slot's first chunk */
+        uint32_t pre = 0;          /* chunks before it (display only) */
         int32_t resid = 0;
         uint32_t base = 0;         /* ring block of the slot's block 0 */
         uint64_t sq = 0;
@@ -440,17 +466,39 @@ static void audio_task(void *arg)
                 dc += v - (dc >> 8);
                 int32_t y = ((v << 8) - dc) >> 8;
                 sq += (uint64_t)((int64_t)y * y);
+                /* impulse blanker (clicks from power lines, ignition, switching): a sample above 4x the running
+                 * rms is zeroed with the 2 after it. Host bench: clicks at -12 dB 56 -> 94 % decoded, no loss on
+                 * clean or crowded slots (3x costs a little on crowded ones). */
+                uint32_t y2 = (uint32_t)(y * y);
+                /* y2 > 16 x mean square; at least 16 (|y| > 4) so a silent input never blanks */
+                uint64_t thr = nb_acc >> 7;
+                if (y2 > (thr > 16u ? thr : 16u) && nb_run < 32u) {
+                    nb_hold = 3u;
+                    nb_run++; /* longer than 5 ms is no click: a new level (signal back after TX, a strong station) */
+                    nb_sum += y2;
+                } else {
+                    if (nb_run >= 32u) {
+                        nb_acc = (uint64_t)(nb_sum / nb_run) << 11; /* the new level: the run's mean */
+                    }
+                    nb_run = 0;
+                    nb_sum = 0;
+                    nb_acc += y2 - (nb_acc >> 11);
+                }
+                if (nb_hold) {
+                    nb_hold--;
+                    y = 0;
+                }
                 x[i] = (int16_t)y;
             }
             nsq += CHUNK;
             /* chunks lost: zeros keep the timing */
             for (uint32_t c = 0; c < todo; c++) {
                 uint32_t n = idx - todo + 1u + c; /* this chunk's index; it covers ticks [t0+40(n-1), t0+40n) */
-                memmove(ws.hist, ws.hist + CHUNK, (NFFT - CHUNK) * sizeof ws.hist[0]);
+                memmove(ws.hist, ws.hist + CHUNK, (WIN - CHUNK) * sizeof ws.hist[0]);
                 if (c + 1u == todo) {
-                    memcpy(ws.hist + NFFT - CHUNK, x, sizeof x);
+                    memcpy(ws.hist + WIN - CHUNK, x, sizeof x);
                 } else {
-                    memset(ws.hist + NFFT - CHUNK, 0, sizeof x);
+                    memset(ws.hist + WIN - CHUNK, 0, sizeof x);
                 }
                 if (first == 0) {
                     /* the next slot starting from this chunk on (from UTC now: follows any time change) */
@@ -463,8 +511,20 @@ static void audio_task(void *arg)
                     uint32_t q = d > -(int32_t)CHUNK_MS / 2 ? (uint32_t)(d + (int32_t)CHUNK_MS / 2) / CHUNK_MS : 0u;
                     first = n + q;
                     resid = (int32_t)(tc + q * CHUNK_MS - ts);
+                    pre = 0;
                 }
                 if (n < first) {
+                    /* before the slot (start-up, clock change): rows for the waterfall only, not decoded */
+                    pre++;
+                    if ((pre & 1u) == 0 && !meas_rows) {
+                        uint32_t r = pre / 2u - 1u;
+                        do_fft();
+                        do_row(ws.row + (r & 1u) * NUM_BINS);
+                        if ((r & 1u) && !frozen) {
+                            store_block(wf_n % RING);
+                            wf_n++;
+                        }
+                    }
                     continue;
                 }
                 uint32_t p = n - first + 1u; /* chunks of the slot done */
@@ -523,36 +583,58 @@ static void audio_task(void *arg)
 }
 
 /* ---- decode task ---- */
+/* Calls by 22-bit hash, for messages that carry a call as a hash ("<PJ4/K1ABC>"). ft8_lib saves every call it
+ * decodes, so on a busy band the table turns over in a few slots: entries are replaced least recently used, and a
+ * call seen or looked up again is refreshed, so the station being worked stays. Used by the decode task and the
+ * radio task (encoding), under lock. */
 #define HASH_N 64u
-static uint8_t hash_n;
+static uint32_t hash_clock;
 static struct {
     char call[12];
     uint32_t hash;
+    uint32_t used; /* hash_clock when last saved or found; 0: empty */
 } htab[HASH_N];
 
 static void hash_save(const char *call, uint32_t hash)
 {
+    xSemaphoreTake(lock, portMAX_DELAY);
+    unsigned old = 0;
     for (unsigned i = 0; i < HASH_N; i++) {
-        if (htab[i].hash == hash && strcmp(htab[i].call, call) == 0) {
+        if (htab[i].used && htab[i].hash == hash && strcmp(htab[i].call, call) == 0) {
+            htab[i].used = ++hash_clock;
+            xSemaphoreGive(lock);
             return;
         }
+        if (htab[i].used < htab[old].used) {
+            old = i;
+        }
     }
-    strncpy(htab[hash_n].call, call, sizeof htab[0].call - 1u);
-    htab[hash_n].call[sizeof htab[0].call - 1u] = '\0';
-    htab[hash_n].hash = hash;
-    hash_n = (uint8_t)((hash_n + 1u) % HASH_N);
+    strncpy(htab[old].call, call, sizeof htab[0].call - 1u);
+    htab[old].call[sizeof htab[0].call - 1u] = '\0';
+    htab[old].hash = hash;
+    htab[old].used = ++hash_clock;
+    xSemaphoreGive(lock);
 }
 
 static bool hash_lookup(ftx_callsign_hash_type_t type, uint32_t hash, char *call)
 {
     unsigned shift = type == FTX_CALLSIGN_HASH_10_BITS ? 12u : type == FTX_CALLSIGN_HASH_12_BITS ? 10u : 0u;
+    bool found = false;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    /* the most recently used match: the shorter hashes can match more than one call */
+    unsigned best = 0;
     for (unsigned i = 0; i < HASH_N; i++) {
-        if (htab[i].call[0] && (htab[i].hash >> shift) == hash) {
-            strcpy(call, htab[i].call);
-            return true;
+        if (htab[i].used && (htab[i].hash >> shift) == hash && (!found || htab[i].used > htab[best].used)) {
+            best = i;
+            found = true;
         }
     }
-    return false;
+    if (found) {
+        strcpy(call, htab[best].call);
+        htab[best].used = ++hash_clock;
+    }
+    xSemaphoreGive(lock);
+    return found;
 }
 
 ftx_callsign_hash_interface_t rx_hash_if = {.lookup_hash = hash_lookup, .save_hash = hash_save};
@@ -618,6 +700,46 @@ static uint8_t flags_of(const char *t)
 
 static ftx_candidate_t cands[MAX_CANDS];
 
+/* decoder knobs (console `dectune`, for tests): minimum sync score, OSD on, subtraction pass on, a-priori on */
+int rx_dec_min = MIN_SCORE, rx_dec_osd = 1, rx_dec_sub = 1, rx_dec_ap = 1;
+
+/* A-priori patterns for this slot: [our call] ... and, in a QSO, [our call] [partner] .... Only for standard calls
+ * (message type 1/2). Returns how many. */
+static int make_ap(ft8dec_ap_t ap[2])
+{
+    int n = 0;
+    if (!cfg.call[0]) {
+        return 0;
+    }
+    qso_t q = qso_get();
+    for (int k = 0; k < 2; k++) {
+        bool both = k == 0;
+        if (both && !(q.active && q.dx[0])) {
+            continue;
+        }
+        char t[40];
+        snprintf(t, sizeof t, "%s %s RR73", cfg.call, both ? q.dx : "AA1AA");
+        ftx_message_t m;
+        if (ftx_message_encode(&m, NULL, t) != FTX_MESSAGE_RC_OK) {
+            continue;
+        }
+        unsigned i3 = (m.payload[9] >> 3) & 7u;
+        if (i3 != 1u && i3 != 2u) {
+            continue;
+        }
+        memset(&ap[n], 0, sizeof ap[n]);
+        memcpy(ap[n].bits, m.payload, sizeof ap[n].bits);
+        int last = both ? 57 : 28; /* call 1 + its suffix bit, and call 2 + its suffix bit */
+        for (int i = 0; i < 77; i++) {
+            if (i <= last || i >= 74) {
+                ap[n].mask[i >> 3] |= (uint8_t)(0x80u >> (i & 7));
+            }
+        }
+        n++;
+    }
+    return n;
+}
+
 static void decode_task(void *arg)
 {
     (void)arg;
@@ -638,40 +760,84 @@ static void decode_task(void *arg)
         wf.mag = ws.mag;
         wf.block_stride = ROW;
         wf.protocol = FTX_PROTOCOL_FT8;
-        int n = ftx_find_candidates(&wf, MAX_CANDS, cands, MIN_SCORE);
-        uint32_t ms_cand = (uint32_t)(xTaskGetTickCount() - t0);
-        int nd = 0;
-        for (int i = 0; i < n && nd < MAXDEC; i++) {
-            if ((uint32_t)(xTaskGetTickCount() - t0) > pdMS_TO_TICKS(DEC_BUDGET_MS)) {
-                break;
-            }
-            ftx_message_t msg;
-            ftx_decode_status_t ds;
-            if (!ftx_decode_candidate(&wf, &cands[i], LDPC_ITERS, &msg, &ds)) {
+        /* a-priori: messages to us (our call known), and in a QSO from our partner (both calls known) */
+        static ft8dec_ap_t ap[2];
+        int nap = rx_dec_ap ? make_ap(ap) : 0;
+        static ftx_candidate_t dc[MAXDEC]; /* the decoded ones, for the subtraction */
+        static uint8_t ok_bits[(MAX_CANDS + 7) / 8];
+        int n = 0, nd = 0;
+        uint32_t ms_cand = 0;
+        /* pass 0: every candidate; pass 1: the a-priori patterns on those that failed; pass 2 (time left): a new
+         * search after removing the decoded signals from the waterfall */
+        for (int pass = 0; pass < 3 && nd < MAXDEC; pass++) {
+            uint32_t used = (uint32_t)(xTaskGetTickCount() - t0);
+            if (used > pdMS_TO_TICKS(DEC_BUDGET_MS) || (pass == 1 && nap == 0) ||
+                (pass == 2 && (!rx_dec_sub || used > pdMS_TO_TICKS(DEC_BUDGET_MS - 500u)))) {
                 continue;
             }
-            bool dup = false;
-            for (int j = 0; j < nd && !dup; j++) {
-                dup = memcmp(seen[j], msg.payload, sizeof msg.payload) == 0;
+            if (pass != 1) {
+                for (int j = 0; pass == 2 && j < nd; j++) {
+                    ft8dec_subtract(&wf, &dc[j], seen[j], 0, 2, 1);
+                }
+                TickType_t ts = xTaskGetTickCount();
+                n = ftx_find_candidates(&wf, MAX_CANDS, cands, rx_dec_min);
+                ms_cand += (uint32_t)(xTaskGetTickCount() - ts);
+                memset(ok_bits, 0, sizeof ok_bits);
             }
-            if (dup) {
-                continue;
+            for (int i = 0; i < n && nd < MAXDEC; i++) {
+                if ((uint32_t)(xTaskGetTickCount() - t0) > pdMS_TO_TICKS(DEC_BUDGET_MS)) {
+                    break;
+                }
+                if (ok_bits[i >> 3] & (1u << (i & 7))) {
+                    continue;
+                }
+                ftx_message_t msg;
+                ftx_decode_status_t ds;
+                bool okd = false;
+                ft8dec_osd_max = rx_dec_osd && i < OSD_CANDS ? OSD_MAX_D : 0;
+                ft8dec_last_osd = -1;
+                if (pass != 1) {
+                    okd = ftx_decode_candidate(&wf, &cands[i], LDPC_ITERS, &msg, &ds);
+                } else {
+                    for (int k = 0; k < nap && !okd; k++) {
+                        okd = ft8dec_decode_ap(&wf, &cands[i], LDPC_ITERS, &ap[k], AP_MAX_HARD, &msg, &ds);
+                    }
+                }
+                if (!okd) {
+                    continue;
+                }
+                ok_bits[i >> 3] |= (uint8_t)(1u << (i & 7));
+                bool dup = false;
+                for (int j = 0; j < nd && !dup; j++) {
+                    dup = memcmp(seen[j], msg.payload, sizeof msg.payload) == 0;
+                }
+                if (dup) {
+                    continue;
+                }
+                rx_msg_t *m = &out[nd];
+                ftx_message_offsets_t offs;
+                if (ftx_message_decode(&msg, &rx_hash_if, m->text, &offs) != FTX_MESSAGE_RC_OK) {
+                    continue;
+                }
+                if (ft8dec_last_osd >= 0) {
+                    /* OSD finds a codeword in noise now and then: keep only standard messages with known calls */
+                    unsigned i3 = (msg.payload[9] >> 3) & 7u;
+                    if ((i3 != 1u && i3 != 2u) || strstr(m->text, "<...>")) {
+                        continue;
+                    }
+                }
+                memcpy(seen[nd], msg.payload, sizeof msg.payload);
+                dc[nd] = cands[i];
+                int t_ms = (cands[i].time_offset * (int)TSUB + cands[i].time_sub) * 160 / (int)TSUB;
+                int dt = t_ms - DT0_MS + resid;
+                m->slot = slot;
+                m->dt10 = (int8_t)(dt >= 0 ? (dt + 50) / 100 : (dt - 50) / 100);
+                m->hz = (uint16_t)((MIN_BIN + (uint32_t)cands[i].freq_offset) * 25u / 4u);
+                m->snr = (int8_t)snr_of(base, &cands[i], &msg);
+                m->score = (uint8_t)(cands[i].score > 255 ? 255 : cands[i].score);
+                m->flags = flags_of(m->text);
+                nd++;
             }
-            rx_msg_t *m = &out[nd];
-            ftx_message_offsets_t offs;
-            if (ftx_message_decode(&msg, &rx_hash_if, m->text, &offs) != FTX_MESSAGE_RC_OK) {
-                continue;
-            }
-            memcpy(seen[nd], msg.payload, sizeof msg.payload);
-            int t_ms = (cands[i].time_offset * (int)TSUB + cands[i].time_sub) * 160 / (int)TSUB;
-            int dt = t_ms - DT0_MS + resid;
-            m->slot = slot;
-            m->dt10 = (int8_t)(dt >= 0 ? (dt + 50) / 100 : (dt - 50) / 100);
-            m->hz = (uint16_t)((MIN_BIN + (uint32_t)cands[i].freq_offset) * 25u / 4u);
-            m->snr = (int8_t)snr_of(base, &cands[i], &msg);
-            m->score = (uint8_t)(cands[i].score > 255 ? 255 : cands[i].score);
-            m->flags = flags_of(m->text);
-            nd++;
         }
         uint32_t ms = (uint32_t)(xTaskGetTickCount() - t0);
         last_base = base;
@@ -708,6 +874,16 @@ static void decode_task(void *arg)
         xSemaphoreGive(lock);
         /* a decode that ran into the next slot's writes may have read overwritten blocks */
         dec_busy = false;
+        if (cfg.time_auto && nd >= 2 && med != 0) {
+            int32_t adj = -med / 2; /* half a step a slot: robust against one odd slot */
+            utc_adjust(adj);
+        }
+        qso_on_slot(slot, out, nd);
+        xSemaphoreTake(lock, portMAX_DELAY);
+        st.seq_slot = slot; /* the radio decides its next message only after this */
+        xSemaphoreGive(lock);
+        radio_tx_recheck(slot);
+        /* the console log last: a slow cable must not delay the sequencer (late replies, wrong swaps) */
         if (cfg.uart_log) {
             char hms[9];
             utc_hms((uint64_t)slot * RX_SLOT_MS, hms);
@@ -718,11 +894,6 @@ static void decode_task(void *arg)
             console_printf("S %s dec %d cand %d ms %lu search %lu dt %d\r\n", hms, nd, n, (unsigned long)ms,
                            (unsigned long)ms_cand, med);
         }
-        if (cfg.time_auto && nd >= 2 && med != 0) {
-            int32_t adj = -med / 2; /* half a step a slot: robust against one odd slot */
-            utc_adjust(adj);
-        }
-        qso_on_slot(slot, out, nd);
     }
 }
 

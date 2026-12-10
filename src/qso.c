@@ -614,7 +614,18 @@ bool qso_tx_for(int32_t slot, char text[36], uint16_t *hz)
     return go;
 }
 
-void qso_tx_done(int32_t slot, const char *text, int rc)
+bool qso_text_now(int32_t slot, char text[36])
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool go = q.active && q.tx_enabled && (slot & 1) == q.parity;
+    if (go) {
+        text_locked(q.step, text);
+    }
+    xSemaphoreGive(lock);
+    return go;
+}
+
+void qso_tx_done(int32_t slot, const char *text, int rc, uint8_t first, bool swapped)
 {
     if (rc == 0) {
         rx_msg_t m;
@@ -627,12 +638,23 @@ void qso_tx_done(int32_t slot, const char *text, int rc)
     }
     xSemaphoreTake(lock, portMAX_DELAY);
     strncpy(last_sent, text, sizeof last_sent - 1u);
-    if (rc == 0 && q.step == 5) {
+    if (swapped && rc == 0) {
+        q.repeats = 1; /* the message for the new step went out once (the step change had reset the count) */
+    }
+    if (((rc == 0 && first >= QSO_PARTIAL_SYM) || rc == RADIO_TX_TOO_LATE) && q.repeats > 0) {
+        q.repeats--; /* started so late that it hardly counts as a try, or not sent at all */
+    }
+    char want[36];
+    text_locked(q.step, want);
+    bool sent_step = !strcmp(text, want); /* a late decode moved the step on but the swap came too late */
+    if (rc == 0 && q.done) {
+        /* already ended by a 73 decoded during this transmission: logged once */
+    } else if (rc == 0 && q.step == 5 && sent_step) {
         qso_end(true); /* 73 sent: the QSO is over */
     } else if (rc == 0 && q.step == 4 && q.repeats >= 2) {
         qso_end(true); /* RR73 twice without a 73: done (the usual FT8 convention) */
-    } else if (rc != 0) {
-        q.tx_enabled = false;
+    } else if (rc != 0 && rc != RADIO_TX_TOO_LATE) {
+        q.tx_enabled = false; /* refused, cut or stopped; too late only moves it to the next slot */
     }
     xSemaphoreGive(lock);
     log_flush();

@@ -90,11 +90,22 @@ static void save(const char *dir, const char *name)
 settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
                   .cal_auto = 1, .time_auto = 1, .backlight = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
                   .tot_min = 6, .qrg_hz = 27265000};
-const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000}};
+const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000},
+                              {"160m", 1840000},  {"80m", 3573000},   {"60m", 5357000},   {"40m", 7074000},
+                              {"30m", 10136000},  {"20m", 14074000}};
+int band_step(int b, int d)
+{
+    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, BAND_QRG};
+    int i = 0;
+    while (i < NBAND_SEL - 1 && order[i] != b) {
+        i++;
+    }
+    return order[((i + d) % NBAND_SEL + NBAND_SEL) % NBAND_SEL];
+}
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
 const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
 const char *const power_names[PWR_LEVELS] = {"Low", "Lowest"};
-bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {48000, 12, 1, 43200}, {55375, -122, 1, 45120}, {0, 0, 0, 0}};
+bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {48000, 12, 1, 43200}, {55375, -122, 1, 45120}};
 static const uint64_t T0 = 1796990096000ull; /* 12:34:56 UTC */
 
 uint32_t band_dial(int b) { return b == BAND_QRG ? cfg.qrg_hz : bands[b].dial; }
@@ -104,6 +115,8 @@ bool settings_save(void) { return true; }
 uint64_t utc_ms(void) { return T0 + sim_ms; }
 bool utc_valid(void) { return true; }
 bool utc_date_known(void) { return true; }
+void utc_set_manual(uint64_t ms) { (void)ms; }
+const char *utc_source_name(void) { return "signals"; }
 int32_t utc_slot(void) { return (int32_t)(utc_ms() / RX_SLOT_MS); }
 void utc_hms(uint64_t ms, char out[9])
 {
@@ -132,7 +145,7 @@ uint32_t qlog_count(void) { return 37; }
 bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 
 /* ---- radio ---- */
-static radio_status_t rs_now = {.state = RS_RX, .cal_hz = {-121, -122, -122}};
+static radio_status_t rs_now = {.state = RS_RX, .cal_hz = {-121, -122, -122}, .rssi = 18};
 radio_status_t radio_status(void) { return rs_now; }
 void radio_set_band(int b) { cfg.band = (uint8_t)b; }
 void radio_set_qrg(uint32_t hz) { cfg.qrg_hz = hz; cfg.band = BAND_QRG; }
@@ -140,6 +153,16 @@ void radio_calibrate(void) {}
 static int32_t tune_ms = -1;
 void radio_tune(bool on) { tune_ms = on ? 30000 : -1; }
 int32_t radio_tune_left_ms(void) { return tune_ms; }
+uint32_t radio_tx_wait_ms(int parity)
+{
+    uint64_t now = utc_ms();
+    int32_t slot = (int32_t)(now / RX_SLOT_MS);
+    if ((slot & 1) == parity && now % RX_SLOT_MS < 11000u) {
+        return 0;
+    }
+    int32_t next = slot + 1 + (((slot + 1) & 1) != parity);
+    return (uint32_t)((uint64_t)next * RX_SLOT_MS + 500u - now);
+}
 
 /* ---- decoder ---- */
 static rx_msg_t msgs[RX_MSGS];
@@ -178,6 +201,9 @@ rx_stat_t rx_stats(void)
 }
 uint16_t rx_free_hz(int parity) { return parity ? 1675 : 1325; }
 uint32_t rx_wf_count(void) { return 4000; }
+const char *const gps_mode_names[GPS_MODES] = {"off", "time", "time+locator"};
+gps_status_t gps_status(void) { return (gps_status_t){.on = true, .heard = true, .fix = true, .sats = 9, .grid = "JO90ab"}; }
+void gps_poll(void) {}
 bool rx_wf_line(uint32_t n, uint8_t out[RX_WF_CH])
 {
     /* noise plus the traces of the last two slots' messages; 160 ms lines, the newest is n = count - 1 */
@@ -357,9 +383,10 @@ int main(int argc, char **argv)
     go(SC_RX);
     key(K_UP);
     key(K_UP);
-    key(K_MENU);
+    key(K_RIGHT);
     shot("detail");
 
+    wf_from = SC_MENU;
     go(SC_WF);
     shot("waterfall");
 
@@ -367,20 +394,36 @@ int main(int argc, char **argv)
     key(K_0);
     shot("rx-cq-only");
     key(K_0);
-    key(K_0);
 
+    menu_goto(ML_MAIN, 0);
     go(SC_MENU);
     shot("menu");
+    menu_goto(ML_FT8, 0);
+    shot("menu-ft8");
+    menu_goto(ML_DISP, 0);
+    shot("menu-display");
+    menu_goto(ML_ADV, 0);
+    shot("menu-advanced");
 
     /* tuning an antenna tuner, from the menu */
-    for (int i = 0; i < MI_TUNE; i++) {
-        key(K_DOWN);
-    }
+    menu_goto(ML_ADV, list_index(menu_adv, (int)sizeof menu_adv, MI_TUNE));
     tune_ms = 21400;
     shot("tune");
     tune_ms = -1;
-    menu_sel = 0;
-    menu_top = 0;
+    menu_goto(ML_MAIN, 0);
+
+    clk_sel = 0;
+    clk_edit = -1;
+    go(SC_CLOCK);
+    shot("clock");
+    key(K_MENU);
+    key(K_RIGHT);
+    key(K_RIGHT);
+    key(K_RIGHT);
+    key(K_RIGHT);
+    key(K_UP);
+    shot("clock-set");
+    clk_edit = -1;
 
     go(SC_STATUS);
     shot("status");

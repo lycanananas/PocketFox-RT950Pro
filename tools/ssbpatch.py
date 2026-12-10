@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-"""The receiver's SSB patch: get it and add it to a firmware file. PocketFoxFT8 needs it to receive FT8.
+"""The receiver's SSB patch: get it and add it to a firmware file. PocketFox needs it to receive FT8.
 
 The patch (Silicon Labs' SSB patch for the Si4732, published by V. Afonkin, part of the PU2CLR SI4735 library) is
 not part of this repository or of a release. tools/flash.py and the Install page add it while installing; this
@@ -30,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pack import BLOCK, LIMIT, pack, unpack  # noqa: E402
 
-PU2CLR_COMMIT = "123eccc730dc03c0ccc28526cbea6e305da7d2fc"  # the patch PocketFoxFT8 is tested with; docs/js/radio.js too
+PU2CLR_COMMIT = "123eccc730dc03c0ccc28526cbea6e305da7d2fc"  # the patch PocketFox is tested with; docs/js/radio.js too
 PU2CLR_URL = f"https://raw.githubusercontent.com/pu2clr/SI4735/{PU2CLR_COMMIT}/src/patch_init.h"
 TESTED_SHA256 = "5025288c6ded209db75625307f8fa1c88cacd0fae214a0d0b905a8934b926093"  # 8840 bytes, 1105 records
 MAGIC = b"PFXSSB01"
@@ -81,7 +81,7 @@ def load(src=None, quiet=False):
             where = "PU2CLR library (saved in the cache)"
     sha = hashlib.sha256(patch).hexdigest()
     say(f"SSB patch: {len(patch)} bytes from {where}" +
-        ("" if sha == TESTED_SHA256 else f"\n  warning: SHA-256 {sha} is not the patch PocketFoxFT8 was tested with"))
+        ("" if sha == TESTED_SHA256 else f"\n  warning: SHA-256 {sha} is not the patch PocketFox was tested with"))
     return patch
 
 
@@ -91,9 +91,14 @@ def bundle(patch):
 
 
 def find(img):
-    """Offset of a patch bundle in an image (at a 1 KB boundary), or None."""
+    """Offset of a whole patch bundle in an image (at a 1 KB boundary), or None. Length and CRC are checked: the
+    program itself holds the magic text, and it can land on a 1 KB boundary."""
     for off in range(2 * BLOCK, len(img) - HEADER + 1, BLOCK):
-        if img[off:off + 8] == MAGIC:
+        if img[off:off + 8] != MAGIC:
+            continue
+        n, crc = struct.unpack_from("<II", img, off + 8)
+        p = img[off + HEADER:off + HEADER + n]
+        if n % 8 == 0 and 500 * 8 <= n <= 16 * 1024 and len(p) == n and zlib.crc32(p) == crc:
             return off
     return None
 

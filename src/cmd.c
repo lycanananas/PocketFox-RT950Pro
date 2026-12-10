@@ -5,6 +5,7 @@
 #include "spiflash.h"
 #include "battery.h"
 #include "app.h"
+#include "gps.h"
 #include "board.h"
 #include "console.h"
 #include "keys.h"
@@ -16,6 +17,7 @@
 #include "si4732.h"
 #include "ssbpatch.h"
 #include "txleak.h"
+#include "at32f403a_407.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -38,6 +40,33 @@ typedef struct {
 static void ok(void) { console_puts("OK\r\n"); }
 static void err(const char *why) { OUT("ERR %s\r\n", why); }
 static const char *arg(const args_t *a, int i) { return i < a->argc ? a->argv[i] : ""; }
+
+/* A setting's value: a number 0..n-1, or one of the words in `names` (one entry per value, separated by spaces;
+ * aliases of one value separated by '|', e.g. "off|no on|yes"). -1 if it is neither. */
+static int choice(const char *v, int n, const char *names)
+{
+    if (*v >= '0' && *v <= '9') {
+        char *end;
+        long x = strtol(v, &end, 10);
+        return *end == 0 && x < n ? (int)x : -1;
+    }
+    size_t len = strlen(v);
+    int i = 0;
+    for (const char *p = names; *p && i < n;) {
+        size_t w = strcspn(p, "| ");
+        if (w == len && !strncmp(p, v, len)) {
+            return i;
+        }
+        p += w;
+        if (*p == ' ') {
+            i++;
+        }
+        if (*p) {
+            p++;
+        }
+    }
+    return -1;
+}
 
 static bool parse_u64(const char *s, uint64_t *v)
 {
@@ -81,6 +110,10 @@ static void cmd_info(const args_t *a)
     } else {
         OUT("ssb patch none (install with the patch)\r\n");
     }
+    gps_status_t gs = gps_status();
+    OUT("gps %s%s sats %u locator %s clock set %lu times, last %+ld ms (clock from %s)\r\n",
+        gs.on ? (gs.fix ? "fix" : gs.heard ? "searching" : "no data") : "off", "", gs.sats, gs.grid[0] ? gs.grid : "-",
+        (unsigned long)gs.sets, (long)gs.last_ms, utc_source_name());
     OUT("radio %s last_err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
     ok();
 }
@@ -129,13 +162,13 @@ static void cmd_key(const args_t *a)
     ok();
 }
 
-/* band [17m|15m|12m|10m|custom|0-4] | band custom <kHz> */
+/* band [160m..10m|custom|0-10] | band custom <kHz> */
 static void cmd_band(const args_t *a)
 {
     if (a->argc > 2 && (!strcasecmp(a->argv[1], "custom") || !strcasecmp(a->argv[1], "qrg"))) {
         uint32_t khz = (uint32_t)strtoul(a->argv[2], NULL, 10);
         if (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
-            err("band custom <18000-30000 kHz>");
+            err("band custom <1800-30000 kHz> (TX from 18000)");
             return;
         }
         radio_set_qrg(khz * 1000u);
@@ -151,14 +184,53 @@ static void cmd_band(const args_t *a)
             b = atoi(a->argv[1]);
         }
         if (b < 0 || b >= NBAND_SEL) {
-            err("band <17m|15m|12m|10m|custom|0-4> | band custom <kHz>");
+            err("band <160m|80m|60m|40m|30m|20m|17m|15m|12m|10m|custom|0-10> | band custom <kHz>");
             return;
         }
         radio_set_band(b);
         vTaskDelay(pdMS_TO_TICKS(100));
     }
     OUT("band %u %s %lu tx %s%s\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
-        band_tx_ok(cfg.band) ? "ok" : "no (not a ham band)", band_dial(cfg.band) < QRG_TESTED_HZ ? " untested" : "");
+        band_tx_ok(cfg.band) ? "ok" : "no (receive-only band)", band_dial(cfg.band) < QRG_TESTED_HZ ? " untested" : "");
+    ok();
+}
+
+/* dectune [min osd sub ap]: the decoder's knobs, for tests (not saved) */
+static void cmd_dectune(const args_t *a)
+{
+    if (a->argc >= 5) {
+        rx_dec_min = atoi(arg(a, 1));
+        rx_dec_osd = atoi(arg(a, 2));
+        rx_dec_sub = atoi(arg(a, 3));
+        rx_dec_ap = atoi(arg(a, 4));
+    }
+    OUT("min %d osd %d sub %d ap %d\r\n", rx_dec_min, rx_dec_osd, rx_dec_sub, rx_dec_ap);
+    ok();
+}
+
+/* usd: the MCU's user system data (option bytes, 48 B at 0x1FFFF800) and the flash controller's view of them.
+ * Read only: nothing here unlocks or writes the flash. */
+static void cmd_usd(const args_t *a)
+{
+    (void)a;
+    const volatile uint16_t *u = (const volatile uint16_t *)USD_BASE;
+    static const char *const nm[] = {"fap",   "ssb",   "data0", "data1", "epp0",  "epp1",  "epp2",  "epp3",
+                                     "eopb0", "rsv",   "data2", "data3", "data4", "data5", "data6", "data7"};
+    for (uint32_t i = 0; i < 24u; i++) {
+        uint16_t v = u[i];
+        uint8_t lo = (uint8_t)v, inv = (uint8_t)(v >> 8);
+        OUT("usd %02lX %-5s %02X/%02X%s\r\n", (unsigned long)(i * 2u), i < 16u ? nm[i] : "key", lo, inv,
+            (uint8_t)~lo == inv ? "" : "  (inverse mismatch)");
+    }
+    uint32_t r = FLASH->usd;
+    OUT("flash_usd %08lX usderr %lu fap %lu wdt_ato_en %lu depslp_rst %lu stdby_rst %lu btopt %lu d0 %02lX d1 %02lX\r\n",
+        (unsigned long)r, (unsigned long)(r & 1u), (unsigned long)(r >> 1 & 1u), (unsigned long)(r >> 2 & 1u),
+        (unsigned long)(r >> 3 & 1u), (unsigned long)(r >> 4 & 1u), (unsigned long)(r >> 5 & 1u),
+        (unsigned long)(r >> 10 & 0xFFu), (unsigned long)(r >> 18 & 0xFFu));
+    OUT("slib_sts0 %08lX slib_sts1 %08lX epps %08lX\r\n", (unsigned long)FLASH->slib_sts0,
+        (unsigned long)FLASH->slib_sts1, (unsigned long)FLASH->epps);
+    OUT("flash_size %u KB sram %s\r\n", (unsigned)*(const volatile uint16_t *)0x1FFFF7E0u,
+        (u[8] & 1u) ? "96 KB (eopb0 bit 0 = 1)" : "224 KB (eopb0 bit 0 = 0)");
     ok();
 }
 
@@ -255,7 +327,12 @@ static void cmd_set(const args_t *a)
         } else if (!strcmp(k, "grid") && strlen(v) < sizeof cfg.grid) {
             strcpy(cfg.grid, v);
         } else if (!strcmp(k, "power")) {
-            cfg.power = (uint8_t)(atoi(v) % PWR_LEVELS);
+            int c = choice(v, PWR_LEVELS, "low|Low medium|Medium high|High");
+            if (c < 0) {
+                err("power 0-2 (low|medium|high)");
+                return;
+            }
+            cfg.power = (uint8_t)c;
         } else if (!strcmp(k, "txhz")) {
             int hz = atoi(v);
             if (hz != 0 && (hz < 200 || hz > 2400)) {
@@ -267,21 +344,79 @@ static void cmd_set(const args_t *a)
                 qso_set_hz((uint16_t)hz);
             }
         } else if (!strcmp(k, "cq")) {
-            cfg.cq_type = (uint8_t)(atoi(v) % CQ_TYPES);
+            int c = choice(v, CQ_TYPES, "");
+            if (c < 0) {
+                err("cq 0-3 (CQ, CQ DX, CQ POTA, CQ TEST)");
+                return;
+            }
+            cfg.cq_type = (uint8_t)c;
         } else if (!strcmp(k, "autoseq")) {
-            cfg.auto_seq = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("autoseq 0|1 (off|on)");
+                return;
+            }
+            cfg.auto_seq = (uint8_t)(c);
         } else if (!strcmp(k, "calauto")) {
-            cfg.cal_auto = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("calauto 0|1 (off|on)");
+                return;
+            }
+            cfg.cal_auto = (uint8_t)(c);
         } else if (!strcmp(k, "timeauto")) {
-            cfg.time_auto = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("timeauto 0|1 (off|on)");
+                return;
+            }
+            cfg.time_auto = (uint8_t)(c);
         } else if (!strcmp(k, "light")) {
-            cfg.backlight = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("light 0|1 (off|on)");
+                return;
+            }
+            cfg.backlight = (uint8_t)(c);
+        } else if (!strcmp(k, "speaker")) {
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("speaker 0|1 (off|on)");
+                return;
+            }
+            cfg.spk_off = (uint8_t)(c == 0);
+        } else if (!strcmp(k, "signal")) {
+            int c = choice(v, 2, "dbm|dBm s|S");
+            if (c < 0) {
+                err("signal dbm|s");
+                return;
+            }
+            cfg.sig_s = (uint8_t)c;
+        } else if (!strcmp(k, "gps")) {
+            int m = choice(v, GPS_MODES, "off time locator|time+locator");
+            if (m < 0) {
+                err("gps off|time|locator");
+                return;
+            }
+            cfg.gps = (uint8_t)m;
+        } else if (!strcmp(k, "bat")) {
+            int c = choice(v, 2, "percent volts|voltage");
+            if (c < 0) {
+                err("bat percent|volts");
+                return;
+            }
+            cfg.bat_volts = (uint8_t)c;
         } else if (!strcmp(k, "uart")) {
-            cfg.uart_log = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("uart 0|1 (off|on)");
+                return;
+            }
+            cfg.uart_log = (uint8_t)(c);
         } else if (!strcmp(k, "freq")) {
             uint32_t khz = (uint32_t)strtoul(v, NULL, 10);
             if (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
-                err("freq 18000-30000 (kHz, the Custom band)");
+                err("freq 1800-30000 (kHz, the Custom band; TX 18000 up)");
                 return;
             }
             if (cfg.band == BAND_QRG) {
@@ -290,21 +425,34 @@ static void cmd_set(const args_t *a)
                 cfg.qrg_hz = khz * 1000u;
             }
         } else if (!strcmp(k, "pick")) {
-            cfg.cq_pick = (uint8_t)(atoi(v) % PICK_TYPES);
+            int c = choice(v, PICK_TYPES, "best farthest strongest first");
+            if (c < 0) {
+                err("pick 0-3 (best|farthest|strongest|first)");
+                return;
+            }
+            cfg.cq_pick = (uint8_t)c;
         } else if (!strcmp(k, "autocq")) {
-            cfg.auto_cq = (uint8_t)(atoi(v) != 0);
+            int c = choice(v, 2, "off on");
+            if (c < 0) {
+                err("autocq 0|1 (off|on)");
+                return;
+            }
+            cfg.auto_cq = (uint8_t)(c);
         } else if (!strcmp(k, "tot")) {
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|uart|freq|pick|autocq|tot> <value>");
+            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|pick|autocq|tot|gps> <value>");
             return;
         }
     }
     OUT("call %s grid %s band %u power %s txhz %u cq %s autoseq %u calauto %u timeauto %u light %u uart %u\r\n",
         cfg.call, cfg.grid, cfg.band, power_names[cfg.power], cfg.tx_hz, cq_names[cfg.cq_type], cfg.auto_seq,
         cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log);
-    OUT("pick %s autocq %u tot %u\r\n", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0], cfg.auto_cq, cfg.tot_min);
+    OUT("pick %s autocq %u tot %u bat %s speaker %u signal %s gps %s\r\n",
+        pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0], cfg.auto_cq, cfg.tot_min,
+        cfg.bat_volts ? "volts" : "percent", (unsigned)!cfg.spk_off, cfg.sig_s ? "s" : "dbm",
+        cfg.gps == GPS_TIME ? "time" : cfg.gps == GPS_TIME_GRID ? "locator" : "off");
     ok();
 }
 
@@ -317,7 +465,8 @@ static void cmd_get(const args_t *a)
         cfg.cq_type);
     OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
         cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
-    OUT("log=%lu\r\nclock=%s\r\n", (unsigned long)qlog_count(),
+    OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\nlog=%lu\r\nclock=%s\r\n", cfg.bat_volts,
+        (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, (unsigned long)qlog_count(),
         utc_date_known() ? "set" : utc_valid() ? "synced" : "unset");
     ok();
 }
@@ -517,6 +666,7 @@ static void cmd_stat(const args_t *a)
         (long)s.last_slot, s.last_dec, s.last_cands, s.last_ms, (unsigned long)s.late, (unsigned long)s.lost,
         (unsigned long)s.stream_err, s.dt_med_ms);
     OUT("adc rms %u clip %u peak_db %d\r\n", s.adc_rms, s.adc_clip, s.peak_db);
+    OUT("rssi %u dBuV (%d dBm) snr %u dB\r\n", rs.rssi, (int)rs.rssi - 107, rs.rx_snr);
     OUT("tx slot %ld ms %lu rc %d start %ld text %s\r\n", (long)rs.tx_slot, (unsigned long)rs.tx_ms, rs.tx_rc,
         (long)rs.tx_start_ms, rs.tx_text);
     OUT("heap free %u min %u\r\n", (unsigned)xPortGetFreeHeapSize(), (unsigned)xPortGetMinimumEverFreeHeapSize());
@@ -596,12 +746,14 @@ static const cmd_t cmds[] = {
     {"info", cmd_info, "firmware, clock, band, radio state"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
-    {"band", cmd_band, "[17m|15m|12m|10m|custom|0-4] | custom <kHz>  change band"},
+    {"band", cmd_band, "[160m..10m|custom|0-10] | custom <kHz>  change band (TX 17-10 m)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"msgs", cmd_msgs, "[n]  the last n received / sent messages"},
     {"qso", cmd_qso, "[cq | reply <msg no.> | tx on|off | pick <1-6> | clear | hz <Hz>]  QSO control"},
+    {"dectune", cmd_dectune, "[min osd sub ap]  (test) decoder knobs: min sync score, OSD, subtraction, a-priori"},
+    {"usd", cmd_usd, "(test) MCU option bytes and flash protection status (read only)"},
     {"sfread", cmd_sfread, "<addr> <len>  read the SPI flash (factory data backup; read only)"},
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"halt", cmd_halt, "TX off now"},
@@ -689,4 +841,4 @@ static void console_task(void *p)
     }
 }
 
-void cmd_start(void) { xTaskCreate(console_task, "con", 768, NULL, PRIO_CONSOLE, NULL); }
+void cmd_start(void) { xTaskCreate(console_task, "con", 640, NULL, PRIO_CONSOLE, NULL); }

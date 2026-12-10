@@ -5,19 +5,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install - PocketFoxFT8</title>
+<title>Install - PocketFox</title>
 <link rel="icon" href="img/logo.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
   <nav><a href="index.html">Home</a><a href="install.html" aria-current="page">Install</a><a href="workbench.html">Workbench</a><a href="manual.html">Manual</a></nav>
 </div></header>
 
 <main><div class="wrap">
 <h1>Install</h1>
-<p class="lead muted">Install or update PocketFoxFT8, and keep a copy of the radio's factory data. Connect the
+<p class="lead muted">Install or update PocketFox, and keep a copy of the radio's factory data. Connect the
 programming cable and press <b>Connect</b>.</p>
 
 <div id="unsupported" class="note bad" hidden>
@@ -42,10 +42,10 @@ programming cable and press <b>Connect</b>.</p>
 
 <section class="card">
   <h2 style="margin-top:0">1. Back up the factory data</h2>
-  <p>The radio keeps its factory calibration (transmit power, frequency trim, tone levels) in its SPI flash. PocketFoxFT8
+  <p>The radio keeps its factory calibration (transmit power, frequency trim, tone levels) in its SPI flash. PocketFox
   only reads that flash and never writes it, but a copy is cheap insurance: it lets you or a service shop restore the
   radio if anything ever overwrites it.</p>
-  <p class="small muted">The backup needs PocketFoxFT8 running. On a radio that still has the original firmware,
+  <p class="small muted">The backup needs PocketFox running. On a radio that still has the original firmware,
   install first (step 2) and back up right after: the factory data is untouched by the install.</p>
   <div class="row">
     <button class="btn" id="bk-cal" disabled>Back up calibration (4 KB, seconds)</button>
@@ -54,6 +54,7 @@ programming cable and press <b>Connect</b>.</p>
   <div class="progress"><div id="bkbar"></div></div>
   <div class="small" id="bkmsg"></div>
   <p class="small muted">You get a <code>.bin</code> file and a <code>.txt</code> with its CRC-32 and SHA-256.</p>
+  <div class="note warn small"><b>Keep the backup safe:</b> copy the <code>.bin</code> and <code>.txt</code> somewhere other than this computer too (a USB stick, cloud storage). The calibration belongs to your radio alone: another radio's file will not do, and it cannot be downloaded anywhere.</div>
 </section>
 
 <section class="card">
@@ -81,7 +82,7 @@ programming cable and press <b>Connect</b>.</p>
     <div>
       <h3>Receiver SSB patch</h3>
       <label class="opt"><input type="radio" name="ssb" id="ssb-net" checked>
-        <span><b>PU2CLR library</b> (recommended)<small>The version PocketFoxFT8 is tested with. Downloaded from
+        <span><b>PU2CLR library</b> (recommended)<small>The version PocketFox is tested with. Downloaded from
         GitHub once, then kept in this browser.</small></span></label>
       <label class="opt"><input type="radio" name="ssb" id="ssb-file">
         <span><b>A file</b><small><code>patch_init.h</code>, or a patch saved with <code>tools/ssbpatch.py fetch</code>.</small>
@@ -90,19 +91,19 @@ programming cable and press <b>Connect</b>.</p>
     </div>
   </div>
   <p class="small muted">The receiver chip needs Silicon Labs' SSB patch to receive FT8. It is not part of
-  PocketFoxFT8, so it is added to the firmware here, on your computer, while installing.</p>
+  PocketFox, so it is added to the firmware here, on your computer, while installing.</p>
   <div class="row">
     <button class="btn" id="flash" disabled>Install</button>
   </div>
   <div class="progress"><div id="bar"></div></div>
   <pre class="console" id="flashlog" style="height:140px"></pre>
   <p class="small muted">No browser with Web Serial? The same install and backup work from a terminal:
-  <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
+  <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
 </section>
 </div></main>
 
-<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 

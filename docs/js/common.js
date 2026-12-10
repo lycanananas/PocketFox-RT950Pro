@@ -36,7 +36,7 @@ async function setClock() {
   $('clockline').textContent = 'Clock set from this computer at ' + new Date().toISOString().slice(11, 19) + ' UTC.';
 }
 
-// After connecting or after the radio restarted: read the settings; null if PocketFoxFT8 is not answering.
+// After connecting or after the radio restarted: read the settings; null if PocketFox is not answering.
 async function afterConnect() {
   try {
     const s = await radio.settings();
@@ -47,7 +47,7 @@ async function afterConnect() {
     if (page().connected) page().connected(s);
     return s;
   } catch (e) {
-    setConnected(true, 'Connected, but PocketFoxFT8 does not answer');
+    setConnected(true, 'Connected, but PocketFox does not answer');
     $('fwinfo').textContent = '';
     if (page().notRunning) page().notRunning();
     return null;
