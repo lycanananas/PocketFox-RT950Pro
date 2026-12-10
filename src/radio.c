@@ -240,8 +240,9 @@ static void bkrx_call(void *arg)
 
 const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12)
 {
-    bkrx_req_t r = {chip, hz, prof, gain12, NULL};
-    if (!radio_call(bkrx_call, &r, 2000)) {
+    static bkrx_req_t r; /* static: a late call (after a timeout) must not write a dead stack frame */
+    r = (bkrx_req_t){chip, hz, prof, gain12, NULL};
+    if (!radio_call(bkrx_call, &r, 15000)) {
         return "timeout";
     }
     return r.err;
