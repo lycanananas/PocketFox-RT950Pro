@@ -48,6 +48,15 @@
 - Library versions are pinned in `tools/fetch_deps.sh`; change a pin only on purpose, in its own commit.
 - CI must stay green: no compiler warnings in our code, the simulator renders, `reuse lint` passes.
 
+## Technical findings (agent-docs/)
+
+- Hardware and firmware findings (measurements, register behaviour, what works and what does not) go to
+  `agent-docs/`, one Markdown file per topic, listed in `agent-docs/README.md`. Written for the public: plain English,
+  what was measured, how (set-up, levels, commands), the numbers, the conclusion, and open questions. Corrections
+  are made in place (say what was wrong), not appended as contradictions.
+- Keep it factual and reproducible; no personal data, no third-party code or firmware dumps (register values and
+  measured facts are fine, with the source named).
+
 ## Hardware safety (never relax these)
 
 - Never write the radio's calibration data or the SPI flash (SPI is read-only).
