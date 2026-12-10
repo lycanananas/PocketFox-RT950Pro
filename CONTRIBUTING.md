@@ -51,7 +51,7 @@ release if they can't wait).
 | `ci.yml` | push to dev or main, pull requests | firmware build (no compiler warnings allowed), UI simulator, Python and JavaScript syntax, `reuse lint` |
 | `release.yml` | a "Release x.y.z" commit on main | release build, tag, GitHub release, web page |
 
-Both run on GitHub's Ubuntu 24.04 runners with Ubuntu's `gcc-arm-none-eabi` and the libraries at the commits in
+Both run on GitHub's Ubuntu 26.04 runners with Ubuntu's `gcc-arm-none-eabi` and the libraries at the commits in
 `tools/fetch_deps.sh`. A firmware build takes under a minute.
 
 ### The receiver's SSB patch
