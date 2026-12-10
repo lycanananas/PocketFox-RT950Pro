@@ -8,6 +8,17 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ## 0.9.3 (unreleased)
 
+### Changed
+- `PTT` turns TX off from any screen: a transmission on the air stops at once, a message waiting for its slot is
+  cancelled, and the tune signal stops. It never starts a transmission. The receive screen shows `PTT Stop TX`
+  while a message waits or goes out.
+- `BACK` no longer stops a transmission: it only goes back, so leaving the menu during a QSO does not end it.
+- Web pages: body text is justified and as wide as the notes and tables.
+
+### Fixed
+- Console `wf` (test): the size in its header is the real one (`DUMP <bytes> <blocks>x<row>`); it still said the
+  size from before the decoder went up to 3000 Hz.
+
 ## 0.9.2 (2026-12-10)
 
 0.9.1 was never released: its changes are listed here, with 0.9.2's.

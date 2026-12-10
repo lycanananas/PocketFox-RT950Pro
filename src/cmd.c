@@ -701,7 +701,10 @@ static void dump_put(const uint8_t *b, uint32_t n) { console_write(b, n); }
 static void cmd_wf(const args_t *a)
 {
     (void)a;
-    OUT("DUMP %lu\r\n", 89ul * 738ul);
+    uint32_t blocks, row;
+    rx_dump_dims(&blocks, &row);
+    /* bytes first (as before), then the shape: blocks of `row` bytes (TSUB rows of the bins, 0.5 dB units) */
+    OUT("DUMP %lu %lux%lu\r\n", (unsigned long)(blocks * row), (unsigned long)blocks, (unsigned long)row);
     int32_t s = rx_dump_last(dump_put);
     OUT("\r\nSLOT %ld\r\n", (long)s);
     ok();
@@ -761,7 +764,7 @@ static const cmd_t cmds[] = {
     {"key", cmd_key, "<name> [long | knob steps]  press a key (ok back up down left right 0-9 * # abc vm ptt knob)"},
     {"stat", cmd_stat, "receiver, TX, memory, task stacks"},
     {"busy", cmd_busy, "[parity]  (test) busy audio channels"},
-    {"wf", cmd_wf, "(test) binary dump of the last slot's waterfall"},
+    {"wf", cmd_wf, "(test) binary dump of the last slot's waterfall: DUMP <bytes> <blocks>x<row>, data, SLOT"},
     {"tone", cmd_tone, "<lo Hz> <hi Hz> <rows>  (test) strongest tone, mean and spread"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"reboot", cmd_reboot, "restart; opens the bootloader window (flashing)"},

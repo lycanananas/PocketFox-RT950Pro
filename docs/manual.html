@@ -83,14 +83,15 @@ install the manufacturer's firmware file with the manufacturer's update tool, as
 you need there. These keys work everywhere:</p>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
-  <tr><td><kbd>BACK</kbd></td><td>Back. While transmitting it stops at once.</td></tr>
+  <tr><td><kbd>PTT</kbd></td><td>Stop: a transmission on the air stops at once, a message waiting for its slot is
+    cancelled (TX off), and the tune signal stops. It never starts a transmission.</td></tr>
+  <tr><td><kbd>BACK</kbd></td><td>Back (it does not touch TX, so leaving the menu never stops a QSO).</td></tr>
   <tr><td><kbd>OK</kbd> held</td><td>Settings menu.</td></tr>
   <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
   <tr><td><kbd>#</kbd></td><td>Help for the current screen.</td></tr>
 </table>
 <p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
-anything else. <kbd>PTT</kbd>, the side keys and the number keys other than <kbd>0</kbd> do nothing in this
-firmware.</p>
+anything else. The side keys and the number keys other than <kbd>0</kbd> do nothing in this firmware.</p>
 <p>The LED is green while receiving and red while transmitting.</p>
 
 <h3>Receive screen</h3>
@@ -111,7 +112,7 @@ yellow ones are what you sent. The line above the keys says what you transmit ne
   <tr><td><kbd>RIGHT</kbd></td><td>Details of the selected message.</td></tr>
   <tr><td><kbd>LEFT</kbd></td><td>QSO screen.</td></tr>
   <tr><td><kbd>A/B/C</kbd></td><td>Next band (a note on the screen shows which).</td></tr>
-  <tr><td><kbd>BACK</kbd></td><td>Unselect. While transmitting: stop at once.</td></tr>
+  <tr><td><kbd>BACK</kbd></td><td>Unselect.</td></tr>
 </table>
 <p>The top line also shows the battery, as a percentage or a voltage (menu <b>Battery</b>): green, yellow below
 40 %, red below 15 %.</p>
@@ -163,8 +164,9 @@ back.</p>
 </table>
 <p>With <b>Auto reply</b> on (the default), the radio picks the next message itself from what it receives and
 transmits in every other slot until the QSO is done. If the other station's message is decoded only after your transmission started, the radio
-changes the rest of what it is sending to the right answer (in a QSO the messages differ only near their end). <kbd>BACK</kbd> stops a transmission at once and turns TX
-off; between transmissions, turn TX off with <kbd>OK</kbd> on the QSO screen.</p>
+changes the rest of what it is sending to the right answer (in a QSO the messages differ only near their end). <kbd>PTT</kbd> turns TX off from any screen: a transmission on the air stops at once, and a message
+waiting for its slot (the yellow line above the keys) is cancelled. <kbd>OK</kbd> on the QSO screen also turns TX
+on and off.</p>
 
 <h3>Calling CQ</h3>
 <div class="side"><img class="screen" src="img/qso.gif" alt="Animated QSO after a CQ"><div>
@@ -331,7 +333,7 @@ callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmwa
 <p>Menu, <b>Advanced</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
 the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
 counts down. It stops by itself
-after 30 seconds; any key on the front stops it sooner (<kbd>PTT</kbd> and the side keys do nothing). From the console: <code>tune on</code> / <code>tune off</code>.</p>
+after 30 seconds; any key stops it sooner (except the side keys). From the console: <code>tune on</code> / <code>tune off</code>.</p>
 <p>Like FT8, the tune signal works only inside the amateur bands. After it the radio stays off the air at least as long as
 the carrier lasted.</p>
 </div></div>
@@ -341,7 +343,7 @@ the carrier lasted.</p>
   <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
   <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds; each is followed by at least
     as long a pause.</li>
-  <li><kbd>BACK</kbd> stops a transmission at once. (<kbd>PTT</kbd> does nothing in this firmware.)</li>
+  <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one.</li>
   <li>The firmware never writes the radio's factory calibration or the processor's option bytes.</li>
 </ul>
 

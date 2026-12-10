@@ -881,7 +881,7 @@ static const chip_t ch_rx1[LF_COUNT][2] = {
     {{"0", "Filter: CQ"}, {"*", "Call CQ"}},
 };
 static const chip_t ch_rx2[] = {{"OK", "Reply"}, {"OK long", "Menu"}, {"#", "Help"}};
-static const chip_t ch_tx1[] = {{"BACK", "Stop TX"}, {"0", "Filter"}};
+static const chip_t ch_tx1[] = {{"PTT", "Stop TX"}, {"0", "Filter"}};
 static const chip_t ch_wf1[] = {{"knob", "Move"}, {"OK", "TX freq here"}};
 static const chip_t ch_back[] = {{"BACK", "Back"}, {"#", "Help"}};
 static const chip_t ch_qso1[] = {{"UD", "Message"}, {"OK", "TX on"}};
@@ -956,7 +956,7 @@ static void screen_rx(void)
     uint16_t fr = rx_free_hz(q.active ? q.parity : (utc_slot() + 1) & 1);
     axis(6, fr ? hz_ch(fr) : -1, tx_ch);
     draw_list(7, 10);
-    if (rs.state == RS_TX) {
+    if (rs.state == RS_TX || (q.active && q.tx_enabled)) {
         CHIPS(ch_tx1, ch_rx2);
     } else {
         chips2(ch_rx1[lfilter], 2, ch_rx2, (int)(sizeof ch_rx2 / sizeof ch_rx2[0]));
@@ -1426,7 +1426,7 @@ static const help_t help_clock[] = {
     {"BACK", "back; cancel"},
 };
 static const help_t help_all[] = {
-    {"OK long", "settings menu"}, {"V/M", "status"}, {"#", "this help"},
+    {"PTT", "TX off (stop, cancel)"}, {"OK long", "settings menu"}, {"V/M", "status"}, {"#", "this help"},
 };
 
 static void screen_help(void)
@@ -1466,8 +1466,6 @@ static void screen_help(void)
     for (int i = 0; i < (int)(sizeof help_all / sizeof help_all[0]); i++) {
         rowf(r++, C_WHITE, C_BLACK, " %-7s %s", help_all[i].key, help_all[i].what);
     }
-    row(r++, " BACK stops a transmission", C_LRED, C_BLACK);
-    row(r++, " at once.", C_LRED, C_BLACK);
     while (r < 17) {
         row(r++, "", C_WHITE, C_BLACK);
     }
@@ -1597,8 +1595,23 @@ static bool ok_swallow; /* OK acts on release; not after a long press or when it
 static void on_key(const key_ev_t *e)
 {
     radio_status_t rs = radio_status();
-    /* PTT and the side keys do nothing in this firmware */
-    if (e->key == K_PTT || e->key == K_SIDE1 || e->key == K_SIDE2) {
+    /* The side keys do nothing. PTT only ever stops: the tune signal, a transmission on the air and a message
+     * waiting for its slot (TX off), from any screen. It never starts anything. */
+    if (e->key == K_SIDE1 || e->key == K_SIDE2) {
+        return;
+    }
+    if (e->key == K_PTT) {
+        if (e->kind == KE_PRESS) {
+            if (radio_tune_left_ms() >= 0) {
+                radio_tune(false);
+            } else if (rs.state == RS_TX || qso_get().tx_enabled) {
+                if (cfg.uart_log) {
+                    console_printf("K halt by PTT\r\n");
+                }
+                qso_halt();
+                toast("TX off");
+            }
+        }
         return;
     }
     /* tuning: any key stops it */
@@ -1609,14 +1622,6 @@ static void on_key(const key_ev_t *e)
                 ok_swallow = true;
             }
         }
-        return;
-    }
-    /* BACK stops a transmission at once */
-    if (e->kind == KE_PRESS && e->key == K_BACK && rs.state == RS_TX) {
-        if (cfg.uart_log) {
-            console_printf("K halt by BACK\r\n");
-        }
-        qso_halt();
         return;
     }
     /* OK (MENU): a short press acts when released, a long one opens or closes the menu */
