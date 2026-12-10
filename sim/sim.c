@@ -441,6 +441,21 @@ int main(int argc, char **argv)
     snprintf(rs_now.tx_text, sizeof rs_now.tx_text, "OZ1ABC SP9ABC -06");
     go(SC_RX);
     shot("rx-tx");
+
+    /* the TX line's 2 s in every 6 that say how to stop: on any screen (here the menu), and for a waiting message */
+    while ((utc_ms() / 2000u) % 3u != 0u) {
+        sim_ms += 500;
+    }
+    menu_goto(ML_MAIN, 0);
+    go(SC_MENU);
+    shot("tx-stop");
+    rs_now.state = RS_RX;
+    sim_ms += 30000; /* a slot of theirs: our message waits for the next one */
+    while ((utc_ms() / 2000u) % 3u != 0u) {
+        sim_ms += 500;
+    }
+    go(SC_RX);
+    shot("tx-cancel");
     qso_movie();
     return 0;
 }
