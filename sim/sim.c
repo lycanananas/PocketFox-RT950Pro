@@ -261,6 +261,75 @@ static void key(key_id_t k)
     on_key(&e);
 }
 
+/* An animated QSO for the docs: frames qso-NN in out_dir/frames, assembled into a GIF by build.sh. */
+static int frame_no;
+static void frame(void)
+{
+    char d[200], n[32];
+    snprintf(d, sizeof d, "%s/frames", out_dir);
+    snprintf(n, sizeof n, "qso-%02d", frame_no++);
+    scr_drawn = (screen_t)-1;
+    row_invalidate_all();
+    draw();
+    save(d, n);
+}
+
+static void qso_movie(void)
+{
+    nmsgs = 0;
+    q_now = (qso_t){0};
+    rs_now.state = RS_RX;
+    sim_ms = 60000u * 3u + 11000u;
+    int32_t s0 = utc_slot();
+    msg(s0, -8, 1, 418, "CQ LZ1ABC KN22", 0);
+    msg(s0, 2, 0, 806, "I1ABC S51ABC RR73", MSG_RR73);
+    msg(s0, -14, 1, 1118, "CQ DX SQ2ABC KO04", 0);
+    go(SC_RX);
+    frame();                                         /* listening */
+    q_now = (qso_t){.active = true, .tx_enabled = true, .cq = true, .step = 6, .parity = 1, .hz = 1625};
+    frame();                                         /* * : CQ armed */
+    sim_ms += 4500;                                  /* next slot: we transmit CQ */
+    rs_now.state = RS_TX;
+    snprintf(rs_now.tx_text, sizeof rs_now.tx_text, "CQ SP9ABC JO90");
+    msg(utc_slot(), -12, 0, 1625, "CQ SP9ABC JO90", MSG_MINE);
+    sim_ms += 5000;
+    frame();
+    sim_ms += 6500;                                  /* their slot: two stations answer */
+    rs_now.state = RS_RX;
+    msg(utc_slot(), -6, 1, 1630, "SP9ABC OZ1ABC JO55", 0);
+    msg(utc_slot(), -19, 4, 742, "SP9ABC DL1ABC JO50", 0);
+    sim_ms += 8000;
+    q_now = (qso_t){.active = true, .tx_enabled = true, .step = 2, .parity = 1, .hz = 1625, .dx = "OZ1ABC",
+                    .dx_grid = "JO55", .rpt_sent = -6, .from_cq = true, .callers = 2};
+    frame();                                         /* the pick: the farther, stronger one */
+    go(SC_QSO);
+    frame();
+    sim_ms += 7000;                                  /* we send the report */
+    rs_now.state = RS_TX;
+    snprintf(rs_now.tx_text, sizeof rs_now.tx_text, "OZ1ABC SP9ABC -06");
+    msg(utc_slot(), -12, 0, 1625, "OZ1ABC SP9ABC -06", MSG_MINE);
+    go(SC_RX);
+    frame();
+    sim_ms += 15000;                                 /* they confirm */
+    rs_now.state = RS_RX;
+    msg(utc_slot(), -7, 1, 1630, "SP9ABC OZ1ABC R-09", 0);
+    q_now.step = 4;
+    q_now.rpt_rcvd = -9;
+    q_now.have_rcvd = true;
+    frame();
+    sim_ms += 15000;                                 /* RR73 */
+    rs_now.state = RS_TX;
+    snprintf(rs_now.tx_text, sizeof rs_now.tx_text, "OZ1ABC SP9ABC RR73");
+    msg(utc_slot(), -12, 0, 1625, "OZ1ABC SP9ABC RR73", MSG_MINE);
+    frame();
+    sim_ms += 15000;                                 /* 73: logged, back to CQ */
+    rs_now.state = RS_RX;
+    msg(utc_slot(), -8, 1, 1630, "SP9ABC OZ1ABC 73", MSG_RR73);
+    q_now = (qso_t){.active = true, .tx_enabled = true, .cq = true, .step = 6, .parity = 1, .hz = 1625,
+                    .last_dx = "OZ1ABC"};
+    frame();
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) {
@@ -327,5 +396,6 @@ int main(int argc, char **argv)
     snprintf(rs_now.tx_text, sizeof rs_now.tx_text, "OZ1ABC SP9ABC -06");
     go(SC_RX);
     shot("rx-tx");
+    qso_movie();
     return 0;
 }

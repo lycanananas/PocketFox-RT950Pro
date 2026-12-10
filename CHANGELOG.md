@@ -17,7 +17,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Version with the git commit and `-dirty`, generated at every build; `PROGRAMVERSION` in ADIF exports.
 - Web pages for desktop browsers with Web Serial: Install (flasher, factory data backup) and Workbench (QSO log as
   ADIF, settings, console). Manual with pictures of every screen.
-- UI simulator (`sim/build.sh`): builds the firmware's UI code on a PC and renders every screen to PNG.
+- UI simulator (`sim/build.sh`): builds the firmware's UI code on a PC and renders every screen to PNG, plus an
+  animated QSO (`docs/img/qso.gif`).
 - Own image packer and flasher (`tools/pack.py`, `tools/flash.py`).
 - Console: `get` (all settings), `set freq`, `tune`.
 
