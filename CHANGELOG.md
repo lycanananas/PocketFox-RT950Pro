@@ -8,6 +8,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ## 0.9.3 (unreleased)
 
+### Added
+- QSO log on the radio (menu *QSO log*, `OK`): the list newest first, each QSO in full (locator with distance and
+  bearing, date and time, frequency, reports), and deleting the whole log after a question.
+
 ### Changed
 - `PTT` turns TX off from any screen: a transmission on the air stops at once, a message waiting for its slot is
   cancelled, and the tune signal stops. It never starts a transmission. The receive screen shows `PTT Stop TX`

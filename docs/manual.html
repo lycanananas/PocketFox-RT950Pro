@@ -165,13 +165,13 @@ back.</p>
 <p>With <b>Auto reply</b> on (the default), the radio picks the next message itself from what it receives and
 transmits in every other slot until the QSO is done. If the other station's message is decoded only after your transmission started, the radio
 changes the rest of what it is sending to the right answer (in a QSO the messages differ only near their end). <kbd>PTT</kbd> turns TX off from any screen: a transmission on the air stops at once, and a message
-waiting for its slot (the yellow line above the keys) is cancelled. Every few seconds that line itself says so (<i>PTT stops TX</i>, <i>PTT cancels</i>), on every screen. <kbd>OK</kbd> on the QSO screen also turns TX
+waiting for its slot (the yellow line above the keys) is cancelled. Every few seconds that line itself says so (<i>PTT stops TX ; TX in 12s</i>, <i>PTT stops TX ; 7s left</i>), on every screen. <kbd>OK</kbd> on the QSO screen also turns TX
 on and off.</p>
 <div class="shots">
   <figure><img src="img/screens/tx-stop.png" alt="The menu while transmitting: the red TX line says PTT stops TX">
     <figcaption>Transmitting, here with the menu open: the red line says how to stop.</figcaption></figure>
-  <figure><img src="img/screens/tx-cancel.png" alt="A message waiting for its slot: the yellow line says PTT cancels">
-    <figcaption>A message waiting for its slot: <kbd>PTT</kbd> cancels it.</figcaption></figure>
+  <figure><img src="img/screens/tx-cancel.png" alt="A message waiting for its slot: the yellow line says PTT stops TX">
+    <figcaption>A message waiting for its slot: <kbd>PTT</kbd> stops it before it goes out.</figcaption></figure>
 </div>
 
 <h3>Calling CQ</h3>
@@ -240,7 +240,8 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
   <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
     your locator too (see <a href="#cal">Calibration and clock</a>). Off by default.</td></tr>
-  <tr><td>QSO log</td><td></td><td>How many QSOs are stored (download them with the Workbench).</td></tr>
+  <tr><td>QSO log</td><td></td><td>How many QSOs are stored; <kbd>OK</kbd> opens the <a href="#log">QSO log</a> (list,
+    details, delete).</td></tr>
   <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
 </table>
 <div class="side"><img class="screen" src="img/screens/menu-ft8.png" alt="FT8 settings"><div>
@@ -331,7 +332,19 @@ battery: turn it off when the clock is set and you stay in one place.</p>
 <p>Every finished QSO is stored in the radio: callsign, locator, reports, frequency, start and end time, your
 callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmware updates keep the log.</p>
 <p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
-<i>time unknown</i>.</p>
+<i>time unknown</i> (on the radio's list they show as <i>#number</i>).</p>
+<p>On the radio: Menu, <b>QSO log</b>, <kbd>OK</kbd>. The list shows the newest first (date, UTC, callsign, band);
+<kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob choose, <kbd>OK</kbd> shows the QSO in full (locator with distance and
+bearing, date, start and end time, frequency, reports, your call), and there <kbd>UP</kbd>/<kbd>DOWN</kbd> go to
+the newer or older one. <kbd>*</kbd> deletes the whole log: the radio asks first, <kbd>OK</kbd> deletes,
+<kbd>BACK</kbd> keeps it. Single QSOs cannot be deleted. Deleted QSOs cannot be brought back, so download them
+first if you need them.</p>
+<div class="shots">
+  <figure><img src="img/screens/log.png" alt="QSO log list"><figcaption>The list, newest first.</figcaption></figure>
+  <figure><img src="img/screens/log-qso.png" alt="One QSO in full"><figcaption>One QSO in full.</figcaption></figure>
+  <figure><img src="img/screens/log-delete.png" alt="Delete all, asked first"><figcaption>Deleting asks
+    first.</figcaption></figure>
+</div>
 <p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>, or the
 <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#4-download-the-qso-log">command-line tool</a>. ADIF imports into practically every logbook program.</p>
 

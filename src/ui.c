@@ -41,7 +41,7 @@
 #define C_DECWIN RGB(70, 40, 0)
 #define C_CY     RGB(0, 210, 230)
 
-typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK } screen_t;
+typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD } screen_t;
 
 static const uint16_t pal[16] = {
     RGB(0, 0, 0),      RGB(0, 0, 40),     RGB(0, 0, 80),     RGB(0, 20, 120),  RGB(0, 50, 160),  RGB(0, 90, 190),
@@ -385,7 +385,7 @@ static void txbar(void)
         snprintf(cnt, sizeof cnt, " %lds", (long)(left < 0 ? 0 : left));
         /* a long message (compound calls) gives way to the countdown */
         if (hint) {
-            snprintf(b, sizeof b, " PTT  stops TX%s", cnt);
+            snprintf(b, sizeof b, " PTT  stops TX ;%s left", cnt);
             row_key(r, b, C_WHITE, C_RED, 1, 3);
         } else {
             snprintf(b, sizeof b, " TX %.*s%s", COLS - 4 - (int)strlen(cnt), rs.tx_text, cnt);
@@ -402,7 +402,7 @@ static void txbar(void)
             snprintf(when, sizeof when, "in %lus", (unsigned long)((w + 999u) / 1000u));
         }
         if (hint) {
-            snprintf(b, sizeof b, " PTT  cancels, TX %s", when);
+            snprintf(b, sizeof b, " PTT  stops TX ; TX %s", when);
         } else if (q.cq) {
             snprintf(b, sizeof b, " CQ %s, %u Hz", when, q.hz);
         } else {
@@ -938,6 +938,12 @@ static const chip_t ch_clk1[] = {{"UD", "Choose"}, {"OK", "Set/change"}};
 static const chip_t ch_clke1[] = {{"UD", "Digit"}, {"LR", "Move"}};
 static const chip_t ch_clke2[] = {{"OK", "Start clock"}, {"BACK", "Cancel"}};
 static const chip_t ch_help[] = {{"BACK", "Close"}};
+static const chip_t ch_log1[] = {{"UD", "Choose"}, {"OK", "Details"}};
+static const chip_t ch_log2[] = {{"*", "Delete all"}, {"BACK", "Menu"}};
+static const chip_t ch_logd1[] = {{"UD", "Previous/next"}};
+static const chip_t ch_logd2[] = {{"BACK", "List"}, {"#", "Help"}};
+static const chip_t ch_logc1[] = {{"OK", "Delete all"}};
+static const chip_t ch_logc2[] = {{"BACK", "Keep them"}};
 
 /* A short note on row 1 of the receive screen (band changed, reply refused...). */
 static char toast_text[COLS + 1];
@@ -1390,6 +1396,185 @@ static void screen_clock(void)
     }
 }
 
+static void go(screen_t s);
+
+/* ---- QSO log (menu, QSO log): the list newest first, one QSO in full, deleting the whole log ----
+ * Read from flash for every redraw (qlog_get scans the ring), so it redraws only when something changed. */
+static int log_n, log_sel, log_top; /* QSOs held; the selected and the top row, 0 = the newest */
+static bool log_confirm, log_dirty;
+#define LOG_ROWS 14 /* list rows 3..16 */
+
+static void log_open(void)
+{
+    log_n = (int)qlog_count();
+    log_sel = log_top = 0;
+    log_confirm = false;
+    log_dirty = true;
+    go(SC_LOG);
+}
+
+/* i = 0 the newest */
+static bool log_rec(int i, qlog_rec_t *r) { return i >= 0 && i < log_n && qlog_get((uint32_t)(log_n - 1 - i), r); }
+
+static const char *band_of(uint32_t hz)
+{
+    static const struct { uint32_t lo, hi; const char *n; } b[] = {
+        {1800000, 2000000, "160m"}, {3500000, 3800000, "80m"},  {5350000, 5370000, "60m"}, {7000000, 7200000, "40m"},
+        {10100000, 10150000, "30m"}, {14000000, 14350000, "20m"}, {18068000, 18168000, "17m"},
+        {21000000, 21450000, "15m"}, {24890000, 24990000, "12m"}, {28000000, 29700000, "10m"},
+    };
+    for (size_t i = 0; i < sizeof b / sizeof b[0]; i++) {
+        if (hz >= b[i].lo && hz <= b[i].hi) {
+            return b[i].n;
+        }
+    }
+    return "-";
+}
+
+static void log_date(uint32_t t, char d[11], char hm[9])
+{
+    int y, m, dd;
+    civil_from_days((int32_t)(t / 86400u), &y, &m, &dd);
+    snprintf(d, 11, "%04d-%02d-%02d", y, m, dd);
+    utc_hms((uint64_t)t * 1000u, hm);
+}
+
+static void screen_log(void)
+{
+    if (!log_dirty && scr_drawn == SC_LOG) {
+        return;
+    }
+    log_dirty = false;
+    rowf(1, C_YELLOW, C_DARK, " QSO log  %d QSO%s", log_n, log_n == 1 ? "" : "s");
+    if (log_confirm) {
+        row(2, "", C_WHITE, C_BLACK);
+        rowf(3, C_LRED, C_BLACK, " Delete all %d QSOs?", log_n);
+        row(4, " They cannot be brought back.", C_WHITE, C_BLACK);
+        row(5, " Download them first with the", C_GRAY, C_BLACK);
+        row(6, " Workbench (ADIF) if you need", C_GRAY, C_BLACK);
+        row(7, " them.", C_GRAY, C_BLACK);
+        for (int r = 8; r < 17; r++) {
+            row(r, "", C_WHITE, C_BLACK);
+        }
+        CHIPS(ch_logc1, ch_logc2);
+        return;
+    }
+    row(2, " Date  UTC   Call       Band", C_GRAY, C_BLACK);
+    for (int k = 0; k < LOG_ROWS; k++) {
+        int i = log_top + k;
+        qlog_rec_t q;
+        char t[COLS + 1] = "";
+        if (log_rec(i, &q)) {
+            char d[11], hm[9];
+            if (q.flags & QLOG_F_TIME) {
+                log_date(q.t_on, d, hm);
+                hm[5] = 0;
+            } else {
+                snprintf(d, sizeof d, "#%lu", (unsigned long)q.seq % 100000u);
+                hm[0] = 0;
+            }
+            q.call[sizeof q.call - 1] = 0;
+            snprintf(t, sizeof t, " %-5.5s %-5s %-10.10s %s", (q.flags & QLOG_F_TIME) ? d + 5 : d, hm, q.call,
+                     band_of(q.dial));
+        } else if (i == 0) {
+            snprintf(t, sizeof t, " No QSOs yet.");
+        }
+        uint16_t bg = (i == log_sel && log_n) ? C_SEL : C_BLACK;
+        row(3 + k, t, i == log_sel && log_n ? C_CY : C_WHITE, bg);
+    }
+    CHIPS(ch_log1, ch_log2);
+}
+
+static void screen_logd(void)
+{
+    if (!log_dirty && scr_drawn == SC_LOGD) {
+        return;
+    }
+    log_dirty = false;
+    qlog_rec_t q;
+    if (!log_rec(log_sel, &q)) {
+        go(SC_LOG);
+        return;
+    }
+    q.call[sizeof q.call - 1] = q.grid[sizeof q.grid - 1] = q.my_call[sizeof q.my_call - 1] = 0;
+    char grid[9] = "";
+    memcpy(grid, q.grid, sizeof q.grid - 1);
+    rowf(1, C_YELLOW, C_DARK, " QSO %d of %d  (no. %lu)", log_sel + 1, log_n, (unsigned long)q.seq);
+    rowf(3, C_CY, C_BLACK, " %s", q.call);
+    int km, az;
+    if (grid[0] && cfg.grid[0] && grid_dist(cfg.grid, grid, &km, &az)) {
+        rowf(4, C_WHITE, C_BLACK, " Locator  %s %d km %d deg", grid, km, az);
+    } else {
+        rowf(4, C_WHITE, C_BLACK, " Locator  %s", grid[0] ? grid : "-");
+    }
+    if (q.flags & QLOG_F_TIME) {
+        char d[11], hm[9], d2[11], hm2[9];
+        log_date(q.t_on, d, hm);
+        log_date(q.t_off, d2, hm2);
+        rowf(5, C_WHITE, C_BLACK, " Date     %s", d);
+        rowf(6, C_WHITE, C_BLACK, " Time     %sZ-%.5sZ", hm, hm2);
+    } else {
+        row(5, " Date     unknown", C_GRAY, C_BLACK);
+        row(6, " Time     (clock was not set)", C_GRAY, C_BLACK);
+    }
+    rowf(7, C_WHITE, C_BLACK, " Band     %s  %lu.%03lu MHz", band_of(q.dial), (unsigned long)(q.dial / 1000000u),
+         (unsigned long)(q.dial / 1000u % 1000u));
+    rowf(8, C_WHITE, C_BLACK, " TX freq  %u Hz", q.tx_hz);
+    rowf(9, C_WHITE, C_BLACK, " Sent     %+d dB", q.rst_sent);
+    if (q.flags & QLOG_F_RCVD) {
+        rowf(10, C_WHITE, C_BLACK, " Received %+d dB", q.rst_rcvd);
+    } else {
+        row(10, " Received -", C_WHITE, C_BLACK);
+    }
+    rowf(11, C_GRAY, C_BLACK, " Me       %s %.4s", q.my_call, q.my_grid);
+    for (int r = 12; r < 17; r++) {
+        row(r, "", C_WHITE, C_BLACK);
+    }
+    row(2, "", C_WHITE, C_BLACK);
+    CHIPS(ch_logd1, ch_logd2);
+}
+
+static void log_key(const key_ev_t *e, int d)
+{
+    log_dirty = true;
+    if (scr == SC_LOGD) {
+        if (d) {
+            log_sel += d > 0 ? 1 : -1; /* down: older */
+            log_sel = log_sel < 0 ? 0 : log_sel >= log_n ? log_n - 1 : log_sel;
+        } else if (e->key == K_BACK || e->key == K_LEFT) {
+            go(SC_LOG);
+        }
+        return;
+    }
+    if (log_confirm) {
+        if (e->key == K_MENU) {
+            bool ok = qlog_clear();
+            log_confirm = false;
+            log_n = (int)qlog_count();
+            log_sel = log_top = 0;
+            toast(ok ? "QSO log deleted" : "Delete failed");
+        } else if (e->key == K_BACK) {
+            log_confirm = false;
+        }
+        return;
+    }
+    if (d && log_n) {
+        log_sel += d;
+        log_sel = log_sel < 0 ? 0 : log_sel >= log_n ? log_n - 1 : log_sel;
+        if (log_sel < log_top) {
+            log_top = log_sel;
+        } else if (log_sel >= log_top + LOG_ROWS) {
+            log_top = log_sel - LOG_ROWS + 1;
+        }
+    } else if ((e->key == K_MENU || e->key == K_RIGHT) && log_n) {
+        go(SC_LOGD);
+    } else if (e->key == K_STAR && log_n) {
+        log_confirm = true;
+    } else if (e->key == K_BACK || e->key == K_LEFT) {
+        go(SC_MENU);
+    }
+}
+
 static void screen_status(void)
 {
     row(1, " Status", C_YELLOW, C_DARK);
@@ -1462,6 +1647,10 @@ static const help_t help_menu[] = {
     {"BACK", "back, exit (saved)"},
 };
 static const help_t help_stat[] = {{"OK", "calibrate now"}, {"BACK", "back"}};
+static const help_t help_log[] = {
+    {"UP DN", "choose (knob too)"}, {"OK RT", "the QSO in full"}, {"*", "delete all (asks)"}, {"BACK", "menu"},
+};
+static const help_t help_logd[] = {{"UP DN", "newer / older QSO"}, {"BACK", "the list"}};
 static const help_t help_clock[] = {
     {"UP DN", "choose; digit up/down"}, {"OK", "edit; start the clock"}, {"LT RT", "move between digits"},
     {"BACK", "back; cancel"},
@@ -1473,7 +1662,7 @@ static const help_t help_all[] = {
 static void screen_help(void)
 {
     static const char *const names[] = {"Receive", "Waterfall", "QSO",   "Message", "Menu",
-                                        "Status",  "Help",      "About", "Clock"};
+                                        "Status",  "Help",      "About", "Clock",   "QSO log", "QSO"};
     const help_t *h = help_rx;
     int n = (int)(sizeof help_rx / sizeof help_rx[0]);
     switch (help_from) {
@@ -1494,6 +1683,12 @@ static void screen_help(void)
         break;
     case SC_CLOCK:
         h = help_clock, n = (int)(sizeof help_clock / sizeof help_clock[0]);
+        break;
+    case SC_LOG:
+        h = help_log, n = (int)(sizeof help_log / sizeof help_log[0]);
+        break;
+    case SC_LOGD:
+        h = help_logd, n = (int)(sizeof help_logd / sizeof help_logd[0]);
         break;
     default:
         break;
@@ -1835,6 +2030,8 @@ static void on_key(const key_ev_t *e)
                 go(SC_CLOCK);
             } else if (menu_sel == MI_ABOUT) {
                 go(SC_ABOUT);
+            } else if (menu_sel == MI_LOG) {
+                log_open();
             } else if (menu_sel == MI_WF) {
                 wf_from = SC_MENU;
                 go(SC_WF);
@@ -1861,6 +2058,10 @@ static void on_key(const key_ev_t *e)
     }
     case SC_CLOCK:
         clk_key(e, d);
+        break;
+    case SC_LOG:
+    case SC_LOGD:
+        log_key(e, d);
         break;
     case SC_STATUS:
         if (e->key == K_MENU) {
@@ -1921,6 +2122,12 @@ static void draw(void)
         break;
     case SC_CLOCK:
         screen_clock();
+        break;
+    case SC_LOG:
+        screen_log();
+        break;
+    case SC_LOGD:
+        screen_logd();
         break;
     }
     txbar();

@@ -142,7 +142,33 @@ void console_printf(const char *fmt, ...) { (void)fmt; }
 uint16_t battery_mv(void) { return 8040; }
 uint16_t battery_read_mv(void) { return 8040; }
 uint8_t battery_pct(uint16_t mv) { return mv <= 6800 ? 0 : mv >= 8300 ? 100 : (uint8_t)((mv - 6800) / 15); }
+/* the QSO log: 37 made-up QSOs, oldest first (neutral calls) */
 uint32_t qlog_count(void) { return 37; }
+bool qlog_get(uint32_t i, qlog_rec_t *r)
+{
+    static const char *const calls[] = {"OZ1ABC", "DL1ABC", "G4ABC", "EA8ABC", "PA1ABC", "LZ1ABC", "OK1ABC",
+                                        "ZL1ABC", "F5ABC",  "M0ABC", "PJ4/SP9ABC", "JA1ABC"};
+    static const char *const grids[] = {"JO55", "JO50", "IO91", "IL18", "JO22", "KN22", "JN79", "RF73", "JN18",
+                                        "IO93", "FK52", "PM95"};
+    if (i >= 37u) {
+        return false;
+    }
+    memset(r, 0, sizeof *r);
+    r->seq = i + 1u;
+    r->t_on = (uint32_t)(T0 / 1000u) - (36u - i) * 1260u;
+    r->t_off = r->t_on + 75u;
+    r->flags = QLOG_F_TIME | QLOG_F_RCVD;
+    r->dial = i % 3u ? 28074000u : 24915000u;
+    r->tx_hz = (uint16_t)(1000u + i * 37u % 1200u);
+    r->rst_sent = (int8_t)(-20 + (int)(i * 7u % 25u));
+    r->rst_rcvd = (int8_t)(-18 + (int)(i * 5u % 22u));
+    snprintf(r->call, sizeof r->call, "%s", calls[i % 12u]);
+    snprintf(r->grid, sizeof r->grid, "%s", grids[i % 12u]);
+    snprintf(r->my_call, sizeof r->my_call, "SP9ABC");
+    memcpy(r->my_grid, "JO90", 4);
+    return true;
+}
+bool qlog_clear(void) { return true; }
 bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 
 /* ---- radio ---- */
@@ -436,6 +462,20 @@ int main(int argc, char **argv)
 
     go(SC_ABOUT);
     shot("about");
+
+    /* menu, QSO log: the list, one QSO, deleting */
+    menu_goto(ML_MAIN, list_index(menu_main, (int)sizeof menu_main, MI_LOG));
+    go(SC_MENU);
+    key(K_MENU);
+    shot("log");
+    key(K_DOWN);
+    key(K_MENU);
+    shot("log-qso");
+    key(K_BACK);
+    key(K_STAR);
+    shot("log-delete");
+    key(K_BACK);
+    menu_goto(ML_MAIN, 0);
 
     rs_now.state = RS_TX;
     rs_now.tx_slot = utc_slot();
