@@ -37,6 +37,7 @@ typedef struct {
     uint32_t late;       /* decodes that ran past their deadline */
     uint32_t stream_err; /* stream timeouts */
     int32_t last_slot;
+    int32_t seq_slot;    /* the last slot whose decodes the QSO sequencer has seen */
     uint16_t last_dec, last_cands, last_ms;
     int16_t dt_med_ms;   /* median DT of the last slot with decodes */
     uint16_t adc_rms;    /* raw ADC units, last slot */

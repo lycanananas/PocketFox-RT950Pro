@@ -36,6 +36,9 @@ void radio_halt(void);          /* stops a transmission at once (and the sequenc
 /* When the next transmission in a slot of `parity` can start, in ms from now (0: in the current slot, late if need
  * be); for the TX bar's countdown. */
 uint32_t radio_tx_wait_ms(int parity);
+/* Decode task, after the sequencer has seen slot `decoded_slot`: if we are already sending in the next slot and
+ * the sequencer now wants another message, swap the rest of it (as far as it can still be). */
+void radio_tx_recheck(int32_t decoded_slot);
 bool radio_busy(void);          /* keyed or calibrating */
 
 /* For the console: run something that needs the radio's bus in the radio task. */

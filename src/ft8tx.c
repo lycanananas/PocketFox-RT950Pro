@@ -8,6 +8,7 @@
 
 #include <math.h>
 #include <stdbool.h>
+#include <string.h>
 
 extern volatile bool ft8tx_abort; /* radio.c: BACK / PTT */
 
@@ -51,6 +52,45 @@ static uint16_t reg40(const ft8tx_t *p, float tone)
     return (uint16_t)(0x3000u | ((uint32_t)(p->exp & 7u) << 8) | (uint32_t)mi); /* bit 12: deviation on */
 }
 
+static uint8_t cur[FT8_SYMBOLS];             /* the message being sent (symbols may be swapped) */
+static const uint8_t *volatile swap_req;     /* ft8tx_swap */
+static volatile int swap_res;
+
+void ft8tx_swap(const uint8_t *sym)
+{
+    swap_req = sym;
+}
+
+int ft8tx_swap_result(void) { return swap_res; }
+
+void ft8tx_swap_clear(void)
+{
+    swap_req = NULL;
+    swap_res = FT8TX_SWAP_NONE;
+}
+
+/* At the boundary before symbol s: take the asked-for message if nothing sent so far differs. */
+static void swap_check(uint32_t s)
+{
+    const uint8_t *n = swap_req;
+    if (!n) {
+        return;
+    }
+    swap_req = NULL;
+    uint32_t d = 0;
+    while (d < FT8_SYMBOLS && n[d] == cur[d]) {
+        d++;
+    }
+    if (d == FT8_SYMBOLS) {
+        swap_res = FT8TX_SWAP_DONE; /* the same message */
+    } else if (d >= s + 2u) {
+        memcpy(cur + d, n + d, FT8_SYMBOLS - d);
+        swap_res = FT8TX_SWAP_DONE;
+    } else {
+        swap_res = FT8TX_SWAP_LATE;
+    }
+}
+
 /* The smoothed tone (0..7, fractional) at update j of the message: the first and last symbols extended. */
 static float tone_at(const ft8tx_t *p, uint32_t j)
 {
@@ -59,14 +99,14 @@ static float tone_at(const ft8tx_t *p, uint32_t j)
     float f = 0;
     for (int32_t d = -1; d <= 1; d++) {
         int32_t k = s + d;
-        if (k < 0) {
-            k = 0;
-        } else if (k >= (int32_t)p->n) {
-            k = (int32_t)p->n - 1;
+        if (k < (int32_t)p->first) {
+            k = (int32_t)p->first;
+        } else if (k >= (int32_t)FT8_SYMBOLS) {
+            k = (int32_t)FT8_SYMBOLS - 1;
         }
         /* this symbol's pulse, centred on symbol k: index from -1.5 T */
         int32_t i = (int32_t)r + (1 - d) * (int32_t)UPD_PER;
-        f += (float)p->sym[k] * pulse[i];
+        f += (float)cur[k] * pulse[i];
     }
     return f;
 }
@@ -125,9 +165,10 @@ int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
         init = true;
     }
     *keyed_ms = 0;
-    if (p->n == 0 || p->n > FT8_SYMBOLS || p->exp > 6) {
+    if (p->first >= FT8_SYMBOLS || p->exp > 6) {
         return -1;
     }
+    memcpy(cur, p->sym, FT8_SYMBOLS);
     uint16_t old[sizeof saved_regs];
     for (size_t i = 0; i < sizeof saved_regs; i++) {
         old[i] = bk_read(CHIP, saved_regs[i]);
@@ -135,7 +176,7 @@ int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
     for (size_t i = 0; i < sizeof bypass / sizeof bypass[0]; i++) {
         bk_write(CHIP, bypass[i].r, bypass[i].v);
     }
-    bk_write(CHIP, 0x40, reg40(p, (float)p->sym[0]));
+    bk_write(CHIP, 0x40, reg40(p, (float)cur[p->first]));
     bk_write(CHIP, 0x71, 0);
 
     int rc = 0;
@@ -150,7 +191,10 @@ int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
         bk_write(CHIP, 0x71, 0);
         TickType_t wake = xTaskGetTickCount();
         uint16_t last = 0;
-        for (uint32_t j = 0; j < p->n * UPD_PER; j++) {
+        for (uint32_t j = p->first * UPD_PER; j < FT8_SYMBOLS * UPD_PER; j++) {
+            if (j % UPD_PER == 0) {
+                swap_check(j / UPD_PER);
+            }
             if (!txleak_keyed()) {
                 rc = -1; /* cut by the guard (key time, power) */
                 break;

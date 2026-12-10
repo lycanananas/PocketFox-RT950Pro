@@ -614,7 +614,18 @@ bool qso_tx_for(int32_t slot, char text[36], uint16_t *hz)
     return go;
 }
 
-void qso_tx_done(int32_t slot, const char *text, int rc, uint8_t first)
+bool qso_text_now(int32_t slot, char text[36])
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool go = q.active && q.tx_enabled && (slot & 1) == q.parity;
+    if (go) {
+        text_locked(q.step, text);
+    }
+    xSemaphoreGive(lock);
+    return go;
+}
+
+void qso_tx_done(int32_t slot, const char *text, int rc, uint8_t first, bool swapped)
 {
     if (rc == 0) {
         rx_msg_t m;
@@ -627,6 +638,9 @@ void qso_tx_done(int32_t slot, const char *text, int rc, uint8_t first)
     }
     xSemaphoreTake(lock, portMAX_DELAY);
     strncpy(last_sent, text, sizeof last_sent - 1u);
+    if (swapped && rc == 0) {
+        q.repeats = 1; /* the message for the new step went out once (the step change had reset the count) */
+    }
     if (((rc == 0 && first >= QSO_PARTIAL_SYM) || rc == RADIO_TX_TOO_LATE) && q.repeats > 0) {
         q.repeats--; /* started so late that it hardly counts as a try, or not sent at all */
     }

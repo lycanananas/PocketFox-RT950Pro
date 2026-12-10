@@ -45,7 +45,9 @@
 #define TX_SLIP_MS  500u
 #define TX_LAST_SYM 72u   /* the latest first symbol: at least the last sync block (7 symbols, ~1.1 s) goes out */
 #define TX_PREP_MS  (20u + TX_GLIDE_MS + 10u) /* relay settle, the glide, margin */
-#define TX_DEC_WAIT_MS 3000u /* wait this long for the previous slot's decode at most (it may have been lost) */
+/* Wait for the previous slot's decode (and the sequencer's answer to it) only as long as the whole message can still
+ * start: later, start with what the sequencer has and let a late decode swap the rest (radio_tx_recheck). */
+#define TX_DEC_WAIT_MS (TX_SYM0_MS + TX_SLIP_MS - TX_PREP_MS)
 
 extern ftx_callsign_hash_interface_t rx_hash_if;
 
@@ -364,7 +366,8 @@ static void calibrate(int32_t slot)
 
 /* ---- transmit ---- */
 /* NULL: ready to send; else why not */
-static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t *sym)
+/* The message's symbols; NULL if ready, else why not. Also called by the decode task (radio_tx_recheck). */
+static const char *tx_encode(const char *text, uint8_t *sym)
 {
     ftx_message_t msg;
     if (!cfg.call[0]) {
@@ -381,6 +384,15 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
         return "TX: message not encodable";
     }
     ft8_encode(msg.payload, sym);
+    return NULL;
+}
+
+static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t *sym)
+{
+    const char *why = tx_encode(text, sym);
+    if (why) {
+        return why;
+    }
     /* carrier on a 10 Hz step: tone 0 = carrier + 55.5..65.5 Hz */
     uint32_t want = band_dial(cfg.band) + hz; /* tone 0, Hz */
     uint32_t c = (want - 56u) / 10u * 10u;
@@ -393,7 +405,7 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     p->m0_x16 = (uint32_t)(m0 * 16.0f + 0.5f);
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
     p->sym = sym;
-    p->n = FT8_SYMBOLS;
+    p->first = 0;
     return txleak_ham_band(c) && txleak_ham_band(c + 120u) ? NULL : "TX: not an amateur band, RX only";
 }
 
@@ -415,25 +427,58 @@ static uint32_t tx_first_sym(uint32_t pos, uint32_t *at_ms)
     return k;
 }
 
-static void transmit(int32_t slot, const char *text, uint16_t hz)
+/* A decode that comes in after our transmission started (late, or the sequencer moved on) may change what we
+ * should be sending: the decode task re-encodes it here and the rest of the message is swapped (ft8tx_swap). In a QSO
+ * only the end differs (report, R, RR73, 73, CRC: from about symbol 26, 4.7 s), so this works for most of the
+ * message. */
+static uint8_t swap_sym[FT8_SYMBOLS];
+static char swap_text[36];
+static volatile bool swap_posted;
+
+void radio_tx_recheck(int32_t decoded_slot)
+{
+    radio_status_t s = radio_status();
+    if (s.state != RS_TX || s.tx_slot != decoded_slot + 1 || swap_posted || !strcmp(s.tx_text, "TUNE")) {
+        return;
+    }
+    char text[36];
+    if (!qso_text_now(s.tx_slot, text) || !strcmp(text, s.tx_text)) {
+        return;
+    }
+    if (tx_encode(text, swap_sym) != NULL) {
+        return;
+    }
+    strcpy(swap_text, text);
+    swap_posted = true;
+    ft8tx_swap(swap_sym);
+    if (cfg.uart_log) {
+        console_printf("T swap asked: %s\r\n", text);
+    }
+}
+
+static void transmit(int32_t slot, const char *text_in, uint16_t hz)
 {
     static uint8_t sym[FT8_SYMBOLS];
+    char text[36];
+    strncpy(text, text_in, sizeof text - 1u);
+    text[sizeof text - 1u] = 0;
     ft8tx_t p;
+    /* state and slot together: radio_tx_recheck looks at both */
     xSemaphoreTake(lock, portMAX_DELAY);
     rs.tx_slot = slot;
     strncpy(rs.tx_text, text, sizeof rs.tx_text - 1u);
     rs.tx_ms = 0;
     rs.tx_first = 0;
+    rs.state = RS_TX;
     xSemaphoreGive(lock);
     const char *why = tx_params(text, hz, &p, sym);
     if (why) {
         set_state(RS_RX, why);
-        qso_tx_done(slot, text, -100, 0);
+        qso_tx_done(slot, text, -100, 0, false);
         return;
     }
     rx_skip_slot(slot);
     ft8tx_abort = false;
-    set_state(RS_TX, NULL);
     int rc = -101;
     uint32_t first = 0;
     speaker_set(false);
@@ -454,8 +499,8 @@ static void transmit(int32_t slot, const char *text, uint16_t hz)
             }
             int32_t start = (int32_t)(utc_ms() - s0) + TX_GLIDE_MS;
             uint32_t held = 0;
-            p.sym = sym + first;
-            p.n = FT8_SYMBOLS - first;
+            p.sym = sym;
+            p.first = first;
             if (!ft8tx_abort) {
                 rc = ft8tx_run(&p, &held);
             } else {
@@ -472,6 +517,20 @@ static void transmit(int32_t slot, const char *text, uint16_t hz)
             }
         }
     }
+    /* a swap asked for during the run: what actually went out */
+    bool swapped = false;
+    if (swap_posted) {
+        int r = ft8tx_swap_result();
+        swapped = r == FT8TX_SWAP_DONE && strcmp(swap_text, text) != 0;
+        if (swapped) {
+            strcpy(text, swap_text);
+        }
+        if (cfg.uart_log) {
+            console_printf("T swap %s\r\n", r == FT8TX_SWAP_DONE ? "done" : r == FT8TX_SWAP_LATE ? "too late" : "not reached");
+        }
+    }
+    ft8tx_swap_clear();
+    swap_posted = false;
     rx_path();
     si_retune();
     if (rc == 0 || rc == RADIO_TX_TOO_LATE) {
@@ -479,7 +538,7 @@ static void transmit(int32_t slot, const char *text, uint16_t hz)
     } else {
         set_state(RS_RX, "TX cut or refused");
     }
-    qso_tx_done(slot, text, rc, (uint8_t)first);
+    qso_tx_done(slot, text, rc, (uint8_t)first, swapped);
 }
 
 static void radio_task(void *arg)
@@ -529,7 +588,7 @@ static void radio_task(void *arg)
                 tx_checked = slot; /* too late: the next slot */
             } else {
                 rx_stat_t s = rx_stats();
-                bool decoded = s.last_slot >= slot - 1 || rx_slot_skipped(slot - 1) || rs.tx_slot == slot - 1 ||
+                bool decoded = s.seq_slot >= slot - 1 || rx_slot_skipped(slot - 1) || rs.tx_slot == slot - 1 ||
                                pos > TX_DEC_WAIT_MS;
                 char text[36];
                 uint16_t hz;

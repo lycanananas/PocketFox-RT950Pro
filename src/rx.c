@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "rx.h"
+#include "radio.h"
 #include "app.h"
 #include "capture.h"
 #include "console.h"
@@ -759,6 +760,10 @@ static void decode_task(void *arg)
             utc_adjust(adj);
         }
         qso_on_slot(slot, out, nd);
+        xSemaphoreTake(lock, portMAX_DELAY);
+        st.seq_slot = slot; /* the radio decides its next message only after this */
+        xSemaphoreGive(lock);
+        radio_tx_recheck(slot);
     }
 }
 
