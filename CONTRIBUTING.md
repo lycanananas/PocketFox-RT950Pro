@@ -50,14 +50,16 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
 - After the release workflow finished: make main the default branch, and protect it (no direct pushes, no force
   pushes; only release commits).
 
-The web page changes only with a release. Page fixes between releases go out with the next release (make a patch
-release if they can't wait).
+The web page changes with a release. Text fixes between releases can go out on their own: Actions, *Pages*, *Run
+workflow* on dev publishes dev's `docs/` with the latest release's firmware. It refuses when `src/` differs from
+that release, so the page never describes firmware that is not released; then make a release instead.
 
 ## CI
 
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | push to dev or main, pull requests | firmware build (no compiler warnings allowed), UI simulator, Python and JavaScript syntax, `reuse lint` |
+| `pages.yml` | by hand (Run workflow) | the web page from this branch's `docs/` with the latest release's firmware; refused if `src/` changed since that release |
 | `release.yml` | a "Release x.y.z" commit on main | release build, tag, GitHub release, web page |
 
 Both run on GitHub's Ubuntu 26.04 runners with Ubuntu's `gcc-arm-none-eabi` and the libraries at the commits in
