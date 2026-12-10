@@ -125,9 +125,14 @@ td code { white-space: nowrap; }
 .panel { display: none; }
 .panel.active { display: block; }
 
-.source { display: grid; gap: 8px; margin: 12px 0; }
-.source label { display: block; }
-.source input[type="radio"] { margin: 0 6px 0 0; }
+.pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 20px; margin: 16px 0 8px; }
+.pick h3 { margin: 0 0 8px; }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card2); }
+.opt:has(input[type="radio"]:checked) { border-color: var(--accent); }
+.opt input[type="radio"] { margin: 4px 0 0; accent-color: var(--accent); }
+.opt small { display: block; color: var(--muted); font-size: 14px; }
+.opt input[type="file"] { margin-top: 8px; font-size: 13px; max-width: 100%; }
 .fields { display: grid; grid-template-columns: 200px 1fr; gap: 10px 16px; align-items: center; }
 .fields > label { font-weight: 600; }
 .fields .hint { grid-column: 2; color: var(--muted); font-size: 14px; margin-top: -6px; }

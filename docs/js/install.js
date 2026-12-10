@@ -124,6 +124,7 @@ window.PocketFoxRelease.then((rel) => {
     useRelease();
   } else {
     $('src-file').checked = true;
+    $('norel').hidden = false;
   }
 });
 

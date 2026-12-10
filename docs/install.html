@@ -66,26 +66,34 @@ programming cable and press <b>Connect</b>.</p>
   <div class="note warn small">Keep the cable connected until it says <i>Done</i>. If it stops halfway, the radio
   stays in its bootloader (the screen stays dark): just install again. The bootloader and the factory calibration are
   never touched.</div>
-  <div class="source">
-    <label id="src-rel-row" hidden><input type="radio" name="src" id="src-rel" value="release" checked>
-      Latest release: <b id="relname"></b> <a id="relnotes" href="#">what's new</a></label>
-    <label><input type="radio" name="src" id="src-file" value="file"> A file from this computer:
-      <input type="file" id="fwfile" accept=".btf,.bin"></label>
+  <div class="pick">
+    <div>
+      <h3>Firmware</h3>
+      <label class="opt" id="src-rel-row" hidden><input type="radio" name="src" id="src-rel" value="release" checked>
+        <span><b>Latest release <span id="relname"></span></b>
+        <small>Published together with this page. <a id="relnotes" href="#">What's new</a></small></span></label>
+      <label class="opt"><input type="radio" name="src" id="src-file" value="file">
+        <span><b>A file from this computer</b><small>A <code>.btf</code> or <code>.bin</code> you built.</small>
+        <input type="file" id="fwfile" accept=".btf,.bin"></span></label>
+      <div class="small muted" id="norel" hidden>No release is published yet: choose a file you built.</div>
+      <div class="small" id="fwcheck"></div>
+    </div>
+    <div>
+      <h3>Receiver SSB patch</h3>
+      <label class="opt"><input type="radio" name="ssb" id="ssb-net" checked>
+        <span><b>PU2CLR library</b> (recommended)<small>The version PocketFoxFT8 is tested with. Downloaded from
+        GitHub once, then kept in this browser.</small></span></label>
+      <label class="opt"><input type="radio" name="ssb" id="ssb-file">
+        <span><b>A file</b><small><code>patch_init.h</code>, or a patch saved with <code>tools/ssbpatch.py fetch</code>.</small>
+        <input type="file" id="ssbfile"></span></label>
+      <div class="small" id="ssbmsg"></div>
+    </div>
   </div>
-  <div class="source">
-    <b>Receiver SSB patch</b>
-    <span class="small muted">The radio's receiver chip needs Silicon Labs' SSB patch to receive FT8. It is not part of
-    PocketFoxFT8: it is added to the firmware while installing.</span>
-    <label><input type="radio" name="ssb" id="ssb-net" checked> From the PU2CLR library (the one PocketFoxFT8 is
-      tested with): downloaded from GitHub once, then kept in this browser</label>
-    <label><input type="radio" name="ssb" id="ssb-file"> From a file (<code>patch_init.h</code> or a saved patch):
-      <input type="file" id="ssbfile"></label>
-    <div class="small" id="ssbmsg"></div>
-  </div>
+  <p class="small muted">The receiver chip needs Silicon Labs' SSB patch to receive FT8. It is not part of
+  PocketFoxFT8, so it is added to the firmware here, on your computer, while installing.</p>
   <div class="row">
     <button class="btn" id="flash" disabled>Install</button>
   </div>
-  <div class="small" id="fwcheck"></div>
   <div class="progress"><div id="bar"></div></div>
   <pre class="console" id="flashlog" style="height:140px"></pre>
   <p class="small muted">No browser with Web Serial? The same install and backup work from a terminal:
