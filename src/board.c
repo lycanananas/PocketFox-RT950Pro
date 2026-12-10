@@ -69,7 +69,7 @@ void board_init(void)
     pin_output(PIN_SI_RST, false); /* Si4732 held in reset until used */
     pin_output(PIN_GPS_PWR_N, true);
     pin_output(PIN_BT_PWR, false);
-    pin_input_float(PIN(GPIOB, 10));
+    pin_output(PIN(GPIOB, 10), false); /* the GPS module's RX: held low, nothing is sent to it */
     pin_input_float(PIN(GPIOA, 9));
     pin_analog(PIN(GPIOA, 4));
     pin_input_pullup(PIN(GPIOC, 7));
@@ -102,7 +102,7 @@ void board_power_off(void)
 
 static void busy_ms(uint32_t ms)
 {
-    /* Interrupts are off here: a plain loop, about right at 8-120 MHz is good enough for a debounce. */
+    /* Interrupts are off here: a plain loop, roughly right at 8-240 MHz is good enough for a debounce. */
     for (volatile uint32_t i = 0; i < ms * 12000u; i++) {
     }
 }

@@ -14,7 +14,7 @@ void battery_init(void)
 {
     pin_analog(PIN(GPIOA, 1));
     crm_periph_clock_enable(CRM_ADC2_PERIPH_CLOCK, TRUE);
-    crm_adc_clock_div_set(CRM_ADC_DIV_6); /* same as the audio ADC */
+    crm_adc_clock_div_set(CRM_ADC_DIV_12); /* same as the audio ADC */
     adc_base_config_type b;
     adc_base_default_para_init(&b);
     b.sequence_mode = FALSE;

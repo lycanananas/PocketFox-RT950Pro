@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* FreeRTOS configuration for PocketFoxFT8 on the RT-950 Pro (AT32F403A, Cortex-M4F at 120 MHz). */
+/* FreeRTOS configuration for PocketFoxFT8 on the RT-950 Pro (AT32F403A, Cortex-M4F at 240 MHz). */
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 
@@ -14,7 +14,7 @@ extern unsigned int system_core_clock;
 #define configTICK_RATE_HZ                      ((TickType_t)1000)
 #define configMAX_PRIORITIES                    5
 #define configMINIMAL_STACK_SIZE                ((uint16_t)160)
-#define configTOTAL_HEAP_SIZE                   ((size_t)(22 * 1024))
+#define configTOTAL_HEAP_SIZE                   ((size_t)(21 * 1024))
 #define configMAX_TASK_NAME_LEN                 12
 #define configUSE_16_BIT_TICKS                  0
 #define configIDLE_SHOULD_YIELD                 1

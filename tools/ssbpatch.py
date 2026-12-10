@@ -91,9 +91,14 @@ def bundle(patch):
 
 
 def find(img):
-    """Offset of a patch bundle in an image (at a 1 KB boundary), or None."""
+    """Offset of a whole patch bundle in an image (at a 1 KB boundary), or None. Length and CRC are checked: the
+    program itself holds the magic text, and it can land on a 1 KB boundary."""
     for off in range(2 * BLOCK, len(img) - HEADER + 1, BLOCK):
-        if img[off:off + 8] == MAGIC:
+        if img[off:off + 8] != MAGIC:
+            continue
+        n, crc = struct.unpack_from("<II", img, off + 8)
+        p = img[off + HEADER:off + HEADER + n]
+        if n % 8 == 0 and 500 * 8 <= n <= 16 * 1024 and len(p) == n and zlib.crc32(p) == crc:
             return off
     return None
 

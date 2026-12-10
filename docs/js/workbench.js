@@ -48,12 +48,15 @@ PocketFox.page = {
 const fields = {
   call: 's-call', grid: 's-grid', band: 's-band', freq: 's-freq', power: 's-power', txhz: 's-txhz', cq: 's-cq',
   pick: 's-pick', autocq: 's-autocq', tot: 's-tot', autoseq: 's-autoseq', calauto: 's-calauto',
-  timeauto: 's-timeauto', light: 's-light', speaker: 's-speaker', bat: 's-bat', uart: 's-uart',
+  timeauto: 's-timeauto', light: 's-light', speaker: 's-speaker', signal: 's-signal', bat: 's-bat', uart: 's-uart',
+  gps: 's-gps',
 };
 
 function fillSettings(s) {
   $('s-bat').disabled = !('bat' in s); // firmware before 0.9.1 has no battery setting
   $('s-speaker').disabled = !('speaker' in s); // nor a speaker setting
+  $('s-signal').disabled = !('signal' in s); // nor a signal scale
+  $('s-gps').disabled = !('gps' in s); // nor GPS
   for (const [k, id] of Object.entries(fields)) {
     const el = $(id);
     if (!(k in s)) continue;
@@ -90,7 +93,7 @@ $('save').onclick = async () => {
   if (call && !/^[A-Z0-9/]{3,11}$/.test(call)) return alert('Callsign: letters, digits and /, 3-11 characters.');
   if (grid && !/^[A-R]{2}[0-9]{2}$/.test(grid)) return alert('Locator: 4 characters like JO90.');
   const freq = Number($('s-freq').value);
-  if (!(freq >= 18000 && freq <= 30000)) return alert('Custom frequency: 18000 to 30000 kHz.');
+  if (!(freq >= 1800 && freq <= 30000)) return alert('Custom frequency: 1800 to 30000 kHz (TX from 18000).');
   const txhz = Number($('s-txhz').value);
   if (txhz !== 0 && !(txhz >= 200 && txhz <= 2400)) return alert('TX freq: 0 (auto) or 200 to 2400 Hz above the dial.');
   const b = (id) => ($(id).checked ? 1 : 0);
@@ -104,6 +107,8 @@ $('save').onclick = async () => {
   // firmware before 0.9.1 has no battery setting: send it only when the radio reported one
   if (!$('s-bat').disabled) cmds.push('set bat ' + $('s-bat').value);
   if (!$('s-speaker').disabled) cmds.push('set speaker ' + b('s-speaker'));
+  if (!$('s-signal').disabled) cmds.push('set signal ' + $('s-signal').value);
+  if (!$('s-gps').disabled) cmds.push('set gps ' + $('s-gps').value);
   cmds.push('band ' + $('s-band').value, 'save');
   $('savemsg').textContent = 'Saving...';
   try {

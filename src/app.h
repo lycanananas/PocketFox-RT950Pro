@@ -20,7 +20,8 @@
 #define NBANDS 4             /* preset FT8 frequencies */
 #define BAND_QRG NBANDS      /* the user's own dial frequency (cfg.qrg_hz) */
 #define NBAND_SEL (NBANDS + 1)
-#define QRG_MIN_HZ 18000000u
+#define QRG_MIN_HZ 1800000u     /* receive from 1.8 MHz (the Si4732 tunes from 149 kHz) */
+#define QRG_TX_MIN_HZ 18000000u /* below: receive only, nothing keys (calibration neither; txleak refuses too) */
 #define QRG_MAX_HZ 30000000u
 #define QRG_TESTED_HZ 24000000u /* below: untested (the HF path is built for 12 m / 10 m) */
 typedef struct {
@@ -65,8 +66,10 @@ typedef struct {
     uint8_t tot_min;   /* TX watchdog: minutes without activity, then TX off; 0 off */
     uint8_t bat_volts; /* top line battery: 0 percent, 1 voltage (was a reserved 0: old settings show percent) */
     uint8_t spk_off;   /* 1: speaker off (was padding: 0 in old settings, so the speaker is on by default) */
-    uint8_t rsv;
+    uint8_t sig_s;     /* signal level shown as 0: dBm, 1: S units (was padding: 0 in old settings) */
     uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
+    uint8_t gps;       /* gps_mode_t (v3) */
+    uint8_t rsv[3];
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;
@@ -80,9 +83,11 @@ bool grid_dist(const char *a, const char *b, int *km, int *az);
 
 /* UTC: tick (ms) + offset. Valid once set from the PC or adjusted from decodes. */
 uint64_t utc_ms(void);
+typedef enum { UTC_SRC_NONE = 0, UTC_SRC_PC, UTC_SRC_HAND, UTC_SRC_SIGNALS, UTC_SRC_GPS } utc_src_t;
 void utc_set(uint64_t ms);               /* from the PC (console) */
+void utc_set_at(uint64_t ms, uint32_t tick, utc_src_t src); /* UTC was ms at that tick */
 void utc_set_manual(uint64_t ms);        /* by hand (Clock screen); a value below 1 day sets only the time of day */
-const char *utc_source_name(void);       /* who set the clock: "the PC", "hand", "signals", "nobody" */
+const char *utc_source_name(void);       /* who set the clock: "the PC", "hand", "signals", "GPS", "nobody" */
 void utc_adjust(int32_t ms);
 bool utc_valid(void);
 bool utc_date_known(void);              /* set from the PC (date and time), not only adjusted from decodes */

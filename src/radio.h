@@ -20,6 +20,8 @@ typedef struct {
     uint8_t tx_first;     /* the first symbol sent (0: the whole message; more: started late, the rest sent) */
     char tx_text[36];
     int32_t cal_hz[3];    /* last calibration: the three measurements' errors, Hz at the dial */
+    uint8_t rssi;         /* receiver signal level, dBuV (Si4732 RSQ), read once a second in RX */
+    uint8_t rx_snr;       /* the Si4732's own SNR estimate, dB */
     const char *err;      /* last error, NULL if none */
 } radio_status_t;
 
@@ -39,6 +41,7 @@ uint32_t radio_tx_wait_ms(int parity);
 /* Decode task, after the sequencer has seen slot `decoded_slot`: if we are already sending in the next slot and
  * the sequencer now wants another message, swap the rest of it (as far as it can still be). */
 void radio_tx_recheck(int32_t decoded_slot);
+void radio_speaker_ready(void); /* the speaker may come on (after the boot splash) */
 bool radio_busy(void);          /* keyed or calibrating */
 
 /* For the console: run something that needs the radio's bus in the radio task. */

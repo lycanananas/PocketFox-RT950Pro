@@ -134,7 +134,7 @@ uint32_t qlog_count(void) { return 37; }
 bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 
 /* ---- radio ---- */
-static radio_status_t rs_now = {.state = RS_RX, .cal_hz = {-121, -122, -122}};
+static radio_status_t rs_now = {.state = RS_RX, .cal_hz = {-121, -122, -122}, .rssi = 18};
 radio_status_t radio_status(void) { return rs_now; }
 void radio_set_band(int b) { cfg.band = (uint8_t)b; }
 void radio_set_qrg(uint32_t hz) { cfg.qrg_hz = hz; cfg.band = BAND_QRG; }
@@ -190,6 +190,9 @@ rx_stat_t rx_stats(void)
 }
 uint16_t rx_free_hz(int parity) { return parity ? 1675 : 1325; }
 uint32_t rx_wf_count(void) { return 4000; }
+const char *const gps_mode_names[GPS_MODES] = {"off", "time", "time+locator"};
+gps_status_t gps_status(void) { return (gps_status_t){.on = true, .heard = true, .fix = true, .sats = 9, .grid = "JO90ab"}; }
+void gps_poll(void) {}
 bool rx_wf_line(uint32_t n, uint8_t out[RX_WF_CH])
 {
     /* noise plus the traces of the last two slots' messages; 160 ms lines, the newest is n = count - 1 */
@@ -381,18 +384,22 @@ int main(int argc, char **argv)
     shot("rx-cq-only");
     key(K_0);
 
-    menu_goto(false, 0);
+    menu_goto(ML_MAIN, 0);
     go(SC_MENU);
     shot("menu");
-    menu_goto(true, 0);
+    menu_goto(ML_FT8, 0);
+    shot("menu-ft8");
+    menu_goto(ML_DISP, 0);
+    shot("menu-display");
+    menu_goto(ML_ADV, 0);
     shot("menu-advanced");
 
     /* tuning an antenna tuner, from the menu */
-    menu_goto(true, list_index(menu_adv, (int)sizeof menu_adv, MI_TUNE));
+    menu_goto(ML_ADV, list_index(menu_adv, (int)sizeof menu_adv, MI_TUNE));
     tune_ms = 21400;
     shot("tune");
     tune_ms = -1;
-    menu_goto(false, 0);
+    menu_goto(ML_MAIN, 0);
 
     clk_sel = 0;
     clk_edit = -1;

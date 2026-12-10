@@ -18,10 +18,35 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - The line above the keys counts down to the next transmission (`DL1ABC msg 1 in 12s`, `CQ now`).
 - Clock screen (menu *Clock*): the time in UTC, the date, who set it, and setting date and time by hand; the clock
   starts when OK is pressed. *Follow signals* (was menu *Clock*) moved there.
-- Speaker (menu *Advanced*, Workbench, console `set speaker 0|1`): the received audio on the speaker, level by the
+- Speaker (menu *Display*, Workbench, console `set speaker 0|1`): the received audio on the speaker, level by the
   radio's volume knob; silent while transmitting, calibrating and tuning. On by default.
+- Weaker signals decode: on the bench, half the stations decode at about -17 dB (was -15 dB), and messages to
+  you a little lower still:
+  - messages to you, and in a QSO from your partner, are tried again with the known calls filled in;
+  - a second, slower decoding method for the strongest candidates that the first one misses (checked for false
+    decodes on 1200 slots of noise: none);
+  - the decoded stations are taken out of the waterfall and the slot searched again for weaker ones under them;
+  - clicks (power lines, ignition, switching) are blanked before decoding;
+  - the candidate search is 3 times faster, so all of this fits before the next slot.
+- GPS (menu *GPS*, console `set gps off|time|locator`, off by default): the radio's GPS module sets the clock
+  (date and time) with no computer, and with *time+locator* keeps your locator (4 or 6 characters, as entered).
+  The Clock screen shows the GPS state; `info` too. Without a pulse-per-second line the clock it sets is within a
+  few tenths of a second; Follow signals fine-tunes it.
+- Receive from 1.8 MHz on the Custom band (was 18 MHz), untested. Below 18 MHz nothing transmits or calibrates:
+  *TX IMPOSSIBLE below 18 MHz* shows on the receive screen and while the frequency is chosen. The receiver's
+  correction comes from a band calibrated above 18 MHz.
+- Console `dectune` and `usd` (test commands): decoder settings for measurements, and the MCU option bytes and
+  flash protection (read only).
 
 ### Changed
+- Signals are decoded from 200 to 3000 Hz above the dial (was 200-2500 Hz): stations in the upper part of the
+  FT8 window were never decoded. The waterfall shows the same range.
+- The processor runs at 240 MHz (was 120 MHz, as the original firmware): decoding a busy slot takes about half the
+  time, so strong slots no longer run out of decoding time.
+- Signal level in dBm on the receive screen (line under the band) and on the Status screen; console `stat` shows
+  it too (`rssi`). Shown as dBm or S units (S9 = −73 dBm): menu *Display*, *Signal*, the Workbench, console
+  `set signal dbm|s`. It is the receiver chip's own reading, not calibrated against a signal generator yet. Its
+  colour says how loud the band noise is: green S3 or less, yellow S4-S5, orange S6-S7, red S8 and up.
 - *TX audio* is now *TX freq* (menu, Workbench, QSO screen, waterfall): how far above the dial you transmit.
 - The clock shows UTC with a `Z` (`12:34:56Z`) in the top line, on the list and on the other screens.
 - Two lines of key hints at the bottom of every screen (receive screen: `0 Filter`, `* Call CQ`, `OK Reply`,
@@ -30,8 +55,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   `RIGHT` opens the message details, `LEFT` the QSO screen. Filter `0`: all / CQ only (messages to and from you
   always show).
 - A short press of `OK` acts when the key is released, so holding it for the menu does nothing else.
-- Menu: the essentials first (Callsign, Locator, Band, Frequency, TX power), then *Advanced*, *Clock*, *About*.
-  The big waterfall is in *Advanced*.
+- Menu: the essentials first (Callsign, Locator, Band, Frequency, TX power), then the groups *FT8* (TX freq, CQ
+  type, Pick caller, After QSO, Auto reply, TX timeout), *Display* (Signal, Battery, Backlight, Speaker, the big
+  waterfall) and *Advanced* (Calibration, Tune signal, Console log, Save now), then *Clock*, *QSO log*, *About*.
 - `A/B/C` changes the band only on the receive screen and shows which band.
 
 ### Removed
@@ -50,6 +76,11 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Menu *About* shows the full build version with the commit (`v0.9.1-1a2b3c4`, `*` for uncommitted changes), the
   same as the start screen, so a test build is not mistaken for a release.
 - Console `tone`: a frequency range or row count out of bounds is refused instead of reading past the FFT buffer.
+- The waterfall starts right after power-on, instead of at the start of the first slot (up to 15 s later).
+- The speaker stays silent until the start screen is gone.
+- Installing (tools/flash.py, the Install page): the SSB patch could be left out when the firmware itself
+  happened to hold the patch's marker at a 1 KB boundary, so the radio could not receive. The patch is now
+  recognised only by its length and checksum.
 
 ## 0.9.0 (2026-12-10)
 

@@ -124,9 +124,15 @@ function patchFromFile(bytes) {
   return checkPatch(Uint8Array.from(m[1].match(/0x[0-9A-Fa-f]{1,2}/g) || [], (v) => parseInt(v, 16)));
 }
 
+// A whole bundle only (length and CRC checked): the program itself holds the magic text, and it can land on a 1 KB
+// boundary.
 function findPatch(img) {
   for (let off = 2 * BLOCK; off + SSB.header <= img.length; off += BLOCK) {
-    if (ascii(img, off, 8) === SSB.magic) return off;
+    if (ascii(img, off, 8) !== SSB.magic) continue;
+    const h = new DataView(img.buffer, img.byteOffset + off, SSB.header);
+    const n = h.getUint32(8, true);
+    const p = img.subarray(off + SSB.header, off + SSB.header + n);
+    if (n % 8 === 0 && n >= 500 * 8 && n <= 16 * 1024 && p.length === n && crc32(p) === h.getUint32(12, true)) return off;
   }
   return -1;
 }

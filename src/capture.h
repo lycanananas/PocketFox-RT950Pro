@@ -16,8 +16,8 @@ extern uint16_t cap_buf[CAP_BUF_N];
 
 typedef struct {
     uint32_t n;       /* samples in cap_buf */
-    uint32_t rate_hz; /* actual rate, rounded (exact: 120 MHz / divider) */
-    uint32_t divider; /* TMR4 period in 120 MHz ticks */
+    uint32_t rate_hz; /* actual rate, rounded (exact: 240 MHz / divider) */
+    uint32_t divider; /* TMR4 period in 240 MHz ticks */
     uint8_t channel;  /* ADC channel: 2 = PA2, 3 = PA3 */
 } cap_info_t;
 

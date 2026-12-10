@@ -120,6 +120,10 @@ static uint32_t tx_first_sym(uint32_t pos, uint32_t *at_ms);
 /* Receiver audio on the speaker: the shared audio stage (PB8) and the amplifier (PE4). The Si4732's output feeds the
  * ADC whether or not they are on; the radio's volume knob sets the level. Off before every key (TX, calibration,
  * tuning) and while one lasts. */
+static volatile bool spk_ready; /* set by the UI once the boot splash is gone */
+
+void radio_speaker_ready(void) { spk_ready = true; }
+
 static void speaker_set(bool on)
 {
     static int8_t now = -1;
@@ -243,6 +247,11 @@ bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms)
 static void si_retune(void)
 {
     const bandcal_t *c = &bandcal[cfg.band];
+    for (int b = 0; !c->valid && b < NBAND_SEL; b++) {
+        if (bandcal[b].valid) {
+            c = &bandcal[b]; /* the crystal's error in ppb: the same on every band */
+        }
+    }
     si_set_corr_ppb(c->valid ? c->ppb : SI_CORR_DEFAULT);
     si_tune(band_dial(cfg.band));
 }
@@ -295,6 +304,9 @@ static void calibrate(int32_t slot)
 {
     int b = cfg.band;
     uint32_t dial = band_dial(b); /* calibration keys (short, low drive) work anywhere 18-30 MHz */
+    if (dial < QRG_TX_MIN_HZ) {
+        return; /* receive only: the correction of another band is used (si_retune) */
+    }
     uint32_t fref = dial + CAL_OFFSET_HZ;
     set_state(RS_CAL, NULL);
     rx_skip_slot(slot);
@@ -551,6 +563,7 @@ static void radio_task(void *arg)
         }
     }
     int32_t tx_checked = INT32_MIN;
+    TickType_t rsq_tick = 0;
     for (;;) {
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(10));
         if (call_fn) {
@@ -562,7 +575,15 @@ static void radio_task(void *arg)
         if (rs.state == RS_ERROR || rs.state == RS_INIT) {
             continue;
         }
-        speaker_set(!cfg.spk_off && rs.state == RS_RX && !tune_on);
+        speaker_set(spk_ready && !cfg.spk_off && rs.state == RS_RX && !tune_on);
+        if (rs.state == RS_RX && !tune_on && (TickType_t)(xTaskGetTickCount() - rsq_tick) >= pdMS_TO_TICKS(1000)) {
+            rsq_tick = xTaskGetTickCount();
+            si_rsq_t q;
+            if (si_rsq(&q) == SI_OK) {
+                rs.rssi = q.rssi;
+                rs.rx_snr = q.snr;
+            }
+        }
         if (tune_req) {
             tune_req = false;
             tune();
@@ -619,5 +640,5 @@ void radio_start(void)
     lock = xSemaphoreCreateMutex();
     rs.state = RS_INIT;
     rs.tx_slot = INT32_MIN;
-    xTaskCreate(radio_task, "radio", 768, NULL, PRIO_RADIO, &radio_task_h);
+    xTaskCreate(radio_task, "radio", 640, NULL, PRIO_RADIO, &radio_task_h);
 }

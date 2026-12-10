@@ -59,7 +59,7 @@ this computer. To install or update the firmware, go to <a href="install.html">I
         <option value="2">12 m (24.915 MHz)</option><option value="3">10 m (28.074 MHz)</option>
         <option value="4">Custom frequency</option></select>
       <span class="hint">12 m and 10 m work best.</span>
-      <label for="s-freq" class="qrg">Custom frequency</label><span class="qrg"><input type="number" id="s-freq" min="18000" max="30000" step="1"> kHz</span>
+      <label for="s-freq" class="qrg">Custom frequency</label><span class="qrg"><input type="number" id="s-freq" min="1800" max="30000" step="1"> kHz</span>
       <span class="hint qrg" id="freqhint">18 000 - 30 000 kHz.</span>
       <label for="s-power">TX power</label>
       <select id="s-power"><option value="0">Low</option><option value="1">Medium</option><option value="2">High (full)</option></select>
@@ -100,9 +100,13 @@ this computer. To install or update the firmware, go to <a href="install.html">I
         <span class="hint"></span>
         <label for="s-timeauto">Clock</label><span><input type="checkbox" id="s-timeauto"> keep in step from received signals</span>
         <span class="hint"></span>
+        <label for="s-gps">GPS</label><span><select id="s-gps"><option value="0">off</option><option value="1">time</option><option value="2">time and locator</option></select> clock (and locator) from the radio's GPS</span>
+        <span class="hint"></span>
         <label for="s-light">Backlight</label><span><input type="checkbox" id="s-light"> on</span>
         <span class="hint"></span>
         <label for="s-speaker">Speaker</label><span><input type="checkbox" id="s-speaker"> received audio (volume knob sets the level)</span>
+        <span class="hint"></span>
+        <label for="s-signal">Signal</label><span><select id="s-signal"><option value="0">dBm</option><option value="1">S units</option></select> signal level on the receive screen</span>
         <span class="hint"></span>
         <label for="s-bat">Battery</label><span><select id="s-bat"><option value="0">percent</option><option value="1">voltage</option></select> in the top line</span>
         <span class="hint"></span>

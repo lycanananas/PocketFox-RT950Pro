@@ -4,6 +4,7 @@
  * they change; the waterfall is drawn when a new line arrives. */
 #include "battery.h"
 #include "ui.h"
+#include "gps.h"
 #include "app.h"
 #include "keys.h"
 #include "console.h"
@@ -54,6 +55,8 @@ static screen_t scr = SC_RX, scr_drawn = (screen_t)-1;
 static struct {
     char t[COLS + 1];
     uint16_t fg, bg;
+    uint8_t seg0, segn; /* a part in its own colour: columns seg0..seg0+segn-1 */
+    uint16_t segfg;
     bool valid;
 } rc[ROWS];
 
@@ -64,8 +67,8 @@ static void row_invalidate_all(void)
     }
 }
 
-/* Text row, padded to the full width. */
-static void row(int r, const char *s, uint16_t fg, uint16_t bg)
+/* Text row, padded to the full width; columns seg0..seg0+segn-1 in segfg. */
+static void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, int segn, uint16_t segfg)
 {
     char t[COLS + 1];
     size_t n = strlen(s);
@@ -75,15 +78,32 @@ static void row(int r, const char *s, uint16_t fg, uint16_t bg)
     memcpy(t, s, n);
     memset(t + n, ' ', COLS - n);
     t[COLS] = 0;
-    if (rc[r].valid && rc[r].fg == fg && rc[r].bg == bg && !memcmp(rc[r].t, t, COLS)) {
+    if (seg0 < 0 || seg0 >= (int)COLS || segn <= 0) {
+        seg0 = segn = 0;
+    } else if (seg0 + segn > (int)COLS) {
+        segn = (int)COLS - seg0;
+    }
+    if (rc[r].valid && rc[r].fg == fg && rc[r].bg == bg && rc[r].seg0 == seg0 && rc[r].segn == segn &&
+        (!segn || rc[r].segfg == segfg) && !memcmp(rc[r].t, t, COLS)) {
         return;
     }
     lcd_text(0, (uint16_t)(r * CH), t, fg, bg, 1);
+    if (segn) {
+        char g[COLS + 1];
+        memcpy(g, t + seg0, (size_t)segn);
+        g[segn] = 0;
+        lcd_text((uint16_t)(seg0 * CW), (uint16_t)(r * CH), g, segfg, bg, 1);
+    }
     memcpy(rc[r].t, t, COLS + 1);
     rc[r].fg = fg;
     rc[r].bg = bg;
+    rc[r].seg0 = (uint8_t)seg0;
+    rc[r].segn = (uint8_t)segn;
+    rc[r].segfg = segfg;
     rc[r].valid = true;
 }
+
+static void row(int r, const char *s, uint16_t fg, uint16_t bg) { row_seg(r, s, fg, bg, 0, 0, 0); }
 
 /* Row owned by graphics: mark it so text redraws it later. */
 static void row_gfx(int r) { rc[r].valid = false; }
@@ -151,6 +171,35 @@ static void header(void)
     last_clk_col = cc;
     last_tx = tx;
     rc[0].valid = true;
+}
+
+/* Signal level from the receiver's dBuV (50 ohm: dBm = dBuV - 107), as dBm or S units (HF: S9 = -73 dBm, 6 dB
+ * per S unit). */
+/* S units as IARU Region 1 / ITU for HF: S9 = -73 dBm (50 uV at 50 ohm), 6 dB per unit. */
+static int s_units(int dbm)
+{
+    int s = 9 - (-73 - dbm + 5) / 6;
+    return s < 0 ? 0 : s;
+}
+
+static void sig_text(char *b, size_t n, uint8_t dbuv)
+{
+    int dbm = (int)dbuv - 107;
+    if (!cfg.sig_s) {
+        snprintf(b, n, "%ddBm", dbm);
+    } else if (dbm > -73) {
+        snprintf(b, n, "S9+%d", dbm + 73);
+    } else {
+        snprintf(b, n, "S%d", s_units(dbm));
+    }
+}
+
+/* Colour of the band noise level (the receiver's signal with no FT8 on it is mostly noise): S3 or less quiet,
+ * S4-S5 fair, S6-S7 noisy, S8 and up loud (weak stations lost). */
+static uint16_t sig_colour(uint8_t dbuv)
+{
+    int dbm = (int)dbuv - 107, s = dbm > -73 ? 9 : s_units(dbm);
+    return s <= 3 ? C_LGREEN : s <= 5 ? C_YELLOW : s <= 7 ? C_ORANGE : C_LRED;
 }
 
 static int chx(int i) { return 5 + i * 230 / (int)RX_WF_CH; }
@@ -247,7 +296,7 @@ static void axis(int r, int rec_ch, int tx_ch)
         return;
     }
     uint16_t y = (uint16_t)(r * CH);
-    lcd_text(0, y, " 200   800  1400  2000  2500 ", C_GRAY, C_BLACK, 1);
+    lcd_text(0, y, "200   900    1600   2300  3000", C_GRAY, C_BLACK, 1);
     lcd_fill(0, y, LCD_W, 3, C_BLACK);
     if (rec_ch >= 0) {
         lcd_fill((uint16_t)chx(rec_ch), y, (uint16_t)(chx(rec_ch + 2) - chx(rec_ch)), 3, C_CY);
@@ -494,31 +543,48 @@ static void list_move(int d)
 /* ---- menu ---- */
 /* Two levels: the essentials, then Advanced. Items are named by menu_item_t; the lists give their order. */
 typedef enum {
-    MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_ADV, MI_CLOCK, MI_ABOUT,
-    MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
-    MI_TUNE, MI_LOG, MI_SAVE, MI_COUNT
+    MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_LOG, MI_ABOUT,
+    MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_SIG, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
+    MI_TUNE, MI_SAVE, MI_GPS, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
-    "Callsign", "Locator", "Band", "Frequency", "TX power", "Advanced", "Clock", "About",
-    "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker",
-    "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "QSO log", "Save now"};
+    "Callsign", "Locator", "Band", "Frequency", "TX power", "FT8", "Display", "Advanced", "Clock", "QSO log", "About",
+    "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker", "Signal",
+    "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
-    " Custom dial frequency, kHz",     " Transmit power",              " More settings",
-    " Set the time by hand (UTC)",     " Version, license, credits",
+    " Custom dial frequency, kHz",     " Transmit power",              " TX freq, CQ, replies, timeout",
+    " Signal, battery, light, sound",  " Calibration, tuning, console", " Set the time by hand (UTC)",
+    " Download: web page or getlog",   " Version, license, credits",
     " Our offset above the dial, Hz", " What your CQ call says",      " Who to answer when many call",
     " What to do when a QSO ends",     " TX stops after this idle time", " Send the next message itself",
-    " Auto: at start, band change",    " Receiver audio, knob: volume", " Big waterfall, pick TX freq" ,
-    " Display backlight",              " Top line: percent or voltage", " Decodes on the cable console",
-    " Steady carrier, 30 s at most",   " Download: web page or getlog", " Settings save on menu exit"};
-static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_ADV, MI_CLOCK, MI_ABOUT};
-static const uint8_t menu_adv[] = {MI_TXHZ, MI_CQ,  MI_PICK,  MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK,
-                                   MI_WF,   MI_LIGHT, MI_BATT, MI_UART, MI_TUNE, MI_LOG,     MI_SAVE};
+    " Auto: at start, band change",    " Receiver audio, knob: volume", " Signal level: dBm or S units",
+    " Big waterfall, pick TX freq",    " Display backlight",           " Top line: percent or voltage",
+    " Decodes on the cable console",   " Steady carrier, 30 s at most", " Settings save on menu exit",
+    " Clock (and locator) from GPS"};
+/* Menu levels: the essentials, then three groups. */
+typedef enum { ML_MAIN = 0, ML_FT8, ML_DISP, ML_ADV, ML_COUNT } menu_level_t;
+static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG,   MI_POWER, MI_FT8,
+                                    MI_DISP, MI_ADV,  MI_CLOCK, MI_GPS, MI_LOG, MI_ABOUT};
+static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT};
+static const uint8_t menu_disp[] = {MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
+static const uint8_t menu_adv[] = {MI_CAL, MI_TUNE, MI_UART, MI_SAVE};
+static const struct {
+    const uint8_t *items;
+    uint8_t n;
+    uint8_t opener; /* the item in the main menu that opens it */
+    const char *title;
+} menus[ML_COUNT] = {
+    {menu_main, sizeof menu_main, MI_CALL, " Menu"},
+    {menu_ft8, sizeof menu_ft8, MI_FT8, " Menu > FT8"},
+    {menu_disp, sizeof menu_disp, MI_DISP, " Menu > Display"},
+    {menu_adv, sizeof menu_adv, MI_ADV, " Menu > Advanced"},
+};
 #define MENU_ROWS 14 /* rows 3..16 */
 static int menu_top;
 static char qrg_buf[6]; /* QRG in kHz while it is edited */
-static bool menu_adv_on;  /* in Advanced */
+static int menu_lvl;      /* menu_level_t */
 static int menu_pos;      /* position in the current list */
 static int menu_sel;      /* the item there (menu_item_t) */
 static bool menu_dirty;
@@ -528,13 +594,13 @@ static const char grid_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 static const uint8_t *menu_list(int *n)
 {
-    *n = menu_adv_on ? (int)sizeof menu_adv : (int)sizeof menu_main;
-    return menu_adv_on ? menu_adv : menu_main;
+    *n = menus[menu_lvl].n;
+    return menus[menu_lvl].items;
 }
 
-static void menu_goto(bool adv, int pos)
+static void menu_goto(int lvl, int pos)
 {
-    menu_adv_on = adv;
+    menu_lvl = lvl;
     int n;
     const uint8_t *l = menu_list(&n);
     menu_pos = pos < 0 ? 0 : pos >= n ? n - 1 : pos;
@@ -616,6 +682,8 @@ static void menu_value(int i, char *b, size_t n)
     case MI_CAL:
         snprintf(b, n, "%s", cfg.cal_auto ? "auto" : "manual");
         break;
+    case MI_FT8:
+    case MI_DISP:
     case MI_ADV:
         snprintf(b, n, ">");
         break;
@@ -627,6 +695,12 @@ static void menu_value(int i, char *b, size_t n)
     }
     case MI_SPK:
         snprintf(b, n, "%s", cfg.spk_off ? "off" : "on");
+        break;
+    case MI_SIG:
+        snprintf(b, n, "%s", cfg.sig_s ? "S units" : "dBm");
+        break;
+    case MI_GPS:
+        snprintf(b, n, "%s", gps_mode_names[cfg.gps < GPS_MODES ? cfg.gps : 0]);
         break;
     case MI_WF:
         snprintf(b, n, "OK: open");
@@ -704,6 +778,12 @@ static void menu_change(int i, int d)
         break;
     case MI_SPK:
         cfg.spk_off ^= 1u;
+        break;
+    case MI_SIG:
+        cfg.sig_s ^= 1u;
+        break;
+    case MI_GPS:
+        cfg.gps = (uint8_t)((cfg.gps % GPS_MODES + GPS_MODES + d) % GPS_MODES);
         break;
     case MI_LIGHT:
         cfg.backlight ^= 1u;
@@ -849,13 +929,18 @@ static void screen_rx(void)
             snprintf(r2, sizeof r2, "%+d", q.rpt_rcvd);
         }
         rowf(1, C_YELLOW, C_BLACK, "QSO %s msg %u  %+d/%s dB", q.dx, q.step, q.rpt_sent, r2);
+    } else if (cfg.band == BAND_QRG && cfg.qrg_hz < QRG_TX_MIN_HZ && (utc_ms() / 4000u) % 2u) {
+        row(1, "TX IMPOSSIBLE below 18 MHz", C_LRED, C_BLACK);
     } else if (cfg.band == BAND_QRG && !band_tx_ok(BAND_QRG) && (utc_ms() / 4000u) % 2u) {
         row(1, cfg.qrg_hz < QRG_TESTED_HZ ? "<24 MHz untested, RX only" : "RX only: not an amateur band", C_ORANGE,
             C_BLACK);
     } else if (cfg.band == BAND_QRG && cfg.qrg_hz < QRG_TESTED_HZ && (utc_ms() / 4000u) % 2u) {
         row(1, "<24 MHz untested (HW 12/10 m)", C_ORANGE, C_BLACK);
     } else {
-        rowf(1, C_GRAY, C_BLACK, "%s  clk %+.1fs  %u msgs", cal, (double)s.dt_med_ms / 1000.0, s.last_dec);
+        char sig[12], t[64];
+        sig_text(sig, sizeof sig, rs.rssi);
+        snprintf(t, sizeof t, "%s  %s  clk %+.1fs", sig, cal, (double)s.dt_med_ms / 1000.0);
+        row_seg(1, t, C_GRAY, C_BLACK, 0, (int)strlen(sig), sig_colour(rs.rssi));
     }
     progress(2);
     waterfall(3 * CH, 24, 2, 4, -1, scr_drawn != SC_RX);
@@ -1007,13 +1092,16 @@ static void screen_detail(void)
 
 static void screen_menu(void)
 {
-    row(1, menu_adv_on ? " Menu > Advanced" : " Menu", C_YELLOW, C_DARK);
-    if (menu_sel == MI_QRG && edit_pos < 0 && cfg.qrg_hz < QRG_TESTED_HZ) {
+    row(1, menus[menu_lvl].title, C_YELLOW, C_DARK);
+    if (menu_sel == MI_QRG &&
+        (edit_pos < 0 ? cfg.qrg_hz < QRG_TX_MIN_HZ : strtoul(qrg_buf, NULL, 10) < QRG_TX_MIN_HZ / 1000u)) {
+        row(2, " TX IMPOSSIBLE below 18 MHz", C_LRED, C_BLACK);
+    } else if (menu_sel == MI_QRG && edit_pos < 0 && cfg.qrg_hz < QRG_TESTED_HZ) {
         row(2, " Below 24 MHz: untested", C_ORANGE, C_BLACK);
     } else if (menu_sel == MI_QRG && edit_pos < 0 && !band_tx_ok(BAND_QRG)) {
         row(2, " RX only: TX in ham bands only", C_ORANGE, C_BLACK);
     } else if (menu_sel == MI_QRG) {
-        row(2, " 18-30 MHz, best near 27 MHz", C_GRAY, C_BLACK);
+        row(2, " 1.8-30 MHz, TX 18-30 MHz", C_GRAY, C_BLACK);
     } else {
         row(2, menu_hints[menu_sel], C_GRAY, C_BLACK);
     }
@@ -1209,7 +1297,14 @@ static void screen_clock(void)
     rowf(7, C_WHITE, C_BLACK, " Set by   %s", utc_source_name());
     rx_stat_t st = rx_stats();
     rowf(8, C_WHITE, C_BLACK, " Signals  %+.1f s off", (double)st.dt_med_ms / 1000.0);
-    row(9, "", C_WHITE, C_BLACK);
+    gps_status_t gs = gps_status();
+    if (!gs.on) {
+        row(9, " GPS      off (menu GPS)", C_GRAY, C_BLACK);
+    } else if (gs.fix) {
+        rowf(9, C_LGREEN, C_BLACK, " GPS      %u sats, %s", gs.sats, gs.grid);
+    } else {
+        row(9, gs.heard ? " GPS      searching..." : " GPS      no data", C_YELLOW, C_BLACK);
+    }
     rowf(10, clk_sel == 0 && clk_edit < 0 ? C_CY : C_WHITE, clk_sel == 0 && clk_edit < 0 ? C_SEL : C_BLACK,
          " Set the time    OK");
     rowf(11, clk_sel == 1 ? C_CY : C_WHITE, clk_sel == 1 && clk_edit < 0 ? C_SEL : C_BLACK, " Follow signals  %s",
@@ -1262,9 +1357,13 @@ static void screen_status(void)
     rowf(8, C_WHITE, C_BLACK, " Clock    %s, off %+.1f s", utc_date_known() ? "set" : utc_valid() ? "synced" : "NOT SET",
          (double)s.dt_med_ms / 1000.0);
     rowf(9, C_WHITE, C_BLACK, " Decoded  %u of %u, %u ms", s.last_dec, s.last_cands, s.last_ms);
-    rowf(10, C_WHITE, C_BLACK, " Audio    level %u clip %u", s.adc_rms, s.adc_clip);
-    rowf(11, C_WHITE, C_BLACK, "  gaps %lu err %lu late %lu", (unsigned long)s.lost, (unsigned long)s.stream_err,
-         (unsigned long)s.late);
+    char sig[12];
+    sig_text(sig, sizeof sig, rs.rssi);
+    char t10[64];
+    snprintf(t10, sizeof t10, " Signal   %s, audio %u", sig, s.adc_rms);
+    row_seg(10, t10, C_WHITE, C_BLACK, 10, (int)strlen(sig), sig_colour(rs.rssi));
+    rowf(11, C_WHITE, C_BLACK, "  clip %u gaps %lu err %lu late %lu", s.adc_clip, (unsigned long)s.lost,
+         (unsigned long)s.stream_err, (unsigned long)s.late);
     if (rs.tx_slot != INT32_MIN) {
         char hms[9];
         utc_hms((uint64_t)rs.tx_slot * RX_SLOT_MS, hms);
@@ -1506,7 +1605,7 @@ static void on_key(const key_ev_t *e)
             if (scr == SC_MENU && edit_pos < 0) {
                 leave_menu();
             } else if (scr != SC_MENU && clk_edit < 0) {
-                menu_goto(false, 0);
+                menu_goto(ML_MAIN, 0);
                 go(SC_MENU);
             }
             return;
@@ -1629,8 +1728,12 @@ static void on_key(const key_ev_t *e)
             } else if (menu_sel == MI_QRG) {
                 snprintf(qrg_buf, sizeof qrg_buf, "%05lu", (unsigned long)(cfg.qrg_hz / 1000u % 100000u));
                 edit_pos = 0;
+            } else if (menu_sel == MI_FT8) {
+                menu_goto(ML_FT8, 0);
+            } else if (menu_sel == MI_DISP) {
+                menu_goto(ML_DISP, 0);
             } else if (menu_sel == MI_ADV) {
-                menu_goto(true, 0);
+                menu_goto(ML_ADV, 0);
             } else if (menu_sel == MI_CLOCK) {
                 clk_sel = 0;
                 clk_edit = -1;
@@ -1653,8 +1756,8 @@ static void on_key(const key_ev_t *e)
         } else if (e->key == K_LEFT) {
             menu_change(menu_sel, -1);
         } else if (e->key == K_BACK) {
-            if (menu_adv_on) {
-                menu_goto(false, list_index(menu_main, (int)sizeof menu_main, MI_ADV));
+            if (menu_lvl != ML_MAIN) {
+                menu_goto(ML_MAIN, list_index(menu_main, (int)sizeof menu_main, menus[menu_lvl].opener));
             } else {
                 leave_menu();
             }
@@ -1739,7 +1842,9 @@ static void ui_task(void *arg)
     vTaskDelay(pdMS_TO_TICKS(2500));
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
     row_invalidate_all();
+    radio_speaker_ready();
     for (;;) {
+        gps_poll();
         key_ev_t e;
         if (keys_get(&e, 100)) {
             on_key(&e);

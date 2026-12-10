@@ -41,6 +41,9 @@ The radio keeps its factory calibration (transmit power, frequency trim, tone le
 only reads it, but a copy lets you or a service shop restore the radio if anything ever overwrites it. You get a
 `.bin` file and a `.txt` with its CRC-32 and SHA-256.
 
+**Keep the backup safe:** copy both files somewhere other than this computer too (a USB stick, cloud storage). The
+calibration belongs to your radio alone: another radio's file will not do, and it cannot be downloaded anywhere.
+
 This needs PocketFoxFT8 running. On a radio with the original firmware, install first and back up right after: the
 install does not touch the SPI flash.
 

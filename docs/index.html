@@ -56,6 +56,8 @@
     a desktop browser with Web Serial (Firefox 151+ or Chromium-based 89+).</li>
   <li><b>Connect</b> and press <b>Install</b>: the page installs the latest release and adds the receiver's SSB patch
     from the PU2CLR library on the way.</li>
+  <li>On the same page, <b>back up the factory data</b> (the radio's calibration, a few seconds) and keep the file
+    safe, also off this computer.</li>
   <li>In the <a href="workbench.html">Workbench</a>, <b>Settings</b>: enter your callsign and locator and press <b>Save</b>. It also sets the
     radio's clock.</li>
   <li>Unplug the cable, connect an antenna. Decoded messages appear within a minute when the band is open.</li>
@@ -70,12 +72,60 @@ screen.</p>
   <li>You need an amateur radio licence to transmit. The radio transmits FT8 only inside the amateur bands.</li>
   <li>12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and measurements.</li>
   <li>Set the clock after each power-on (connecting the Workbench does it). FT8 needs it within a second.</li>
+  <li>Back up the radio's factory calibration on the <a href="install.html">Install</a> page and keep the file safe.
+    It belongs to your radio alone; another radio's file will not do.</li>
   <li>The radio's bootloader and factory calibration are never changed. The original firmware can be installed back
     with the manufacturer's tool at any time.</li>
   <li>What changed in each version: the <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro/blob/main/CHANGELOG.md">changelog</a>.</li>
   <li>The firmware is open source (GPL-3.0). Building it: see the
     <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro#building">README</a>.</li>
 </ul>
+
+<h2 id="faq">FAQ</h2>
+<h3>Why is the sensitivity lower than on other FT8 receivers?</h3>
+<p>Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 96 KB of RAM.
+The chip has 224 KB of RAM, but the other 128 KB can only be switched on by
+rewriting the MCU's option bytes, and a mistake there could brick the radio, so this firmware does not do it; the
+gain is not worth the risk. Receivers built on an ESP32, such as the ATS Mini, have a second core and several times more RAM, and a PC has far
+more of both. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
+memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
+that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own.</p>
+<h3>Why only HF, and not 2 m and 70 cm?</h3>
+<p>FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it
+covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
+receive FT8 through them.</p>
+<h3>Why do 17 m and 15 m work worse than 12 m and 10 m?</h3>
+<p>The radio's HF filters are made mainly for CB (27 MHz). 12 m and 10 m are close to it and work well; 17 m and 15 m
+are further away, so they may work noticeably worse and still need more testing and measurements.</p>
+<h3>Do I need a computer or a phone?</h3>
+<p>Only to install the firmware and to enter your callsign and locator (the Workbench also sets the clock). After that
+the radio receives, decodes, makes QSOs and logs them on its own.</p>
+<h3>What is the factory calibration, and why back it up?</h3>
+<p>Every radio is adjusted at the factory, and the settings are stored in its SPI flash (4 KB): transmit power levels,
+frequency trim and tone levels. They are measured on that one radio, so another radio's file will
+not do, and they cannot be downloaded anywhere. Without them the radio may transmit at the wrong power or off frequency.
+PocketFoxFT8 only reads this data (it takes its HF power levels from it) and never writes it, but a bad flash with
+another tool or a fault can overwrite it. With a backup, you or a service shop can put it back. Keep the file safe,
+also off your computer.</p>
+<p>This is not the same as PocketFoxFT8's own calibration of the Si4732 (next question): that one is done again
+while the radio runs and needs no backup.</p>
+<h3>What does the calibration at boot do?</h3>
+<p>The Si4732 receiver is not exact: on the test radio it runs about 50 ppm fast (about 1.4 kHz at 28 MHz), and the
+error also changes by up to about ±140 Hz from one kHz to the next. FT8 tones are 6.25 Hz apart, so this has to be
+corrected. PocketFoxFT8 does it while it runs: the BK4829 sends a short tone at low power (about 1 s), the Si4732
+receives it, and the firmware measures the offset and corrects both the RX and the TX frequency. It does this at
+boot, at every band change and every 30 minutes, at the frequency in use, because the error depends on the
+frequency. Repeated measurements agree within ±0.2 Hz. It works anywhere from 18 to 30 MHz, also where the radio
+does not transmit FT8. The result is on the Status screen. Nothing is written to the radio's factory data.</p>
+<h3>Does it use the radio's GPS?</h3>
+<p>Yes, if you turn it on: menu <i>GPS</i>, <i>time</i> or <i>time+locator</i> (off by default: the module draws current, and
+indoors it often finds no satellites). With a fix it sets the clock (date and time) with no computer, and with
+<i>time+locator</i> it also keeps your locator. The radio's GPS sends only time messages (NMEA), with no
+pulse-per-second line to the processor, so the clock it sets is within a few tenths of a second; Follow signals
+does the rest. For the same reason it does not help the frequency calibration.</p>
+<h3>Can I go back to the original firmware?</h3>
+<p>Yes. The radio's bootloader and factory calibration are never changed, so the original firmware can be installed
+back with the manufacturer's tool at any time.</p>
 </div></main>
 
 <footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.

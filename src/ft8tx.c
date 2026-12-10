@@ -3,6 +3,7 @@
 #include "ft8tx.h"
 #include "bk4829.h"
 #include "txleak.h"
+#include "tables.h"
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -28,17 +29,9 @@ static const struct { uint8_t r; uint16_t v; } bypass[] = {
     {0x29, 0xA000}, {0x7E, 0x3006}, {0x2B, 0x0007}, {0x47, 0x6043}, {0x7D, 0xE97F},
 };
 
-/* FT8's frequency pulse (3 symbols long), sampled every UPD_MS: [-1.5 T, 1.5 T). */
-static float pulse[3 * UPD_PER];
-
-static void pulse_init(void)
-{
-    const float k = 3.14159265f * sqrtf(2.0f / logf(2.0f)) * BT;
-    for (uint32_t i = 0; i < 3 * UPD_PER; i++) {
-        float t = ((float)i + 0.5f) / UPD_PER - 1.5f; /* in symbols */
-        pulse[i] = 0.5f * (erff(k * (t + 0.5f)) - erff(k * (t - 0.5f)));
-    }
-}
+/* FT8's frequency pulse (3 symbols long), sampled every UPD_MS: [-1.5 T, 1.5 T): ft8tx_pulse (src/tables.c). */
+_Static_assert(3 * UPD_PER == sizeof ft8tx_pulse / sizeof ft8tx_pulse[0], "tools/gen_tables.py: UPD_PER");
+_Static_assert(BT == 2.0f, "tools/gen_tables.py: BT");
 
 static uint16_t reg40(const ft8tx_t *p, float tone)
 {
@@ -106,7 +99,7 @@ static float tone_at(const ft8tx_t *p, uint32_t j)
         }
         /* this symbol's pulse, centred on symbol k: index from -1.5 T */
         int32_t i = (int32_t)r + (1 - d) * (int32_t)UPD_PER;
-        f += (float)cur[k] * pulse[i];
+        f += (float)cur[k] * ft8tx_pulse[i];
     }
     return f;
 }
@@ -159,11 +152,6 @@ void ft8tx_cal_stop(void)
 
 int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
 {
-    static bool init;
-    if (!init) {
-        pulse_init();
-        init = true;
-    }
     *keyed_ms = 0;
     if (p->first >= FT8_SYMBOLS || p->exp > 6) {
         return -1;

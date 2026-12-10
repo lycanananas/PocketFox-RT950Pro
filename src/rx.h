@@ -10,10 +10,10 @@
 
 #define RX_SLOT_MS  15000u
 #define RX_MSGS     48u   /* decoded messages kept */
-#define RX_WF_CH    92u   /* GUI channels: 25 Hz from 200 Hz */
+#define RX_WF_CH    112u  /* GUI channels: 25 Hz from 200 Hz */
 #define RX_WF_LINES 107u  /* GUI history lines (160 ms each): the decoder's ring */
 #define RX_HZ_MIN   200u
-#define RX_HZ_MAX   2500u
+#define RX_HZ_MAX   3000u
 
 /* Message flags */
 #define MSG_CQ    0x01u /* CQ ... */
@@ -75,5 +75,8 @@ extern float rx_meas_std; /* Hz: row spread of the last rx_measure_tone */
 /* Debug: the last decoded slot's waterfall (89 blocks x 738 bytes, 0.5 dB from -120 dB); returns its slot. While
  * it runs the ring is not written (that slot is lost). */
 int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n));
+
+/* decoder knobs for tests (console `dectune`) */
+extern int rx_dec_min, rx_dec_osd, rx_dec_sub, rx_dec_ap;
 
 #endif
