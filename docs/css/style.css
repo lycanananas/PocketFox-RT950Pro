@@ -55,6 +55,7 @@ h1 { font-size: 30px; line-height: 1.2; margin: 8px 0 12px; }
 h2 { font-size: 22px; margin: 36px 0 10px; }
 h3 { font-size: 18px; margin: 24px 0 8px; }
 p, li { max-width: 72ch; }
+p.small { max-width: none; }
 a { color: var(--link); }
 code, kbd { font-family: var(--mono); font-size: 0.9em; }
 kbd {
