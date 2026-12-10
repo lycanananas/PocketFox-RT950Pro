@@ -72,20 +72,18 @@ commits CI uses:
 | `AT32F403A_407_Firmware_Library` | Artery AT32F403A/407 firmware library |
 | `FreeRTOS-Kernel` | FreeRTOS kernel (MIT) |
 | `ft8_lib` | [kgoba/ft8_lib](https://github.com/kgoba/ft8_lib) (MIT) |
-| `pu2clr-SI4735` | PU2CLR SI4735 library, only for the SSB patch below |
 
 Other locations: `tools/fetch_deps.sh <dir>` and `cmake -B build -DREF_DIR=<dir>`.
 
-The Si4732 needs the SSB patch for USB reception. The patch is not in this repository. Generate it locally from the
-public PU2CLR SI4735 library:
-
-    tools/gen_ssb_patch.py ../ref/pu2clr-SI4735/src/patch_init.h patch/ssb_patch.c
-
-Then build:
+Build:
 
     cmake -B build
     cmake --build build        # build/pocketfoxft8-rt950pro.bin
     tools/pack.sh              # build/pocketfoxft8-rt950pro.btf, for the radio's stock bootloader
+
+The Si4732 needs Silicon Labs' SSB patch to receive FT8 (USB). It is not part of this repository or of any release:
+`tools/flash.py` and the Install page add it after the program while installing, from the public PU2CLR SI4735
+library (`tools/ssbpatch.py`, firmware side `src/ssbpatch.c`). Without it the radio starts but cannot receive.
 
 Branches, versions, CI and releases: [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -124,7 +122,7 @@ Calibration keys last about 1 s at low drive.
 | `src/ui.c`, `src/lcd.c`, `src/keys.c` | GUI, ST7789 display, keypad and encoder |
 | `src/cmd.c` | debug console |
 | `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
-| `tools/` | command-line flasher, backup and log download, image packer, logo and font generators, SSB patch generator ([tools/README.md](tools/README.md)) |
+| `tools/` | command-line flasher, backup and log download, image packer, SSB patch tool, logo and font generators ([tools/README.md](tools/README.md)) |
 | `docs/` | the web page: Install, Workbench, manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
 | `sim/` | UI simulator: `sim/build.sh` builds `src/ui.c` on a PC and renders every screen to PNG |
 

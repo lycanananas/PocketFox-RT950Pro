@@ -14,6 +14,7 @@
 #include "rfpath.h"
 #include "rx.h"
 #include "si4732.h"
+#include "ssbpatch.h"
 #include "txleak.h"
 
 #include "FreeRTOS.h"
@@ -71,6 +72,15 @@ static void cmd_info(const args_t *a)
     OUT("battery %u mV %u %%\r\n", battery_mv(), battery_pct(battery_mv()));
     OUT("power %s drive 0x%02X (%s table)\r\n", power_names[cfg.power], power_drive(cfg.power, band_dial(cfg.band)),
         power_table_factory() ? "factory" : "default");
+    const uint8_t *sp;
+    uint32_t sn;
+    if (ssbpatch_get(&sp, &sn)) {
+        const uint8_t *h = ssbpatch_sha256();
+        OUT("ssb patch %lu bytes sha256 %02x%02x%02x%02x%02x%02x%02x%02x...\r\n", (unsigned long)sn, h[0], h[1], h[2], h[3],
+            h[4], h[5], h[6], h[7]);
+    } else {
+        OUT("ssb patch none (install with the patch)\r\n");
+    }
     OUT("radio %s last_err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
     ok();
 }

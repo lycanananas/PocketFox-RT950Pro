@@ -56,12 +56,11 @@ Both run on GitHub's Ubuntu 26.04 runners with Ubuntu's `gcc-arm-none-eabi` and 
 
 ### The receiver's SSB patch
 
-The Si4732 needs Silicon Labs' SSB patch to receive FT8, and the patch is not part of this repository
-(`tools/gen_ssb_patch.py` makes it from the public PU2CLR library). The repository variable `SSB_PATCH` decides
-what CI does with it:
-
-- not set: CI builds without the patch (a compile check only) and a release is refused;
-- `embed`: CI and releases build it in, and CI keeps the firmware file of every dev build for 14 days.
+The Si4732 needs Silicon Labs' SSB patch to receive FT8. Its origin is unclear and nobody grants a licence to
+redistribute it, so it is in no file this project publishes: not in the repository, not in CI artifacts, not in
+releases. The installers add it on the user's computer: `tools/flash.py` / `tools/ssbpatch.py` and the Install page
+download it from the PU2CLR SI4735 library at a pinned commit, check its SHA-256 and place it after the program
+(format in `src/ssbpatch.h`). The firmware reads it from there.
 
 ## Building locally
 

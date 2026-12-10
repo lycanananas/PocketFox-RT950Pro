@@ -72,6 +72,16 @@ programming cable and press <b>Connect</b>.</p>
     <label><input type="radio" name="src" id="src-file" value="file"> A file from this computer:
       <input type="file" id="fwfile" accept=".btf,.bin"></label>
   </div>
+  <div class="source">
+    <b>Receiver SSB patch</b>
+    <span class="small muted">The radio's receiver chip needs Silicon Labs' SSB patch to receive FT8. It is not part of
+    PocketFoxFT8: it is added to the firmware while installing.</span>
+    <label><input type="radio" name="ssb" id="ssb-net" checked> From the PU2CLR library (the one PocketFoxFT8 is
+      tested with): downloaded from GitHub once, then kept in this browser</label>
+    <label><input type="radio" name="ssb" id="ssb-file"> From a file (<code>patch_init.h</code> or a saved patch):
+      <input type="file" id="ssbfile"></label>
+    <div class="small" id="ssbmsg"></div>
+  </div>
   <div class="row">
     <button class="btn" id="flash" disabled>Install</button>
   </div>

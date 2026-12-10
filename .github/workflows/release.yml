@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # A release: a "Release x.y.z" commit on main (made by tools/release.sh). Builds the firmware as x.y.z, creates the
 # tag vx.y.z and the GitHub release with the .btf, and publishes the web page with the same firmware, so the page
-# and the firmware always belong to the same release.
+# and the firmware always belong to the same release. The .btf has no SSB patch: the installers add it.
 name: Release
 
 on:
@@ -43,13 +43,6 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Libraries (pinned commits)
         run: tools/fetch_deps.sh .deps
-      - name: SSB patch
-        run: |
-          if [ "${{ vars.SSB_PATCH }}" != embed ]; then
-            echo "::error::a release needs the SSB patch: set the repository variable SSB_PATCH (see CONTRIBUTING.md)"
-            exit 1
-          fi
-          python3 tools/gen_ssb_patch.py .deps/pu2clr-SI4735/src/patch_init.h patch/ssb_patch.c
       - name: Build
         run: |
           cmake -B build -DREF_DIR="$PWD/.deps" -DFW_RELEASE=ON
@@ -63,7 +56,7 @@ jobs:
           cp build/pocketfoxft8-rt950pro.btf "out/pocketfoxft8-rt950pro-$V.btf"
           (cd out && sha256sum -- *.btf > SHA256SUMS)
           awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
-          echo "Checksums: \`SHA256SUMS\`. Install from the web page or with \`tools/flash.py\`: see tools/README.md." >> notes.md
+          echo "Install from the web page or with \`tools/flash.py\` (tools/README.md): both add the receiver's SSB patch from the PU2CLR library, which is not part of this file. Checksums: \`SHA256SUMS\`." >> notes.md
       - name: Tag and release
         env:
           GH_TOKEN: ${{ github.token }}

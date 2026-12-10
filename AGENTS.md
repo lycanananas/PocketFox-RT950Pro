@@ -60,6 +60,7 @@
 
 ## What must not be committed
 
-- Stock firmware, flash dumps, the Si4732 SSB patch (`patch/*.c`), prebuilt images that contain it.
+- Stock firmware, flash dumps, the Si4732 SSB patch, or any file that contains it (images with the patch added,
+  CI artifacts, release files). The patch is added only on the user's computer, by the installers.
 - Code copied from projects with incompatible licences. Other RT-950 projects may be studied for hardware facts,
   but our code is written from those facts. The project is GPL-3.0-only.

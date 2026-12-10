@@ -50,7 +50,9 @@ a signal report). The radio does everything itself: it listens, decodes, shows w
 
 <h2 id="install">2. Installing and going back</h2>
 <p>Open <a href="install.html">Install</a>, press <b>Connect</b>, choose the cable's port, pick the latest release
-(or a firmware file you built) and press <b>Install</b>. If the radio runs other firmware, turn it off and on when asked: its built-in bootloader
+(or a firmware file you built) and press <b>Install</b>. The page adds the receiver's SSB patch, which the radio
+needs to receive FT8 and which is not part of PocketFoxFT8: it downloads it from the PU2CLR library once and keeps it
+in the browser, or takes it from a file. If the radio runs other firmware, turn it off and on when asked: its built-in bootloader
 listens for a moment at every power-on.</p>
 <p>Then, on the same page, <b>back up the factory data</b>: the radio's calibration (4 KB, a few seconds) or the
 whole SPI flash (4 MB, about 9 minutes). PocketFoxFT8 only reads that flash, but the copy lets you restore the radio
@@ -273,6 +275,8 @@ the carrier lasted.</p>
   <tr><td>"TX: message not encodable"</td><td>FT8 has room for only one long (non-standard) callsign per
     message: a QSO between two such calls can't be made.</td></tr>
   <tr><td>"RX only" on the Custom band</td><td>The frequency is outside the amateur bands.</td></tr>
+  <tr><td>"no SSB patch: install again"</td><td>The firmware was installed without the receiver's SSB patch: install
+    it again with the Install page or <code>tools/flash.py</code>, which add it.</td></tr>
   <tr><td>Screen dark after an interrupted update</td><td>The radio waits in its bootloader: install again.</td></tr>
   <tr><td>The Workbench can't connect</td><td>Use Firefox 151+ or a Chromium-based browser on a computer; close other programs using the
     port; on Linux your user needs access to the serial port (group <code>dialout</code> or <code>uucp</code>).</td></tr>

@@ -3,11 +3,12 @@
 // Install page: back up the radio's factory data (SPI flash, read only) and install the firmware.
 'use strict';
 
-let firmware = null; // prepared .btf bytes
+let firmware = null; // the chosen firmware image (checked), maybe with an SSB patch already in it
 let running = false; // PocketFoxFT8 answers on the console
 
 function canFlash() {
-  $('flash').disabled = !(radio.connected && firmware);
+  const ssbOk = !firmware || PocketFox.findPatch(firmware) >= 0 || $('ssb-net').checked || ssbFromFile;
+  $('flash').disabled = !(radio.connected && firmware && ssbOk);
 }
 function canBackup() {
   for (const id of ['bk-cal', 'bk-all']) $(id).disabled = !(radio.connected && running);
@@ -31,10 +32,6 @@ const BACKUPS = {
   'bk-all': { addr: 0, len: 0, name: 'spiflash-full' }, // len: the whole chip, from the radio's answer
 };
 
-async function sha256hex(bytes) {
-  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 async function backup(id) {
   const b = BACKUPS[id];
@@ -86,11 +83,12 @@ async function useRelease() {
       if (release.firmware.sha256 && (await sha256hex(bytes)) !== release.firmware.sha256) {
         throw new Error('the downloaded file does not match its checksum');
       }
-      releaseFw = PocketFox.prepareFirmware(release.firmware.file, bytes);
+      releaseFw = PocketFox.firmwareImage(release.firmware.file, bytes);
     }
     if (!$('src-rel').checked) return;
     firmware = releaseFw;
     $('fwcheck').textContent = `${release.version}: ${(firmware.length / 1024).toFixed(0)} KB, checksum OK.`;
+    ssbNote();
   } catch (e) {
     $('fwcheck').textContent = `${release.version}: ${e.message}`;
   }
@@ -103,8 +101,9 @@ async function useFile() {
   const f = $('fwfile').files[0];
   if (f) {
     try {
-      firmware = PocketFox.prepareFirmware(f.name, new Uint8Array(await f.arrayBuffer()));
+      firmware = PocketFox.firmwareImage(f.name, new Uint8Array(await f.arrayBuffer()));
       $('fwcheck').textContent = `${f.name}: ${(firmware.length / 1024).toFixed(0)} KB, looks right.`;
+      ssbNote();
     } catch (e) {
       $('fwcheck').textContent = `${f.name}: ${e.message}`;
     }
@@ -128,6 +127,56 @@ window.PocketFoxRelease.then((rel) => {
   }
 });
 
+// ---- the receiver's SSB patch ----
+const SSB_KEY = 'pocketfox-ssb-' + PocketFox.SSB.sha256.slice(0, 12);
+let ssbFromFile = null; // a patch from a file the user chose
+
+function ssbNote() {
+  if (firmware && PocketFox.findPatch(firmware) >= 0) {
+    $('ssbmsg').textContent = 'This firmware file already has the SSB patch: it is installed as it is.';
+  } else if ($('ssb-file').checked) {
+    $('ssbmsg').textContent = ssbFromFile ? `Patch from the file: ${ssbFromFile.length} bytes.` : 'Choose the patch file.';
+  } else {
+    $('ssbmsg').textContent = localStorage.getItem(SSB_KEY) ? 'Patch from the PU2CLR library: kept in this browser.'
+      : 'Patch from the PU2CLR library: downloaded when you press Install.';
+  }
+  canFlash();
+}
+
+// The patch from the PU2CLR library: this browser's copy, or a download checked against its SHA-256.
+async function ssbFromNet(log) {
+  const kept = localStorage.getItem(SSB_KEY);
+  if (kept) {
+    const p = Uint8Array.from(atob(kept), (c) => c.charCodeAt(0));
+    if ((await sha256hex(p)) === PocketFox.SSB.sha256) return p;
+  }
+  log('Downloading the SSB patch from the PU2CLR library...');
+  const r = await fetch(PocketFox.SSB.url);
+  if (!r.ok) throw new Error(`SSB patch download failed (${r.status})`);
+  const p = PocketFox.patchFromFile(new Uint8Array(await r.arrayBuffer()));
+  if ((await sha256hex(p)) !== PocketFox.SSB.sha256) throw new Error('the downloaded SSB patch does not match its checksum');
+  localStorage.setItem(SSB_KEY, btoa(String.fromCharCode(...p)));
+  return p;
+}
+
+$('ssb-net').onchange = ssbNote;
+$('ssb-file').onchange = ssbNote;
+$('ssbfile').onchange = async () => {
+  $('ssb-file').checked = true;
+  ssbFromFile = null;
+  const f = $('ssbfile').files[0];
+  try {
+    if (f) ssbFromFile = PocketFox.patchFromFile(new Uint8Array(await f.arrayBuffer()));
+    ssbNote();
+    if (ssbFromFile && (await sha256hex(ssbFromFile)) !== PocketFox.SSB.sha256) {
+      $('ssbmsg').textContent += ' Not the patch PocketFoxFT8 is tested with: it may work or not.';
+    }
+  } catch (e) {
+    $('ssbmsg').textContent = `${f.name}: ${e.message}`;
+    canFlash();
+  }
+};
+
 $('flash').onclick = async () => {
   if (!firmware) return;
   const log = (t) => { $('flashlog').textContent += t + '\n'; };
@@ -135,7 +184,13 @@ $('flash').onclick = async () => {
   $('bar').style.width = '0';
   $('flash').disabled = true;
   try {
-    await radio.flash(firmware, log, (x) => { $('bar').style.width = (x * 100).toFixed(1) + '%'; });
+    let img = firmware;
+    if (PocketFox.findPatch(img) < 0) {
+      const patch = $('ssb-file').checked ? ssbFromFile : await ssbFromNet(log);
+      img = await PocketFox.addPatch(img, patch);
+      log(`SSB patch added (${patch.length} bytes).`);
+    }
+    await radio.flash(PocketFox.toBtf(img), log, (x) => { $('bar').style.width = (x * 100).toFixed(1) + '%'; });
     log('Waiting for the radio to start...');
     await new Promise((r) => setTimeout(r, 4000));
     const s = await afterConnect();
@@ -147,4 +202,4 @@ $('flash').onclick = async () => {
 };
 
 canBackup();
-canFlash();
+ssbNote();

@@ -26,6 +26,13 @@ def pack(img: bytes) -> bytes:
     return raw + b"\xFF" * (-len(raw) % BLOCK)
 
 
+def unpack(btf: bytes) -> bytes:
+    """The image inside a .btf made by pack() (all-zero key block), with its 0xFF padding."""
+    if len(btf) % BLOCK or len(btf) < 3 * BLOCK or btf[BLOCK:2 * BLOCK] != bytes(BLOCK):
+        raise ValueError("not a PocketFox .btf (it must have an all-zero key block)")
+    return btf[:BLOCK] + btf[2 * BLOCK:]
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)

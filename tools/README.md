@@ -21,6 +21,17 @@ Download `pocketfoxft8-rt950pro-<version>.btf` from the
 
 Or build it yourself: see [Building](../README.md#building).
 
+The firmware file has no SSB patch: the receiver chip needs Silicon Labs' SSB patch to receive FT8, and it is not
+part of PocketFoxFT8. `tools/flash.py` adds it while installing: from the PU2CLR library (the version PocketFoxFT8 is
+tested with, checked by SHA-256), downloaded once and kept in `~/.cache/pocketfox`.
+
+**Installing on a computer without internet:** on any computer with internet, run
+
+    tools/ssbpatch.py fetch ssb-patch.bin
+
+and copy `ssb-patch.bin` with the firmware file and this `tools/` folder. A `patch_init.h` from the PU2CLR library
+works as well.
+
 ## 2. Back up the factory data
 
     tools/backup.py /dev/ttyUSB0            # calibration area (4 KB at 0xF000), a few seconds
@@ -35,7 +46,8 @@ install does not touch the SPI flash.
 
 ## 3. Install or update
 
-    tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro-<version>.btf
+    tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro-<version>.btf                     # patch from the cache or PU2CLR
+    tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro-<version>.btf --ssb ssb-patch.bin  # offline
 
 The tool asks PocketFoxFT8 to restart into the radio's bootloader. If the radio runs other firmware, turn it off and
 on when the tool says it is waiting for the bootloader, because the bootloader listens for a moment at every power-on. The install
@@ -75,6 +87,9 @@ Type `help` for the full list. The usual ones:
 | File | Purpose |
 |---|---|
 | `pack.py`, `pack.sh` | turn a built `.bin` into a `.btf` for the bootloader (done by the build) |
-| `gen_ssb_patch.py` | generate the receiver's SSB patch from the public PU2CLR library (see [Building](../README.md#building)) |
+| `ssbpatch.py` | the SSB patch: `fetch` (download, for offline use), `add` (a firmware file with the patch), `check` |
+| `fetch_deps.sh` | the libraries the build needs, at pinned commits |
+| `release.sh` | make a release (maintainer only, see [CONTRIBUTING.md](../CONTRIBUTING.md)) |
+| `backup.py`, `flash.py`, `getlog.py` | described above |
 | `gen_logo.py`, `logo.txt` | the logo: edit `logo.txt`, run the script, get `src/logo.c` and `docs/img/logo.png` |
 | `gen_font.py` | the 8x16 display font, rendered from Noto Sans Mono |

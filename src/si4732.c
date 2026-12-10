@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "si4732.h"
+#include "ssbpatch.h"
 #include "board.h"
 #include "clock.h"
 #include "FreeRTOS.h"
@@ -33,10 +34,6 @@
 #define SSB_MODE_DEFAULT 0x9012u
 #define VOLUME_DEFAULT   56u
 
-#if HAVE_SSB_PATCH
-extern const uint8_t ssb_patch[];
-extern const uint32_t ssb_patch_len;
-#endif
 
 static uint32_t half_us = 5u;
 static si_mode_t mode = SI_OFF;
@@ -51,7 +48,7 @@ const char *si_strerror(si_err_t e)
     case SI_ENACK: return "no ack";
     case SI_ETIMEOUT: return "timeout";
     case SI_ECHIP: return "chip error";
-    case SI_ENOPATCH: return "no ssb patch in this image";
+    case SI_ENOPATCH: return "no SSB patch: install again";
     case SI_ESTATE: return "wrong mode";
     case SI_ERANGE: return "out of range";
     }
@@ -232,7 +229,12 @@ si_err_t si_get_rev(uint8_t rev[9])
     return si_command(&c, 1, rev, 9, 50);
 }
 
-bool si_have_patch(void) { return HAVE_SSB_PATCH; }
+bool si_have_patch(void)
+{
+    const uint8_t *p;
+    uint32_t n;
+    return ssbpatch_get(&p, &n);
+}
 
 si_mode_t si_mode(void) { return mode; }
 
@@ -255,11 +257,11 @@ si_err_t si_power_up(si_mode_t m)
         si_power_down();
         return SI_OK;
     }
-#if !HAVE_SSB_PATCH
-    if (m == SI_SSB) {
+    const uint8_t *patch = 0;
+    uint32_t patch_len = 0;
+    if (m == SI_SSB && !ssbpatch_get(&patch, &patch_len)) {
         return SI_ENOPATCH;
     }
-#endif
     si_power_down();
     sleep_ms(2);
     pin_set(PIN_SI_RST);
@@ -273,12 +275,11 @@ si_err_t si_power_up(si_mode_t m)
         pin_clr(PIN_SI_RST);
         return e;
     }
-#if HAVE_SSB_PATCH
     if (m == SI_SSB) {
         uint32_t keep = half_us;
         si_set_half_us(3); /* faster download; 3 us keeps the clock's low time above the chip's minimum */
-        for (uint32_t off = 0; off + 8u <= ssb_patch_len && e == SI_OK; off += 8u) {
-            e = bus_write(&ssb_patch[off], 8);
+        for (uint32_t off = 0; off + 8u <= patch_len && e == SI_OK; off += 8u) {
+            e = bus_write(&patch[off], 8);
             if (e == SI_OK) {
                 e = wait_cts(20, true);
             }
@@ -289,7 +290,6 @@ si_err_t si_power_up(si_mode_t m)
             return e;
         }
     }
-#endif
     sleep_ms(500); /* crystal oscillator settles (AN332) before tuning */
     mode = m;
     if (m == SI_SSB) {

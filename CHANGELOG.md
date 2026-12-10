@@ -30,6 +30,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - CI on GitHub (firmware, simulator, checks) and a release workflow: tag, GitHub release with the `.btf` and
   checksums, and the web page published with the same firmware. Libraries pinned in `tools/fetch_deps.sh`;
   releases made with `tools/release.sh` (CONTRIBUTING.md).
+- The receiver's SSB patch is added while installing instead of being built in: `tools/flash.py` and the Install
+  page download it from the PU2CLR library once (pinned, SHA-256 checked) or take it from a file; offline:
+  `tools/ssbpatch.py fetch`. Release files can be published without it. `info` shows whether it is there.
 - SPDX licence headers on every file (REUSE 3.3); issue and pull request templates.
 
 ### Changed

@@ -4,7 +4,12 @@
 """Flash PocketFoxFT8 into the RT-950 Pro over the programming cable, through the radio's stock bootloader.
 
     pip install pyserial
-    tools/flash.py /dev/ttyUSB0 build/pocketfoxft8-rt950pro.btf     # or the .bin (packed on the fly)
+    tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro.btf           # or the .bin (packed on the fly)
+    tools/flash.py /dev/ttyUSB0 firmware.btf --ssb patch.bin        # offline: the SSB patch from a file
+    tools/flash.py /dev/ttyUSB0 firmware.btf --no-ssb               # as it is (the radio won't receive FT8)
+
+The receiver's SSB patch is added on the way (tools/ssbpatch.py): from --ssb, else the cached copy, else a
+download from the PU2CLR library. A file that already has the patch is installed as it is.
 
 The radio is asked to restart ("reboot" on the PocketFox console). If it runs other firmware, power-cycle it
 while this waits: the bootloader listens for about 200 ms at every power-on. The bootloader itself, the radio's
@@ -20,7 +25,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pack import BLOCK, pack  # noqa: E402
+from pack import BLOCK, pack, unpack  # noqa: E402
+import ssbpatch  # noqa: E402
 
 PROBE, HELLO, MODEL, COUNT, DATA, END = 0x42, 0x0A, 0x02, 0x04, 0x03, 0x45
 OK = 0x06
@@ -72,16 +78,31 @@ def command(port, cmd, seq=0, data=b"", timeout=2.0):
 
 
 def main():
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    ssb_src, no_ssb = None, "--no-ssb" in args
+    if "--ssb" in args:
+        i = args.index("--ssb")
+        if i + 1 >= len(args):
+            sys.exit(__doc__)
+        ssb_src = args.pop(i + 1)
+        args.pop(i)
+    args = [x for x in args if x != "--no-ssb"]
+    if len(args) != 2:
         sys.exit(__doc__)
-    port_name, path = sys.argv[1], sys.argv[2]
-    data = open(path, "rb").read()
-    if not path.lower().endswith(".btf"):
-        data = pack(data)
-    if len(data) % BLOCK or data[BLOCK:2 * BLOCK] != bytes(BLOCK):
-        sys.exit("not a PocketFox .btf (it must have an all-zero key block)")
-    if b"PocketFoxFT8" not in data:
-        sys.exit("this file is not PocketFoxFT8 firmware: refused")
+    port_name, path = args
+    try:
+        img = ssbpatch.image_of(open(path, "rb").read(), path)
+        if b"PocketFoxFT8" not in img:
+            sys.exit("this file is not PocketFoxFT8 firmware: refused")
+        if no_ssb:
+            print("without the SSB patch: the radio will not receive FT8")
+        elif ssb_src or ssbpatch.find(img) is None:
+            img = ssbpatch.add(img, ssbpatch.load(ssb_src))
+        else:
+            print("SSB patch: already in the file")
+        data = pack(img)
+    except (OSError, ValueError) as e:
+        sys.exit(f"flash: {e}")
     blocks = [data[i:i + BLOCK] for i in range(0, len(data), BLOCK)]
     import serial
     with serial.Serial(port_name, 115200, timeout=0.01) as port:

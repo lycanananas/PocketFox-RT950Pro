@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 build/
 build-*/
-patch/*.c
 *.btf
 *.bin
 __pycache__/

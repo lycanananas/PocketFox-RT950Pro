@@ -58,7 +58,6 @@ function findText(bytes, text) {
   return -1;
 }
 
-// A firmware file (.bin image or .btf) -> the .btf bytes to send. Throws with a readable reason.
 function crc32(bytes) {
   let c = 0xffffffff;
   for (const b of bytes) {
@@ -68,27 +67,86 @@ function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function prepareFirmware(name, bytes) {
-  let btf;
+// A firmware file (.bin image or .btf) -> the checked image (a .btf's padding included). Throws a readable reason.
+function firmwareImage(name, bytes) {
+  let img = bytes;
   if (/\.btf$/i.test(name)) {
-    btf = bytes;
-    if (btf.length % BLOCK || btf.length < 3 * BLOCK) throw new Error('not a .btf file (size)');
-    if (btf.slice(BLOCK, 2 * BLOCK).some((x) => x !== 0)) {
+    if (bytes.length % BLOCK || bytes.length < 3 * BLOCK) throw new Error('not a .btf file (size)');
+    if (bytes.slice(BLOCK, 2 * BLOCK).some((x) => x !== 0)) {
       throw new Error('this .btf is scrambled (not PocketFox firmware): refused');
     }
-    const img = new Uint8Array(btf.length - BLOCK);
-    img.set(btf.slice(0, BLOCK), 0);
-    img.set(btf.slice(2 * BLOCK), BLOCK);
-    checkImage(img);
-  } else {
-    checkImage(bytes);
-    const pad = (BLOCK - ((bytes.length + BLOCK) % BLOCK)) % BLOCK;
-    btf = new Uint8Array(bytes.length + BLOCK + pad).fill(0xff);
-    btf.set(bytes.slice(0, BLOCK), 0);
-    btf.fill(0, BLOCK, 2 * BLOCK);
-    btf.set(bytes.slice(BLOCK), 2 * BLOCK);
+    img = new Uint8Array(bytes.length - BLOCK);
+    img.set(bytes.slice(0, BLOCK), 0);
+    img.set(bytes.slice(2 * BLOCK), BLOCK);
   }
+  checkImage(img);
+  return img;
+}
+
+// An image -> the .btf the bootloader takes: first 1 KB, an all-zero key block, the rest, 0xFF to whole blocks.
+function toBtf(img) {
+  const pad = (BLOCK - ((img.length + BLOCK) % BLOCK)) % BLOCK;
+  const btf = new Uint8Array(img.length + BLOCK + pad).fill(0xff);
+  btf.set(img.slice(0, BLOCK), 0);
+  btf.fill(0, BLOCK, 2 * BLOCK);
+  btf.set(img.slice(BLOCK), 2 * BLOCK);
   return btf;
+}
+
+// ---- the receiver's SSB patch (src/ssbpatch.h, tools/ssbpatch.py) ----
+// Not part of PocketFoxFT8: added after the program while installing. The default source is the PU2CLR library at
+// the commit the firmware is tested with.
+const SSB = {
+  url: 'https://raw.githubusercontent.com/pu2clr/SI4735/123eccc730dc03c0ccc28526cbea6e305da7d2fc/src/patch_init.h',
+  sha256: '5025288c6ded209db75625307f8fa1c88cacd0fae214a0d0b905a8934b926093',
+  magic: 'PFXSSB01',
+  header: 64,
+};
+
+async function sha256hex(bytes) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function checkPatch(p) {
+  if (p.length % 8 || p.length < 500 * 8 || p.length > 16 * 1024) throw new Error(`${p.length} bytes is not a patch size`);
+  for (let i = 0; i < p.length; i += 8) {
+    if ((i === 0 && p[i] !== 0x15) || (p[i] !== 0x15 && p[i] !== 0x16)) throw new Error('not Si473x patch records');
+  }
+  return p;
+}
+
+// A patch file: PU2CLR's patch_init.h, or the patch bytes (tools/ssbpatch.py fetch).
+function patchFromFile(bytes) {
+  const text = new TextDecoder('latin1').decode(bytes);
+  const m = /ssb_patch_content\s*\[\s*\]\s*=\s*\{([\s\S]*?)\}\s*;/.exec(text);
+  if (!m) return checkPatch(bytes);
+  return checkPatch(Uint8Array.from(m[1].match(/0x[0-9A-Fa-f]{1,2}/g) || [], (v) => parseInt(v, 16)));
+}
+
+function findPatch(img) {
+  for (let off = 2 * BLOCK; off + SSB.header <= img.length; off += BLOCK) {
+    if (ascii(img, off, 8) === SSB.magic) return off;
+  }
+  return -1;
+}
+
+// The image with the patch at the first 1 KB boundary after the program (an old one replaced).
+async function addPatch(img, patch) {
+  const old = findPatch(img);
+  if (old >= 0) img = img.slice(0, old);
+  const at = Math.ceil(img.length / BLOCK) * BLOCK;
+  const out = new Uint8Array(at + SSB.header + patch.length).fill(0xff);
+  out.set(img, 0);
+  const h = new DataView(out.buffer, at, SSB.header);
+  for (let i = 0; i < 8; i++) out[at + i] = SSB.magic.charCodeAt(i);
+  h.setUint32(8, patch.length, true);
+  h.setUint32(12, crc32(patch), true);
+  out.set(new Uint8Array(await crypto.subtle.digest('SHA-256', patch)), at + 16);
+  out.fill(0, at + 48, at + SSB.header);
+  out.set(patch, at + SSB.header);
+  if (out.length > IMAGE_LIMIT) throw new Error('image with the patch is too big');
+  return out;
 }
 
 function checkImage(img) {
@@ -330,4 +388,6 @@ class Radio {
   }
 }
 
-window.PocketFox = { Radio, prepareFirmware, crc32 };
+window.PocketFox = {
+  Radio, firmwareImage, toBtf, crc32, sha256hex, SSB, patchFromFile, findPatch, addPatch,
+};

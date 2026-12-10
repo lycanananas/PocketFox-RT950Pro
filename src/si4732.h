@@ -3,7 +3,8 @@
 /* Si4732 broadcast receiver: bit-banged I2C on PB6/PB7, reset PA6, analog audio out (reaches PA2).
  * Commands and properties: Silicon Labs AN332.
  *
- * SSB needs the patch (PU2CLR / V. Afonkin's public "patch_init"), built in from patch/ssb_patch.c when present.
+ * SSB needs the patch (PU2CLR / V. Afonkin's public "patch_init"), which the installer adds after the program
+ * (ssbpatch.h); without it the receiver cannot start in SSB.
  */
 #ifndef SI4732_H
 #define SI4732_H
@@ -19,7 +20,7 @@ typedef enum {
     SI_ENACK,     /* no acknowledge on the bus */
     SI_ETIMEOUT,  /* CTS or STC never came */
     SI_ECHIP,     /* the chip reported ERR */
-    SI_ENOPATCH,  /* SSB asked for, no patch in this image */
+    SI_ENOPATCH,  /* SSB asked for, no patch after the program */
     SI_ESTATE,    /* wrong mode for the command */
     SI_ERANGE,
 } si_err_t;

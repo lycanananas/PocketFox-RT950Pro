@@ -64,6 +64,7 @@ SECTIONS
     . = ALIGN(4);
     _edata = .;
   } > RAM AT > FLASH
+  _eimage = LOADADDR(.data) + SIZEOF(.data); /* end of the load image: the SSB patch bundle follows (ssbpatch.h) */
 
   .bss (NOLOAD) :
   {

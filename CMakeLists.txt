@@ -54,6 +54,7 @@ set(APP_SRC
   src/ft8msg.c
   src/battery.c
   src/spiflash.c
+  src/ssbpatch.c
   src/txleak.c
   src/dac1.c
   src/ft8tx.c
@@ -61,16 +62,6 @@ set(APP_SRC
 # ft8_lib's decode.c, modified to read rx.c's 4-bit ring waterfall (MIT, notice kept in the file)
 set(FT8DEC_SRC src/ft8dec.c)
 
-# Optional SSB patch, generated locally by tools/gen_ssb_patch.py (never committed).
-set(SSB_PATCH_C ${CMAKE_CURRENT_LIST_DIR}/patch/ssb_patch.c)
-if(EXISTS ${SSB_PATCH_C})
-  list(APPEND APP_SRC ${SSB_PATCH_C})
-  set(HAVE_SSB_PATCH 1)
-  message(STATUS "SSB patch: ${SSB_PATCH_C}")
-else()
-  set(HAVE_SSB_PATCH 0)
-  message(STATUS "SSB patch: none (SSB disabled; see tools/gen_ssb_patch.py)")
-endif()
 
 set(AT32_SRC
   ${AT32_DIR}/drivers/src/at32f403a_407_crm.c
@@ -130,7 +121,6 @@ target_compile_definitions(${PROJECT_NAME}.elf PRIVATE
   USE_STDPERIPH_DRIVER
   HEXT_VALUE=8000000
   POC_TXLEAK=1
-  HAVE_SSB_PATCH=${HAVE_SSB_PATCH}
 )
 
 # Our code: strict warnings. Vendor code: as it comes.
