@@ -940,7 +940,9 @@ static const chip_t ch_clke2[] = {{"OK", "Start clock"}, {"BACK", "Cancel"}};
 static const chip_t ch_help[] = {{"BACK", "Close"}};
 static const chip_t ch_log1[] = {{"UD", "Choose"}, {"OK", "Details"}};
 static const chip_t ch_log2[] = {{"*", "Delete all"}, {"BACK", "Menu"}};
-static const chip_t ch_logd1[] = {{"UD", "Previous/next"}};
+static const chip_t ch_logd1[] = {{"UD", "Newer/older"}, {"*", "Delete"}};
+static const chip_t ch_logx1[] = {{"OK", "Delete it"}};
+static const chip_t ch_logx2[] = {{"BACK", "Keep it"}};
 static const chip_t ch_logd2[] = {{"BACK", "List"}, {"#", "Help"}};
 static const chip_t ch_logc1[] = {{"OK", "Delete all"}};
 static const chip_t ch_logc2[] = {{"BACK", "Keep them"}};
@@ -1401,14 +1403,14 @@ static void go(screen_t s);
 /* ---- QSO log (menu, QSO log): the list newest first, one QSO in full, deleting the whole log ----
  * Read from flash for every redraw (qlog_get scans the ring), so it redraws only when something changed. */
 static int log_n, log_sel, log_top; /* QSOs held; the selected and the top row, 0 = the newest */
-static bool log_confirm, log_dirty;
+static bool log_confirm, log_dirty, log_del_one;
 #define LOG_ROWS 14 /* list rows 3..16 */
 
 static void log_open(void)
 {
     log_n = (int)qlog_count();
     log_sel = log_top = 0;
-    log_confirm = false;
+    log_confirm = log_del_one = false;
     log_dirty = true;
     go(SC_LOG);
 }
@@ -1500,6 +1502,16 @@ static void screen_logd(void)
     char grid[9] = "";
     memcpy(grid, q.grid, sizeof q.grid - 1);
     rowf(1, C_YELLOW, C_DARK, " QSO %d of %d  (no. %lu)", log_sel + 1, log_n, (unsigned long)q.seq);
+    if (log_del_one) {
+        rowf(3, C_LRED, C_BLACK, " Delete QSO with %s?", q.call);
+        row(4, " It cannot be brought back.", C_WHITE, C_BLACK);
+        for (int r = 5; r < 17; r++) {
+            row(r, "", C_WHITE, C_BLACK);
+        }
+        row(2, "", C_WHITE, C_BLACK);
+        CHIPS(ch_logx1, ch_logx2);
+        return;
+    }
     rowf(3, C_CY, C_BLACK, " %s", q.call);
     int km, az;
     if (grid[0] && cfg.grid[0] && grid_dist(cfg.grid, grid, &km, &az)) {
@@ -1537,8 +1549,32 @@ static void screen_logd(void)
 static void log_key(const key_ev_t *e, int d)
 {
     log_dirty = true;
+    if (scr == SC_LOGD && log_del_one) {
+        if (e->key == K_MENU) {
+            qlog_rec_t q;
+            bool ok = log_rec(log_sel, &q) && qlog_delete(q.seq);
+            log_del_one = false;
+            log_n = (int)qlog_count();
+            if (log_sel >= log_n) {
+                log_sel = log_n - 1;
+            }
+            if (log_top > log_sel) {
+                log_top = log_sel < 0 ? 0 : log_sel;
+            }
+            if (log_sel < 0) {
+                log_sel = 0;
+            }
+            toast(ok ? "QSO deleted" : "Delete failed");
+            go(SC_LOG);
+        } else if (e->key == K_BACK) {
+            log_del_one = false;
+        }
+        return;
+    }
     if (scr == SC_LOGD) {
-        if (d) {
+        if (e->key == K_STAR) {
+            log_del_one = true;
+        } else if (d) {
             log_sel += d > 0 ? 1 : -1; /* down: older */
             log_sel = log_sel < 0 ? 0 : log_sel >= log_n ? log_n - 1 : log_sel;
         } else if (e->key == K_BACK || e->key == K_LEFT) {
@@ -1567,6 +1603,7 @@ static void log_key(const key_ev_t *e, int d)
             log_top = log_sel - LOG_ROWS + 1;
         }
     } else if ((e->key == K_MENU || e->key == K_RIGHT) && log_n) {
+        log_del_one = false;
         go(SC_LOGD);
     } else if (e->key == K_STAR && log_n) {
         log_confirm = true;
@@ -1650,7 +1687,7 @@ static const help_t help_stat[] = {{"OK", "calibrate now"}, {"BACK", "back"}};
 static const help_t help_log[] = {
     {"UP DN", "choose (knob too)"}, {"OK RT", "the QSO in full"}, {"*", "delete all (asks)"}, {"BACK", "menu"},
 };
-static const help_t help_logd[] = {{"UP DN", "newer / older QSO"}, {"BACK", "the list"}};
+static const help_t help_logd[] = {{"UP DN", "newer / older QSO"}, {"*", "delete it (asks)"}, {"BACK", "the list"}};
 static const help_t help_clock[] = {
     {"UP DN", "choose; digit up/down"}, {"OK", "edit; start the clock"}, {"LT RT", "move between digits"},
     {"BACK", "back; cancel"},

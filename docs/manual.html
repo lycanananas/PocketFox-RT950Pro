@@ -241,7 +241,7 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
     your locator too (see <a href="#cal">Calibration and clock</a>). Off by default.</td></tr>
   <tr><td>QSO log</td><td></td><td>How many QSOs are stored; <kbd>OK</kbd> opens the <a href="#log">QSO log</a> (list,
-    details, delete).</td></tr>
+    details, delete one or all).</td></tr>
   <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
 </table>
 <div class="side"><img class="screen" src="img/screens/menu-ft8.png" alt="FT8 settings"><div>
@@ -336,14 +336,16 @@ callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmwa
 <p>On the radio: Menu, <b>QSO log</b>, <kbd>OK</kbd>. The list shows the newest first (date, UTC, callsign, band);
 <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob choose, <kbd>OK</kbd> shows the QSO in full (locator with distance and
 bearing, date, start and end time, frequency, reports, your call), and there <kbd>UP</kbd>/<kbd>DOWN</kbd> go to
-the newer or older one. <kbd>*</kbd> deletes the whole log: the radio asks first, <kbd>OK</kbd> deletes,
-<kbd>BACK</kbd> keeps it. Single QSOs cannot be deleted. Deleted QSOs cannot be brought back, so download them
-first if you need them.</p>
+the newer or older one, and <kbd>*</kbd> deletes that one QSO. On the list, <kbd>*</kbd> deletes the whole log.
+Both ask first: <kbd>OK</kbd> deletes, <kbd>BACK</kbd> keeps. Deleted QSOs cannot be brought back, so download
+them first if you need them. From the console: <code>log del &lt;number&gt;</code>.</p>
 <div class="shots">
   <figure><img src="img/screens/log.png" alt="QSO log list"><figcaption>The list, newest first.</figcaption></figure>
   <figure><img src="img/screens/log-qso.png" alt="One QSO in full"><figcaption>One QSO in full.</figcaption></figure>
-  <figure><img src="img/screens/log-delete.png" alt="Delete all, asked first"><figcaption>Deleting asks
-    first.</figcaption></figure>
+  <figure><img src="img/screens/log-delete-one.png" alt="Delete one QSO, asked first"><figcaption>Deleting one QSO
+    asks first.</figcaption></figure>
+  <figure><img src="img/screens/log-delete.png" alt="Delete all, asked first"><figcaption>So does deleting
+    all.</figcaption></figure>
 </div>
 <p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>, or the
 <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#4-download-the-qso-log">command-line tool</a>. ADIF imports into practically every logbook program.</p>
@@ -398,7 +400,7 @@ any serial terminal works too (see the <a href="https://github.com/lycanananas/P
   <tr><td><code>band 10m</code>, <code>band custom 27265</code></td><td>Change band</td></tr>
   <tr><td><code>msgs</code></td><td>The last messages</td></tr>
   <tr><td><code>qso cq</code>, <code>qso reply &lt;no.&gt;</code>, <code>halt</code></td><td>QSO control, TX off</td></tr>
-  <tr><td><code>log</code>, <code>log adif</code></td><td>QSO log</td></tr>
+  <tr><td><code>log</code>, <code>log adif</code>, <code>log del &lt;no.&gt;</code></td><td>QSO log; delete one QSO by its number</td></tr>
   <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
   <tr><td><code>set gps off|time|locator</code></td><td>GPS; <code>info</code> shows its state</td></tr>
   <tr><td><code>tune on</code>, <code>tune off</code></td><td>Tune signal (steady carrier)</td></tr>

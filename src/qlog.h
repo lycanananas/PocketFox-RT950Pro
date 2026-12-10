@@ -33,6 +33,7 @@ uint32_t qlog_count(void);                   /* records held */
 bool qlog_get(uint32_t i, qlog_rec_t *r);    /* i = 0 the oldest */
 uint32_t qlog_last_seq(void);
 bool qlog_clear(void);                       /* erases the whole log */
+bool qlog_delete(uint32_t seq);              /* deletes the QSO with this number; false if none or a flash error */
 /* One lock for every flash write (log and settings, both in bank 2): a task that unlocks the flash controller
  * must not be preempted by another one doing the same. No-ops before qlog_init(). */
 void flash_write_begin(void);

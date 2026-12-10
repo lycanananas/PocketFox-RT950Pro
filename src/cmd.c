@@ -573,7 +573,7 @@ static const char *adif_band(uint32_t hz)
 
 #define ADIF(tag, val) OUT("<%s:%u>%s ", tag, (unsigned)strlen(val), val)
 
-/* log | log adif | log clear yes */
+/* log | log adif | log del <no.> | log clear yes */
 static void cmd_log(const args_t *a)
 {
     const char *s = arg(a, 1);
@@ -584,6 +584,19 @@ static void cmd_log(const args_t *a)
         }
         if (!qlog_clear()) {
             err("flash");
+            return;
+        }
+        ok();
+        return;
+    }
+    if (!strcmp(s, "del")) {
+        uint32_t seq = (uint32_t)strtoul(arg(a, 2), NULL, 10);
+        if (!seq) {
+            err("log del <number>  (the QSO's number, as in `log`)");
+            return;
+        }
+        if (!qlog_delete(seq)) {
+            err("no such QSO, or flash");
             return;
         }
         ok();
@@ -760,7 +773,7 @@ static const cmd_t cmds[] = {
     {"sfread", cmd_sfread, "<addr> <len>  read the SPI flash (factory data backup; read only)"},
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"halt", cmd_halt, "TX off now"},
-    {"log", cmd_log, "[adif | clear yes]  QSO log; adif: for download"},
+    {"log", cmd_log, "[adif | del <no.> | clear yes]  QSO log; adif: for download"},
     {"key", cmd_key, "<name> [long | knob steps]  press a key (ok back up down left right 0-9 * # abc vm ptt knob)"},
     {"stat", cmd_stat, "receiver, TX, memory, task stacks"},
     {"busy", cmd_busy, "[parity]  (test) busy audio channels"},

@@ -169,6 +169,7 @@ bool qlog_get(uint32_t i, qlog_rec_t *r)
     return true;
 }
 bool qlog_clear(void) { return true; }
+bool qlog_delete(uint32_t seq) { (void)seq; return true; }
 bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 
 /* ---- radio ---- */
@@ -471,6 +472,9 @@ int main(int argc, char **argv)
     key(K_DOWN);
     key(K_MENU);
     shot("log-qso");
+    key(K_STAR);
+    shot("log-delete-one");
+    key(K_BACK);
     key(K_BACK);
     key(K_STAR);
     shot("log-delete");

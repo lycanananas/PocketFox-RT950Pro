@@ -10,7 +10,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ### Added
 - QSO log on the radio (menu *QSO log*, `OK`): the list newest first, each QSO in full (locator with distance and
-  bearing, date and time, frequency, reports), and deleting the whole log after a question.
+  bearing, date and time, frequency, reports), deleting one QSO (`*` in its details) or the whole log (`*` on the
+  list), each after a question. Console `log del <number>`.
 
 ### Changed
 - `PTT` turns TX off from any screen: a transmission on the air stops at once, a message waiting for its slot is
@@ -22,6 +23,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Web pages: body text is justified and as wide as the notes and tables; the tab icon is the fox alone.
 
 ### Fixed
+- Counting the QSOs (menu) no longer reads the log's flash while a sector of it is being erased, which can
+  stop the processor.
 - Console `wf` (test): the size in its header is the real one (`DUMP <bytes> <blocks>x<row>`); it still said the
   size from before the decoder went up to 3000 Hz.
 
