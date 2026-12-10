@@ -18,8 +18,8 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
 - **dev**: all work. Every push and pull request runs CI (firmware build, simulator, checks).
 - **main**: releases only. Each commit is "Release x.y.z", made by `tools/release.sh`: a squash of everything on dev
   since the previous release, with exactly dev's files and the previous release as its parent. Because main never
-  gets merges, dev and main never conflict. The default branch on GitHub is main, so the repository page shows the
-  released code, matching the web page.
+  gets merges, dev and main never conflict. After the first release the default branch on GitHub is main, so the
+  repository page shows the released code, matching the web page (until then: dev).
 
 ## Versions
 
@@ -40,6 +40,13 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
    - publishes the web page with that same firmware (`fw/`) and `release.json`, so the Install page offers it and
      every page shows the version.
 5. On dev: raise the version in CMakeLists.txt and add `## <next> (unreleased)` to CHANGELOG.md.
+
+**The first release only** (once, when main does not exist yet):
+
+- Right before `tools/release.sh`: Settings, Pages, Source: *GitHub Actions* (until then the page is served from
+  dev's `docs/`). `release.sh` refuses to run before this.
+- After the release workflow finished: make main the default branch, and protect it (no direct pushes, no force
+  pushes; only release commits).
 
 The web page changes only with a release. Page fixes between releases go out with the next release (make a patch
 release if they can't wait).

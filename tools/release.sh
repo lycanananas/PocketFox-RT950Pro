@@ -22,6 +22,11 @@ grep -q "^project(.* VERSION $v " CMakeLists.txt || die "CMakeLists.txt does not
 grep -Eq "^## $v \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" CHANGELOG.md || die "CHANGELOG.md has no dated section '## $v (YYYY-MM-DD)'"
 ! git rev-parse -q --verify "refs/tags/v$v" >/dev/null || die "tag v$v exists"
 
+if command -v gh >/dev/null 2>&1; then
+    bt=$(gh api 'repos/{owner}/{repo}/pages' --jq .build_type 2>/dev/null || true)
+    [ "$bt" = workflow ] || die "the web page must be published by GitHub Actions: Settings, Pages, Source (CONTRIBUTING.md)"
+fi
+
 notes=$(awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed '/./,$!d')
 src=$(git rev-parse --short dev)
 if git rev-parse -q --verify origin/main >/dev/null; then
