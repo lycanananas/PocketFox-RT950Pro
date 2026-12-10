@@ -4,3 +4,4 @@ patch/*.c
 *.btf
 *.bin
 __pycache__/
+build-sim/

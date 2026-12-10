@@ -604,8 +604,9 @@ static uint8_t flags_of(const char *t)
         f |= MSG_CQ;
     }
     size_t cl = strlen(cfg.call);
-    if (cl && !strncmp(t, cfg.call, cl) && t[cl] == ' ') {
-        f |= MSG_TOME;
+    if (cl && ((!strncmp(t, cfg.call, cl) && t[cl] == ' ') ||
+               (t[0] == '<' && !strncmp(t + 1, cfg.call, cl) && t[cl + 1] == '>' && t[cl + 2] == ' '))) {
+        f |= MSG_TOME; /* also "<CALL> ...": our non-standard call as a hash */
     }
     if (is_end(t)) {
         f |= MSG_RR73;

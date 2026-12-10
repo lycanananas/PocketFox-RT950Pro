@@ -1,5 +1,6 @@
 /* Debug console on the programming cable (115200 8N1): one command per line, replies end with "OK" or "ERR ...".
  * Decodes (D lines) and slot summaries (S lines) are printed as they come when cfg.uart_log is on. */
+#include "battery.h"
 #include "app.h"
 #include "board.h"
 #include "console.h"
@@ -64,6 +65,7 @@ static void cmd_info(const args_t *a)
         (unsigned long)(u % 1000u), (long)(u / RX_SLOT_MS), (unsigned long)(u % RX_SLOT_MS));
     OUT("band %u %s %lu path %s relay_sw %lu\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
         path_name(path_get()), (unsigned long)path_relay_switches());
+    OUT("battery %u mV %u %%\r\n", battery_mv(), battery_pct(battery_mv()));
     OUT("radio %s last_err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
     ok();
 }
@@ -142,6 +144,28 @@ static void cmd_band(const args_t *a)
     }
     OUT("band %u %s %lu tx %s%s\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
         band_tx_ok(cfg.band) ? "ok" : "no (not a ham band)", band_dial(cfg.band) < QRG_TESTED_HZ ? " untested" : "");
+    ok();
+}
+
+/* tune [on|off]: steady carrier for an antenna tuner, 30 s at most */
+static void cmd_tune(const args_t *a)
+{
+    const char *v = arg(a, 1);
+    if (!strcmp(v, "on")) {
+        radio_tune(true);
+    } else if (!strcmp(v, "off")) {
+        radio_tune(false);
+    } else if (v[0]) {
+        err("tune [on|off]");
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(300));
+    int32_t left = radio_tune_left_ms();
+    if (left >= 0) {
+        OUT("tune on, %ld ms left\r\n", (long)left);
+    } else {
+        OUT("tune off\r\n");
+    }
     ok();
 }
 
@@ -364,8 +388,8 @@ static void cmd_log(const args_t *a)
     bool adif = !strcmp(s, "adif");
     uint32_t n = qlog_count();
     if (adif) {
-        OUT("ADIF export from %s %s\r\n<ADIF_VER:5>3.1.4 <PROGRAMID:%u>%s <EOH>\r\n", FW_NAME, FW_VERSION,
-            (unsigned)strlen(FW_NAME), FW_NAME);
+        OUT("ADIF export from %s %s\r\n<ADIF_VER:5>3.1.4 <PROGRAMID:%u>%s <PROGRAMVERSION:%u>%s <EOH>\r\n", FW_NAME,
+            FW_VERSION, (unsigned)strlen(FW_NAME), FW_NAME, (unsigned)strlen(FW_VERSION), FW_VERSION);
     } else {
         OUT("log %lu QSOs, last no. %lu\r\n", (unsigned long)n, (unsigned long)qlog_last_seq());
     }
@@ -523,6 +547,7 @@ static const cmd_t cmds[] = {
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"msgs", cmd_msgs, "[n]  the last n received / sent messages"},
     {"qso", cmd_qso, "[cq | reply <msg no.> | tx on|off | pick <1-6> | clear | hz <Hz>]  QSO control"},
+    {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"halt", cmd_halt, "TX off now"},
     {"log", cmd_log, "[adif | clear yes]  QSO log; adif: for download"},
     {"key", cmd_key, "<name> [long | knob steps]  press a key (ok back up down left right 0-9 * # abc vm ptt knob)"},

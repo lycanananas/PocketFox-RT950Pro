@@ -1,4 +1,4 @@
-// Radio tool page: connect, clock, settings, QSO log, firmware, console.
+// Workbench page: connect, clock, settings, QSO log, firmware, console.
 'use strict';
 
 const $ = (id) => document.getElementById(id);

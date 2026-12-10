@@ -1,5 +1,6 @@
 /* PocketFoxFT8-RT950Pro: FT8 on 17/15/12/10 m. Receive through the Si4732 (USB), transmit through the BK4829's PA
  * stage. Tasks: audio (waterfall rows), decode, radio (tuning, calibration, TX), ui, keys, console, guard. */
+#include "battery.h"
 #include "app.h"
 #include "bk4829.h"
 #include "board.h"
@@ -57,6 +58,7 @@ int main(void)
     bk_bus_init();
     si_bus_init();
     capture_init();
+    battery_init();
     settings_load();
     qlog_init();
     qso_init();

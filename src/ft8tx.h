@@ -25,5 +25,8 @@ int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms);
  * drive (path hf). Returns the tone offset in mHz, < 0 on error. */
 int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive);
 void ft8tx_cal_stop(void);
+/* Tuning carrier: tone 0 held at `hz` on the PA stage, at most TXPA_TUNE_MAX_MS (amateur bands only); stop with
+ * ft8tx_cal_stop. */
+int32_t ft8tx_tune_start(uint32_t hz, uint8_t drive);
 
 #endif

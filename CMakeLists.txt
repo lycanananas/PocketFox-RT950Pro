@@ -5,7 +5,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
   set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(pocketfoxft8_rt950pro C ASM)
+project(pocketfoxft8_rt950pro VERSION 0.9.0 LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -49,6 +49,8 @@ set(APP_SRC
   src/ui.c
   src/logo.c
   src/qlog.c
+  src/ft8msg.c
+  src/battery.c
   src/txleak.c
   src/dac1.c
   src/ft8tx.c
@@ -97,9 +99,16 @@ set(FT8_SRC
   ${FT8LIB_DIR}/ft8/encode.c
 )
 
+# version.h: the project version plus the git commit, "-dirty" with uncommitted changes (cmake/version.cmake)
+add_custom_target(fw_version ALL
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBASE=${PROJECT_VERSION} -DOUT=${CMAKE_BINARY_DIR}/gen/version.h
+          -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
+  BYPRODUCTS ${CMAKE_BINARY_DIR}/gen/version.h)
 add_executable(${PROJECT_NAME}.elf ${APP_SRC} ${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC})
+add_dependencies(${PROJECT_NAME}.elf fw_version)
 
 target_include_directories(${PROJECT_NAME}.elf PRIVATE
+  ${CMAKE_BINARY_DIR}/gen
   src
   ${AT32_DIR}/cmsis/cm4/core_support
   ${AT32_DIR}/cmsis/cm4/device_support

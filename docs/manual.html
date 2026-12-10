@@ -10,12 +10,12 @@
 <body>
 <header class="top"><div class="wrap">
   <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
-  <nav><a href="index.html">Home</a><a href="tool.html">Radio tool</a><a href="manual.html" aria-current="page">Manual</a></nav>
+  <nav><a href="index.html">Home</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
 </div></header>
 
 <main><div class="wrap">
 <h1>Manual</h1>
-<p class="muted">PocketFoxFT8 firmware 0.1 for the RT-950 Pro. This firmware is a prototype: it works on the
+<p class="muted">PocketFoxFT8 firmware 0.9 for the RT-950 Pro. This firmware is a prototype: it works on the
 bench and has not been used much on the air yet.</p>
 
 <div class="card toc">
@@ -28,9 +28,10 @@ bench and has not been used much on the air yet.</p>
   <a href="#freq">7. Bands and frequencies</a><br>
   <a href="#cal">8. Calibration and clock</a><br>
   <a href="#log">9. QSO log</a><br>
-  <a href="#safety">10. Transmitting safely</a><br>
-  <a href="#trouble">11. Troubleshooting</a><br>
-  <a href="#console">12. Cable console</a>
+  <a href="#tune">10. Tuning an antenna tuner</a><br>
+  <a href="#safety">11. Transmitting safely</a><br>
+  <a href="#trouble">12. Troubleshooting</a><br>
+  <a href="#console">13. Cable console</a>
 </div>
 
 <h2 id="need">1. What you need</h2>
@@ -38,7 +39,7 @@ bench and has not been used much on the air yet.</p>
   <li>An RT-950 Pro and its USB programming cable.</li>
   <li>An antenna for 10 m or 12 m (the radio's HF path is built for those bands). Other bands from 18 to 30 MHz
     receive too.</li>
-  <li>A computer with a Web Serial browser for the <a href="tool.html">radio tool</a>: Firefox 151 or newer, or a
+  <li>A computer with a Web Serial browser for the <a href="workbench.html">Workbench</a>: Firefox 151 or newer, or a
     Chromium-based browser 89 or newer (or Python for the command line tools).</li>
   <li>An amateur radio licence to transmit.</li>
 </ul>
@@ -46,7 +47,7 @@ bench and has not been used much on the air yet.</p>
 a signal report). The radio does everything itself: it listens, decodes, shows what it hears and answers.</p>
 
 <h2 id="install">2. Installing and going back</h2>
-<p>Open the <a href="tool.html">radio tool</a>, press <b>Connect</b>, choose the cable's port, then on the
+<p>Open the <a href="workbench.html">Workbench</a>, press <b>Connect</b>, choose the cable's port, then on the
 <b>Firmware</b> tab pick the firmware file and press <b>Install</b>. If the radio runs other firmware, the tool asks
 you to turn the radio off and on: its built-in bootloader listens for a moment at every power-on.</p>
 <p>From a terminal: <code>tools/flash.py /dev/ttyUSB0 pocketfoxft8-rt950pro.btf</code> (Windows: <code>COM3</code>
@@ -60,8 +61,8 @@ install the manufacturer's firmware file with the manufacturer's update tool, as
   <li>Hold <kbd>MENU</kbd> (the OK key) to open the settings. Set <b>Callsign</b> and <b>Locator</b>: press
     <kbd>OK</kbd> on the item, change each character with <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob, move with
     <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>, finish with <kbd>OK</kbd>. <kbd>BACK</kbd> leaves the menu and saves. (Or set
-    them in the radio tool.)</li>
-  <li>Set the clock: connect the radio tool once after power-on (it sets the clock automatically). FT8 needs the
+    them in the Workbench.)</li>
+  <li>Set the clock: connect the Workbench once after power-on (it sets the clock automatically). FT8 needs the
     clock right to within about a second. Without it nothing decodes, and the status line shows
     <i>time not set</i>.</li>
   <li>The radio calibrates its frequency by itself (a short, very weak tone; the LED blinks red), then decodes.</li>
@@ -82,6 +83,7 @@ install the manufacturer's firmware file with the manufacturer's update tool, as
 <p>The LED is green while receiving and red while transmitting.</p>
 
 <h3>Receive screen</h3>
+<div class="side"><img class="screen" src="img/screens/rx.png" alt="Receive screen"><div>
 <p>The top line shows the band, the frequency, TX when transmitting, and the clock (green: set, yellow: not set).
 Below: the calibration, the clock offset and the number of messages in the last slot; a progress bar for the
 current 15-second slot; a small waterfall; and the list of messages, newest at the bottom, grouped by slot. Each line
@@ -96,24 +98,39 @@ yellow ones are what you sent.</p>
   <tr><td><kbd>RIGHT</kbd></td><td>Big waterfall.</td></tr>
   <tr><td><kbd>BACK</kbd></td><td>TX off and unselect.</td></tr>
 </table>
+<p>The top line also shows the battery (green, yellow below 40 %, red below 15 %).</p>
+</div></div>
 
 <h3>Message screen</h3>
+<div class="side"><img class="screen" src="img/screens/detail.png" alt="Message screen"><div>
 <p>Time, signal, timing offset, audio and radio frequency, the sender's callsign and locator, distance and bearing.
 <kbd>OK</kbd> replies to the station (see below), <kbd>BACK</kbd> goes back.</p>
+</div></div>
 
 <h3>Waterfall screen</h3>
+<div class="side"><img class="screen" src="img/screens/waterfall.png" alt="Waterfall screen"><div>
 <p>The last 16 seconds of the 200-2500 Hz audio band. The cyan mark is a free spot, the red one is where you
 transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd> faster); <kbd>OK</kbd> fixes your TX
 audio there; <kbd>LEFT</kbd> goes back.</p>
+</div></div>
 
 <h3>QSO screen</h3>
+<div class="side"><img class="screen" src="img/screens/qso.png" alt="QSO screen"><div>
 <p>The six messages of a QSO with the next one marked, the reports, your TX audio and slot, and the automation
 state. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose the next message, <kbd>OK</kbd> turns TX on, <kbd>BACK</kbd> goes
 back.</p>
+</div></div>
 
 <h3>Status screen</h3>
-<p>Calibration per band, clock, decoder, audio level, the last transmission and errors. <kbd>OK</kbd>
+<div class="side"><img class="screen" src="img/screens/status.png" alt="Status screen"><div>
+<p>Calibration per band, clock, decoder, audio level, the last transmission, the battery voltage and errors. <kbd>OK</kbd>
 calibrates now.</p>
+</div></div>
+<h3>Help</h3>
+<div class="side"><img class="screen" src="img/screens/help.png" alt="Help screen"><div>
+<p><kbd>#</kbd> shows the keys of the screen you are on, then the keys that work everywhere. <kbd>#</kbd> again goes
+back.</p>
+</div></div>
 
 <h2 id="qso">5. Making QSOs</h2>
 <p>A QSO is a short exchange of messages. Your radio sends one of six standard messages; keys <kbd>1</kbd> to
@@ -147,6 +164,17 @@ other station's opposite slot and carries on.</p>
 calls the station that <i>sent</i> it (G4ABC, the second callsign), not the one it was sent to. It repeats your
 call until G4ABC answers you or 6 tries pass.</p>
 
+<h3>Long and compound callsigns</h3>
+<p>Calls like <code>SP9ABC/P</code> or <code>3DA0ABC</code> fit a normal FT8 message. Longer or compound ones, like
+<code>PJ4/SP9ABC</code> or <code>SP9ABC/MM</code>, do not: FT8 then sends the long call in full in the messages
+without a report (CQ, the first call, RR73, 73) and as a short code in the ones with a report. On screen the code
+shows as the call in angle brackets, <code>&lt;PJ4/SP9ABC&gt;</code>, or as <code>&lt;...&gt;</code> while the
+radio has not yet heard that call in full. The radio does this by itself; the protocol has two limits:</p>
+<ul>
+  <li>With a long call of your own, your CQ carries no locator and no CQ type (DX, POTA...).</li>
+  <li>Two long calls can't be in one QSO.</li>
+</ul>
+
 <h3>When does it stop?</h3>
 <ul>
   <li>The QSO ends after 73, or after your RR73 was sent twice. It is then written to the log.</li>
@@ -155,9 +183,11 @@ call until G4ABC answers you or 6 tries pass.</p>
 </ul>
 
 <h2 id="menu">6. Settings</h2>
+<div class="side"><img class="screen" src="img/screens/menu.png" alt="Settings menu"><div>
 <p>Hold <kbd>OK</kbd> to open. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose, <kbd>OK</kbd> or <kbd>RIGHT</kbd> changes,
 <kbd>LEFT</kbd> changes back, <kbd>BACK</kbd> leaves and saves. The line under the title explains the selected
-item. The same settings are on the radio tool's <b>Settings</b> tab.</p>
+item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
+</div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>Callsign</td><td></td><td>Yours. Without it the radio does not transmit.</td></tr>
@@ -174,10 +204,11 @@ item. The same settings are on the radio tool's <b>Settings</b> tab.</p>
   <tr><td>Calibration</td><td>auto, manual</td><td>Auto: at start-up, at band change, every 30 minutes.</td></tr>
   <tr><td>Clock</td><td>from signals, manual</td><td>Keeps the clock in step with the stations it decodes.</td></tr>
   <tr><td>Backlight</td><td>on, off</td><td></td></tr>
-  <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the radio tool's console).</td></tr>
+  <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
+  <tr><td>Tune ATU</td><td></td><td>OK: a steady carrier for an antenna tuner (see <a href="#tune">Tuning</a>).</td></tr>
   <tr><td>QSO log</td><td></td><td>Shows how many QSOs are stored.</td></tr>
   <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
-  <tr><td>About</td><td></td><td>Version, licence, credits.</td></tr>
+  <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
 </table>
 
 <h2 id="freq">7. Bands and frequencies</h2>
@@ -193,7 +224,7 @@ item. The same settings are on the radio tool's <b>Settings</b> tab.</p>
 <p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone
 (about one second, three times) and measures it with its own receiver. This happens at start-up, at a band change,
 every 30 minutes and when you press <kbd>OK</kbd> on the status screen. It works anywhere from 18 to 30 MHz.</p>
-<p>The clock is set from the radio tool (or the console). After that, <b>Clock: from signals</b> keeps it within a
+<p>The clock is set from the Workbench (or the console). After that, <b>Clock: from signals</b> keeps it within a
 fraction of a second by watching the timing of decoded stations. The firmware forgets the clock when the radio is
 turned off: set it again after each power-on.</p>
 
@@ -202,21 +233,31 @@ turned off: set it again after each power-on.</p>
 callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmware updates keep the log.</p>
 <p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
 <i>time unknown</i>.</p>
-<p>To download: the radio tool's <b>QSO log</b> tab, <b>Download ADIF</b>. Or from a terminal:
+<p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>. Or from a terminal:
 <code>tools/getlog.py /dev/ttyUSB0 mylog.adi</code>. ADIF imports into practically every logbook program.</p>
 
-<h2 id="safety">10. Transmitting safely</h2>
+<h2 id="tune">10. Tuning an antenna tuner</h2>
+<div class="side"><img class="screen" src="img/screens/tune.png" alt="Tuning"><div>
+<p>Menu, <b>Tune ATU</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at the
+<b>TX power</b> setting, so an antenna tuner can find its match. The bottom line counts down. It stops by itself
+after 30 seconds; any key stops it sooner. From the console: <code>tune on</code> / <code>tune off</code>.</p>
+<p>Like FT8, tuning works only inside the amateur bands. After it the radio stays off the air at least as long as
+the carrier lasted.</p>
+</div></div>
+
+<h2 id="safety">11. Transmitting safely</h2>
 <ul>
   <li>Power is low in both settings. Use a proper antenna or a dummy load; don't transmit into nothing.</li>
-  <li>A transmission lasts at most about 13 seconds (one FT8 message) and is followed by at least as long a pause.</li>
+  <li>An FT8 transmission lasts about 13 seconds, a tuning carrier at most 30 seconds; each is followed by at least
+    as long a pause.</li>
   <li><kbd>PTT</kbd> or <kbd>BACK</kbd> stop a transmission at once.</li>
   <li>The firmware never writes the radio's factory calibration or the processor's option bytes.</li>
 </ul>
 
-<h2 id="trouble">11. Troubleshooting</h2>
+<h2 id="trouble">12. Troubleshooting</h2>
 <table>
   <tr><th>Problem</th><th>Try</th></tr>
-  <tr><td>Nothing decodes, clock is yellow</td><td>Set the clock (connect the radio tool).</td></tr>
+  <tr><td>Nothing decodes, clock is yellow</td><td>Set the clock (connect the Workbench).</td></tr>
   <tr><td>Nothing decodes, clock is green</td><td>Antenna? Band open? Look at the waterfall for traces. Check the clock
     against a time source: FT8 needs it right within a second.</td></tr>
   <tr><td>"TX: set your callsign"</td><td>Set your callsign in the menu.</td></tr>
@@ -224,12 +265,12 @@ callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmwa
     long calls) can't be sent yet.</td></tr>
   <tr><td>"RX only" on the Custom band</td><td>The frequency is outside the amateur bands.</td></tr>
   <tr><td>Screen dark after an interrupted update</td><td>The radio waits in its bootloader: install again.</td></tr>
-  <tr><td>The radio tool can't connect</td><td>Use Firefox 151+ or a Chromium-based browser on a computer; close other programs using the
+  <tr><td>The Workbench can't connect</td><td>Use Firefox 151+ or a Chromium-based browser on a computer; close other programs using the
     port; on Linux your user needs access to the serial port (group <code>dialout</code> or <code>uucp</code>).</td></tr>
 </table>
 
-<h2 id="console">12. Cable console</h2>
-<p>The programming cable carries a text console (115200 baud, 8N1). The radio tool's <b>Console</b> tab uses it;
+<h2 id="console">13. Cable console</h2>
+<p>The programming cable carries a text console (115200 baud, 8N1). The Workbench's <b>Console</b> tab uses it;
 any serial terminal works too. Type <code>help</code> for the list. The useful ones:</p>
 <table>
   <tr><th>Command</th><th>Does</th></tr>
@@ -241,6 +282,7 @@ any serial terminal works too. Type <code>help</code> for the list. The useful o
   <tr><td><code>qso cq</code>, <code>qso reply &lt;no.&gt;</code>, <code>halt</code></td><td>QSO control, TX off</td></tr>
   <tr><td><code>log</code>, <code>log adif</code></td><td>QSO log</td></tr>
   <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
+  <tr><td><code>tune on</code>, <code>tune off</code></td><td>Carrier for an antenna tuner</td></tr>
 </table>
 </div></main>
 

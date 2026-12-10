@@ -6,7 +6,7 @@
 #include "task.h"
 
 /* Half SCK periods: reads come back about 2.25 us late on this board's data line, so 3 us for reads; writes work
- * down to 1 us, 1.5 us leaves margin (measured by Ferrite on three radios). Stock uses 5 us for both. */
+ * down to 1 us, 1.5 us leaves margin (measured on three radios by another open RT-950 project). Stock uses 5 us for both. */
 static uint32_t rd_ns = 3000u, wr_ns = 1500u;
 
 typedef enum { ALIGN_NONE, ALIGN_BEFORE_FALL, ALIGN_AFTER_FALL } align_t;

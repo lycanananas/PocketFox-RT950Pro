@@ -18,6 +18,9 @@ shows the band and holds QSOs on its own display, from its own keys.
   - Replying to a message from someone else's QSO (`DL1ABC G4ABC -09`) calls the station that sent it (G4ABC).
   - *Auto CQ*: after a QSO that answered our CQ, the radio goes back to calling CQ.
   - *TX watchdog*: TX turns off after 2–30 minutes (default 6) with no key press and no progress in a QSO.
+- **Long callsigns** (`PJ4/SP9ABC`, `SP9ABC/MM`): sent in full or hashed the way the FT8 protocol defines.
+- **Antenna tuner**: a steady carrier for up to 30 s (menu *Tune ATU*); any key stops it.
+- **Battery** level in the top line, the voltage on the Status screen.
 - **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time when the
   clock was set from a PC; otherwise the time is marked unknown and the running number keeps the order. Download it
   as ADIF from the web tool (below), with `tools/getlog.py [port] [file.adi]`, or type `log adif` in the console.
@@ -27,11 +30,13 @@ shows the band and holds QSOs on its own display, from its own keys.
 - **GUI**: boot splash, band and clock header, waterfall, message list with a filter (all / CQ only / to me, key
   `0`), QSO screen, detail view (distance, azimuth), menu with the callsign, locator and frequency editors, status, About, and a help screen for
   each screen (key `#`). The LED is green on RX and red on TX.
-- **Web tool** ([docs/](docs/), served by GitHub Pages): change the settings, download the QSO log as ADIF and
-  install the firmware from a desktop browser over Web Serial. With a short manual.
+- **Workbench** ([docs/](docs/), served by GitHub Pages at https://lycanananas.github.io/PocketFoxFT8-RT950Pro/):
+  flasher, settings, QSO log as ADIF and console, from a desktop browser over Web Serial. With a manual that shows
+  every screen.
 - **Debug console** on the programming cable (115200 8N1). Type `help` for the command list, `get` for all settings.
 
-**Status: prototype (0.1).** RX, TX, calibration and full QSOs in both directions work on the bench. The bench uses an
+**Status: beta (0.9.0).** See [CHANGELOG.md](CHANGELOG.md). Builds carry the git commit in their version
+(`0.9.0-1a2b3c4`, `-dirty` with uncommitted changes). RX, TX, calibration and full QSOs in both directions work on the bench. The bench uses an
 SDR transceiver behind 50 dB of attenuation and an independent reference decoder for the radio's own transmission. It has not been
 used on air yet.
 
@@ -78,7 +83,7 @@ No prebuilt images are published, because they would contain the SSB patch.
     tools/flash.py /dev/ttyUSB0 build/pocketfoxft8-rt950pro.btf
 
 `tools/flash.py` (needs pyserial) asks PocketFox to restart into the bootloader. If the radio runs other firmware,
-power-cycle it while the tool waits. The web tool can install the image too, from a desktop browser with Web Serial (Firefox 151+ or Chromium-based 89+): open its Firmware tab and pick the
+power-cycle it while the tool waits. The Workbench can install the image too, from a desktop browser with Web Serial (Firefox 151+ or Chromium-based 89+): open its Firmware tab and pick the
 `.btf` or `.bin`.
 
 ## Safety
@@ -105,7 +110,8 @@ bands, at low drive, with limits on key time. Calibration keys last about 1 s at
 | `src/cmd.c` | debug console |
 | `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
 | `tools/` | image packer and flasher (`pack.py`, `flash.py`), log download (`getlog.py`), logo and font generators, SSB patch generator, GUI mock-up |
-| `docs/` | web tool and manual (static HTML, CSS and JavaScript) |
+| `docs/` | Workbench and manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
+| `sim/` | UI simulator: `sim/build.sh` builds `src/ui.c` on a PC and renders every screen to PNG |
 
 ## License
 

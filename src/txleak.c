@@ -27,7 +27,7 @@
 static const uint16_t stage_power[] = {0xC3F2u, 0xC3FAu, 0xC1FEu}; /* B0, B1, B1M (B1 + mic ADC, AF DAC off: stock voice TX) */
 
 #define PA_BIAS     0x57u /* REG_36 as stock's Low key-up: PACTL output off, gains 2 / 7 */
-#define LDO_TX      0x9D1Fu /* stock's transmit set-up: RF LDO 2.4 V (Ferrite SQL-18.9) */
+#define LDO_TX      0x9D1Fu /* stock's transmit set-up: RF LDO 2.4 V (documented stock value) */
 #define UNKEY_WAIT  100u  /* ms between PA drive 0 and the chip leaving transmit, as stock */
 
 static volatile bool armed;
@@ -128,7 +128,7 @@ static void unkey_chip(int n)
     bk_write(n, REG_POWER, 0);
 }
 
-static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive, bool long_tx, uint16_t tone70,
+static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive, uint32_t max_ms, uint16_t tone70,
                           uint16_t word71)
 {
     bool pa = drive >= 0;
@@ -146,9 +146,12 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
         if (chip != 1 || path_get() != PATH_HF || !path_relay()) {
             return TXLEAK_EPAPATH;
         }
-        if (long_tx && !txleak_ham_band(hz)) {
-            return TXLEAK_EBAND; /* an FT8 message: amateur bands only. Short keys (calibration, <= 2 s): 18-30 MHz,
-                                  * allowed by the user 2026-12-10 */
+        if (max_ms > TXPA_TUNE_MAX_MS) {
+            return TXLEAK_EARG;
+        }
+        if (max_ms > TXLEAK_MAX_MS && !txleak_ham_band(hz)) {
+            return TXLEAK_EBAND; /* FT8 messages and tuning: amateur bands only. Short keys (calibration, <= 2 s):
+                                  * 18-30 MHz, allowed by the user 2026-12-10 */
         }
         if (drive > (int)TXPA_DRIVE_MAX || stage != TXLEAK_B1) {
             return TXLEAK_EDRIVE;
@@ -175,7 +178,7 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
     if (pa) {
         dac2_pa_off();
         pin_clr(PIN_HF_RX);
-        pin_set(PIN_HF_TX); /* the HF TX path before the chip keys (Ferrite TX-23: path, chip, then the PA) */
+        pin_set(PIN_HF_TX); /* the HF TX path before the chip keys (order: path, chip, then the PA) */
     }
     bk_write(chip, REG_POWER, POWER_STEP);
     delay_us(GAP_US);
@@ -184,7 +187,7 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
     key_chip = chip;
     pa_mode = pa;
     pa_drive = pa ? (uint8_t)drive : 0;
-    key_max_ms = (pa && long_tx) ? TXPA_LONG_MAX_MS : TXLEAK_MAX_MS;
+    key_max_ms = (pa && max_ms > TXLEAK_MAX_MS) ? max_ms : TXLEAK_MAX_MS;
     key_tick = xTaskGetTickCount();
     armed = true;
     taskEXIT_CRITICAL();
@@ -214,17 +217,17 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
 
 txleak_err_t txleak_start(int chip, uint32_t hz, txleak_stage_t stage)
 {
-    return start(chip, hz, stage, -1, false, 0, 0);
+    return start(chip, hz, stage, -1, TXLEAK_MAX_MS, 0, 0);
 }
 
 txleak_err_t txleak_start_tone(int chip, uint32_t hz, uint16_t tone70, uint16_t word71)
 {
-    return start(chip, hz, TXLEAK_B1, -1, false, tone70, word71);
+    return start(chip, hz, TXLEAK_B1, -1, TXLEAK_MAX_MS, tone70, word71);
 }
 
-txleak_err_t txleak_start_pa(uint32_t hz, uint8_t drive, bool long_tx, uint16_t tone70, uint16_t word71)
+txleak_err_t txleak_start_pa(uint32_t hz, uint8_t drive, uint32_t max_ms, uint16_t tone70, uint16_t word71)
 {
-    return start(1, hz, TXLEAK_B1, drive, long_tx, tone70, word71);
+    return start(1, hz, TXLEAK_B1, drive, max_ms, tone70, word71);
 }
 
 void txleak_stop(void)
@@ -255,7 +258,7 @@ void txleak_stop(void)
     dac2_pa_off();
     dac1_off(); /* PC12 low first, DAC1 off and in reset */
     if (n >= 0) {
-        unkey_chip(n); /* the chip out of transmit before the TX path opens (Ferrite: ChipRx, then Sel off) */
+        unkey_chip(n); /* the chip out of transmit before the TX path opens (chip to RX, then the path off) */
     }
     pa_paths_low();
     if (n >= 0) {

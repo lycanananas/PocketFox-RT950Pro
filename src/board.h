@@ -1,7 +1,7 @@
 /* RT-950 Pro board: pins, safe state, power, LEDs.
  *
- * Pin roles are hardware facts collected from ref/ferrite (firmware/src/board.rs), cross-checked with nicAI950 and
- * Hertzz58. "(L)" = role likely, not confirmed on the bench.
+ * Pin roles are hardware facts collected from other open RT-950 projects, cross-checked between them.
+ * "(L)" = role likely, not confirmed on the bench.
  */
 #ifndef BOARD_H
 #define BOARD_H
@@ -63,7 +63,7 @@ void pin_analog(pin_t p);
 
 /* Audio */
 #define PIN_AF_ADC   PIN(GPIOA, 2)  /* ADC1 ch2: BK4829 EARO (both chips) and Si4732 audio */
-#define PIN_SPARE_ADC PIN(GPIOA, 3) /* ADC1 ch3: unused per Ferrite; probed in tests */
+#define PIN_SPARE_ADC PIN(GPIOA, 3) /* ADC1 ch3: documented as unused; probed in tests */
 #define PIN_AMP_EN0  PIN(GPIOB, 8)  /* (L) speaker amplifier */
 #define PIN_AMP_EN1  PIN(GPIOE, 4)  /* (L) speaker amplifier */
 #define PIN_REPEAT   PIN(GPIOA, 15) /* (L) high in stock RX: mic feeds the transmitter */
@@ -78,7 +78,7 @@ void pin_analog(pin_t p);
 #define PIN_FLASH_CS   PIN(GPIOB, 12)
 #define PIN_LED_RED    PIN(GPIOC, 13)
 #define PIN_LED_GREEN  PIN(GPIOC, 14)
-/* Display: ST7789V, 240x320, 8080 8-bit bus, data on PD8-PD15 (pinout as documented by ref/ferrite). */
+/* Display: ST7789V, 240x320, 8080 8-bit bus, data on PD8-PD15 (pinout as documented publicly). */
 #define PIN_LCD_WR     PIN(GPIOD, 0)
 #define PIN_LCD_CS     PIN(GPIOD, 1)
 #define PIN_LCD_RST    PIN(GPIOD, 2)

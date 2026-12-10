@@ -6,6 +6,7 @@
 #include "ft8tx.h"
 #include "qso.h"
 #include "rfpath.h"
+#include "ft8msg.h"
 #include "rx.h"
 #include "si4732.h"
 #include "txleak.h"
@@ -98,6 +99,82 @@ void radio_set_qrg(uint32_t hz)
 }
 
 void radio_calibrate(void) { cal_req = true; }
+
+static bool rx_path(void);
+static void si_retune(void);
+
+/* ---- tuning carrier ---- */
+static volatile bool tune_req, tune_on;
+static volatile uint32_t tune_left_ms;
+
+void radio_tune(bool on)
+{
+    if (on) {
+        tune_req = true;
+    } else {
+        ft8tx_abort = true;
+    }
+}
+
+int32_t radio_tune_left_ms(void) { return tune_on ? (int32_t)tune_left_ms : -1; }
+
+/* A steady carrier at the dial + 1500 Hz, TXPA_TUNE_MAX_MS at most, until radio_tune(false) or radio_halt(). */
+static void tune(void)
+{
+    uint32_t hz = (band_dial(cfg.band) + 1500u - 56u) / 10u * 10u;
+    if (!band_tx_ok(cfg.band) || !txleak_ham_band(hz)) {
+        set_state(RS_RX, "Tune: not an amateur band");
+        return;
+    }
+    if (txleak_pause_left_ms() > 0u) {
+        set_state(RS_RX, "Tune: wait, pause after TX");
+        return;
+    }
+    qso_halt(); /* the sequencer stays off while tuning */
+    rx_skip_slot(utc_slot());
+    ft8tx_abort = false;
+    if (path_set(PATH_HF) != PATH_OK) {
+        set_state(RS_RX, "Tune: relay");
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
+    xSemaphoreTake(lock, portMAX_DELAY);
+    rs.state = RS_TX;
+    strcpy(rs.tx_text, "TUNE");
+    rs.tx_slot = utc_slot();
+    xSemaphoreGive(lock);
+    TickType_t t0 = xTaskGetTickCount();
+    int32_t tm = ft8tx_tune_start(hz, power_drive[cfg.power]);
+    if (tm < 0) {
+        ft8tx_cal_stop();
+        rx_path();
+        set_state(RS_RX, "Tune: refused");
+        if (cfg.uart_log) {
+            console_printf("K tune refused %ld\r\n", (long)tm);
+        }
+        return;
+    }
+    tune_on = true;
+    uint32_t held = 0;
+    while (!ft8tx_abort && txleak_keyed() && held < TXPA_TUNE_MAX_MS) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        held = (uint32_t)((xTaskGetTickCount() - t0) * portTICK_PERIOD_MS);
+        tune_left_ms = held < TXPA_TUNE_MAX_MS ? TXPA_TUNE_MAX_MS - held : 0;
+        rx_skip_slot(utc_slot());
+    }
+    ft8tx_cal_stop();
+    tune_on = false;
+    ft8tx_abort = false;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    rs.tx_ms = held;
+    xSemaphoreGive(lock);
+    rx_path();
+    si_retune();
+    clear_state(RS_RX);
+    if (cfg.uart_log) {
+        console_printf("K tune %lu ms\r\n", (unsigned long)held);
+    }
+}
 
 void radio_cal_mode(int drive) { cal_drive = drive; }
 
@@ -192,10 +269,13 @@ static void calibrate(int32_t slot)
     if (cal_drive >= 0) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
+    uint32_t held_ms = 0;
     for (int k = 0; k < CAL_REPS; k++) {
         if (k > 0) {
-            vTaskDelay(pdMS_TO_TICKS(TXLEAK_PAUSE_MS + 100u)); /* txleak's pause after a key (keys last ~1 s) */
+            /* txleak's pause after a key: TXLEAK_PAUSE_MS, or as long as the key was held if longer */
+            vTaskDelay(pdMS_TO_TICKS((held_ms > TXLEAK_PAUSE_MS ? held_ms : TXLEAK_PAUSE_MS) + 100u));
         }
+        TickType_t t_on = xTaskGetTickCount();
         int32_t tm = ft8tx_cal_start(fref, CAL_M, cal_drive);
         if (tm < 0) {
             ft8tx_cal_stop();
@@ -208,6 +288,7 @@ static void calibrate(int32_t slot)
         vTaskDelay(pdMS_TO_TICKS(CAL_SETTLE_MS));
         uint32_t f = rx_measure_tone(CAL_OFFSET_HZ - 300u, CAL_OFFSET_HZ + 400u, CAL_ROWS);
         ft8tx_cal_stop();
+        held_ms = (uint32_t)((xTaskGetTickCount() - t_on) * portTICK_PERIOD_MS);
         if (cfg.uart_log) {
             console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", band_name(b), k, (unsigned long)f, (int)(rx_meas_std * 100.0f));
         }
@@ -251,7 +332,7 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     if (!cfg.call[0]) {
         return "TX: set your callsign";
     }
-    if (ftx_message_encode(&msg, &rx_hash_if, text) != FTX_MESSAGE_RC_OK) {
+    if (ft8msg_encode(&msg, &rx_hash_if, text) != FTX_MESSAGE_RC_OK) {
         return "TX: message not encodable";
     }
     /* ft8_lib packs some calls it cannot represent (e.g. 4 letters after the digit) without an error: decode our
@@ -346,6 +427,11 @@ static void radio_task(void *arg)
             xTaskNotifyGive(call_waiter);
         }
         if (rs.state == RS_ERROR || rs.state == RS_INIT) {
+            continue;
+        }
+        if (tune_req) {
+            tune_req = false;
+            tune();
             continue;
         }
         if (band_req >= 0) {

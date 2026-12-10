@@ -1,5 +1,6 @@
 /* GUI (mock-up v3, docs/mockup.png): 240 x 320, 8x16 text = 30 x 20 cells. Rows are cached and drawn only when
  * they change; the waterfall is drawn when a new line arrives. */
+#include "battery.h"
 #include "ui.h"
 #include "app.h"
 #include "keys.h"
@@ -111,16 +112,28 @@ static void header(void)
     static bool last_tx;
     bool tx = radio_status().state == RS_TX;
     uint16_t cc = utc_valid() ? C_LGREEN : C_YELLOW;
+    /* battery: read every 5 s, not while transmitting (the pack sags under load) */
+    static TickType_t bat_t;
+    if (!tx && (bat_t == 0 || xTaskGetTickCount() - bat_t >= pdMS_TO_TICKS(5000))) {
+        battery_read_mv();
+        bat_t = xTaskGetTickCount();
+    }
+    uint8_t pct = battery_pct(battery_mv());
+    uint16_t bc = pct > 40u ? C_LGREEN : pct > 15u ? C_YELLOW : C_LRED;
+    char bat[6];
+    snprintf(bat, sizeof bat, "%3u%%", pct);
     char full[48];
-    snprintf(full, sizeof full, "%-16s%-6s%s", t, tx ? "TX" : "", clk);
+    snprintf(full, sizeof full, "%-14s%-2s%s%s", t, tx ? "TX" : "", bat, clk);
     if (rc[0].valid && !strcmp(last, full) && last_clk_col == cc && last_tx == tx) {
         return;
     }
     char seg[COLS + 1];
-    snprintf(seg, sizeof seg, "%-16s", t);
+    snprintf(seg, sizeof seg, "%-14s", t);
     lcd_text(0, 0, seg, C_WHITE, C_HEAD, 1);
-    lcd_text(16 * CW, 0, tx ? "TX" : "  ", C_WHITE, tx ? C_RED : C_HEAD, 1);
-    lcd_text(18 * CW, 0, "    ", C_WHITE, C_HEAD, 1);
+    lcd_text(14 * CW, 0, tx ? "TX" : "  ", C_WHITE, tx ? C_RED : C_HEAD, 1);
+    lcd_text(16 * CW, 0, " ", C_WHITE, C_HEAD, 1);
+    lcd_text(17 * CW, 0, bat, bc, C_HEAD, 1);
+    lcd_text(21 * CW, 0, " ", C_WHITE, C_HEAD, 1);
     lcd_text(22 * CW, 0, clk, cc, C_HEAD, 1);
     strcpy(last, full);
     last_clk_col = cc;
@@ -269,7 +282,11 @@ static void txbar(void)
     radio_status_t rs = radio_status();
     qso_t q = qso_get();
     char b[48];
-    if (rs.state == RS_TX) {
+    int32_t tune_left = radio_tune_left_ms();
+    if (tune_left >= 0) {
+        snprintf(b, sizeof b, " TUNE %lds  any key stops", (long)((tune_left + 999) / 1000));
+        row(18, b, C_WHITE, C_RED);
+    } else if (rs.state == RS_TX) {
         int32_t left = 13 - (int32_t)(utc_ms() % RX_SLOT_MS) / 1000;
         snprintf(b, sizeof b, " TX %s %lds", rs.tx_text, (long)(left < 0 ? 0 : left));
         row(18, b, C_WHITE, C_RED);
@@ -277,9 +294,9 @@ static void txbar(void)
         row(18, " Calibrating frequency", C_BLACK, C_CY);
     } else if (q.active && q.tx_enabled) {
         if (q.cq) {
-            snprintf(b, sizeof b, " Next: CQ, %s slot, %u Hz", parity_name(q.parity), q.hz);
+            snprintf(b, sizeof b, " Next: CQ, %s slot, %uHz", parity_name(q.parity), q.hz);
         } else {
-            snprintf(b, sizeof b, " Next: msg %u, %s slot, %u Hz", q.step, parity_name(q.parity), q.hz);
+            snprintf(b, sizeof b, " Next: msg %u, %s slot %uHz", q.step, parity_name(q.parity), q.hz);
         }
         row(18, b, C_BLACK, C_YELLOW);
     } else if (q.active && !q.done) {
@@ -449,11 +466,11 @@ static void list_move(int d)
 /* ---- menu ---- */
 typedef enum {
     MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL,
-    MI_TIME, MI_LIGHT, MI_UART, MI_LOG, MI_SAVE, MI_ABOUT, MI_COUNT
+    MI_TIME, MI_LIGHT, MI_UART, MI_TUNE, MI_LOG, MI_SAVE, MI_ABOUT, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Band", "Frequency", "TX power", "TX audio", "CQ type", "Pick caller", "After QSO",
-    "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Console log", "QSO log", "Save now", "About"};
+    "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Console log", "Tune ATU", "QSO log", "Save now", "About"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
@@ -461,6 +478,7 @@ static const char *const menu_hints[MI_COUNT] = {
     " What your CQ call says",         " Who to answer when many call", " What to do when a QSO ends",
     " TX stops after this idle time",  " Send the next message itself", " Auto: at start, band change",
     " Clock from received signals",    " Display backlight",           " Decodes on the cable console",
+    " Steady carrier, any key stops",
     " Download: web page or getlog",   " Settings save on menu exit",  " Version, license, credits"};
 #define MENU_ROWS 15 /* rows 3..17 */
 static int menu_top;
@@ -486,7 +504,7 @@ static void menu_value(int i, char *b, size_t n)
         }
         break;
     case MI_ABOUT:
-        snprintf(b, n, "v%s", FW_VERSION);
+        snprintf(b, n, "v%s", FW_VERSION_BASE);
         break;
     case MI_LOG:
         snprintf(b, n, "%lu QSOs", (unsigned long)qlog_count());
@@ -540,6 +558,9 @@ static void menu_value(int i, char *b, size_t n)
         break;
     case MI_SAVE:
         snprintf(b, n, "%s", menu_dirty ? "unsaved" : "saved");
+        break;
+    case MI_TUNE:
+        snprintf(b, n, "%s", band_tx_ok(cfg.band) ? "OK: 30 s tone" : "(RX only)");
         break;
     default:
         b[0] = 0;
@@ -946,7 +967,8 @@ static void screen_status(void)
     rowf(14, C_WHITE, C_BLACK, " Cal err  %+ld %+ld %+ld Hz", (long)rs.cal_hz[0], (long)rs.cal_hz[1], (long)rs.cal_hz[2]);
     rowf(15, C_WHITE, C_BLACK, " Memory   %u free, min %u", (unsigned)xPortGetFreeHeapSize(),
          (unsigned)xPortGetMinimumEverFreeHeapSize());
-    rowf(16, C_WHITE, C_BLACK, " Version  %s", FW_VERSION);
+    uint16_t mv = battery_mv();
+    rowf(16, C_WHITE, C_BLACK, " Battery  %u.%02u V, %u%%", mv / 1000u, mv % 1000u / 10u, battery_pct(mv));
     rowf(17, rs.err ? C_LRED : C_GRAY, C_BLACK, " %s", rs.err ? rs.err : "no errors");
     chips(ch_stat, 2);
 }
@@ -959,21 +981,21 @@ typedef struct {
 } help_t;
 
 static const help_t help_rx[] = {
-    {"UP DN", "select a message (knob too)"}, {"OK", "open it (none: QSO screen)"},
-    {"*", "call CQ"},                         {"0", "show all / CQ / to me"},
+    {"UP DN", "select (knob too)"}, {"OK", "open (none: QSO)"},
+    {"*", "call CQ"},                         {"0", "all / CQ / to me"},
     {"RIGHT", "big waterfall"},               {"BACK", "TX off, unselect"},
 };
 static const help_t help_wf[] = {
-    {"knob", "move the cursor"}, {"UP DN", "move it faster"}, {"OK", "transmit at the cursor"},
+    {"knob", "move the cursor"}, {"UP DN", "move it faster"}, {"OK", "TX at the cursor"},
     {"LEFT", "back to the list"},
 };
 static const help_t help_qso[] = {
-    {"UP DN", "choose the next message"}, {"OK", "TX on"}, {"1-6", "choose message 1-6"},
+    {"UP DN", "choose next message"}, {"OK", "TX on"}, {"1-6", "choose message 1-6"},
     {"BACK", "back to the list"},
 };
 static const help_t help_det[] = {{"OK", "reply to this station"}, {"BACK", "back to the list"}};
 static const help_t help_menu[] = {
-    {"UP DN", "choose a setting (knob)"}, {"OK", "change or edit it"}, {"LT RT", "previous / next value"},
+    {"UP DN", "choose (knob too)"}, {"OK", "change or edit it"}, {"LT RT", "previous / next value"},
     {"BACK", "exit (settings saved)"},
 };
 static const help_t help_stat[] = {{"OK", "calibrate now"}, {"BACK", "back"}};
@@ -1055,8 +1077,8 @@ static void splash(void)
     draw_logo((LCD_W - LOGO_W * 3u) / 2u, 40, 3, C_HEAD);
     center(200, "PocketFox", C_ORANGE, C_HEAD, 2);
     center(234, "FT8 for RT-950 Pro", C_WHITE, C_HEAD, 1);
-    char v[24];
-    snprintf(v, sizeof v, "v%s  GPL-3.0", FW_VERSION);
+    char v[40];
+    snprintf(v, sizeof v, "v%s", FW_VERSION);
     center(256, v, C_GRAY, C_HEAD, 1);
     center(290, cfg.call[0] ? cfg.call : "set your callsign", C_YELLOW, C_HEAD, 1);
 }
@@ -1077,8 +1099,8 @@ static void screen_about(void)
         " License: GPL-3.0",
         " ft8_lib (MIT), FreeRTOS (MIT)",
         " Font: Noto Sans Mono (OFL)",
-        " QRG 18-30 MHz: <24 untested,",
-        " HW is 12m/10m, best on 11m.",
+        " Custom freq 18-30 MHz; <24",
+        " untested. Best: 12 m, 10 m.",
     };
     rowf(8, C_ORANGE, C_BLACK, " v%s", FW_VERSION);
     for (int i = 0; i < 9; i++) {
@@ -1106,6 +1128,13 @@ static void leave_menu(void)
 static void on_key(const key_ev_t *e)
 {
     radio_status_t rs = radio_status();
+    /* tuning: any key stops it */
+    if (radio_tune_left_ms() >= 0) {
+        if (e->kind == KE_PRESS || e->kind == KE_TURN) {
+            radio_tune(false);
+        }
+        return;
+    }
     /* global: PTT and BACK halt a transmission at once */
     if (e->kind == KE_PRESS && (e->key == K_PTT || e->key == K_BACK) && (rs.state == RS_TX)) {
         if (cfg.uart_log) {
@@ -1237,6 +1266,8 @@ static void on_key(const key_ev_t *e)
             } else if (menu_sel == MI_SAVE) {
                 settings_save();
                 menu_dirty = false;
+            } else if (menu_sel == MI_TUNE) {
+                radio_tune(true);
             } else {
                 menu_change(menu_sel, 1);
             }

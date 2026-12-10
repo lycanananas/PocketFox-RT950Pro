@@ -1,7 +1,7 @@
 /* BK4829 transceivers (two on one bit-banged 3-wire bus).
  *
  * Register meanings: Beken's table (ref/docs/BK4829.Registers.Table.pdf). Start-up and receive values: the ones
- * Radtel's stock firmware writes, as documented by ref/ferrite (drivers/bk4829) and ref/nicAI950.
+ * the stock firmware writes, as documented by other open RT-950 projects.
  *
  * Transmit interlock: bk_write refuses any write that could key the chip (REG_30 bits 3:1, REG_36 non-zero,
  * REG_51 bit 15). In the RX image always; in the TXLEAK image unless txleak has armed it.

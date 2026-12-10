@@ -25,6 +25,8 @@ void radio_set_band(int band);  /* retune now (and calibrate at the next free sl
 void radio_calibrate(void);     /* at the next slot with no TX */
 void radio_set_qrg(uint32_t hz); /* own dial frequency (QRG_MIN_HZ..QRG_MAX_HZ), and switch to it */
 void radio_cal_mode(int drive); /* -1: BK stage B1 without the PA (default); else the PA at this drive */
+void radio_tune(bool on);       /* steady carrier for an antenna tuner: on (30 s at most) / off now */
+int32_t radio_tune_left_ms(void); /* ms of tuning left, -1 when not tuning */
 void radio_halt(void);          /* stops a transmission at once (and the sequencer's TX enable) */
 bool radio_busy(void);          /* keyed or calibrating */
 

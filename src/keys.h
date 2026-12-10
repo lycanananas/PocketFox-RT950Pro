@@ -1,6 +1,6 @@
 /* Keys: the 4x4 matrix plus its ground row (PC0-PC3 driven open-drain low, PD7-PD4 sensed with pull-ups), the
  * side keys, the PTTs and the knob (PB4/PB5). An input task polls them and queues events; the console can inject
- * events too. Pin facts as documented by ref/ferrite. */
+ * events too. Pin facts from public RT-950 documentation. */
 #ifndef KEYS_H
 #define KEYS_H
 #include <stdbool.h>

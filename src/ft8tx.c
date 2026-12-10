@@ -74,7 +74,7 @@ static bool cal_on;
 
 /* Calibration reference: FT8 tone `m` (REG_40 mantissa at exp 2; 22 = 60.08 Hz above hz) held, keyed exactly as
  * ft8tx_run keys a message but in stage B1 without the PA (path si-am). Returns the tone's offset in mHz, < 0 on error. */
-int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive)
+static int32_t key_tone(uint32_t hz, uint8_t m, int drive, uint32_t max_ms)
 {
     if (cal_on) {
         return -1;
@@ -88,7 +88,7 @@ int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive)
     bk_write(CHIP, 0x40, (uint16_t)(0x3000u | (2u << 8) | m));
     cal_on = true;
     TickType_t t_key = xTaskGetTickCount();
-    txleak_err_t e = drive >= 0 ? txleak_start_pa(hz, (uint8_t)drive, false, TONE_ON, PHASE_WORD)
+    txleak_err_t e = drive >= 0 ? txleak_start_pa(hz, (uint8_t)drive, max_ms, TONE_ON, PHASE_WORD)
                                 : txleak_start_tone(CHIP, hz, TONE_ON, PHASE_WORD);
     if (e != TXLEAK_OK) {
         ft8tx_cal_stop();
@@ -98,6 +98,10 @@ int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive)
     bk_write(CHIP, 0x71, 0);
     return (int32_t)(13.8f * 4.0f * (1.0f + (float)m / 256.0f) * 1000.0f + 0.5f);
 }
+
+int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive) { return key_tone(hz, m, drive, TXLEAK_MAX_MS); }
+
+int32_t ft8tx_tune_start(uint32_t hz, uint8_t drive) { return key_tone(hz, 0, drive, TXPA_TUNE_MAX_MS); }
 
 void ft8tx_cal_stop(void)
 {
@@ -136,7 +140,7 @@ int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
     TickType_t t_key = xTaskGetTickCount();
     /* The tone on (offset 0: the key resets its phase) and turning before the PA ramp, so nothing goes out at the
      * bare carrier: a 103 ms glide up to tone sym[0] while the PA comes up. */
-    txleak_err_t e = txleak_start_pa(p->hz, p->drive, true, TONE_ON, PHASE_WORD);
+    txleak_err_t e = txleak_start_pa(p->hz, p->drive, TXPA_LONG_MAX_MS, TONE_ON, PHASE_WORD);
     if (e != TXLEAK_OK) {
         rc = -2 - (int)e;
     } else {

@@ -1,0 +1,331 @@
+/* UI simulator: builds the real src/ui.c on a PC against a made-up band and writes every screen as an image.
+ *
+ *     sim/build.sh            (images go to docs/img/screens)
+ *
+ * The radio, decoder, QSO sequencer and clock are stand-ins below; the drawing code is the firmware's own. */
+#include "../src/ui.c"
+
+#include <stdio.h>
+
+extern const uint8_t font8x16[95][16];
+
+uint32_t sim_ms;
+
+/* ---- display ---- */
+static uint16_t fb[LCD_H][LCD_W];
+static uint16_t win_x, win_y, win_w, win_h, win_i;
+
+void lcd_init(uint16_t bg) { lcd_fill(0, 0, LCD_W, LCD_H, bg); }
+void lcd_backlight(bool on) { (void)on; }
+void lcd_on(bool on) { (void)on; }
+void lcd_begin(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
+{
+    win_x = x;
+    win_y = y;
+    win_w = w;
+    win_h = h;
+    win_i = 0;
+}
+void lcd_pixels(const uint16_t *px, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++, win_i++) {
+        uint32_t x = win_x + win_i % win_w, y = win_y + win_i / win_w;
+        if (x < LCD_W && y < LCD_H) {
+            fb[y][x] = px[i];
+        }
+    }
+}
+void lcd_end(void) {}
+void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color)
+{
+    for (uint32_t j = y; j < (uint32_t)y + h && j < LCD_H; j++) {
+        for (uint32_t i = x; i < (uint32_t)x + w && i < LCD_W; i++) {
+            fb[j][i] = color;
+        }
+    }
+}
+uint16_t lcd_text(uint16_t x, uint16_t y, const char *s, uint16_t fg, uint16_t bg, uint8_t scale)
+{
+    if (!scale) {
+        scale = 1;
+    }
+    uint16_t cw = 8u * scale;
+    for (; *s && x + cw <= LCD_W; s++, x += cw) {
+        uint8_t c = (uint8_t)*s;
+        for (int r = 0; r < 16 * scale; r++) {
+            uint8_t bits = (c >= 32 && c < 127) ? font8x16[c - 32][r / scale] : 0;
+            for (int p = 0; p < 8 * scale; p++) {
+                if (y + r < LCD_H) {
+                    fb[y + r][x + p] = (bits & (0x80u >> (p / scale))) ? fg : bg;
+                }
+            }
+        }
+    }
+    return x;
+}
+
+static void save(const char *dir, const char *name)
+{
+    char path[256];
+    snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
+    FILE *f = fopen(path, "wb");
+    if (!f) {
+        perror(path);
+        return;
+    }
+    fprintf(f, "P6 %u %u 255\n", LCD_W, LCD_H);
+    for (uint32_t y = 0; y < LCD_H; y++) {
+        for (uint32_t x = 0; x < LCD_W; x++) {
+            uint16_t c = fb[y][x];
+            uint8_t px[3] = {(uint8_t)((c >> 8) & 0xF8), (uint8_t)((c >> 3) & 0xFC), (uint8_t)((c << 3) & 0xF8)};
+            fwrite(px, 1, 3, f);
+        }
+    }
+    fclose(f);
+}
+
+/* ---- settings, bands, clock ---- */
+settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
+                  .cal_auto = 1, .time_auto = 1, .backlight = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
+                  .tot_min = 6, .qrg_hz = 27265000};
+const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000}};
+const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
+const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
+const char *const power_names[PWR_LEVELS] = {"Low", "Lowest"};
+bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {48000, 12, 1, 43200}, {55375, -122, 1, 45120}, {0, 0, 0, 0}};
+static const uint64_t T0 = 1796990096000ull; /* 12:34:56 UTC */
+
+uint32_t band_dial(int b) { return b == BAND_QRG ? cfg.qrg_hz : bands[b].dial; }
+const char *band_name(int b) { return b == BAND_QRG ? "Custom" : bands[b].name; }
+bool band_tx_ok(int b) { return b != BAND_QRG || (cfg.qrg_hz >= 28000000 && cfg.qrg_hz < 29700000); }
+bool settings_save(void) { return true; }
+uint64_t utc_ms(void) { return T0 + sim_ms; }
+bool utc_valid(void) { return true; }
+bool utc_date_known(void) { return true; }
+int32_t utc_slot(void) { return (int32_t)(utc_ms() / RX_SLOT_MS); }
+void utc_hms(uint64_t ms, char out[9])
+{
+    uint32_t s = (uint32_t)(ms / 1000u % 86400u);
+    snprintf(out, 9, "%02u:%02u:%02u", s / 3600u, s / 60u % 60u, s % 60u);
+}
+bool grid_dist(const char *a, const char *b, int *km, int *az)
+{
+    if (strlen(a) < 4 || strlen(b) < 4) {
+        return false;
+    }
+    double la1 = (a[1] - 'A') * 10 + (a[3] - '0') + 0.5 - 90, lo1 = (a[0] - 'A') * 20 + (a[2] - '0') * 2 + 1 - 180;
+    double la2 = (b[1] - 'A') * 10 + (b[3] - '0') + 0.5 - 90, lo2 = (b[0] - 'A') * 20 + (b[2] - '0') * 2 + 1 - 180;
+    double r = M_PI / 180, p1 = la1 * r, p2 = la2 * r, dl = (lo2 - lo1) * r;
+    double d = acos(sin(p1) * sin(p2) + cos(p1) * cos(p2) * cos(dl));
+    double t = atan2(sin(dl) * cos(p2), cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl));
+    *km = (int)(d * 6371);
+    *az = ((int)(t / r) + 360) % 360;
+    return true;
+}
+void console_printf(const char *fmt, ...) { (void)fmt; }
+uint16_t battery_mv(void) { return 8040; }
+uint16_t battery_read_mv(void) { return 8040; }
+uint8_t battery_pct(uint16_t mv) { return mv <= 6800 ? 0 : mv >= 8300 ? 100 : (uint8_t)((mv - 6800) / 15); }
+uint32_t qlog_count(void) { return 37; }
+bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
+
+/* ---- radio ---- */
+static radio_status_t rs_now = {.state = RS_RX, .cal_hz = {-121, -122, -122}};
+radio_status_t radio_status(void) { return rs_now; }
+void radio_set_band(int b) { cfg.band = (uint8_t)b; }
+void radio_set_qrg(uint32_t hz) { cfg.qrg_hz = hz; cfg.band = BAND_QRG; }
+void radio_calibrate(void) {}
+static int32_t tune_ms = -1;
+void radio_tune(bool on) { tune_ms = on ? 30000 : -1; }
+int32_t radio_tune_left_ms(void) { return tune_ms; }
+
+/* ---- decoder ---- */
+static rx_msg_t msgs[RX_MSGS];
+static uint32_t nmsgs;
+static void msg(int32_t slot, int snr, int dt10, int hz, const char *t, uint8_t fl)
+{
+    rx_msg_t *m = &msgs[nmsgs++];
+    m->slot = slot;
+    m->snr = (int8_t)snr;
+    m->dt10 = (int8_t)dt10;
+    m->hz = (uint16_t)hz;
+    m->score = 40;
+    snprintf(m->text, sizeof m->text, "%s", t);
+    m->flags = fl;
+    if (!strncmp(t, "CQ ", 3)) {
+        m->flags |= MSG_CQ;
+    }
+    if (!strncmp(t, cfg.call, strlen(cfg.call)) && t[strlen(cfg.call)] == ' ') {
+        m->flags |= MSG_TOME;
+    }
+}
+uint32_t rx_msg_count(void) { return nmsgs; }
+bool rx_msg_get(uint32_t seq, rx_msg_t *out)
+{
+    if (seq >= nmsgs) {
+        return false;
+    }
+    *out = msgs[seq];
+    return true;
+}
+rx_stat_t rx_stats(void)
+{
+    rx_stat_t s = {.slots = 412, .last_slot = utc_slot() - 1, .last_dec = 11, .last_cands = 26, .last_ms = 910,
+                   .dt_med_ms = 120, .adc_rms = 224, .peak_db = -37};
+    return s;
+}
+uint16_t rx_free_hz(int parity) { return parity ? 1675 : 1325; }
+uint32_t rx_wf_count(void) { return 4000; }
+bool rx_wf_line(uint32_t n, uint8_t out[RX_WF_CH])
+{
+    /* noise plus the traces of the last two slots' messages; 160 ms lines, the newest is n = count - 1 */
+    uint32_t age = 4000u - 1u - n;
+    uint32_t seed = n * 2654435761u;
+    for (uint32_t c = 0; c < RX_WF_CH; c++) {
+        seed = seed * 1103515245u + 12345u;
+        out[c] = (uint8_t)(1 + (seed >> 28) % 3);
+    }
+    int32_t ms_ago = (int32_t)(age * 160u);
+    int32_t pos = (int32_t)(utc_ms() % RX_SLOT_MS);
+    for (uint32_t i = 0; i < nmsgs; i++) {
+        int32_t start_ago = pos + (int32_t)(utc_slot() - msgs[i].slot) * (int32_t)RX_SLOT_MS - 500 - msgs[i].dt10 * 100;
+        if (ms_ago <= start_ago && ms_ago >= start_ago - 12640) {
+            int tone = (int)((uint32_t)(n * 7u + i * 13u) % 8u);
+            int c = (msgs[i].hz + tone * 6 - (int)RX_HZ_MIN) / 25;
+            if (c >= 0 && c < (int)RX_WF_CH) {
+                int v = 8 + (msgs[i].snr + 20) / 4;
+                out[c] = (uint8_t)(v < 3 ? 3 : v > 15 ? 15 : v);
+            }
+        }
+    }
+    return true;
+}
+
+/* ---- QSO sequencer ---- */
+static qso_t q_now;
+qso_t qso_get(void) { return q_now; }
+void qso_call_cq(void) {}
+bool qso_reply(const rx_msg_t *m) { (void)m; return true; }
+void qso_pick(uint8_t s) { q_now.step = s; }
+void qso_set_tx(bool on) { q_now.tx_enabled = on; }
+void qso_toggle_tx(void) { q_now.tx_enabled = !q_now.tx_enabled; }
+void qso_halt(void) { q_now.tx_enabled = false; }
+void qso_set_hz(uint16_t hz) { q_now.hz = hz; }
+int32_t qso_tot_left_s(void) { return q_now.tx_enabled ? 287 : -1; }
+void qso_text(uint8_t step, char out[36])
+{
+    switch (step) {
+    case 1: snprintf(out, 36, "%s %s %s", q_now.dx, cfg.call, cfg.grid); break;
+    case 2: snprintf(out, 36, "%s %s %+03d", q_now.dx, cfg.call, q_now.rpt_sent); break;
+    case 3: snprintf(out, 36, "%s %s R%+03d", q_now.dx, cfg.call, q_now.rpt_sent); break;
+    case 4: snprintf(out, 36, "%s %s RR73", q_now.dx, cfg.call); break;
+    case 5: snprintf(out, 36, "%s %s 73", q_now.dx, cfg.call); break;
+    default: snprintf(out, 36, "CQ %s %s", cfg.call, cfg.grid); break;
+    }
+}
+
+/* ---- the band ---- */
+static void band_scene(void)
+{
+    int32_t s = utc_slot();
+    msg(s - 3, -8, 1, 418, "CQ LZ1ABC KN22", 0);
+    msg(s - 3, -15, 2, 606, "DL2ABC LY1ABC -12", 0);
+    msg(s - 3, 2, 0, 806, "I1ABC S51ABC RR73", MSG_RR73);
+    msg(s - 3, -14, 1, 1118, "CQ DX SQ2ABC KO04", 0);
+    msg(s - 2, 5, -1, 1206, "CQ EU OH1ABC KP20", 0);
+    msg(s - 2, -11, 3, 1768, "M0ABC ZL1ABC R-05", 0);
+    msg(s - 2, -17, 2, 1925, "CQ POTA EA8ABC IL18", 0);
+    msg(s - 2, -9, 1, 2050, "F5ABC G4ABC -09", 0);
+    msg(s - 1, -12, 0, 1625, "CQ SP9ABC JO90", MSG_MINE);
+    msg(s, -6, 1, 1630, "SP9ABC OZ1ABC JO55", 0);
+    msg(s, -19, 4, 742, "SP9ABC DL1ABC JO50", 0);
+    msg(s, -3, 0, 2210, "CQ TEST PA1ABC JO22", 0);
+    msg(s, -10, 2, 1402, "LZ1ABC OK1ABC JN79", 0);
+}
+
+static const char *out_dir = "docs/img/screens";
+
+static void shot(const char *name)
+{
+    scr_drawn = (screen_t)-1;
+    row_invalidate_all();
+    draw();
+    save(out_dir, name);
+}
+
+static void key(key_id_t k)
+{
+    key_ev_t e = {(uint8_t)k, KE_PRESS, 0};
+    on_key(&e);
+    e.kind = KE_RELEASE;
+    on_key(&e);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 1) {
+        out_dir = argv[1];
+    }
+    lcd_init(C_HEAD);
+    splash();
+    save(out_dir, "splash");
+
+    sim_ms = 9400; /* 9.4 s into the slot */
+    band_scene();
+    lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
+    go(SC_RX);
+    shot("rx");
+
+    /* a QSO answering our CQ */
+    q_now = (qso_t){.active = true, .tx_enabled = true, .cq = false, .step = 2, .parity = 1, .hz = 1625, .repeats = 1,
+                    .dx = "OZ1ABC", .dx_grid = "JO55", .rpt_sent = -6, .from_cq = true, .callers = 2};
+    rs_now.state = RS_RX;
+    go(SC_QSO);
+    shot("qso");
+
+    go(SC_RX);
+    key(K_UP);
+    key(K_UP);
+    key(K_MENU);
+    shot("detail");
+
+    go(SC_WF);
+    shot("waterfall");
+
+    go(SC_RX);
+    key(K_0);
+    shot("rx-cq-only");
+    key(K_0);
+    key(K_0);
+
+    go(SC_MENU);
+    shot("menu");
+
+    /* tuning an antenna tuner, from the menu */
+    for (int i = 0; i < MI_TUNE; i++) {
+        key(K_DOWN);
+    }
+    tune_ms = 21400;
+    shot("tune");
+    tune_ms = -1;
+    menu_sel = 0;
+    menu_top = 0;
+
+    go(SC_STATUS);
+    shot("status");
+
+    go(SC_RX);
+    key(K_HASH);
+    shot("help");
+    key(K_HASH);
+
+    go(SC_ABOUT);
+    shot("about");
+
+    rs_now.state = RS_TX;
+    rs_now.tx_slot = utc_slot();
+    snprintf(rs_now.tx_text, sizeof rs_now.tx_text, "OZ1ABC SP9ABC -06");
+    go(SC_RX);
+    shot("rx-tx");
+    return 0;
+}

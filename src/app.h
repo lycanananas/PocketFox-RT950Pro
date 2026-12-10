@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define FW_NAME    "PocketFoxFT8-RT950Pro"
-#define FW_VERSION "0.1"
+#include "version.h" /* FW_VERSION "0.9.0-<commit>[-dirty]", FW_VERSION_BASE (generated) */
 
 /* Task priorities (configMAX_PRIORITIES 5) */
 #define PRIO_GUARD  4

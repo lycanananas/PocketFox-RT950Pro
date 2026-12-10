@@ -1,7 +1,7 @@
 /* RF receive paths and the band relay. The only code that moves the receive selects, the relay and the Si4732
  * input selects. Transmit selects and the PA drive are never set here (or anywhere in the RX image).
  *
- * Rules (from ref/ferrite crates/ferrite-core/src/path.rs): break before make; the relay moves only with both
+ * Rules (as documented by other open RT-950 projects): break before make; the relay moves only with both
  * chips' AF muted and every select cleared, then 10 ms to settle; at most 10 relay switches a minute.
  */
 #ifndef RFPATH_H
@@ -15,7 +15,7 @@ typedef enum {
     PATH_VHF,   /* chip 0, VHF LNA (PB0), relay released */
     PATH_UHF,   /* chip 1, UHF LNA (PE12), relay released */
     PATH_HF,    /* chip 1, HF path (PE13), relay energised */
-    PATH_BOTH,  /* VHF and UHF LNAs together (bench, as Ferrite's set_both), relay released */
+    PATH_BOTH,  /* VHF and UHF LNAs together (bench), relay released */
     PATH_SI_AM, /* Si4732 AM/SW/SSB input (PA7/PC5 = 1/1), relay released */
     PATH_SI_FM, /* Si4732 FM broadcast input (0/0), relay released */
     /* Test matrix B4-B6: the relay in the other position (does it matter for that path?). */

@@ -27,7 +27,7 @@
 #define PROP_SSB_MODE  0x0101u
 #define PROP_RX_VOLUME 0x4000u
 
-/* SSB_MODE as RAD950 measured best on this radio: AFC off, AVC on, sideband cutoff filter, 3.0 kHz audio. */
+/* SSB_MODE measured best on this radio: AFC off, AVC on, sideband cutoff filter, 3.0 kHz audio. */
 #define SSB_MODE_DEFAULT 0x9012u
 #define VOLUME_DEFAULT   56u
 
@@ -361,7 +361,7 @@ si_err_t si_tune(uint32_t hz)
             e = wait_stc(CMD_AM_TUNE_STAT);
         }
     } else if (mode == SI_SSB) {
-        /* Zero-beat Z (Hz) after the correction; the chip hears kHz*1000 - BFO (sign measured by RAD950 for USB:
+        /* Zero-beat Z (Hz) after the correction; the chip hears kHz*1000 - BFO (sign measured for USB:
          * +100 Hz BFO lowers the zero-beat by 100 Hz). */
         int64_t z = (int64_t)hz - ((int64_t)hz * corr_ppb) / 1000000000;
         int64_t khz = (z + 500) / 1000;

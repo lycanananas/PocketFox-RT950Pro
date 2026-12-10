@@ -1,3 +1,4 @@
+#include "ft8msg.h"
 #include "qso.h"
 #include "app.h"
 #include "qlog.h"
@@ -85,6 +86,48 @@ static void rpt(char *out, size_t n, int8_t v, bool r)
 static void text_locked(uint8_t step, char out[36])
 {
     char r[8];
+    /* A non-standard call (ft8msg.h) goes in full in messages without a report and as <hash> in those with one.
+     * FT8 cannot carry two non-standard calls in one message. */
+    bool me_std = ft8msg_std_call(cfg.call);
+    bool dx_std = !q.dx[0] || ft8msg_std_call(q.dx);
+    if (!q.dx[0] && step != 6) {
+        dx_std = me_std; /* no partner yet: show the plain form */
+    }
+    if (me_std != dx_std || (!me_std && step == 6)) {
+        switch (step) {
+        case 1:
+            if (!me_std) {
+                snprintf(out, 36, "<%s> %s", q.dx, cfg.call);
+            } else {
+                snprintf(out, 36, "%s <%s>", q.dx, cfg.call);
+            }
+            return;
+        case 2:
+        case 3:
+            rpt(r, sizeof r, q.rpt_sent, step == 3);
+            if (!me_std) {
+                snprintf(out, 36, "%s <%s> %s", q.dx, cfg.call, r);
+            } else {
+                snprintf(out, 36, "<%s> %s %s", q.dx, cfg.call, r);
+            }
+            return;
+        case 4:
+        case 5:
+            if (!me_std) {
+                snprintf(out, 36, "<%s> %s %s", q.dx, cfg.call, step == 4 ? "RR73" : "73");
+            } else {
+                snprintf(out, 36, "%s <%s> %s", q.dx, cfg.call, step == 4 ? "RR73" : "73");
+            }
+            return;
+        default:
+            if (!me_std) {
+                snprintf(out, 36, "CQ %s", cfg.call); /* no locator or CQ modifier with a non-standard call */
+            } else {
+                snprintf(out, 36, "%s %s %s", cq_names[cfg.cq_type < CQ_TYPES ? cfg.cq_type : 0], cfg.call, cfg.grid);
+            }
+            return;
+        }
+    }
     switch (step) {
     case 1:
         snprintf(out, 36, "%s %s %s", q.dx, cfg.call, cfg.grid);
@@ -135,6 +178,7 @@ static int words(const char *t, char w[4][14])
             t++;
         }
         w[n][k] = 0;
+        ft8msg_unhash(w[n]); /* "<PJ4/K1ABC>" -> "PJ4/K1ABC" */
         n++;
     }
     return n;

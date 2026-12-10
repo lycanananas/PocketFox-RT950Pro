@@ -2,7 +2,7 @@
  *
  * - The bootloader owns 0x08000000-0x08002FFF and jumps to the image at 0x08003000.
  * - The model tag "RT-950      " must sit at image offsets 0x3E0 (read by the updater) and 0x7E0 (compared by the
- *   bootloader at every power-on; a mismatch shows "Firmware Error!"). Facts from ref/ferrite (firmware/memory.x).
+ *   bootloader at every power-on; a mismatch shows "Firmware Error!"). Facts from public RT-950 documentation.
  * - RAM: 96 KB (the default SRAM size; the option bytes that enlarge it are never written).
  */
 ENTRY(Reset_Handler)
