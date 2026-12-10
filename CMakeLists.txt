@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+cmake_minimum_required(VERSION 3.20)
+
+# Toolchain must be chosen before project().
+if(NOT CMAKE_TOOLCHAIN_FILE)
+  set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/cmake/arm-none-eabi.cmake)
+endif()
+
+project(pocketfoxft8_rt950pro VERSION 0.9.0 LANGUAGES C ASM)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE MinSizeRel)
+endif()
+
+# Reference libraries live in the workspace's ref/ (read-only, see ../ref/README.md).
+set(REF_DIR ${CMAKE_CURRENT_LIST_DIR}/../ref CACHE PATH "Workspace ref/ directory")
+set(AT32_DIR ${REF_DIR}/AT32F403A_407_Firmware_Library/libraries CACHE PATH "Artery AT32F403A/407 library")
+set(FREERTOS_DIR ${REF_DIR}/FreeRTOS-Kernel CACHE PATH "FreeRTOS kernel")
+set(FT8LIB_DIR ${REF_DIR}/ft8_lib CACHE PATH "ft8_lib (MIT): FT8 decoder")
+
+foreach(d ${AT32_DIR} ${FREERTOS_DIR} ${FT8LIB_DIR})
+  if(NOT EXISTS ${d})
+    message(FATAL_ERROR "Missing reference library: ${d}")
+  endif()
+endforeach()
+
+set(APP_SRC
+  src/startup.c
+  src/fault.c
+  src/board.c
+  src/clock.c
+  src/console.c
+  src/main.c
+  src/app.c
+  src/cmd.c
+  src/rfpath.c
+  src/bk4829.c
+  src/si4732.c
+  src/capture.c
+  src/dsp.c
+  src/syscalls.c
+  src/lcd.c
+  src/font8x16.c
+  src/rx.c
+  src/radio.c
+  src/qso.c
+  src/keys.c
+  src/ui.c
+  src/logo.c
+  src/qlog.c
+  src/ft8msg.c
+  src/battery.c
+  src/spiflash.c
+  src/ssbpatch.c
+  src/txleak.c
+  src/dac1.c
+  src/ft8tx.c
+)
+# ft8_lib's decode.c, modified to read rx.c's 4-bit ring waterfall (MIT, notice kept in the file)
+set(FT8DEC_SRC src/ft8dec.c)
+
+
+set(AT32_SRC
+  ${AT32_DIR}/drivers/src/at32f403a_407_crm.c
+  ${AT32_DIR}/drivers/src/at32f403a_407_gpio.c
+  ${AT32_DIR}/drivers/src/at32f403a_407_misc.c
+  ${AT32_DIR}/drivers/src/at32f403a_407_usart.c
+  ${AT32_DIR}/drivers/src/at32f403a_407_adc.c
+  ${AT32_DIR}/drivers/src/at32f403a_407_dma.c
+  ${AT32_DIR}/drivers/src/at32f403a_407_tmr.c
+  ${AT32_DIR}/drivers/src/at32f403a_407_flash.c
+  ${AT32_DIR}/drivers/src/at32f403a_407_dac.c
+)
+
+set(RTOS_SRC
+  ${FREERTOS_DIR}/tasks.c
+  ${FREERTOS_DIR}/queue.c
+  ${FREERTOS_DIR}/list.c
+  ${FREERTOS_DIR}/timers.c
+  ${FREERTOS_DIR}/portable/GCC/ARM_CM4F/port.c
+  ${FREERTOS_DIR}/portable/MemMang/heap_4.c
+)
+
+set(FT8_SRC
+  ${FT8LIB_DIR}/ft8/constants.c
+  ${FT8LIB_DIR}/ft8/crc.c
+  ${FT8LIB_DIR}/ft8/ldpc.c
+  ${FT8LIB_DIR}/ft8/message.c
+  ${FT8LIB_DIR}/ft8/text.c
+  ${FT8LIB_DIR}/ft8/encode.c
+)
+
+# version.h: the project version plus the git commit, "-dirty" with uncommitted changes (cmake/version.cmake).
+# Release builds (-DFW_RELEASE=ON, the release workflow) carry the plain version and refuse a dirty tree.
+option(FW_RELEASE "Release build: plain x.y.z version" OFF)
+add_custom_target(fw_version ALL
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBASE=${PROJECT_VERSION} -DRELEASE=${FW_RELEASE}
+          -DOUT=${CMAKE_BINARY_DIR}/gen/version.h
+          -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
+  BYPRODUCTS ${CMAKE_BINARY_DIR}/gen/version.h)
+add_executable(${PROJECT_NAME}.elf ${APP_SRC} ${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC})
+add_dependencies(${PROJECT_NAME}.elf fw_version)
+
+target_include_directories(${PROJECT_NAME}.elf PRIVATE
+  ${CMAKE_BINARY_DIR}/gen
+  src
+  ${AT32_DIR}/cmsis/cm4/core_support
+  ${AT32_DIR}/cmsis/cm4/device_support
+  ${AT32_DIR}/drivers/inc
+  ${FREERTOS_DIR}/include
+  ${FREERTOS_DIR}/portable/GCC/ARM_CM4F
+  ${FT8LIB_DIR}
+)
+
+
+target_compile_definitions(${PROJECT_NAME}.elf PRIVATE
+  AT32F403AVGT7
+  USE_STDPERIPH_DRIVER
+  HEXT_VALUE=8000000
+  POC_TXLEAK=1
+)
+
+# Our code: strict warnings. Vendor code: as it comes.
+set_source_files_properties(${APP_SRC} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter")
+set_source_files_properties(${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w")
+
+target_link_options(${PROJECT_NAME}.elf PRIVATE
+  -T${CMAKE_CURRENT_LIST_DIR}/ld/rt950_app.ld
+  -Wl,-Map=${PROJECT_NAME}.map
+  -Wl,--print-memory-usage
+  -Wl,--no-warn-rwx-segments
+  -u _printf_float
+)
+target_link_libraries(${PROJECT_NAME}.elf PRIVATE m)
+
+set(IMG pocketfoxft8-rt950pro)
+
+add_custom_command(TARGET ${PROJECT_NAME}.elf POST_BUILD
+  COMMAND ${CMAKE_OBJCOPY} -O binary --gap-fill 0xFF ${PROJECT_NAME}.elf ${IMG}.bin
+  COMMAND ${CMAKE_SIZE} ${PROJECT_NAME}.elf
+  COMMENT "Image: ${IMG}.bin")

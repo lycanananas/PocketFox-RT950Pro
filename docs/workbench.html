@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workbench - PocketFoxFT8</title>
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFoxFT8</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html" aria-current="page">Workbench</a><a href="manual.html">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap">
+<h1>Workbench</h1>
+<p class="lead muted">The Workbench is for a radio that runs PocketFoxFT8: download the QSO log, change the
+settings and use the console. Connect the programming cable and press <b>Connect</b>; the radio's clock is set from
+this computer. To install or update the firmware, go to <a href="install.html">Install</a>.</p>
+
+<div id="unsupported" class="note bad" hidden>
+  This browser can't talk to a serial port. Use a desktop browser with Web Serial: Firefox 151 or newer, or a
+  Chromium-based browser (version 89 or newer). Phones and tablets are not supported.
+</div>
+
+<div class="card">
+  <div class="status-line">
+    <span class="dot" id="dot"></span>
+    <b id="state">Not connected</b>
+    <span class="muted small" id="fwinfo"></span>
+    <span style="margin-left:auto"></span>
+    <button class="btn" id="connect">Connect</button>
+    <button class="btn secondary" id="disconnect" hidden>Disconnect</button>
+  </div>
+  <div class="row small">
+    <label><input type="checkbox" id="autoclock" checked> Set the radio's clock from this computer when connecting</label>
+  </div>
+  <div class="row small muted" id="clockline"></div>
+</div>
+
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="settings">Settings</button>
+  <button role="tab" aria-selected="false" data-tab="log">QSO log</button>
+  <button role="tab" aria-selected="false" data-tab="console">Console</button>
+</div>
+
+<section class="panel card active" id="p-settings">
+  <form class="settings" id="settings" autocomplete="off">
+    <div class="fields">
+      <label for="s-call">Callsign</label><input type="text" id="s-call" maxlength="11" placeholder="e.g. SP9ABC">
+      <span class="hint">Sent in every message. The radio won't transmit without it.</span>
+      <label for="s-grid">Locator</label><input type="text" id="s-grid" maxlength="4" placeholder="e.g. JO90">
+      <span class="hint">4 characters (Maidenhead). Sent in CQ and used for distances.</span>
+      <label for="s-band">Band</label>
+      <select id="s-band"><option value="0">17 m (18.100 MHz)</option><option value="1">15 m (21.074 MHz)</option>
+        <option value="2">12 m (24.915 MHz)</option><option value="3">10 m (28.074 MHz)</option>
+        <option value="4">Custom frequency</option></select>
+      <span class="hint">12 m and 10 m work best.</span>
+      <label for="s-freq" class="qrg">Custom frequency</label><span class="qrg"><input type="number" id="s-freq" min="18000" max="30000" step="1"> kHz</span>
+      <span class="hint qrg" id="freqhint">18 000 - 30 000 kHz.</span>
+      <label for="s-power">TX power</label>
+      <select id="s-power"><option value="0">Low</option><option value="1">Medium</option><option value="2">High (full)</option></select>
+      <span class="hint">Levels come from the radio&#39;s own factory power table. High is full power.</span>
+    </div>
+
+    <details class="advanced">
+      <summary>Advanced</summary>
+      <h3>Transmitting</h3>
+      <div class="fields">
+        <label for="s-txhz">TX audio</label><span><input type="number" id="s-txhz" min="0" max="2400" step="25"> Hz</span>
+        <span class="hint">Where in the 200-2500 Hz audio band you transmit. 0 = pick a free spot automatically.</span>
+        <label for="s-tot">TX timeout</label>
+        <select id="s-tot"><option value="0">off</option><option value="2">2 min</option><option value="4">4 min</option>
+          <option value="6">6 min</option><option value="10">10 min</option><option value="15">15 min</option>
+          <option value="30">30 min</option></select>
+        <span class="hint">TX turns off after this long with no key press and no progress in a QSO.</span>
+      </div>
+      <h3>QSOs</h3>
+      <div class="fields">
+        <label for="s-cq">CQ type</label>
+        <select id="s-cq"><option value="0">CQ</option><option value="1">CQ DX</option><option value="2">CQ POTA</option>
+          <option value="3">CQ TEST</option></select>
+        <span class="hint"></span>
+        <label for="s-pick">Pick caller</label>
+        <select id="s-pick"><option value="0">best (distance and signal)</option><option value="1">farthest</option>
+          <option value="2">strongest</option><option value="3">first decoded</option></select>
+        <span class="hint">Who to answer when several stations answer your CQ at once.</span>
+        <label for="s-autocq">After a QSO</label>
+        <select id="s-autocq"><option value="0">stop</option><option value="1">call CQ again</option></select>
+        <span class="hint">Applies to QSOs that answered your CQ.</span>
+        <label for="s-autoseq">Auto reply</label><span><input type="checkbox" id="s-autoseq"> send the next message by itself</span>
+        <span class="hint"></span>
+      </div>
+      <h3>Radio</h3>
+      <div class="fields">
+        <label for="s-calauto">Calibration</label><span><input type="checkbox" id="s-calauto"> automatic (start-up, band change, every 30 min)</span>
+        <span class="hint"></span>
+        <label for="s-timeauto">Clock</label><span><input type="checkbox" id="s-timeauto"> keep in step from received signals</span>
+        <span class="hint"></span>
+        <label for="s-light">Backlight</label><span><input type="checkbox" id="s-light"> on</span>
+        <span class="hint"></span>
+        <label for="s-uart">Console log</label><span><input type="checkbox" id="s-uart"> print decodes on the cable</span>
+        <span class="hint"></span>
+      </div>
+    </details>
+  </form>
+  <div class="row">
+    <button class="btn" id="save" disabled>Save to radio</button>
+    <button class="btn secondary" id="reload" disabled>Read again</button>
+    <span id="savemsg" class="small"></span>
+  </div>
+</section>
+
+<section class="panel card" id="p-log">
+  <div class="row">
+    <button class="btn" id="adif" disabled>Download ADIF</button>
+    <button class="btn secondary" id="readlog" disabled>Show log</button>
+    <span style="margin-left:auto"></span>
+    <button class="btn danger" id="clearlog" disabled>Erase log</button>
+  </div>
+  <p class="small muted">The ADIF file imports into most logbook programs. QSOs made
+  before the clock was set have no date: they keep their order number and the comment "time unknown".</p>
+  <div id="logtable"></div>
+</section>
+
+<section class="panel card" id="p-console">
+  <div class="row">
+    <input type="text" id="cmd" placeholder="command, e.g. help" style="flex:1" disabled>
+    <button class="btn" id="send" disabled>Send</button>
+    <label class="small"><input type="checkbox" id="hidedec"> hide decodes</label>
+    <button class="btn secondary" id="clearcon">Clear</button>
+  </div>
+  <pre class="console" id="console"></pre>
+</section>
+</div></main>
+
+<footer><div class="wrap">PocketFoxFT8-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFoxFT8-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+
+<script src="js/radio.js"></script>
+<script src="js/common.js"></script>
+<script src="js/workbench.js"></script>
+</body>
+</html>

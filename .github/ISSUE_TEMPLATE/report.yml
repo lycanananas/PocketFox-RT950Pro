@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+name: Test report
+description: How it went on the air. Good results help as much as bad ones.
+labels: [test report]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version
+    validations:
+      required: true
+  - type: input
+    id: band
+    attributes:
+      label: Band(s) and antenna
+      placeholder: 10 m, telescopic whip
+    validations:
+      required: true
+  - type: dropdown
+    id: power
+    attributes:
+      label: TX power
+      options: [Low, Medium, High, Did not transmit]
+  - type: textarea
+    id: result
+    attributes:
+      label: Results
+      description: Decodes per slot, QSOs made, best distance, reports received, anything odd.
+    validations:
+      required: true

@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+name: Bug report
+description: Something does not work as the manual says.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version
+      description: Settings, About (or `info` on the console), e.g. 0.9.0 or 0.9.0-1a2b3c4.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Receive / decoding, Transmit, QSO sequence, Settings / menu, Display, Battery, Install page, Workbench page, Command-line tools, Other]
+    validations:
+      required: true
+  - type: input
+    id: band
+    attributes:
+      label: Band or frequency
+      placeholder: 10 m
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. ...
+        2. ...
+  - type: textarea
+    id: console
+    attributes:
+      label: Console output
+      description: Optional. The output of `info` and `stat`, or the console lines around the problem (Workbench, Console tab).
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system (for the web pages)
+      placeholder: Firefox 151 on Linux

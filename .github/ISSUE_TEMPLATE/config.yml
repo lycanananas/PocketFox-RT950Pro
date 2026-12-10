@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+blank_issues_enabled: false
+contact_links:
+  - name: Manual
+    url: https://lycanananas.github.io/PocketFoxFT8-RT950Pro/manual.html
+    about: How to use the firmware, and the troubleshooting table.

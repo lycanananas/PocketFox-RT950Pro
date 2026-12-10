@@ -1,0 +1,74 @@
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+
+# Contributing and releases
+
+Bug reports, test reports from the air and pull requests are welcome. Writing and safety rules: [AGENTS.md](AGENTS.md)
+(they apply to people too).
+
+## Branches
+
+```
+dev    o---o---o---o---o---o---o---o---o        everyday work; pull requests go here
+            \               \           \
+main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files identical to dev at that point
+             tag v0.9.0      tag v0.9.1  ...
+```
+
+- **dev**: all work. Every push and pull request runs CI (firmware build, simulator, checks).
+- **main**: releases only. Each commit is "Release x.y.z", made by `tools/release.sh`: a squash of everything on dev
+  since the previous release, with exactly dev's files and the previous release as its parent. Because main never
+  gets merges, dev and main never conflict. After the first release the default branch on GitHub is main, so the
+  repository page shows the released code, matching the web page (until then: dev).
+
+## Versions
+
+- `project(... VERSION x.y.z)` in CMakeLists.txt is the version being worked on (the next release).
+- Builds from dev show `x.y.z-<commit>`, plus `-dirty` with uncommitted changes. Release builds show `x.y.z`.
+- CHANGELOG.md: every user-visible change goes under `## x.y.z (unreleased)` as it is made.
+
+## Making a release
+
+1. On dev: everything committed and pushed, CI green, and the CI firmware file tested on a radio (receive, a QSO, the
+   features changed in this release).
+2. In CHANGELOG.md change `## x.y.z (unreleased)` to `## x.y.z (YYYY-MM-DD)`; commit and push.
+3. `tools/release.sh x.y.z`. It checks all of the above, shows what goes in, asks, and pushes one commit to main.
+4. The release workflow (`.github/workflows/release.yml`) then:
+   - builds the firmware as `x.y.z` with the libraries pinned in `tools/fetch_deps.sh`;
+   - creates the tag `vx.y.z` and the GitHub release: `pocketfoxft8-rt950pro-x.y.z.btf`, `SHA256SUMS`, and the
+     CHANGELOG section as the notes;
+   - publishes the web page with that same firmware (`fw/`) and `release.json`, so the Install page offers it and
+     every page shows the version.
+5. On dev: raise the version in CMakeLists.txt and add `## <next> (unreleased)` to CHANGELOG.md.
+
+**The first release only** (once, when main does not exist yet):
+
+- Right before `tools/release.sh`: Settings, Pages, Source: *GitHub Actions* (until then the page is served from
+  dev's `docs/`). `release.sh` refuses to run before this.
+- After the release workflow finished: make main the default branch, and protect it (no direct pushes, no force
+  pushes; only release commits).
+
+The web page changes only with a release. Page fixes between releases go out with the next release (make a patch
+release if they can't wait).
+
+## CI
+
+| Workflow | When | What |
+|---|---|---|
+| `ci.yml` | push to dev or main, pull requests | firmware build (no compiler warnings allowed), UI simulator, Python and JavaScript syntax, `reuse lint` |
+| `release.yml` | a "Release x.y.z" commit on main | release build, tag, GitHub release, web page |
+
+Both run on GitHub's Ubuntu 26.04 runners with Ubuntu's `gcc-arm-none-eabi` and the libraries at the commits in
+`tools/fetch_deps.sh`. A firmware build takes under a minute.
+
+### The receiver's SSB patch
+
+The Si4732 needs Silicon Labs' SSB patch to receive FT8. Its origin is unclear and nobody grants a licence to
+redistribute it, so it is in no file this project publishes: not in the repository, not in CI artifacts, not in
+releases. The installers add it on the user's computer: `tools/flash.py` / `tools/ssbpatch.py` and the Install page
+download it from the PU2CLR SI4735 library at a pinned commit, check its SHA-256 and place it after the program
+(format in `src/ssbpatch.h`). The firmware reads it from there.
+
+## Building locally
+
+See [README.md](README.md#building). `tools/fetch_deps.sh` fetches the same library versions CI uses.

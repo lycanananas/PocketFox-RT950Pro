@@ -1,0 +1,178 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+#include "ft8tx.h"
+#include "bk4829.h"
+#include "txleak.h"
+#include "FreeRTOS.h"
+#include "task.h"
+
+#include <math.h>
+#include <stdbool.h>
+
+extern volatile bool ft8tx_abort; /* radio.c: BACK / PTT */
+
+#define CHIP       1
+#define SYM_MS     160u
+#define UPD_MS     2u
+#define UPD_PER    (SYM_MS / UPD_MS) /* 80 updates per symbol */
+#define BT         2.0f
+#define PHASE_WORD 0x19u /* 2.4215 Hz: a quarter turn (90 degrees) in 103 ms */
+#define PHASE_MS   103u
+#define TONE_ON    0xA000u /* tone 1 on, gain 32 */
+
+/* Registers set up for the message and put back afterwards. */
+static const uint8_t saved_regs[] = {0x29, 0x7E, 0x2B, 0x47, 0x7D, 0x40, 0x70, 0x71, 0x72};
+/* TX filter bypass for a DC path through the tone generator: DC filters, HPF300/LPF/pre-emphasis, AF filters, ALC. */
+static const struct { uint8_t r; uint16_t v; } bypass[] = {
+    {0x29, 0xA000}, {0x7E, 0x3006}, {0x2B, 0x0007}, {0x47, 0x6043}, {0x7D, 0xE97F},
+};
+
+/* FT8's frequency pulse (3 symbols long), sampled every UPD_MS: [-1.5 T, 1.5 T). */
+static float pulse[3 * UPD_PER];
+
+static void pulse_init(void)
+{
+    const float k = 3.14159265f * sqrtf(2.0f / logf(2.0f)) * BT;
+    for (uint32_t i = 0; i < 3 * UPD_PER; i++) {
+        float t = ((float)i + 0.5f) / UPD_PER - 1.5f; /* in symbols */
+        pulse[i] = 0.5f * (erff(k * (t + 0.5f)) - erff(k * (t - 0.5f)));
+    }
+}
+
+static uint16_t reg40(const ft8tx_t *p, float tone)
+{
+    float m = ((float)p->m0_x16 + (float)p->step_x16 * tone) / 16.0f;
+    int mi = (int)(m + 0.5f);
+    if (mi < 0) {
+        mi = 0;
+    } else if (mi > 255) {
+        mi = 255;
+    }
+    return (uint16_t)(0x3000u | ((uint32_t)(p->exp & 7u) << 8) | (uint32_t)mi); /* bit 12: deviation on */
+}
+
+/* The smoothed tone (0..7, fractional) at update j of the message: the first and last symbols extended. */
+static float tone_at(const ft8tx_t *p, uint32_t j)
+{
+    int32_t s = (int32_t)(j / UPD_PER);
+    uint32_t r = j % UPD_PER;
+    float f = 0;
+    for (int32_t d = -1; d <= 1; d++) {
+        int32_t k = s + d;
+        if (k < 0) {
+            k = 0;
+        } else if (k >= (int32_t)p->n) {
+            k = (int32_t)p->n - 1;
+        }
+        /* this symbol's pulse, centred on symbol k: index from -1.5 T */
+        int32_t i = (int32_t)r + (1 - d) * (int32_t)UPD_PER;
+        f += (float)p->sym[k] * pulse[i];
+    }
+    return f;
+}
+
+static uint16_t cal_old[sizeof saved_regs];
+static bool cal_on;
+
+/* Calibration reference: FT8 tone `m` (REG_40 mantissa at exp 2; 22 = 60.08 Hz above hz) held, keyed exactly as
+ * ft8tx_run keys a message but in stage B1 without the PA (path si-am). Returns the tone's offset in mHz, < 0 on error. */
+static int32_t key_tone(uint32_t hz, uint8_t m, int drive, uint32_t max_ms)
+{
+    if (cal_on) {
+        return -1;
+    }
+    for (size_t i = 0; i < sizeof saved_regs; i++) {
+        cal_old[i] = bk_read(CHIP, saved_regs[i]);
+    }
+    for (size_t i = 0; i < sizeof bypass / sizeof bypass[0]; i++) {
+        bk_write(CHIP, bypass[i].r, bypass[i].v);
+    }
+    bk_write(CHIP, 0x40, (uint16_t)(0x3000u | (2u << 8) | m));
+    cal_on = true;
+    TickType_t t_key = xTaskGetTickCount();
+    txleak_err_t e = drive >= 0 ? txleak_start_pa(hz, (uint8_t)drive, max_ms, TONE_ON, PHASE_WORD)
+                                : txleak_start_tone(CHIP, hz, TONE_ON, PHASE_WORD);
+    if (e != TXLEAK_OK) {
+        ft8tx_cal_stop();
+        return -100 - (int32_t)e; /* -100 - txleak_err_t */
+    }
+    vTaskDelayUntil(&t_key, pdMS_TO_TICKS(PHASE_MS));
+    bk_write(CHIP, 0x71, 0);
+    return (int32_t)(13.8f * 4.0f * (1.0f + (float)m / 256.0f) * 1000.0f + 0.5f);
+}
+
+int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive) { return key_tone(hz, m, drive, TXLEAK_MAX_MS); }
+
+int32_t ft8tx_tune_start(uint32_t hz, uint8_t drive) { return key_tone(hz, 0, drive, TXPA_TUNE_MAX_MS); }
+
+void ft8tx_cal_stop(void)
+{
+    txleak_stop();
+    if (cal_on) {
+        static const uint8_t order[] = {6, 7, 8, 0, 1, 2, 3, 4, 5};
+        for (size_t k = 0; k < sizeof order; k++) {
+            bk_write(CHIP, saved_regs[order[k]], cal_old[order[k]]);
+        }
+        cal_on = false;
+    }
+}
+
+int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
+{
+    static bool init;
+    if (!init) {
+        pulse_init();
+        init = true;
+    }
+    *keyed_ms = 0;
+    if (p->n == 0 || p->n > FT8_SYMBOLS || p->exp > 6) {
+        return -1;
+    }
+    uint16_t old[sizeof saved_regs];
+    for (size_t i = 0; i < sizeof saved_regs; i++) {
+        old[i] = bk_read(CHIP, saved_regs[i]);
+    }
+    for (size_t i = 0; i < sizeof bypass / sizeof bypass[0]; i++) {
+        bk_write(CHIP, bypass[i].r, bypass[i].v);
+    }
+    bk_write(CHIP, 0x40, reg40(p, (float)p->sym[0]));
+    bk_write(CHIP, 0x71, 0);
+
+    int rc = 0;
+    TickType_t t_key = xTaskGetTickCount();
+    /* The tone on (offset 0: the key resets its phase) and turning before the PA ramp, so nothing goes out at the
+     * bare carrier: a 103 ms glide up to tone sym[0] while the PA comes up. */
+    txleak_err_t e = txleak_start_pa(p->hz, p->drive, TXPA_LONG_MAX_MS, TONE_ON, PHASE_WORD);
+    if (e != TXLEAK_OK) {
+        rc = -2 - (int)e;
+    } else {
+        vTaskDelayUntil(&t_key, pdMS_TO_TICKS(PHASE_MS)); /* a quarter turn since the word went in */
+        bk_write(CHIP, 0x71, 0);
+        TickType_t wake = xTaskGetTickCount();
+        uint16_t last = 0;
+        for (uint32_t j = 0; j < p->n * UPD_PER; j++) {
+            if (!txleak_keyed()) {
+                rc = -1; /* cut by the guard (key time, power) */
+                break;
+            }
+            if (ft8tx_abort) {
+                rc = -50; /* halted (BACK / PTT / console / TX off) */
+                break;
+            }
+            uint16_t v = reg40(p, tone_at(p, j));
+            if (v != last) {
+                bk_write(CHIP, 0x40, v);
+                last = v;
+            }
+            vTaskDelayUntil(&wake, pdMS_TO_TICKS(UPD_MS));
+        }
+        *keyed_ms = txleak_keyed_ms();
+        txleak_stop();
+    }
+    /* Old values back: tones off first. */
+    static const uint8_t order[] = {6, 7, 8, 0, 1, 2, 3, 4, 5};
+    for (size_t k = 0; k < sizeof order; k++) {
+        bk_write(CHIP, saved_regs[order[k]], old[order[k]]);
+    }
+    return rc;
+}

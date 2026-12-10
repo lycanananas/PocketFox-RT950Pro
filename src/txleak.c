@@ -1,0 +1,292 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+#include "txleak.h"
+#include "bk4829.h"
+#include "board.h"
+#include "clock.h"
+#include "dac1.h"
+#include "rfpath.h"
+#include "FreeRTOS.h"
+#include "task.h"
+
+#include <math.h>
+
+#if !POC_TXLEAK
+#error "txleak.c belongs to the TXLEAK image only"
+#endif
+
+#define REG_POWER   0x30u
+#define REG_PA      0x36u
+#define REG_LDO     0x37u
+#define REG_FREQ_LO 0x38u
+#define REG_FREQ_HI 0x39u
+#define REG_SUBTONE 0x51u
+#define REG_TONE    0x70u
+#define LDO_RX      0x9F1Fu
+#define POWER_STEP  0x0200u
+#define GAP_US      50u
+
+static const uint16_t stage_power[] = {0xC3F2u, 0xC3FAu, 0xC1FEu}; /* B0, B1, B1M (B1 + mic ADC, AF DAC off: stock voice TX) */
+
+#define PA_BIAS     0x57u /* REG_36 as stock's Low key-up: PACTL output off, gains 2 / 7 */
+#define LDO_TX      0x9D1Fu /* stock's transmit set-up: RF LDO 2.4 V (documented stock value) */
+#define UNKEY_WAIT  100u  /* ms between PA drive 0 and the chip leaving transmit, as stock */
+
+static volatile bool armed;
+static volatile bool pa_mode;
+static uint8_t pa_drive;
+static uint16_t pa_ldo = LDO_TX;
+static uint8_t ramp_lo = 0x30; /* below the PA's turn-on (about 0x38 on this radio): the ramp starts here */
+static uint8_t ramp_ms = 100; /* covers the 103 ms phase glide: no smear at the start (measured 2026-12-09) */
+
+bool txleak_pa_config(int ldo, int lo, int ms)
+{
+    if (ldo >= 0 && ((uint32_t)ldo & ~0x0E00u) != 0x911Fu) { /* only bits 11:9 (2.4 / 2.7 V), no bypass */
+        return false;
+    }
+    if (lo > (int)TXPA_DRIVE_MAX || ms > 100 || (ms >= 0 && ms < 1)) {
+        return false;
+    }
+    if (ldo >= 0) {
+        pa_ldo = (uint16_t)ldo;
+    }
+    if (lo >= 0) {
+        ramp_lo = (uint8_t)lo;
+    }
+    if (ms >= 0) {
+        ramp_ms = (uint8_t)ms;
+    }
+    return true;
+}
+
+void txleak_pa_get(uint16_t *ldo, uint8_t *lo, uint8_t *ms)
+{
+    *ldo = pa_ldo;
+    *lo = ramp_lo;
+    *ms = ramp_ms;
+}
+
+/* Raised-cosine drive from the ramp floor (or 0 below it) to `drive`, k of n. */
+static uint8_t ramp_at(uint8_t drive, uint32_t k, uint32_t n)
+{
+    uint32_t lo = ramp_lo < drive ? ramp_lo : 0;
+    float w = 0.5f * (1.0f - cosf(3.14159265f * (float)k / (float)n));
+    return (uint8_t)(lo + (uint32_t)((float)(drive - lo) * w + 0.5f));
+}
+static uint32_t key_max_ms = TXLEAK_MAX_MS;
+static uint32_t pause_ms = TXLEAK_PAUSE_MS;
+static volatile int key_chip = -1;
+static volatile TickType_t key_tick;
+static TickType_t unkey_tick;
+static bool ever_keyed;
+
+bool txleak_armed(void) { return armed; }
+bool txleak_keyed(void) { return key_chip >= 0; }
+bool txleak_pa_keyed(void) { return key_chip >= 0 && pa_mode; }
+
+bool txleak_ham_band(uint32_t hz)
+{
+    return (hz >= 18068000u && hz <= 18168000u) || (hz >= 21000000u && hz <= 21450000u) ||
+           (hz >= 24890000u && hz <= 24990000u) || (hz >= 28000000u && hz <= 29700000u);
+}
+
+uint32_t txleak_keyed_ms(void)
+{
+    if (key_chip < 0) {
+        return 0;
+    }
+    return (uint32_t)(xTaskGetTickCount() - key_tick) * portTICK_PERIOD_MS;
+}
+
+const char *txleak_strerror(txleak_err_t e)
+{
+    switch (e) {
+    case TXLEAK_OK: return "ok";
+    case TXLEAK_EARG: return "bad argument";
+    case TXLEAK_EPATH: return "path must be si-am with the relay released";
+    case TXLEAK_EPAUSE: return "pause after the last key not over";
+    case TXLEAK_ECHIP: return "chip not present";
+    case TXLEAK_EKEYED: return "already keyed";
+    case TXLEAK_EREFUSED: return "interlock refused a write";
+    case TXLEAK_EPAPATH: return "PA stage: path must be hf (relay energised), chip 1";
+    case TXLEAK_EBAND: return "PA stage: 17/15/12/10 m amateur bands only";
+    case TXLEAK_EDRIVE: return "PA stage: drive above TXPA_DRIVE_MAX";
+    }
+    return "?";
+}
+
+static void pa_paths_low(void)
+{
+    pin_clr(PIN_PA_DRIVE);
+    pin_clr(PIN_VHF_TX);
+    pin_clr(PIN_UHF_TX);
+    pin_clr(PIN_HF_TX);
+}
+
+static void unkey_chip(int n)
+{
+    /* Both writes are allowed unarmed (neither keys). */
+    bk_write(n, REG_PA, 0);
+    bk_write(n, REG_POWER, 0);
+}
+
+static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive, uint32_t max_ms, uint16_t tone70,
+                          uint16_t word71)
+{
+    bool pa = drive >= 0;
+    if (chip < 0 || chip >= BK_CHIPS || hz < TXLEAK_F_MIN || hz > TXLEAK_F_MAX || hz % 10u ||
+        (unsigned)stage > TXLEAK_B1M) {
+        return TXLEAK_EARG;
+    }
+    if (key_chip >= 0) {
+        return TXLEAK_EKEYED;
+    }
+    if (!bk_present(chip)) {
+        return TXLEAK_ECHIP;
+    }
+    if (pa) {
+        if (chip != 1 || path_get() != PATH_HF || !path_relay()) {
+            return TXLEAK_EPAPATH;
+        }
+        if (max_ms > TXPA_TUNE_MAX_MS) {
+            return TXLEAK_EARG;
+        }
+        if (max_ms > TXLEAK_MAX_MS && !txleak_ham_band(hz)) {
+            return TXLEAK_EBAND; /* FT8 messages and tuning: amateur bands only. Short keys (calibration, <= 2 s):
+                                  * 18-30 MHz, allowed by the user 2026-12-10 */
+        }
+        if (drive > (int)TXPA_DRIVE_MAX || stage != TXLEAK_B1) {
+            return TXLEAK_EDRIVE;
+        }
+    } else if (path_get() != PATH_SI_AM || path_relay()) {
+        return TXLEAK_EPATH;
+    }
+    TickType_t now = xTaskGetTickCount();
+    if (ever_keyed && (uint32_t)(now - unkey_tick) * portTICK_PERIOD_MS < pause_ms) {
+        return TXLEAK_EPAUSE;
+    }
+
+    pa_paths_low();
+    bk_af(chip, BK_AF_MUTE);
+    bk_write(chip, REG_POWER, 0);
+    delay_us(GAP_US);
+    bk_write(chip, REG_LDO, pa ? pa_ldo : LDO_RX);
+    uint32_t w = hz / 10u;
+    bk_write(chip, REG_FREQ_LO, (uint16_t)(w & 0xFFFFu));
+    bk_write(chip, REG_FREQ_HI, (uint16_t)(w >> 16));
+    bk_write(chip, REG_TONE, 0);    /* tone generators off */
+    bk_write(chip, REG_SUBTONE, 0); /* no CTCSS/DCS */
+    bk_write(chip, REG_PA, 0);      /* PACTL off, gains 0 */
+    if (pa) {
+        dac2_pa_off();
+        pin_clr(PIN_HF_RX);
+        pin_set(PIN_HF_TX); /* the HF TX path before the chip keys (order: path, chip, then the PA) */
+    }
+    bk_write(chip, REG_POWER, POWER_STEP);
+    delay_us(GAP_US);
+
+    taskENTER_CRITICAL();
+    key_chip = chip;
+    pa_mode = pa;
+    pa_drive = pa ? (uint8_t)drive : 0;
+    key_max_ms = (pa && max_ms > TXLEAK_MAX_MS) ? max_ms : TXLEAK_MAX_MS;
+    key_tick = xTaskGetTickCount();
+    armed = true;
+    taskEXIT_CRITICAL();
+    bool ok = bk_write(chip, REG_POWER, stage_power[stage]); /* 0 -> 1 of bit 15: VCO calibration */
+    if (ok && pa) {
+        ok = bk_write(chip, REG_PA, PA_BIAS) && bk_read(chip, REG_PA) == PA_BIAS;
+    }
+    armed = false;
+
+    if (!ok) {
+        txleak_stop();
+        return TXLEAK_EREFUSED;
+    }
+    board_led(true, false);
+    if (tone70) { /* the caller's tone generator set-up, started before the PA comes up */
+        bk_write(chip, 0x71, word71);
+        bk_write(chip, 0x70, tone70);
+    }
+    if (pa) {
+        for (uint32_t k = 0; k <= ramp_ms; k++) {
+            dac2_pa_set(ramp_at((uint8_t)drive, k, ramp_ms));
+            vTaskDelay(pdMS_TO_TICKS(1));
+        }
+    }
+    return TXLEAK_OK;
+}
+
+txleak_err_t txleak_start(int chip, uint32_t hz, txleak_stage_t stage)
+{
+    return start(chip, hz, stage, -1, TXLEAK_MAX_MS, 0, 0);
+}
+
+txleak_err_t txleak_start_tone(int chip, uint32_t hz, uint16_t tone70, uint16_t word71)
+{
+    return start(chip, hz, TXLEAK_B1, -1, TXLEAK_MAX_MS, tone70, word71);
+}
+
+txleak_err_t txleak_start_pa(uint32_t hz, uint8_t drive, uint32_t max_ms, uint16_t tone70, uint16_t word71)
+{
+    return start(1, hz, TXLEAK_B1, drive, max_ms, tone70, word71);
+}
+
+void txleak_stop(void)
+{
+    int n;
+    bool pa;
+    taskENTER_CRITICAL();
+    armed = false;
+    pa = pa_mode && key_chip >= 0;
+    taskEXIT_CRITICAL();
+    if (pa) {
+        /* PA drive down along the same raised cosine, then 0 and stock's wait, still keyed. */
+        bool sched = xTaskGetSchedulerState() == taskSCHEDULER_RUNNING;
+        for (uint32_t k = ramp_ms; sched && k-- > 0;) {
+            dac2_pa_set(ramp_at(pa_drive, k, ramp_ms));
+            vTaskDelay(pdMS_TO_TICKS(1));
+        }
+        dac2_pa_off();
+        if (sched) {
+            vTaskDelay(pdMS_TO_TICKS(UNKEY_WAIT));
+        }
+    }
+    taskENTER_CRITICAL();
+    n = key_chip;
+    key_chip = -1;
+    pa_mode = false;
+    taskEXIT_CRITICAL();
+    dac2_pa_off();
+    dac1_off(); /* PC12 low first, DAC1 off and in reset */
+    if (n >= 0) {
+        unkey_chip(n); /* the chip out of transmit before the TX path opens (chip to RX, then the path off) */
+    }
+    pa_paths_low();
+    if (n >= 0) {
+        if (pa && path_get() == PATH_HF) {
+            pin_set(PIN_HF_RX); /* the hf path's receive select back */
+        }
+        uint32_t held = (uint32_t)(xTaskGetTickCount() - key_tick) * portTICK_PERIOD_MS;
+        pause_ms = held > TXLEAK_PAUSE_MS ? held : TXLEAK_PAUSE_MS; /* off at least as long as it was on */
+        unkey_tick = xTaskGetTickCount();
+        ever_keyed = true;
+        board_led(false, false);
+    }
+}
+
+uint32_t txleak_pause_left_ms(void)
+{
+    if (!ever_keyed) {
+        return 0;
+    }
+    uint32_t since = (uint32_t)(xTaskGetTickCount() - unkey_tick) * portTICK_PERIOD_MS;
+    return since >= pause_ms ? 0u : pause_ms - since;
+}
+
+void txleak_poll(void)
+{
+    if (key_chip >= 0 && txleak_keyed_ms() >= key_max_ms) {
+        txleak_stop();
+    }
+}

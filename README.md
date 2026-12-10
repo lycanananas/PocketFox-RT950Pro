@@ -1,0 +1,140 @@
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+
+# PocketFoxFT8-RT950Pro
+
+A stand-alone FT8 firmware for the RT-950 Pro handheld. It works without a computer: the radio receives, decodes,
+shows the band and holds QSOs on its own display, from its own keys.
+
+By **Adrian Grzeca, SQ5FOX** (Lycanananas), vibed with Claude.
+
+- **RX** on 17 / 15 / 12 / 10 m through the radio's Si4732 (USB). The audio is sampled continuously at 6400 Hz and
+  decoded on the radio's MCU, an AT32F403A at 120 MHz with 96 KB of RAM. The decoder is based on ft8_lib and works
+  over a 4-bit waterfall.
+- **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory HF power table (High is
+  full power), FT8 inside the amateur bands only. The FT8 tones are written to
+  the chip's frequency registers.
+- **Calibration**: the radio measures its own transmit tone with its receiver and corrects the RX/TX frequency.
+  This runs at boot, at every band change and every 30 minutes. It uses short, low-power keys (about 1 s) and works
+  anywhere from 18 to 30 MHz, also on frequencies where the radio does not transmit FT8.
+- **Time**: set over the console, or kept in step from the DT of decoded signals.
+- **QSO automation**: CQ, replying to a CQ or a caller, reports, RR73 and 73, with the standard Tx1–Tx6 messages.
+  - When several stations answer our CQ in one slot, one is picked: *auto* (distance and SNR, stations already
+    worked last), *farthest*, *strongest* or *first*. You can also pick a caller from the list by hand.
+  - Replying to a message from someone else's QSO (`DL1ABC G4ABC -09`) calls the station that sent it (G4ABC).
+  - *Auto CQ*: after a QSO that answered our CQ, the radio goes back to calling CQ.
+  - *TX watchdog*: TX turns off after 2–30 minutes (default 6) with no key press and no progress in a QSO.
+- **Long callsigns** (`PJ4/SP9ABC`, `SP9ABC/MM`): sent in full or hashed the way the FT8 protocol defines.
+- **Tune signal**: a steady carrier for up to 30 s (menu *Tune signal*); any key stops it.
+- **Battery** level in the top line, the voltage on the Status screen.
+- **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time when the
+  clock was set from a PC; otherwise the time is marked unknown and the running number keeps the order. Download it
+  as ADIF from the web tool (below), with `tools/getlog.py [port] [file.adi]`, or type `log adif` in the console.
+- **Frequency**: the FT8 frequencies of 17 / 15 / 12 / 10 m, or a custom dial frequency from 18 to 30 MHz.
+  FT8 is transmitted only inside the amateur bands; elsewhere the radio only receives. 12 m and 10 m work best;
+  17 m and 15 m may work noticeably worse and still need more testing and measurements.
+- **GUI**: boot splash, band and clock header, waterfall, message list with a filter (all / CQ only / to me, key
+  `0`), QSO screen, detail view (distance, azimuth), menu with the callsign, locator and frequency editors, status, About, and a help screen for
+  each screen (key `#`). The LED is green on RX and red on TX.
+- **Web pages** ([docs/](docs/), https://lycanananas.github.io/PocketFoxFT8-RT950Pro/), desktop browsers with Web
+  Serial: **Install** (flasher, and a backup of the radio's factory data from its SPI flash) and **Workbench** (QSO
+  log as ADIF, settings, console). With a manual that shows
+  every screen.
+- **Debug console** on the programming cable (115200 8N1). Type `help` for the command list, `get` for all settings.
+
+**Status: beta (0.9.0).** See [CHANGELOG.md](CHANGELOG.md). Builds carry the git commit in their version
+(`0.9.0-1a2b3c4`, `-dirty` with uncommitted changes). RX, TX, calibration and full QSOs in both directions are tested against an SDR transceiver and an
+independent reference decoder.
+
+## Measured on the bench
+
+| | |
+|---|---|
+| RX decode rate, 8 signals per slot, file-defined SNR (2500 Hz noise bandwidth) | −12 dB ≈ 80 %, −14 dB ≈ 70 %, −16 dB ≈ 25 % |
+| Same decoder on a PC, same signals, clean audio | −14 dB 100 %, −16 dB ≈ 70 % |
+| Decode time per slot | 0.6–1.4 s (search 0.58 s) |
+| Calibration repeatability | ±0.2 Hz |
+| Own TX, decoded by a reference decoder | DT 0.0 s, tones on the 6.25 Hz grid |
+
+The radio's receiver has about 1 Hz rms of fast frequency jitter, seen on a clean carrier and on its own transmitter.
+This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample FFT window, instead of the usual
+2048-sample one that spans two symbols, wins back about 1 dB.
+
+## Building
+
+You need `arm-none-eabi-gcc` (with newlib), CMake ≥ 3.20, git and Python 3. The libraries are fetched at the exact
+commits CI uses:
+
+    tools/fetch_deps.sh            # into ../ref (the build's default REF_DIR)
+
+| Directory | Source |
+|---|---|
+| `AT32F403A_407_Firmware_Library` | Artery AT32F403A/407 firmware library |
+| `FreeRTOS-Kernel` | FreeRTOS kernel (MIT) |
+| `ft8_lib` | [kgoba/ft8_lib](https://github.com/kgoba/ft8_lib) (MIT) |
+
+Other locations: `tools/fetch_deps.sh <dir>` and `cmake -B build -DREF_DIR=<dir>`.
+
+Build:
+
+    cmake -B build
+    cmake --build build        # build/pocketfoxft8-rt950pro.bin
+    tools/pack.sh              # build/pocketfoxft8-rt950pro.btf, for the radio's stock bootloader
+
+The Si4732 needs Silicon Labs' SSB patch to receive FT8 (USB). It is not part of this repository or of any release:
+`tools/flash.py` and the Install page add it after the program while installing, from the public PU2CLR SI4735
+library (`tools/ssbpatch.py`, firmware side `src/ssbpatch.c`). Without it the radio starts but cannot receive.
+
+Branches, versions, CI and releases: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Flashing, backup and log without the web page
+
+    tools/backup.py /dev/ttyUSB0                                    # factory calibration, read only
+    tools/flash.py /dev/ttyUSB0 build/pocketfoxft8-rt950pro.btf      # install or update
+    tools/getlog.py /dev/ttyUSB0 mylog.adi                          # QSO log as ADIF
+
+See [tools/README.md](tools/README.md) for the details, the serial console and the other scripts. The
+[Install](https://lycanananas.github.io/PocketFoxFT8-RT950Pro/install.html) and
+[Workbench](https://lycanananas.github.io/PocketFoxFT8-RT950Pro/workbench.html) pages do the same from a desktop
+browser with Web Serial (Firefox 151+ or Chromium-based 89+).
+
+## Safety
+
+The image is loaded by the radio's own bootloader, which stays untouched. Nothing in this firmware writes the radio's
+calibration data or the MCU option bytes. The SPI flash is only read. Settings are kept in the last 2 KB of the MCU's
+internal flash (0x080FF800) and the QSO log just below it (0x080F8000–0x080FF7FF); both survive firmware updates.
+The program stays below 0x080F0000.
+
+You need an amateur radio licence to transmit. The firmware transmits FT8 only inside the 17 / 15 / 12 / 10 m amateur
+bands, with limits on key time (an FT8 message, or a tune signal of at most 30 s, then at least as long a pause).
+Calibration keys last about 1 s at low drive.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/rx.c` | audio stream, waterfall, slot timing, decode task |
+| `src/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
+| `src/radio.c` | radio task: band, calibration, transmit |
+| `src/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
+| `src/qlog.c` | QSO log in flash |
+| `src/ft8tx.c`, `src/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
+| `src/ui.c`, `src/lcd.c`, `src/keys.c` | GUI, ST7789 display, keypad and encoder |
+| `src/cmd.c` | debug console |
+| `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
+| `tools/` | command-line flasher, backup and log download, image packer, SSB patch tool, logo and font generators ([tools/README.md](tools/README.md)) |
+| `docs/` | the web page: Install, Workbench, manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
+| `sim/` | UI simulator: `sim/build.sh` builds `src/ui.c` on a PC and renders every screen to PNG |
+
+## License
+
+Copyright (C) 2026 Adrian Grzeca, SQ5FOX (Lycanananas). GNU General Public License v3.0 (GPL-3.0-only), see
+[LICENSE](LICENSE).
+
+`src/ft8dec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
+in at build time is MIT-licensed. The bitmap font in `src/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
+
+## Notes
+
+Hardware facts (pins, chip register sequences, RF path rules) were collected from public documentation and from other
+open RT-950 projects, and checked on the radio.

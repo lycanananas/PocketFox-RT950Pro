@@ -1,0 +1,99 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* PocketFoxFT8-RT950Pro: shared state (settings, bands, UTC) and the task layout. */
+#ifndef APP_H
+#define APP_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#define FW_NAME    "PocketFoxFT8-RT950Pro"
+#include "version.h" /* FW_VERSION "0.9.0-<commit>[-dirty]", FW_VERSION_BASE (generated) */
+
+/* Task priorities (configMAX_PRIORITIES 5) */
+#define PRIO_GUARD  4
+#define PRIO_RADIO  3 /* TX symbols every 2 ms, calibration, tuning */
+#define PRIO_AUDIO  3 /* one 40 ms chunk at a time */
+#define PRIO_UI     2
+#define PRIO_DECODE 1
+#define PRIO_CONSOLE 1
+
+#define NBANDS 4             /* preset FT8 frequencies */
+#define BAND_QRG NBANDS      /* the user's own dial frequency (cfg.qrg_hz) */
+#define NBAND_SEL (NBANDS + 1)
+#define QRG_MIN_HZ 18000000u
+#define QRG_MAX_HZ 30000000u
+#define QRG_TESTED_HZ 24000000u /* below: untested (the HF path is built for 12 m / 10 m) */
+typedef struct {
+    const char *name;
+    uint32_t dial; /* Hz, USB */
+} band_t;
+extern const band_t bands[NBANDS];
+uint32_t band_dial(int b);    /* dial of a preset, or of the QRG */
+const char *band_name(int b); /* "10m", ..., "Custom" */
+bool band_tx_ok(int b);       /* the dial is in a ham band we may transmit in */
+
+typedef enum { CQ_PLAIN = 0, CQ_DX, CQ_POTA, CQ_TEST, CQ_TYPES } cq_type_t;
+extern const char *const cq_names[CQ_TYPES];
+
+/* Answering our CQ: several stations may call in one slot. */
+typedef enum { PICK_AUTO = 0, PICK_FAR, PICK_STRONG, PICK_FIRST, PICK_TYPES } pick_t;
+extern const char *const pick_names[PICK_TYPES];
+
+typedef enum { PWR_LOW = 0, PWR_MED, PWR_HIGH, PWR_LEVELS } power_t;
+extern const char *const power_names[PWR_LEVELS];
+/* PA drive (DAC2) for a level at a frequency: the radio's own factory HF table (SPI flash 0xF190, read once by
+ * power_table_load), or the stock values 0x64 / 0x96 / 0xFA if that table is missing. */
+uint8_t power_drive(int level, uint32_t hz);
+void power_table_load(void);
+bool power_table_factory(void); /* true: the radio's own table is in use */
+
+typedef struct {
+    uint32_t magic;
+    char call[12];
+    char grid[8];
+    uint8_t band;
+    uint8_t power;
+    uint16_t tx_hz;   /* audio frequency of our tone 0; 0 = auto (free) */
+    uint8_t cq_type;
+    uint8_t auto_seq;
+    uint8_t cal_auto;
+    uint8_t time_auto;
+    uint8_t backlight; /* 0 off, 1 on */
+    uint8_t uart_log;  /* decodes on the console */
+    uint8_t cq_pick;   /* which caller to answer when calling CQ: pick_t */
+    uint8_t auto_cq;   /* after a QSO that answered our CQ: call CQ again */
+    uint8_t tot_min;   /* TX watchdog: minutes without activity, then TX off; 0 off */
+    uint8_t rsv;
+    uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
+    uint32_t crc;
+} settings_t;
+extern settings_t cfg;
+
+void settings_defaults(void);
+bool settings_load(void);  /* false: none or bad, defaults set */
+bool settings_save(void);  /* erases and writes the settings page */
+
+/* Great-circle distance (km) and azimuth (deg) between two 4-character grids. False if either is not a grid. */
+bool grid_dist(const char *a, const char *b, int *km, int *az);
+
+/* UTC: tick (ms) + offset. Valid once set from the PC or adjusted from decodes. */
+uint64_t utc_ms(void);
+void utc_set(uint64_t ms);
+void utc_adjust(int32_t ms);
+bool utc_valid(void);
+bool utc_date_known(void);              /* set from the PC (date and time), not only adjusted from decodes */
+int32_t utc_slot(void);                  /* current 15 s slot number */
+uint32_t utc_tick_of(uint64_t ms);       /* the tick at which UTC is ms */
+uint64_t utc_at_tick(uint32_t tick);
+void utc_hms(uint64_t ms, char out[9]);  /* "hh:mm:ss" */
+
+/* Per-band receive correction (Si4732 against the BK4829 reference): ppb, and when it was measured. */
+typedef struct {
+    int32_t ppb;
+    int16_t hz;      /* the same as Hz at the dial */
+    uint8_t valid;
+    uint32_t when_s; /* UTC seconds of the day */
+} bandcal_t;
+extern bandcal_t bandcal[NBAND_SEL];
+
+#endif

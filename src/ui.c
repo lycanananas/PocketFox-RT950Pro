@@ -1,0 +1,1378 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* GUI: 240 x 320, 8x16 text = 30 x 20 cells. Rows are cached and drawn only when
+ * they change; the waterfall is drawn when a new line arrives. */
+#include "battery.h"
+#include "ui.h"
+#include "app.h"
+#include "keys.h"
+#include "console.h"
+#include "lcd.h"
+#include "logo.h"
+#include "qlog.h"
+#include "qso.h"
+#include "radio.h"
+#include "rx.h"
+
+#include "FreeRTOS.h"
+#include "task.h"
+
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define COLS 30
+#define ROWS 20
+#define CW   8
+#define CH   16
+
+#define C_HEAD   RGB(16, 40, 96)
+#define C_SEL    RGB(50, 50, 90)
+#define C_DGRAY  RGB(25, 25, 25)
+#define C_CHIP   RGB(200, 200, 200)
+#define C_ORANGE RGB(255, 140, 0)
+#define C_LGREEN RGB(0, 220, 0)
+#define C_LRED   RGB(255, 60, 60)
+#define C_TXDARK RGB(170, 20, 20)
+#define C_RXBAR  RGB(0, 90, 160)
+#define C_DECWIN RGB(70, 40, 0)
+#define C_CY     RGB(0, 210, 230)
+
+typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT } screen_t;
+
+static const uint16_t pal[16] = {
+    RGB(0, 0, 0),      RGB(0, 0, 40),     RGB(0, 0, 80),     RGB(0, 20, 120),  RGB(0, 50, 160),  RGB(0, 90, 190),
+    RGB(0, 130, 210),  RGB(0, 170, 200),  RGB(40, 200, 160), RGB(100, 220, 100), RGB(170, 230, 40), RGB(230, 230, 0),
+    RGB(255, 190, 0),  RGB(255, 130, 0),  RGB(255, 60, 0),   RGB(255, 255, 255),
+};
+
+static screen_t scr = SC_RX, scr_drawn = (screen_t)-1;
+
+/* ---- row cache ---- */
+static struct {
+    char t[COLS + 1];
+    uint16_t fg, bg;
+    bool valid;
+} rc[ROWS];
+
+static void row_invalidate_all(void)
+{
+    for (int i = 0; i < ROWS; i++) {
+        rc[i].valid = false;
+    }
+}
+
+/* Text row, padded to the full width. */
+static void row(int r, const char *s, uint16_t fg, uint16_t bg)
+{
+    char t[COLS + 1];
+    size_t n = strlen(s);
+    if (n > COLS) {
+        n = COLS;
+    }
+    memcpy(t, s, n);
+    memset(t + n, ' ', COLS - n);
+    t[COLS] = 0;
+    if (rc[r].valid && rc[r].fg == fg && rc[r].bg == bg && !memcmp(rc[r].t, t, COLS)) {
+        return;
+    }
+    lcd_text(0, (uint16_t)(r * CH), t, fg, bg, 1);
+    memcpy(rc[r].t, t, COLS + 1);
+    rc[r].fg = fg;
+    rc[r].bg = bg;
+    rc[r].valid = true;
+}
+
+/* Row owned by graphics: mark it so text redraws it later. */
+static void row_gfx(int r) { rc[r].valid = false; }
+
+static void rowf(int r, uint16_t fg, uint16_t bg, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
+static void rowf(int r, uint16_t fg, uint16_t bg, const char *fmt, ...)
+{
+    char b[64];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(b, sizeof b, fmt, ap);
+    va_end(ap);
+    row(r, b, fg, bg);
+}
+
+/* ---- pieces ---- */
+static void header(void)
+{
+    char clk[9];
+    utc_hms(utc_ms(), clk);
+    uint32_t dial = band_dial(cfg.band);
+    char t[COLS + 1];
+    snprintf(t, sizeof t, "%s %2lu.%03lu", band_name(cfg.band), (unsigned long)(dial / 1000000u),
+             (unsigned long)(dial / 1000u % 1000u));
+    /* one text row, then the TX tag and the clock over it in their colours: drawn as segments */
+    static char last[48];
+    static uint16_t last_clk_col;
+    static bool last_tx;
+    bool tx = radio_status().state == RS_TX;
+    uint16_t cc = utc_valid() ? C_LGREEN : C_YELLOW;
+    /* battery: read every 5 s, not while transmitting (the pack sags under load) */
+    static TickType_t bat_t;
+    if (!tx && (bat_t == 0 || xTaskGetTickCount() - bat_t >= pdMS_TO_TICKS(5000))) {
+        battery_read_mv();
+        bat_t = xTaskGetTickCount();
+    }
+    uint8_t pct = battery_pct(battery_mv());
+    uint16_t bc = pct > 40u ? C_LGREEN : pct > 15u ? C_YELLOW : C_LRED;
+    char bat[6];
+    snprintf(bat, sizeof bat, "%3u%%", pct);
+    char full[48];
+    snprintf(full, sizeof full, "%-14s%-2s%s%s", t, tx ? "TX" : "", bat, clk);
+    if (rc[0].valid && !strcmp(last, full) && last_clk_col == cc && last_tx == tx) {
+        return;
+    }
+    char seg[COLS + 1];
+    snprintf(seg, sizeof seg, "%-14s", t);
+    lcd_text(0, 0, seg, C_WHITE, C_HEAD, 1);
+    lcd_text(14 * CW, 0, tx ? "TX" : "  ", C_WHITE, tx ? C_RED : C_HEAD, 1);
+    lcd_text(16 * CW, 0, " ", C_WHITE, C_HEAD, 1);
+    lcd_text(17 * CW, 0, bat, bc, C_HEAD, 1);
+    lcd_text(21 * CW, 0, " ", C_WHITE, C_HEAD, 1);
+    lcd_text(22 * CW, 0, clk, cc, C_HEAD, 1);
+    strcpy(last, full);
+    last_clk_col = cc;
+    last_tx = tx;
+    rc[0].valid = true;
+}
+
+static int chx(int i) { return 5 + i * 230 / (int)RX_WF_CH; }
+
+static void progress(int r)
+{
+    static int last_x = -1;
+    static bool last_tx;
+    bool tx = radio_status().state == RS_TX;
+    uint32_t pos = (uint32_t)(utc_ms() % RX_SLOT_MS);
+    int x = 4 + (int)(232u * pos / RX_SLOT_MS);
+    if (rc[r].valid && x == last_x && tx == last_tx) {
+        return;
+    }
+    uint16_t y = (uint16_t)(r * CH);
+    if (!rc[r].valid) {
+        lcd_fill(0, y, LCD_W, CH, C_BLACK);
+    }
+    int sig = (int)(232 * 0.84f);
+    lcd_fill(4, (uint16_t)(y + 4), (uint16_t)sig, 8, tx ? C_TXDARK : C_RXBAR);
+    lcd_fill((uint16_t)(4 + sig), (uint16_t)(y + 4), (uint16_t)(232 - sig), 8, C_DECWIN);
+    lcd_fill(0, (uint16_t)(y + 2), 4, 12, C_BLACK);
+    lcd_fill(236, (uint16_t)(y + 2), 4, 12, C_BLACK);
+    lcd_fill(4, (uint16_t)(y + 2), 232, 2, C_BLACK);
+    lcd_fill(4, (uint16_t)(y + 12), 232, 2, C_BLACK);
+    lcd_fill((uint16_t)x, (uint16_t)(y + 2), 2, 12, C_WHITE);
+    last_x = x;
+    last_tx = tx;
+    rc[r].valid = true;
+}
+
+/* Waterfall: `lines` screen lines of `lh` px from y0, each the max of `agg` history lines, newest on top. */
+static void waterfall(uint16_t y0, int lines, int lh, int agg, int cursor, bool force)
+{
+    static uint32_t drawn_n[2];
+    static int drawn_cursor[2] = {-2, -2};
+    int id = agg > 1 ? 0 : 1;
+    uint32_t n = rx_wf_count();
+    uint32_t newest = n ? n - 1u : 0u;
+    /* aggregated lines move every `agg` history lines */
+    uint32_t top = newest / (uint32_t)agg;
+    if (!force && drawn_n[id] == top + 1u && drawn_cursor[id] == cursor) {
+        return;
+    }
+    static uint16_t px[LCD_W];
+    uint8_t v[RX_WF_CH], mx[RX_WF_CH];
+    for (int l = 0; l < lines; l++) {
+        memset(mx, 0, sizeof mx);
+        bool any = false;
+        if (top >= (uint32_t)l) {
+            uint32_t g = top - (uint32_t)l;
+            for (int a = 0; a < agg; a++) {
+                if (rx_wf_line(g * (uint32_t)agg + (uint32_t)a, v)) {
+                    any = true;
+                    for (uint32_t c = 0; c < RX_WF_CH; c++) {
+                        if (v[c] > mx[c]) {
+                            mx[c] = v[c];
+                        }
+                    }
+                }
+            }
+        }
+        for (int x = 0; x < 5; x++) {
+            px[x] = C_BLACK;
+        }
+        for (uint32_t c = 0; c < RX_WF_CH; c++) {
+            uint16_t col = any ? pal[mx[c]] : C_BLACK;
+            for (int x = chx((int)c); x < chx((int)c + 1); x++) {
+                px[x] = col;
+            }
+        }
+        for (int x = 235; x < (int)LCD_W; x++) {
+            px[x] = C_BLACK;
+        }
+        if (cursor >= 0) {
+            px[chx(cursor)] = C_WHITE;
+        }
+        lcd_begin(0, (uint16_t)(y0 + l * lh), LCD_W, (uint16_t)lh);
+        for (int k = 0; k < lh; k++) {
+            lcd_pixels(px, LCD_W);
+        }
+        lcd_end();
+    }
+    drawn_n[id] = top + 1u;
+    drawn_cursor[id] = cursor;
+}
+
+static int hz_ch(uint16_t hz) { return hz < RX_HZ_MIN ? 0 : (int)((hz - RX_HZ_MIN) / 25u); }
+
+static void axis(int r, int rec_ch, int tx_ch)
+{
+    static int last_rec = -9, last_tx = -9;
+    if (rc[r].valid && rec_ch == last_rec && tx_ch == last_tx) {
+        return;
+    }
+    uint16_t y = (uint16_t)(r * CH);
+    lcd_text(0, y, " 200   800  1400  2000  2500 ", C_GRAY, C_BLACK, 1);
+    lcd_fill(0, y, LCD_W, 3, C_BLACK);
+    if (rec_ch >= 0) {
+        lcd_fill((uint16_t)chx(rec_ch), y, (uint16_t)(chx(rec_ch + 2) - chx(rec_ch)), 3, C_CY);
+    }
+    if (tx_ch >= 0) {
+        lcd_fill((uint16_t)chx(tx_ch), y, (uint16_t)(chx(tx_ch + 2) - chx(tx_ch)), 3, C_RED);
+    }
+    last_rec = rec_ch;
+    last_tx = tx_ch;
+    rc[r].valid = true;
+}
+
+typedef struct {
+    const char *key, *label;
+} chip_t;
+
+static void chips(const chip_t *c, int n)
+{
+    static const chip_t *last;
+    static int last_n;
+    if (rc[19].valid && last == c && last_n == n) {
+        return;
+    }
+    uint16_t y = 19 * CH;
+    lcd_fill(0, y, LCD_W, CH, C_DARK);
+    uint16_t x = 2;
+    for (int i = 0; i < n; i++) {
+        uint16_t w = (uint16_t)(strlen(c[i].key) * CW + 4u);
+        lcd_fill(x, (uint16_t)(y + 1), w, CH - 2, C_CHIP);
+        lcd_text((uint16_t)(x + 2), y, c[i].key, C_BLACK, C_CHIP, 1);
+        x = (uint16_t)(x + w + 3u);
+        x = lcd_text(x, y, c[i].label, C_WHITE, C_DARK, 1);
+        x = (uint16_t)(x + 9u);
+    }
+    last = c;
+    last_n = n;
+    rc[19].valid = true;
+}
+
+static const char *parity_name(int p) { return p ? "2nd" : "1st"; }
+
+static void txbar(void)
+{
+    radio_status_t rs = radio_status();
+    qso_t q = qso_get();
+    char b[48];
+    int32_t tune_left = radio_tune_left_ms();
+    if (tune_left >= 0) {
+        snprintf(b, sizeof b, " TUNE %lds  any key stops", (long)((tune_left + 999) / 1000));
+        row(18, b, C_WHITE, C_RED);
+    } else if (rs.state == RS_TX) {
+        int32_t left = 13 - (int32_t)(utc_ms() % RX_SLOT_MS) / 1000;
+        snprintf(b, sizeof b, " TX %s %lds", rs.tx_text, (long)(left < 0 ? 0 : left));
+        row(18, b, C_WHITE, C_RED);
+    } else if (rs.state == RS_CAL) {
+        row(18, " Calibrating frequency", C_BLACK, C_CY);
+    } else if (q.active && q.tx_enabled) {
+        if (q.cq) {
+            snprintf(b, sizeof b, " Next: CQ, %s slot, %uHz", parity_name(q.parity), q.hz);
+        } else {
+            snprintf(b, sizeof b, " Next: msg %u, %s slot %uHz", q.step, parity_name(q.parity), q.hz);
+        }
+        row(18, b, C_BLACK, C_YELLOW);
+    } else if (q.active && !q.done) {
+        snprintf(b, sizeof b, " TX off (%s, msg %u)", q.cq ? "CQ" : q.dx, q.step);
+        row(18, b, C_GRAY, C_DGRAY);
+    } else if (rs.err) {
+        snprintf(b, sizeof b, " %s", rs.err);
+        row(18, b, C_LRED, C_DGRAY);
+    } else {
+        row(18, " TX off", C_GRAY, C_DGRAY);
+    }
+}
+
+/* ---- message list ---- */
+#define LIST_MAX 40
+typedef struct {
+    uint32_t seq;   /* message, or UINT32_MAX for a slot separator */
+    int32_t slot;
+} line_t;
+static line_t lines[LIST_MAX];
+static int nlines;
+static int sel = -1;            /* selected line, -1 none (follow the newest) */
+static uint32_t sel_seq = UINT32_MAX;
+static rx_msg_t detail;
+
+/* List filter (key 0): everything, CQs only, or the messages to and from us. Ours and those to us always show
+ * in the CQ view too: they need an answer. */
+typedef enum { LF_ALL = 0, LF_CQ, LF_ME, LF_COUNT } list_filter_t;
+static list_filter_t lfilter = LF_ALL;
+
+static bool shown(const rx_msg_t *m)
+{
+    switch (lfilter) {
+    case LF_CQ:
+        return (m->flags & (MSG_CQ | MSG_TOME | MSG_MINE)) != 0;
+    case LF_ME:
+        return (m->flags & (MSG_TOME | MSG_MINE)) != 0;
+    default:
+        return true;
+    }
+}
+
+static void build_lines(void)
+{
+    uint32_t n = rx_msg_count();
+    uint32_t first = n > RX_MSGS ? n - RX_MSGS : 0u;
+    static line_t tmp[RX_MSGS * 2];
+    int k = 0;
+    int32_t last_slot = INT32_MIN;
+    rx_msg_t m;
+    for (uint32_t s = first; s < n; s++) {
+        if (!rx_msg_get(s, &m) || !shown(&m)) {
+            continue;
+        }
+        if (m.slot != last_slot) {
+            tmp[k].seq = UINT32_MAX;
+            tmp[k].slot = m.slot;
+            k++;
+            last_slot = m.slot;
+        }
+        tmp[k].seq = s;
+        tmp[k].slot = m.slot;
+        k++;
+    }
+    int from = k > LIST_MAX ? k - LIST_MAX : 0;
+    nlines = k - from;
+    memcpy(lines, tmp + from, (size_t)nlines * sizeof lines[0]);
+    sel = -1;
+    if (sel_seq != UINT32_MAX) {
+        for (int i = 0; i < nlines; i++) {
+            if (lines[i].seq == sel_seq) {
+                sel = i;
+            }
+        }
+        if (sel < 0) {
+            sel_seq = UINT32_MAX;
+        }
+    }
+}
+
+static uint16_t msg_color(const rx_msg_t *m)
+{
+    if (m->flags & MSG_MINE) {
+        return C_YELLOW;
+    }
+    if (m->flags & MSG_TOME) {
+        return C_LRED;
+    }
+    if (m->flags & MSG_CQ) {
+        return C_LGREEN;
+    }
+    return C_WHITE;
+}
+
+static void draw_list(int r0, int nrows)
+{
+    build_lines();
+    int first;
+    if (sel < 0) {
+        first = nlines > nrows ? nlines - nrows : 0;
+    } else {
+        static int view = 0;
+        if (sel < view) {
+            view = sel;
+        }
+        if (sel >= view + nrows) {
+            view = sel - nrows + 1;
+        }
+        if (view > nlines - nrows) {
+            view = nlines > nrows ? nlines - nrows : 0;
+        }
+        first = view;
+    }
+    for (int i = 0; i < nrows; i++) {
+        int li = first + i;
+        int r = r0 + i;
+        if (li >= nlines) {
+            if (li == nlines) {
+                static const char *const fn[LF_COUNT] = {"", "[CQ only] ", "[to me] "};
+                rowf(r, C_GRAY, C_BLACK, "--- listening %s%s", fn[lfilter], utc_valid() ? "" : "(time not set)");
+            } else {
+                row(r, "", C_WHITE, C_BLACK);
+            }
+            continue;
+        }
+        if (lines[li].seq == UINT32_MAX) {
+            char hms[9];
+            utc_hms((uint64_t)lines[li].slot * RX_SLOT_MS, hms);
+            rowf(r, C_GRAY, C_BLACK, "--- %s ------------------", hms);
+            continue;
+        }
+        rx_msg_t m;
+        if (!rx_msg_get(lines[li].seq, &m)) {
+            row(r, "", C_WHITE, C_BLACK);
+            continue;
+        }
+        uint16_t bg = li == sel ? C_SEL : C_BLACK;
+        if (m.flags & MSG_MINE) {
+            rowf(r, C_YELLOW, bg, " TX%5u %s", m.hz, m.text);
+        } else {
+            rowf(r, msg_color(&m), bg, "%+03d%5u %s", m.snr, m.hz, m.text);
+        }
+    }
+}
+
+static void list_move(int d)
+{
+    build_lines();
+    if (nlines == 0) {
+        return;
+    }
+    int i = sel < 0 ? nlines : sel;
+    do {
+        i += d;
+    } while (i >= 0 && i < nlines && lines[i].seq == UINT32_MAX);
+    if (i < 0 || i >= nlines) {
+        if (d > 0) {
+            sel = -1; /* past the newest: follow again */
+            sel_seq = UINT32_MAX;
+        }
+        return;
+    }
+    sel = i;
+    sel_seq = lines[i].seq;
+}
+
+/* ---- menu ---- */
+typedef enum {
+    MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL,
+    MI_TIME, MI_LIGHT, MI_UART, MI_TUNE, MI_LOG, MI_SAVE, MI_ABOUT, MI_COUNT
+} menu_item_t;
+static const char *const menu_names[MI_COUNT] = {
+    "Callsign", "Locator", "Band", "Frequency", "TX power", "TX audio", "CQ type", "Pick caller", "After QSO",
+    "TX timeout", "Auto reply", "Calibration", "Clock", "Backlight", "Console log", "Tune signal", "QSO log", "Save now", "About"};
+/* One line under the title for the selected item: what it does (30 columns). */
+static const char *const menu_hints[MI_COUNT] = {
+    " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
+    " Custom dial frequency, kHz",     " Transmit power",              " Where in the audio band we TX",
+    " What your CQ call says",         " Who to answer when many call", " What to do when a QSO ends",
+    " TX stops after this idle time",  " Send the next message itself", " Auto: at start, band change",
+    " Clock from received signals",    " Display backlight",           " Decodes on the cable console",
+    " Steady carrier, 30 s at most",
+    " Download: web page or getlog",   " Settings save on menu exit",  " Version, license, credits"};
+#define MENU_ROWS 15 /* rows 3..17 */
+static int menu_top;
+static char qrg_buf[6]; /* QRG in kHz while it is edited */
+static int menu_sel;
+static bool menu_dirty;
+static int edit_pos = -1; /* text edit cursor (callsign / grid), -1 not editing */
+static const char call_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
+static const char grid_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+static void menu_value(int i, char *b, size_t n)
+{
+    switch (i) {
+    case MI_BAND:
+        snprintf(b, n, "%s %lu.%03lu", band_name(cfg.band), (unsigned long)(band_dial(cfg.band) / 1000000u),
+                 (unsigned long)(band_dial(cfg.band) / 1000u % 1000u));
+        break;
+    case MI_QRG:
+        if (edit_pos >= 0 && menu_sel == MI_QRG) {
+            snprintf(b, n, "%s kHz", qrg_buf);
+        } else {
+            snprintf(b, n, "%lu kHz%s", (unsigned long)(cfg.qrg_hz / 1000u), !band_tx_ok(BAND_QRG) ? " (RX)" : "");
+        }
+        break;
+    case MI_ABOUT:
+        snprintf(b, n, "v%s", FW_VERSION_BASE);
+        break;
+    case MI_LOG:
+        snprintf(b, n, "%lu QSOs", (unsigned long)qlog_count());
+        break;
+    case MI_CALL:
+        snprintf(b, n, "%s", cfg.call);
+        break;
+    case MI_GRID:
+        snprintf(b, n, "%s", cfg.grid);
+        break;
+    case MI_POWER:
+        snprintf(b, n, "%s", power_names[cfg.power]);
+        break;
+    case MI_TXHZ:
+        if (cfg.tx_hz) {
+            snprintf(b, n, "%u Hz", cfg.tx_hz);
+        } else {
+            snprintf(b, n, "auto (free spot)");
+        }
+        break;
+    case MI_CQ:
+        snprintf(b, n, "%s", cq_names[cfg.cq_type]);
+        break;
+    case MI_PICK:
+        snprintf(b, n, "%s", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0]);
+        break;
+    case MI_AUTOCQ:
+        snprintf(b, n, "%s", cfg.auto_cq ? "call CQ again" : "stop");
+        break;
+    case MI_TOT:
+        if (cfg.tot_min) {
+            snprintf(b, n, "%u min", cfg.tot_min);
+        } else {
+            snprintf(b, n, "off");
+        }
+        break;
+    case MI_AUTOSEQ:
+        snprintf(b, n, "%s", cfg.auto_seq ? "on" : "off");
+        break;
+    case MI_CAL:
+        snprintf(b, n, "%s", cfg.cal_auto ? "auto" : "manual");
+        break;
+    case MI_TIME:
+        snprintf(b, n, "%s", cfg.time_auto ? "from signals" : "manual");
+        break;
+    case MI_LIGHT:
+        snprintf(b, n, "%s", cfg.backlight ? "on" : "off");
+        break;
+    case MI_UART:
+        snprintf(b, n, "%s", cfg.uart_log ? "on" : "off");
+        break;
+    case MI_SAVE:
+        snprintf(b, n, "%s", menu_dirty ? "unsaved" : "saved");
+        break;
+    case MI_TUNE:
+        snprintf(b, n, "%s", band_tx_ok(cfg.band) ? "OK: send" : "(RX only)");
+        break;
+    default:
+        b[0] = 0;
+    }
+}
+
+static void menu_change(int i, int d)
+{
+    switch (i) {
+    case MI_BAND:
+        radio_set_band((cfg.band + NBAND_SEL + d) % NBAND_SEL);
+        break;
+    case MI_POWER:
+        cfg.power = (uint8_t)((cfg.power + PWR_LEVELS + d) % PWR_LEVELS);
+        break;
+    case MI_TXHZ: {
+        int hz = cfg.tx_hz ? cfg.tx_hz : 0;
+        hz += d * 25;
+        if (hz < 300) {
+            hz = d > 0 ? 300 : 0;
+        }
+        if (hz > 2400) {
+            hz = 2400;
+        }
+        cfg.tx_hz = (uint16_t)hz;
+        if (hz) {
+            qso_set_hz((uint16_t)hz);
+        }
+        break;
+    }
+    case MI_CQ:
+        cfg.cq_type = (uint8_t)((cfg.cq_type + CQ_TYPES + d) % CQ_TYPES);
+        break;
+    case MI_PICK:
+        cfg.cq_pick = (uint8_t)((cfg.cq_pick + PICK_TYPES + d) % PICK_TYPES);
+        break;
+    case MI_AUTOCQ:
+        cfg.auto_cq ^= 1u;
+        break;
+    case MI_TOT: {
+        static const uint8_t tot[] = {0, 2, 4, 6, 10, 15, 30};
+        int k = 0;
+        for (int j = 0; j < (int)sizeof tot; j++) {
+            if (tot[j] == cfg.tot_min) {
+                k = j;
+            }
+        }
+        k = (k + (int)sizeof tot + d) % (int)sizeof tot;
+        cfg.tot_min = tot[k];
+        break;
+    }
+    case MI_AUTOSEQ:
+        cfg.auto_seq ^= 1u;
+        break;
+    case MI_CAL:
+        cfg.cal_auto ^= 1u;
+        break;
+    case MI_TIME:
+        cfg.time_auto ^= 1u;
+        break;
+    case MI_LIGHT:
+        cfg.backlight ^= 1u;
+        lcd_backlight(cfg.backlight);
+        break;
+    case MI_UART:
+        cfg.uart_log ^= 1u;
+        break;
+    default:
+        return;
+    }
+    menu_dirty = true;
+}
+
+static const char digit_chars[] = "0123456789";
+
+static char *edit_buf(int i, size_t *cap, const char **set)
+{
+    if (i == MI_QRG) {
+        *cap = 5;
+        *set = digit_chars;
+        return qrg_buf;
+    }
+    if (i == MI_CALL) {
+        *cap = 10;
+        *set = call_chars;
+        return cfg.call;
+    }
+    *cap = 6;
+    *set = grid_chars;
+    return cfg.grid;
+}
+
+static void edit_key(const key_ev_t *e)
+{
+    size_t cap;
+    const char *set;
+    char *s = edit_buf(menu_sel, &cap, &set);
+    size_t len = strlen(s);
+    int d = 0;
+    if (e->key == K_KNOB) {
+        d = e->value;
+    } else if (e->key == K_UP) {
+        d = 1;
+    } else if (e->key == K_DOWN) {
+        d = -1;
+    }
+    if (d) {
+        while ((size_t)edit_pos >= len) {
+            s[len++] = ' ';
+            s[len] = 0;
+        }
+        const char *p = strchr(set, s[edit_pos]);
+        int k = p ? (int)(p - set) : 0;
+        int n = (int)strlen(set);
+        k = (k + n + d) % n;
+        s[edit_pos] = set[k];
+    } else if (e->key == K_RIGHT && (size_t)edit_pos + 1u < cap) {
+        edit_pos++;
+    } else if (e->key == K_LEFT && edit_pos > 0) {
+        edit_pos--;
+    } else if (e->key == K_MENU || e->key == K_BACK) {
+        /* trim spaces */
+        size_t w = 0;
+        for (size_t r = 0; s[r]; r++) {
+            if (s[r] != ' ') {
+                s[w++] = s[r];
+            }
+        }
+        s[w] = 0;
+        edit_pos = -1;
+        menu_dirty = true;
+        if (menu_sel == MI_QRG) {
+            unsigned long khz = strtoul(qrg_buf, NULL, 10);
+            if (khz < QRG_MIN_HZ / 1000u) {
+                khz = QRG_MIN_HZ / 1000u;
+            }
+            if (khz > QRG_MAX_HZ / 1000u) {
+                khz = QRG_MAX_HZ / 1000u;
+            }
+            radio_set_qrg((uint32_t)khz * 1000u);
+        }
+    }
+}
+
+/* ---- screens ---- */
+static const chip_t ch_rx[LF_COUNT][4] = {
+    {{"OK", "Open"}, {"*", "CQ"}, {"0", "All"}, {"#", "Help"}},
+    {{"OK", "Open"}, {"*", "CQ"}, {"0", "CQs"}, {"#", "Help"}},
+    {{"OK", "Open"}, {"*", "CQ"}, {"0", "Me"}, {"#", "Help"}},
+};
+static const chip_t ch_tx[] = {{"BACK", "Halt TX"}, {"#", "Help"}};
+static const chip_t ch_wf[] = {{"OK", "Set TX freq"}, {"LT", "List"}};
+static const chip_t ch_qso[] = {{"OK", "TX on"}, {"UD", "Msg"}, {"BACK", "Back"}};
+static const chip_t ch_qso_on[] = {{"BACK", "TX off"}, {"UD", "Msg"}, {"#", "Help"}};
+static const chip_t ch_det[] = {{"OK", "Reply"}, {"BACK", "List"}};
+static const chip_t ch_menu[] = {{"OK", "Change"}, {"LR", "Value"}, {"BACK", "Exit"}};
+static const chip_t ch_edit[] = {{"UD", "Char"}, {"LR", "Move"}, {"OK", "Done"}};
+static const chip_t ch_stat[] = {{"OK", "Calibrate"}, {"BACK", "Back"}};
+static const chip_t ch_help[] = {{"BACK", "Close"}};
+
+static int wf_cursor = 52; /* channel */
+
+static void screen_rx(void)
+{
+    rx_stat_t s = rx_stats();
+    radio_status_t rs = radio_status();
+    qso_t q = qso_get();
+    char cal[16];
+    if (bandcal[cfg.band].valid) {
+        snprintf(cal, sizeof cal, "Cal %+dHz", bandcal[cfg.band].hz);
+    } else {
+        snprintf(cal, sizeof cal, "Cal --");
+    }
+    if (rs.state == RS_TX || (q.active && !q.cq && q.dx[0])) {
+        char r2[8] = "--";
+        if (q.have_rcvd) {
+            snprintf(r2, sizeof r2, "%+d", q.rpt_rcvd);
+        }
+        rowf(1, C_YELLOW, C_BLACK, "QSO %s msg %u  %+d/%s dB", q.dx, q.step, q.rpt_sent, r2);
+    } else if (cfg.band == BAND_QRG && !band_tx_ok(BAND_QRG) && (utc_ms() / 4000u) % 2u) {
+        row(1, cfg.qrg_hz < QRG_TESTED_HZ ? "<24 MHz untested, RX only" : "RX only: not an amateur band", C_ORANGE,
+            C_BLACK);
+    } else if (cfg.band == BAND_QRG && cfg.qrg_hz < QRG_TESTED_HZ && (utc_ms() / 4000u) % 2u) {
+        row(1, "<24 MHz untested (HW 12/10 m)", C_ORANGE, C_BLACK);
+    } else {
+        rowf(1, C_GRAY, C_BLACK, "%s  clk %+.1fs  %u msgs", cal, (double)s.dt_med_ms / 1000.0, s.last_dec);
+    }
+    progress(2);
+    waterfall(3 * CH, 24, 2, 4, -1, scr_drawn != SC_RX);
+    int tx_ch = q.active && q.tx_enabled ? hz_ch(q.hz) : -1;
+    uint16_t fr = rx_free_hz(q.active ? q.parity : (utc_slot() + 1) & 1);
+    axis(6, fr ? hz_ch(fr) : -1, tx_ch);
+    draw_list(7, 11);
+    chips(rs.state == RS_TX ? ch_tx : ch_rx[lfilter], rs.state == RS_TX ? 2 : 4);
+}
+
+static void screen_wf(void)
+{
+    qso_t q = qso_get();
+    uint16_t fr = rx_free_hz(q.active ? q.parity : (utc_slot() + 1) & 1);
+    rowf(1, C_GRAY, C_BLACK, "cursor %u Hz  free: %u", RX_HZ_MIN + (unsigned)wf_cursor * 25u, fr);
+    waterfall(2 * CH, 104, 2, 1, wf_cursor, scr_drawn != SC_WF);
+    for (int r = 2; r < 15; r++) {
+        row_gfx(r);
+    }
+    int tx_ch = cfg.tx_hz ? hz_ch(cfg.tx_hz) : (q.active ? hz_ch(q.hz) : -1);
+    axis(15, fr ? hz_ch(fr) : -1, tx_ch);
+    char hms[9];
+    utc_hms(utc_ms(), hms);
+    rowf(16, C_GRAY, C_BLACK, "%s now, 16 s shown", hms);
+    row(17, "", C_WHITE, C_BLACK);
+    chips(ch_wf, 2);
+}
+
+static void screen_qso(void)
+{
+    qso_t q = qso_get();
+    if (q.cq || !q.dx[0]) {
+        rowf(1, C_YELLOW, C_DARK, " Calling %s", cq_names[cfg.cq_type]);
+    } else {
+        rowf(1, C_YELLOW, C_DARK, " QSO with %s  %s", q.dx, q.dx_grid);
+    }
+    row(2, "", C_WHITE, C_BLACK);
+    for (int i = 1; i <= 6; i++) {
+        char t[36];
+        qso_text((uint8_t)i, t);
+        bool cur = q.step == i;
+        uint16_t bg = cur ? C_SEL : C_BLACK;
+        bool usable = i == 6 || q.dx[0];
+        rowf(2 + i, cur ? C_YELLOW : (usable ? C_WHITE : C_GRAY), bg, "%c%d %s", cur ? '>' : ' ', i,
+             usable ? t : "-");
+    }
+    row(9, "", C_WHITE, C_BLACK);
+    char rpt[24];
+    if (q.have_rcvd) {
+        snprintf(rpt, sizeof rpt, "sent %+d  got %+d", q.rpt_sent, q.rpt_rcvd);
+    } else {
+        snprintf(rpt, sizeof rpt, "sent %+d  got --", q.rpt_sent);
+    }
+    rowf(10, C_WHITE, C_BLACK, " report   %s", q.dx[0] ? rpt : "-");
+    rowf(11, C_WHITE, C_BLACK, " TX audio %u Hz %s", q.hz, cfg.tx_hz ? "(fixed)" : "(auto)");
+    rowf(12, C_WHITE, C_BLACK, " slot     %s (%s)", parity_name(q.parity), q.parity ? "odd" : "even");
+    rowf(13, C_WHITE, C_BLACK, " auto     reply %s, CQ %s", cfg.auto_seq ? "on" : "off", cfg.auto_cq ? "again" : "once");
+    if (q.from_cq && q.callers > 1) {
+        rowf(14, C_WHITE, C_BLACK, " pick     %s, %u called", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0],
+             q.callers);
+    } else {
+        rowf(14, C_WHITE, C_BLACK, " pick     %s", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0]);
+    }
+    int32_t tl = qso_tot_left_s();
+    if (q.tot_hit) {
+        row(15, " timeout  TX stopped", C_ORANGE, C_BLACK);
+    } else if (tl >= 0) {
+        rowf(15, C_WHITE, C_BLACK, " timeout  %ld:%02ld  sent x%u", (long)(tl / 60), (long)(tl % 60), q.repeats);
+    } else {
+        rowf(15, C_WHITE, C_BLACK, " timeout  %s  sent x%u", cfg.tot_min ? "idle" : "off", q.repeats);
+    }
+    if (q.last_dx[0]) {
+        rowf(16, C_LGREEN, C_BLACK, " last QSO %s%s", q.last_dx, q.done && !q.cq ? " (73)" : "");
+    } else {
+        row(16, "", C_LGREEN, C_BLACK);
+    }
+    row(17, "", C_WHITE, C_BLACK);
+    chips(q.tx_enabled ? ch_qso_on : ch_qso, 3);
+}
+
+static void screen_detail(void)
+{
+    const rx_msg_t *m = &detail;
+    row(1, " Message", C_YELLOW, C_DARK);
+    row(2, "", C_WHITE, C_BLACK);
+    rowf(3, msg_color(m), C_BLACK, " %s", m->text);
+    char w[4][14];
+    int n = 0;
+    {
+        const char *t = m->text;
+        while (*t && n < 4) {
+            while (*t == ' ') {
+                t++;
+            }
+            int k = 0;
+            while (*t && *t != ' ') {
+                if (k < 13) {
+                    w[n][k++] = *t;
+                }
+                t++;
+            }
+            w[n][k] = 0;
+            if (k) {
+                n++;
+            }
+        }
+    }
+    const char *call = "", *grid = "";
+    if (m->flags & MSG_CQ) {
+        int ci = (n >= 3 && strlen(w[1]) <= 4 && !strpbrk(w[1], "0123456789")) ? 2 : 1;
+        call = ci < n ? w[ci] : "";
+        grid = ci + 1 < n ? w[ci + 1] : "";
+    } else if (n >= 2) {
+        call = w[1];
+        grid = n >= 3 ? w[2] : "";
+    }
+    row(4, (m->flags & MSG_TOME) ? " to me" : "", C_LRED, C_BLACK);
+    char hms[9];
+    utc_hms((uint64_t)m->slot * RX_SLOT_MS, hms);
+    rowf(6, C_WHITE, C_BLACK, " time     %s", hms);
+    rowf(7, C_WHITE, C_BLACK, " SNR      %+d dB", m->snr);
+    rowf(8, C_WHITE, C_BLACK, " time off %+.1f s", (double)m->dt10 / 10.0);
+    rowf(9, C_WHITE, C_BLACK, " audio    %u Hz", m->hz);
+    uint32_t rf = band_dial(cfg.band) + m->hz;
+    rowf(10, C_WHITE, C_BLACK, " freq     %lu.%06lu", (unsigned long)(rf / 1000000u), (unsigned long)(rf % 1000000u));
+    rowf(11, C_WHITE, C_BLACK, " call     %s", call);
+    int km, az;
+    if (strlen(grid) == 4 && grid_dist(cfg.grid, grid, &km, &az)) {
+        rowf(12, C_WHITE, C_BLACK, " locator  %s", grid);
+        rowf(13, C_WHITE, C_BLACK, " distance %d km, %d deg", km, az);
+    } else {
+        row(12, " locator  -", C_WHITE, C_BLACK);
+        row(13, "", C_WHITE, C_BLACK);
+    }
+    rowf(14, C_WHITE, C_BLACK, " sync     %u", m->score);
+    for (int r = 15; r < 18; r++) {
+        row(r, "", C_WHITE, C_BLACK);
+    }
+    row(2, "", C_WHITE, C_BLACK);
+    row(5, "", C_WHITE, C_BLACK);
+    chips(ch_det, 2);
+}
+
+static void screen_menu(void)
+{
+    row(1, " Menu", C_YELLOW, C_DARK);
+    if (menu_sel == MI_QRG && edit_pos < 0 && cfg.qrg_hz < QRG_TESTED_HZ) {
+        row(2, " Below 24 MHz: untested", C_ORANGE, C_BLACK);
+    } else if (menu_sel == MI_QRG && edit_pos < 0 && !band_tx_ok(BAND_QRG)) {
+        row(2, " RX only: TX in ham bands only", C_ORANGE, C_BLACK);
+    } else if (menu_sel == MI_QRG) {
+        row(2, " 18-30 MHz, best near 27 MHz", C_GRAY, C_BLACK);
+    } else {
+        row(2, menu_hints[menu_sel], C_GRAY, C_BLACK);
+    }
+    if (menu_sel < menu_top) {
+        menu_top = menu_sel;
+    }
+    if (menu_sel >= menu_top + MENU_ROWS) {
+        menu_top = menu_sel - MENU_ROWS + 1;
+    }
+    for (int r = 0; r < MENU_ROWS; r++) {
+        int i = menu_top + r;
+        if (i >= MI_COUNT) {
+            row(3 + r, "", C_WHITE, C_BLACK);
+            continue;
+        }
+        char v[24];
+        menu_value(i, v, sizeof v);
+        bool s = i == menu_sel;
+        uint16_t bg = s ? C_SEL : C_BLACK;
+        if (s && edit_pos >= 0) {
+            char t[40];
+            snprintf(t, sizeof t, " %-12s %s", menu_names[i], v);
+            row(3 + r, t, C_YELLOW, bg);
+            /* cursor: the edited character underlined by a bar */
+            lcd_fill((uint16_t)((14 + edit_pos) * CW), (uint16_t)((3 + r) * CH + 14), CW, 2, C_YELLOW);
+            rc[3 + r].valid = false;
+        } else {
+            rowf(3 + r, s ? C_CY : C_WHITE, bg, " %-12s %s", menu_names[i], v);
+        }
+    }
+    chips(edit_pos >= 0 ? ch_edit : ch_menu, edit_pos >= 0 ? 3 : 2);
+}
+
+static void screen_status(void)
+{
+    row(1, " Status", C_YELLOW, C_DARK);
+    row(2, " Frequency calibration", C_WHITE, C_BLACK);
+    for (int b = 0; b < NBAND_SEL; b++) {
+        uint32_t dial = band_dial(b);
+        if (bandcal[b].valid) {
+            uint32_t s = bandcal[b].when_s;
+            rowf(3 + b, C_WHITE, C_BLACK, "  %-3s %2lu.%03lu %+5dHz %02lu:%02lu", band_name(b),
+                 (unsigned long)(dial / 1000000u), (unsigned long)(dial / 1000u % 1000u), bandcal[b].hz,
+                 (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u));
+        } else {
+            rowf(3 + b, C_GRAY, C_BLACK, "  %-3s %2lu.%03lu   --", band_name(b), (unsigned long)(dial / 1000000u),
+                 (unsigned long)(dial / 1000u % 1000u));
+        }
+    }
+    rx_stat_t s = rx_stats();
+    radio_status_t rs = radio_status();
+    rowf(8, C_WHITE, C_BLACK, " Clock    %s, off %+.1f s", utc_date_known() ? "set" : utc_valid() ? "synced" : "NOT SET",
+         (double)s.dt_med_ms / 1000.0);
+    rowf(9, C_WHITE, C_BLACK, " Decoded  %u of %u found", s.last_dec, s.last_cands);
+    rowf(10, C_WHITE, C_BLACK, "  in %u ms, late %lu", s.last_ms, (unsigned long)s.late);
+    rowf(11, C_WHITE, C_BLACK, " Audio    level %u clip %u", s.adc_rms, s.adc_clip);
+    rowf(12, C_WHITE, C_BLACK, "  gaps %lu errors %lu", (unsigned long)s.lost, (unsigned long)s.stream_err);
+    if (rs.tx_slot != INT32_MIN) {
+        char hms[9];
+        utc_hms((uint64_t)rs.tx_slot * RX_SLOT_MS, hms);
+        rowf(13, C_WHITE, C_BLACK, " TX last  %s %lu.%lus", hms, (unsigned long)(rs.tx_ms / 1000u),
+             (unsigned long)(rs.tx_ms / 100u % 10u));
+    } else {
+        row(13, " TX last  -", C_WHITE, C_BLACK);
+    }
+    rowf(14, C_WHITE, C_BLACK, " Cal err  %+ld %+ld %+ld Hz", (long)rs.cal_hz[0], (long)rs.cal_hz[1], (long)rs.cal_hz[2]);
+    rowf(15, C_WHITE, C_BLACK, " Memory   %u free, min %u", (unsigned)xPortGetFreeHeapSize(),
+         (unsigned)xPortGetMinimumEverFreeHeapSize());
+    uint16_t mv = battery_mv();
+    rowf(16, C_WHITE, C_BLACK, " Battery  %u.%02u V, %u%%", mv / 1000u, mv % 1000u / 10u, battery_pct(mv));
+    rowf(17, rs.err ? C_LRED : C_GRAY, C_BLACK, " %s", rs.err ? rs.err : "no errors");
+    chips(ch_stat, 2);
+}
+
+/* Help: the keys of the screen it was opened from, then the keys that work everywhere. */
+static screen_t help_from = SC_RX;
+
+typedef struct {
+    const char *key, *what;
+} help_t;
+
+static const help_t help_rx[] = {
+    {"UP DN", "select (knob too)"}, {"OK", "open (none: QSO)"},
+    {"*", "call CQ"},                         {"0", "all / CQ / to me"},
+    {"RIGHT", "big waterfall"},               {"BACK", "TX off, unselect"},
+};
+static const help_t help_wf[] = {
+    {"knob", "move the cursor"}, {"UP DN", "move it faster"}, {"OK", "TX at the cursor"},
+    {"LEFT", "back to the list"},
+};
+static const help_t help_qso[] = {
+    {"UP DN", "choose next message"}, {"OK", "TX on"}, {"1-6", "choose message 1-6"},
+    {"BACK", "back to the list"},
+};
+static const help_t help_det[] = {{"OK", "reply to this station"}, {"BACK", "back to the list"}};
+static const help_t help_menu[] = {
+    {"UP DN", "choose (knob too)"}, {"OK", "change or edit it"}, {"LT RT", "previous / next value"},
+    {"BACK", "exit (settings saved)"},
+};
+static const help_t help_stat[] = {{"OK", "calibrate now"}, {"BACK", "back"}};
+static const help_t help_all[] = {
+    {"PTT", "TX on / off"},     {"OK long", "settings menu"}, {"A/B/C", "next band"},
+    {"V/M", "status"},          {"#", "this help"},
+};
+
+static void screen_help(void)
+{
+    static const char *const names[] = {"Receive", "Waterfall", "QSO", "Message", "Menu", "Status", "Help", "About"};
+    const help_t *h = help_rx;
+    int n = (int)(sizeof help_rx / sizeof help_rx[0]);
+    switch (help_from) {
+    case SC_WF:
+        h = help_wf, n = (int)(sizeof help_wf / sizeof help_wf[0]);
+        break;
+    case SC_QSO:
+        h = help_qso, n = (int)(sizeof help_qso / sizeof help_qso[0]);
+        break;
+    case SC_DETAIL:
+        h = help_det, n = (int)(sizeof help_det / sizeof help_det[0]);
+        break;
+    case SC_MENU:
+        h = help_menu, n = (int)(sizeof help_menu / sizeof help_menu[0]);
+        break;
+    case SC_STATUS:
+        h = help_stat, n = (int)(sizeof help_stat / sizeof help_stat[0]);
+        break;
+    default:
+        break;
+    }
+    rowf(1, C_YELLOW, C_DARK, " Keys: %s screen", names[help_from]);
+    int r = 2;
+    for (int i = 0; i < n; i++) {
+        rowf(r++, C_WHITE, C_BLACK, " %-7s %s", h[i].key, h[i].what);
+    }
+    row(r++, " Everywhere", C_CY, C_BLACK);
+    for (int i = 0; i < (int)(sizeof help_all / sizeof help_all[0]); i++) {
+        rowf(r++, C_WHITE, C_BLACK, " %-7s %s", help_all[i].key, help_all[i].what);
+    }
+    row(r++, " BACK or PTT stop a", C_LRED, C_BLACK);
+    row(r++, " transmission at once.", C_LRED, C_BLACK);
+    while (r < 18) {
+        row(r++, "", C_WHITE, C_BLACK);
+    }
+    chips(ch_help, 1);
+}
+
+/* Logo at (x, y), each pixel `scale` x `scale`; index 0 in `bg`. */
+static void draw_logo(uint16_t x, uint16_t y, uint8_t scale, uint16_t bg)
+{
+    lcd_begin(x, y, (uint16_t)(LOGO_W * scale), (uint16_t)(LOGO_H * scale));
+    for (uint32_t r = 0; r < LOGO_H; r++) {
+        for (uint8_t sy = 0; sy < scale; sy++) {
+            for (uint32_t c = 0; c < LOGO_W; c++) {
+                uint32_t n = r * LOGO_W + c;
+                uint8_t b = logo_px[n / 2u];
+                uint8_t i = (n & 1u) ? (uint8_t)(b >> 4) : (uint8_t)(b & 15u);
+                uint16_t px = i ? logo_pal[i] : bg;
+                for (uint8_t sx = 0; sx < scale; sx++) {
+                    lcd_pixels(&px, 1);
+                }
+            }
+        }
+    }
+    lcd_end();
+}
+
+static void center(uint16_t y, const char *t, uint16_t fg, uint16_t bg, uint8_t scale)
+{
+    uint16_t w = (uint16_t)(strlen(t) * CW * scale);
+    lcd_text((uint16_t)((LCD_W - w) / 2u), y, t, fg, bg, scale);
+}
+
+/* Boot splash: logo, name, version (a moment, before the first screen). */
+static void splash(void)
+{
+    lcd_fill(0, 0, LCD_W, LCD_H, C_HEAD);
+    draw_logo((LCD_W - LOGO_W * 5u) / 2u, 50, 5, C_HEAD);
+    center(200, "PocketFox", C_ORANGE, C_HEAD, 2);
+    center(234, "FT8 for RT-950 Pro", C_WHITE, C_HEAD, 1);
+    char v[40];
+    snprintf(v, sizeof v, "v%s", FW_VERSION);
+    center(256, v, C_GRAY, C_HEAD, 1);
+    center(290, cfg.call[0] ? cfg.call : "set your callsign", C_YELLOW, C_HEAD, 1);
+}
+
+static void screen_about(void)
+{
+    if (scr_drawn != SC_ABOUT) {
+        draw_logo((LCD_W - LOGO_W * 3u) / 2u, CH + 12u, 3, C_BLACK);
+        for (int r = 1; r < 8; r++) {
+            row_gfx(r);
+        }
+    }
+    static const char *const t[] = {
+        " PocketFoxFT8-RT950Pro",
+        " by Lycanananas / SQ5FOX",
+        " vibed with Claude",
+        " github.com/lycanananas/",
+        "   PocketFoxFT8-RT950Pro",
+        " GPL-3.0. ft8_lib, FreeRTOS:",
+        " MIT. Font Noto Sans Mono: OFL",
+        " Best on 12 m and 10 m;",
+        " 17 m, 15 m: less tested.",
+    };
+    rowf(8, C_ORANGE, C_BLACK, " v%s", FW_VERSION);
+    for (int i = 0; i < 9; i++) {
+        row(9 + i, t[i], i <= 1 ? C_WHITE : i >= 7 ? C_YELLOW : C_GRAY, C_BLACK);
+    }
+    chips(ch_help, 1);
+}
+
+/* ---- keys ---- */
+static void go(screen_t s)
+{
+    scr = s;
+    edit_pos = -1;
+}
+
+static void leave_menu(void)
+{
+    if (menu_dirty) {
+        settings_save();
+        menu_dirty = false;
+    }
+    go(SC_RX);
+}
+
+static void on_key(const key_ev_t *e)
+{
+    radio_status_t rs = radio_status();
+    /* tuning: any key stops it */
+    if (radio_tune_left_ms() >= 0) {
+        if (e->kind == KE_PRESS || e->kind == KE_TURN) {
+            radio_tune(false);
+        }
+        return;
+    }
+    /* global: PTT and BACK halt a transmission at once */
+    if (e->kind == KE_PRESS && (e->key == K_PTT || e->key == K_BACK) && (rs.state == RS_TX)) {
+        if (cfg.uart_log) {
+            console_printf("K halt by %s\r\n", e->key == K_PTT ? "PTT" : "BACK");
+        }
+        qso_halt();
+        return;
+    }
+    if (e->key == K_PTT && e->kind == KE_PRESS && cfg.uart_log) {
+        console_printf("K PTT toggles TX\r\n");
+    }
+    if (e->kind == KE_RELEASE) {
+        return;
+    }
+    if (e->key == K_PTT && e->kind == KE_PRESS) {
+        qso_toggle_tx();
+        return;
+    }
+    if (scr == SC_MENU && edit_pos >= 0) {
+        if (e->kind == KE_PRESS || e->kind == KE_TURN) {
+            edit_key(e);
+        }
+        return;
+    }
+    if (e->key == K_MENU && e->kind == KE_LONG) {
+        if (scr == SC_MENU) {
+            leave_menu();
+        } else {
+            menu_sel = 0;
+            go(SC_MENU);
+        }
+        return;
+    }
+    if (e->kind == KE_LONG) {
+        return;
+    }
+    if (e->key == K_HASH && e->kind == KE_PRESS) {
+        if (scr == SC_HELP) {
+            go(help_from);
+        } else if (scr != SC_ABOUT) {
+            help_from = scr;
+            go(SC_HELP);
+        }
+        return;
+    }
+    int d = e->key == K_KNOB ? e->value : e->key == K_UP ? -1 : e->key == K_DOWN ? 1 : 0;
+    switch (scr) {
+    case SC_RX:
+        if (d) {
+            list_move(d);
+        } else if (e->key == K_MENU && sel >= 0) {
+            if (rx_msg_get(lines[sel].seq, &detail)) {
+                go(SC_DETAIL);
+            }
+        } else if (e->key == K_STAR) {
+            qso_call_cq();
+            go(SC_QSO);
+        } else if (e->key == K_0) {
+            lfilter = (list_filter_t)((lfilter + 1) % LF_COUNT);
+            sel = -1;
+            sel_seq = UINT32_MAX;
+        } else if (e->key == K_RIGHT) {
+            go(SC_WF);
+        } else if (e->key == K_BACK) {
+            qso_halt();
+            sel = -1;
+            sel_seq = UINT32_MAX;
+        } else if (e->key == K_MENU) {
+            go(SC_QSO);
+        }
+        break;
+    case SC_WF:
+        if (e->key == K_KNOB || e->key == K_UP || e->key == K_DOWN) {
+            int s = e->key == K_KNOB ? e->value : (e->key == K_UP ? 4 : -4);
+            wf_cursor += s;
+            if (wf_cursor < 4) {
+                wf_cursor = 4;
+            }
+            if (wf_cursor > 86) {
+                wf_cursor = 86;
+            }
+        } else if (e->key == K_MENU) {
+            cfg.tx_hz = (uint16_t)(RX_HZ_MIN + (unsigned)wf_cursor * 25u);
+            qso_set_hz(cfg.tx_hz);
+            menu_dirty = true;
+        } else if (e->key == K_LEFT || e->key == K_BACK) {
+            go(SC_RX);
+        }
+        break;
+    case SC_QSO:
+        if (d) {
+            qso_t q = qso_get();
+            int st = q.step + d;
+            if (st < 1) {
+                st = 6;
+            }
+            if (st > 6) {
+                st = 1;
+            }
+            qso_pick((uint8_t)st);
+        } else if (e->key == K_MENU) {
+            qso_set_tx(true);
+        } else if (e->key == K_BACK || e->key == K_LEFT) {
+            go(SC_RX);
+        }
+        break;
+    case SC_DETAIL:
+        if (e->key == K_MENU) {
+            if (qso_reply(&detail)) {
+                go(SC_QSO);
+            }
+        } else if (e->key == K_BACK || e->key == K_LEFT) {
+            go(SC_RX);
+        }
+        break;
+    case SC_MENU:
+        if (e->key == K_UP || (e->key == K_KNOB && e->value < 0)) {
+            menu_sel = (menu_sel + MI_COUNT - 1) % MI_COUNT;
+        } else if (e->key == K_DOWN || (e->key == K_KNOB && e->value > 0)) {
+            menu_sel = (menu_sel + 1) % MI_COUNT;
+        } else if (e->key == K_MENU) {
+            if (menu_sel == MI_CALL || menu_sel == MI_GRID) {
+                edit_pos = 0;
+            } else if (menu_sel == MI_QRG) {
+                snprintf(qrg_buf, sizeof qrg_buf, "%05lu", (unsigned long)(cfg.qrg_hz / 1000u % 100000u));
+                edit_pos = 0;
+            } else if (menu_sel == MI_ABOUT) {
+                go(SC_ABOUT);
+            } else if (menu_sel == MI_SAVE) {
+                settings_save();
+                menu_dirty = false;
+            } else if (menu_sel == MI_TUNE) {
+                radio_tune(true);
+            } else {
+                menu_change(menu_sel, 1);
+            }
+        } else if (e->key == K_RIGHT) {
+            menu_change(menu_sel, 1);
+        } else if (e->key == K_LEFT) {
+            menu_change(menu_sel, -1);
+        } else if (e->key == K_BACK) {
+            leave_menu();
+        }
+        break;
+    case SC_STATUS:
+        if (e->key == K_MENU) {
+            radio_calibrate();
+        } else if (e->key == K_BACK || e->key == K_VM) {
+            go(SC_RX);
+        }
+        break;
+    case SC_HELP:
+        if (e->key == K_BACK) {
+            go(help_from);
+        }
+        break;
+    case SC_ABOUT:
+        if (e->key == K_BACK || e->key == K_MENU) {
+            go(SC_MENU);
+        }
+        break;
+    }
+    /* keys that work on most screens */
+    if (scr != SC_MENU && e->kind == KE_PRESS) {
+        if (e->key == K_VM && scr != SC_STATUS) {
+            go(SC_STATUS);
+        } else if (e->key == K_ABC) {
+            radio_set_band((cfg.band + 1) % NBAND_SEL);
+        } else if (e->key >= K_1 && e->key <= K_6) {
+            qso_pick((uint8_t)(e->key - K_0));
+            go(SC_QSO);
+        }
+    }
+}
+
+static void draw(void)
+{
+    if (scr != scr_drawn) {
+        lcd_fill(0, CH, LCD_W, LCD_H - CH, C_BLACK);
+        row_invalidate_all();
+    }
+    header();
+    switch (scr) {
+    case SC_RX:
+        screen_rx();
+        break;
+    case SC_WF:
+        screen_wf();
+        break;
+    case SC_QSO:
+        screen_qso();
+        break;
+    case SC_DETAIL:
+        screen_detail();
+        break;
+    case SC_MENU:
+        screen_menu();
+        break;
+    case SC_STATUS:
+        screen_status();
+        break;
+    case SC_HELP:
+        screen_help();
+        break;
+    case SC_ABOUT:
+        screen_about();
+        break;
+    }
+    txbar();
+    scr_drawn = scr;
+}
+
+volatile bool ui_hold; /* debug: no drawing */
+
+static void ui_task(void *arg)
+{
+    (void)arg;
+    lcd_init(C_HEAD);
+    lcd_backlight(cfg.backlight);
+    splash();
+    vTaskDelay(pdMS_TO_TICKS(2500));
+    lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
+    row_invalidate_all();
+    for (;;) {
+        key_ev_t e;
+        if (keys_get(&e, 100)) {
+            on_key(&e);
+            while (keys_get(&e, 0)) {
+                on_key(&e);
+            }
+        }
+        if (!ui_hold) {
+            draw();
+        }
+    }
+}
+
+void ui_start(void) { xTaskCreate(ui_task, "ui", 768, NULL, PRIO_UI, NULL); }
