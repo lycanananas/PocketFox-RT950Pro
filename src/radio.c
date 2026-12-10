@@ -503,7 +503,7 @@ static void radio_task(void *arg)
         if (rs.state == RS_ERROR || rs.state == RS_INIT) {
             continue;
         }
-        speaker_set(cfg.speaker && rs.state == RS_RX && !tune_on);
+        speaker_set(!cfg.spk_off && rs.state == RS_RX && !tune_on);
         if (tune_req) {
             tune_req = false;
             tune();

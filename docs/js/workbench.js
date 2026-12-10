@@ -92,7 +92,7 @@ $('save').onclick = async () => {
   const freq = Number($('s-freq').value);
   if (!(freq >= 18000 && freq <= 30000)) return alert('Custom frequency: 18000 to 30000 kHz.');
   const txhz = Number($('s-txhz').value);
-  if (txhz !== 0 && !(txhz >= 200 && txhz <= 2400)) return alert('TX audio: 0 (auto) or 200 to 2400 Hz.');
+  if (txhz !== 0 && !(txhz >= 200 && txhz <= 2400)) return alert('TX freq: 0 (auto) or 200 to 2400 Hz above the dial.');
   const b = (id) => ($(id).checked ? 1 : 0);
   const cmds = [];
   if (call) cmds.push('set call ' + call);

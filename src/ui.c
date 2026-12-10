@@ -500,16 +500,16 @@ typedef enum {
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Band", "Frequency", "TX power", "Advanced", "Clock", "About",
-    "TX audio", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker",
+    "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker",
     "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "QSO log", "Save now"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
     " Custom dial frequency, kHz",     " Transmit power",              " More settings",
     " Set the time by hand (UTC)",     " Version, license, credits",
-    " Where in the audio band we TX",  " What your CQ call says",      " Who to answer when many call",
+    " Our offset above the dial, Hz", " What your CQ call says",      " Who to answer when many call",
     " What to do when a QSO ends",     " TX stops after this idle time", " Send the next message itself",
-    " Auto: at start, band change",    " Receiver audio, knob: volume", " Big waterfall, TX audio spot",
+    " Auto: at start, band change",    " Receiver audio, knob: volume", " Big waterfall, pick TX freq" ,
     " Display backlight",              " Top line: percent or voltage", " Decodes on the cable console",
     " Steady carrier, 30 s at most",   " Download: web page or getlog", " Settings save on menu exit"};
 static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_ADV, MI_CLOCK, MI_ABOUT};
@@ -626,7 +626,7 @@ static void menu_value(int i, char *b, size_t n)
         break;
     }
     case MI_SPK:
-        snprintf(b, n, "%s", cfg.speaker ? "on" : "off");
+        snprintf(b, n, "%s", cfg.spk_off ? "off" : "on");
         break;
     case MI_WF:
         snprintf(b, n, "OK: open");
@@ -703,7 +703,7 @@ static void menu_change(int i, int d)
         cfg.cal_auto ^= 1u;
         break;
     case MI_SPK:
-        cfg.speaker ^= 1u;
+        cfg.spk_off ^= 1u;
         break;
     case MI_LIGHT:
         cfg.backlight ^= 1u;
@@ -799,7 +799,7 @@ static const chip_t ch_rx1[LF_COUNT][2] = {
 };
 static const chip_t ch_rx2[] = {{"OK", "Reply"}, {"OK long", "Menu"}, {"#", "Help"}};
 static const chip_t ch_tx1[] = {{"BACK", "Stop TX"}, {"0", "Filter"}};
-static const chip_t ch_wf1[] = {{"knob", "Move"}, {"OK", "TX audio here"}};
+static const chip_t ch_wf1[] = {{"knob", "Move"}, {"OK", "TX freq here"}};
 static const chip_t ch_back[] = {{"BACK", "Back"}, {"#", "Help"}};
 static const chip_t ch_qso1[] = {{"UD", "Message"}, {"OK", "TX on"}};
 static const chip_t ch_qso1_on[] = {{"UD", "Message"}, {"OK", "TX off"}};
@@ -913,7 +913,7 @@ static void screen_qso(void)
         snprintf(rpt, sizeof rpt, "sent %+d  got --", q.rpt_sent);
     }
     rowf(10, C_WHITE, C_BLACK, " report   %s", q.dx[0] ? rpt : "-");
-    rowf(11, C_WHITE, C_BLACK, " TX audio %u Hz %s", q.hz, cfg.tx_hz ? "(fixed)" : "(auto)");
+    rowf(11, C_WHITE, C_BLACK, " TX freq  %u Hz %s", q.hz, cfg.tx_hz ? "(fixed)" : "(auto)");
     rowf(12, C_WHITE, C_BLACK, " slot     %s (%s)", parity_name(q.parity), q.parity ? "odd" : "even");
     rowf(13, C_WHITE, C_BLACK, " auto     reply %s, CQ %s", cfg.auto_seq ? "on" : "off", cfg.auto_cq ? "again" : "once");
     if (q.from_cq && q.callers > 1) {
@@ -1295,7 +1295,7 @@ static const help_t help_rx[] = {
     {"A/B/C", "next band"},         {"BACK", "unselect"},
 };
 static const help_t help_wf[] = {
-    {"knob", "move the cursor"}, {"UP DN", "move it faster"}, {"OK", "TX audio at the cursor"},
+    {"knob", "move the cursor"}, {"UP DN", "move it faster"}, {"OK", "TX freq at the cursor"},
     {"BACK", "back"},
 };
 static const help_t help_qso[] = {

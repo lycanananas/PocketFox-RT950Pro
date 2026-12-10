@@ -19,9 +19,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Clock screen (menu *Clock*): the time in UTC, the date, who set it, and setting date and time by hand; the clock
   starts when OK is pressed. *Follow signals* (was menu *Clock*) moved there.
 - Speaker (menu *Advanced*, Workbench, console `set speaker 0|1`): the received audio on the speaker, level by the
-  radio's volume knob; silent while transmitting, calibrating and tuning. Off by default.
+  radio's volume knob; silent while transmitting, calibrating and tuning. On by default.
 
 ### Changed
+- *TX audio* is now *TX freq* (menu, Workbench, QSO screen, waterfall): how far above the dial you transmit.
 - The clock shows UTC with a `Z` (`12:34:56Z`) in the top line, on the list and on the other screens.
 - Two lines of key hints at the bottom of every screen (receive screen: `0 Filter`, `* Call CQ`, `OK Reply`,
   `OK long Menu`, `# Help`); the TX line moved one row up.

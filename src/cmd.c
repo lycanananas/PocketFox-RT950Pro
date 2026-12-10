@@ -277,7 +277,7 @@ static void cmd_set(const args_t *a)
         } else if (!strcmp(k, "light")) {
             cfg.backlight = (uint8_t)(atoi(v) != 0);
         } else if (!strcmp(k, "speaker")) {
-            cfg.speaker = (uint8_t)(atoi(v) != 0);
+            cfg.spk_off = (uint8_t)(atoi(v) == 0);
         } else if (!strcmp(k, "bat")) {
             cfg.bat_volts = (uint8_t)(!strcmp(v, "volts") || atoi(v) != 0);
         } else if (!strcmp(k, "uart")) {
@@ -309,7 +309,7 @@ static void cmd_set(const args_t *a)
         cfg.call, cfg.grid, cfg.band, power_names[cfg.power], cfg.tx_hz, cq_names[cfg.cq_type], cfg.auto_seq,
         cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log);
     OUT("pick %s autocq %u tot %u bat %s speaker %u\r\n", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0],
-        cfg.auto_cq, cfg.tot_min, cfg.bat_volts ? "volts" : "percent", cfg.speaker);
+        cfg.auto_cq, cfg.tot_min, cfg.bat_volts ? "volts" : "percent", (unsigned)!cfg.spk_off);
     ok();
 }
 
@@ -322,7 +322,7 @@ static void cmd_get(const args_t *a)
         cfg.cq_type);
     OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
         cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
-    OUT("bat=%u\r\nspeaker=%u\r\nlog=%lu\r\nclock=%s\r\n", cfg.bat_volts, cfg.speaker, (unsigned long)qlog_count(),
+    OUT("bat=%u\r\nspeaker=%u\r\nlog=%lu\r\nclock=%s\r\n", cfg.bat_volts, (unsigned)!cfg.spk_off, (unsigned long)qlog_count(),
         utc_date_known() ? "set" : utc_valid() ? "synced" : "unset");
     ok();
 }
