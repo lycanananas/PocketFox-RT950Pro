@@ -11,7 +11,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ### Added
 - QSO log on the radio (menu *QSO log*, `OK`): the list newest first, each QSO in full (locator with distance and
   bearing, date and time, frequency, reports), deleting one QSO (`*` in its details) or the whole log (`*` on the
-  list), each after a question. Console `log del <number>`.
+  list), each after a question. Console `log del <number>`; in the Workbench, a *Delete* button on each QSO of
+  *Show log*.
 
 ### Changed
 - `PTT` turns TX off from any screen: a transmission on the air stops at once, a message waiting for its slot is
