@@ -46,6 +46,8 @@ typedef struct {
 } rx_stat_t;
 
 void rx_start(void); /* the audio and decode tasks */
+int rx_fosr(void);       /* (test) decoder frequency oversampling: 1 (6.25 Hz) or 2 (3.125 Hz) */
+bool rx_set_fosr(int f); /* 2 needs 224 KB of SRAM */
 
 /* Messages: seq counts every message ever stored; the last RX_MSGS stay readable. */
 uint32_t rx_msg_count(void);

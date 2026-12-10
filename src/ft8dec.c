@@ -71,8 +71,10 @@ static void ring_map(const ftx_waterfall_t* wf)
 
 static inline int MAG4(int i)
 {
-    int b = (int)((unsigned)i / 898u); /* rx.c's block stride (2 x 449 bins): a constant divisor */
-    return VAL(b, i - b * 898);        /* ft8_lib units: 0.5 dB from -120 dB */
+    /* rx.c's block stride: 898 values (2 rows x 449 bins), or 1796 with freq_osr 2 */
+    unsigned st = g_wf->freq_osr == 2 ? 1796u : 898u;
+    int b = (int)((unsigned)i / st);
+    return VAL(b, i - b * (int)st); /* ft8_lib units: 0.5 dB from -120 dB */
 }
 
 // #define LOG_LEVEL LOG_DEBUG
@@ -114,7 +116,7 @@ static int ft8_sync_score(const ftx_waterfall_t* wf, const ftx_candidate_t* cand
 {
     int score = 0;
     int num_average = 0;
-    int o = candidate->time_sub * wf->num_bins + candidate->freq_offset; /* offset in a block (freq_osr 1) */
+    int o = (candidate->time_sub * wf->freq_osr + candidate->freq_sub) * wf->num_bins + candidate->freq_offset;
 
     // Compute average score over sync symbols (m+k = 0-7, 36-43, 72-79)
     for (int m = 0; m < FT8_NUM_SYNC; ++m)
@@ -572,12 +574,15 @@ void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, con
                 {
                     continue;
                 }
-                int i = sub * wf->num_bins + bin;
+                for (int fs = 0; fs < wf->freq_osr; ++fs)
+                {
+                int i = (sub * wf->freq_osr + fs) * wf->num_bins + bin;
                 /* The ring itself (rx.c's ws.mag, also the GUI waterfall and `dump`: they show the slot after
                  * subtraction). Filled with the typical noise level (nibble 2, floor + 10 against a median of about
                  * floor + 8), not the darkest one: a hole below the noise would give its neighbours false sync. */
                 uint8_t* p = (uint8_t*)blk_ptr[b] + (i >> 1);
                 *p = (i & 1) ? (uint8_t)((*p & 0x0Fu) | (FT8DEC_FILL << 4)) : (uint8_t)((*p & 0xF0u) | FT8DEC_FILL);
+                }
             }
         }
     }

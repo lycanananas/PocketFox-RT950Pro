@@ -7,6 +7,7 @@
 #include "console.h"
 #include "qso.h"
 #include "tables.h"
+#include "eopb0.h"
 
 #include "FreeRTOS.h"
 #include "semphr.h"
@@ -74,6 +75,32 @@ static struct {
 static const uint8_t lvl_lo[16] = {0, 4, 8, 12, 16, 20, 24, 28, 34, 40, 48, 56, 66, 78, 92, 110};
 const uint8_t ft8dec_level[16] = {2, 6, 10, 14, 18, 22, 26, 31, 37, 44, 52, 61, 72, 85, 101, 119};
 const uint8_t *ft8dec_floor = ws.floor_;
+
+/* (test, 224 KB only) freq_osr 2 for the decoder: 3.125 Hz steps. Rows of both planes (bins 2b and 2b+1 of the
+ * FFT: [time sub][freq sub][bin]) in a second ring in the upper 128 KB; ws keeps the larger of each pair for the
+ * GUI, the busy map and the SNR. */
+#define ROW2 (TSUB * 2u * NUM_BINS)
+#define BLK2 (ROW2 / 2u)
+static struct {
+    uint8_t row[ROW2];
+    uint8_t mag[RING * BLK2];
+    uint8_t floor_[RING];
+} ws2 __attribute__((section(".ram2")));
+static volatile uint8_t fosr = 1;
+
+int rx_fosr(void) { return fosr; }
+
+bool rx_set_fosr(int f)
+{
+    if (f != 1 && f != 2) {
+        return false;
+    }
+    if (f == 2 && !eopb0_big()) {
+        return false;
+    }
+    fosr = (uint8_t)f;
+    return true;
+}
 int ft8dec_base, ft8dec_nring = RING;
 
 static SemaphoreHandle_t lock; /* messages, stats, GUI history, call hashes */
@@ -307,14 +334,29 @@ static void do_fft(void)
     fft_cpx(ws.buf);
 }
 
-/* One waterfall row: the larger of each pair of 3.125 Hz bins, 0.5 dB units. */
-static void do_row(uint8_t *r)
+static inline uint8_t to_u8(float p)
 {
+    int s = (int)(20.0f * log10f(1e-12f + p) + 240.0f);
+    return (uint8_t)(s < 0 ? 0 : s > 255 ? 255 : s);
+}
+
+/* One waterfall row (time sub t): the larger of each pair of 3.125 Hz bins, 0.5 dB units; with freq_osr 2 also
+ * both bins of the pair into ws2.row. */
+static void do_row(uint32_t t)
+{
+    uint8_t *r = ws.row + t * NUM_BINS;
+    bool two = fosr == 2;
+    uint8_t *e = ws2.row + t * 2u * NUM_BINS, *o = e + NUM_BINS;
     for (uint32_t b = MIN_BIN; b < MAX_BIN; b++) {
         float p1 = mag2_k(ws.buf, 2 * b), p2 = mag2_k(ws.buf, 2 * b + 1);
-        float db = 10.0f * log10f(1e-12f + (p1 > p2 ? p1 : p2));
-        int s = (int)(2.0f * db + 240.0f);
-        *r++ = (uint8_t)(s < 0 ? 0 : s > 255 ? 255 : s);
+        float pm = p1 > p2 ? p1 : p2;
+        uint8_t v = to_u8(pm);
+        *r++ = v;
+        if (two) {
+            *e++ = p1 > p2 ? v : to_u8(p1);
+            *o++ = p1 > p2 ? to_u8(p2) : v;
+        }
+        float db = 0.5f * (float)v - 120.0f;
         if (db > peak_db) {
             peak_db = db;
         }
@@ -349,6 +391,27 @@ static void store_block(uint32_t phys)
     uint8_t *m = ws.mag + phys * BLK_BYTES;
     for (uint32_t i = 0; i < ROW; i += 2) {
         *m++ = (uint8_t)(quant4((int)ws.row[i] - lo) | (quant4((int)ws.row[i + 1] - lo) << 4));
+    }
+    if (fosr == 2) {
+        /* the second ring: its own floor (median of both planes - 4 dB) */
+        memset(h, 0, sizeof h);
+        for (uint32_t i = 0; i < ROW2; i++) {
+            h[ws2.row[i]]++;
+        }
+        acc = 0;
+        med = 0;
+        while (med < 255u && (acc += h[med]) <= ROW2 / 2u) {
+            med++;
+        }
+        int lo2 = (int)med - 8;
+        if (lo2 < 0) {
+            lo2 = 0;
+        }
+        ws2.floor_[phys] = (uint8_t)lo2;
+        uint8_t *m2 = ws2.mag + phys * BLK2;
+        for (uint32_t i = 0; i < ROW2; i += 2) {
+            *m2++ = (uint8_t)(quant4((int)ws2.row[i] - lo2) | (quant4((int)ws2.row[i + 1] - lo2) << 4));
+        }
     }
 }
 
@@ -519,7 +582,7 @@ static void audio_task(void *arg)
                     if ((pre & 1u) == 0 && !meas_rows) {
                         uint32_t r = pre / 2u - 1u;
                         do_fft();
-                        do_row(ws.row + (r & 1u) * NUM_BINS);
+                        do_row(r & 1u);
                         if ((r & 1u) && !frozen) {
                             store_block(wf_n % RING);
                             wf_n++;
@@ -534,7 +597,7 @@ static void audio_task(void *arg)
                 } else if ((p & 1u) == 0 && p / 2u <= ROWS) {
                     uint32_t r = p / 2u - 1u;
                     do_fft();
-                    do_row(ws.row + (r & 1u) * NUM_BINS);
+                    do_row(r & 1u);
                     if (r & 1u) {
                         uint32_t blk = r / 2u, phys = wf_n % RING;
                         if (blk == 0) {
@@ -756,9 +819,11 @@ static void decode_task(void *arg)
         wf.num_blocks = DEC_BLOCKS;
         wf.num_bins = NUM_BINS;
         wf.time_osr = TSUB;
-        wf.freq_osr = 1;
-        wf.mag = ws.mag;
-        wf.block_stride = ROW;
+        bool two = fosr == 2;
+        wf.freq_osr = two ? 2 : 1;
+        wf.mag = two ? ws2.mag : ws.mag;
+        wf.block_stride = two ? (int)ROW2 : (int)ROW;
+        ft8dec_floor = two ? ws2.floor_ : ws.floor_;
         wf.protocol = FTX_PROTOCOL_FT8;
         /* a-priori: messages to us (our call known), and in a QSO from our partner (both calls known) */
         static ft8dec_ap_t ap[2];
@@ -832,7 +897,7 @@ static void decode_task(void *arg)
                 int dt = t_ms - DT0_MS + resid;
                 m->slot = slot;
                 m->dt10 = (int8_t)(dt >= 0 ? (dt + 50) / 100 : (dt - 50) / 100);
-                m->hz = (uint16_t)((MIN_BIN + (uint32_t)cands[i].freq_offset) * 25u / 4u);
+                m->hz = (uint16_t)(((MIN_BIN + (uint32_t)cands[i].freq_offset) * 2u + cands[i].freq_sub) * 25u / 8u);
                 m->snr = (int8_t)snr_of(base, &cands[i], &msg);
                 m->score = (uint8_t)(cands[i].score > 255 ? 255 : cands[i].score);
                 m->flags = flags_of(m->text);

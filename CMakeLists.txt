@@ -40,6 +40,7 @@ set(APP_SRC
   src/rfpath.c
   src/bk4829.c
   src/bkrx.c
+  src/eopb0.c
   src/si4732.c
   src/capture.c
   src/dsp.c

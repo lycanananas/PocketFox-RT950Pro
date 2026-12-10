@@ -14,6 +14,7 @@
 #include "radio.h"
 #include "bk4829.h"
 #include "bkrx.h"
+#include "eopb0.h"
 #include "rfpath.h"
 #include "rx.h"
 #include "si4732.h"
@@ -233,6 +234,83 @@ static void cmd_usd(const args_t *a)
         (unsigned long)FLASH->slib_sts1, (unsigned long)FLASH->epps);
     OUT("flash_size %u KB sram %s\r\n", (unsigned)*(const volatile uint16_t *)0x1FFFF7E0u,
         (u[8] & 1u) ? "96 KB (eopb0 bit 0 = 1)" : "224 KB (eopb0 bit 0 = 0)");
+    ok();
+}
+
+/* eopb0 [224|96 dry|yes]: SRAM size (EOPB0 option byte; src/eopb0.h). "dry" unlocks and locks only; "yes" writes
+ * and restarts the radio. */
+static void cmd_eopb0(const args_t *a)
+{
+    if (a->argc < 3) {
+        OUT("sram %s now\r\n", eopb0_big() ? "224 KB" : "96 KB");
+        ok();
+        return;
+    }
+    bool big = !strcmp(arg(a, 1), "224");
+    bool dry = !strcmp(arg(a, 2), "dry");
+    if ((!big && strcmp(arg(a, 1), "96") != 0) || (!dry && strcmp(arg(a, 2), "yes") != 0)) {
+        err("eopb0 224|96 dry|yes");
+        return;
+    }
+    const char *e = eopb0_set(big, dry);
+    if (e) {
+        err(e);
+        return;
+    }
+    if (dry) {
+        OUT("dry run: unlocked and locked, nothing written\r\n");
+        ok();
+        return;
+    }
+    OUT("written; restarting\r\n");
+    ok();
+    vTaskDelay(pdMS_TO_TICKS(100));
+    NVIC_SystemReset();
+}
+
+/* wfosr [1|2]: (test) decoder frequency steps 6.25 / 3.125 Hz (2 needs 224 KB) */
+static void cmd_wfosr(const args_t *a)
+{
+    if (a->argc > 1 && !rx_set_fosr(atoi(arg(a, 1)))) {
+        err("1, or 2 with 224 KB of SRAM");
+        return;
+    }
+    OUT("wfosr %d\r\n", rx_fosr());
+    ok();
+}
+
+/* ramtest [passes]: march test of the upper 128 KB (224 KB mode, nothing may use it meanwhile) */
+static void cmd_ramtest(const args_t *a)
+{
+    if (!eopb0_big()) {
+        err("96 KB mode");
+        return;
+    }
+    if (rx_fosr() != 1) {
+        err("the waterfall uses it: wfosr 1 first");
+        return;
+    }
+    int passes = a->argc > 1 ? atoi(arg(a, 1)) : 1;
+    volatile uint32_t *m = (volatile uint32_t *)RAM2_BASE;
+    const uint32_t n = RAM2_SIZE / 4u;
+    uint32_t bad = 0;
+    TickType_t t0 = xTaskGetTickCount();
+    for (int p = 0; p < passes && bad == 0; p++) {
+        static const uint32_t pat[] = {0x00000000u, 0xFFFFFFFFu, 0x55555555u, 0xAAAAAAAAu};
+        for (unsigned k = 0; k < 4u; k += 2u) {
+            uint32_t z = pat[k], o = pat[k + 1u];
+            for (uint32_t i = 0; i < n; i++) m[i] = z;
+            for (uint32_t i = 0; i < n; i++) { if (m[i] != z) bad++; m[i] = o; }
+            for (uint32_t i = n; i-- > 0;) { if (m[i] != o) bad++; m[i] = z; }
+            for (uint32_t i = 0; i < n; i++) { if (m[i] != z) bad++; }
+        }
+        /* address uniqueness */
+        for (uint32_t i = 0; i < n; i++) m[i] = i * 2654435761u + (uint32_t)p;
+        for (uint32_t i = 0; i < n; i++) { if (m[i] != i * 2654435761u + (uint32_t)p) bad++; }
+        vTaskDelay(1);
+    }
+    OUT("ramtest %d pass(es) %lu errors %lu ms\r\n", passes, (unsigned long)bad,
+        (unsigned long)((xTaskGetTickCount() - t0) * portTICK_PERIOD_MS));
     ok();
 }
 
@@ -833,6 +911,9 @@ static const cmd_t cmds[] = {
     {"bkrx", cmd_bkrx, "off | <chip> <hz> [fm|ssb|raw|r13|r15] [gain hex]  (test) receive on a BK4829"},
     {"bkreg", cmd_bkreg, "<chip> <reg> [val]  (test) BK4829 register (hex)"},
     {"bkst", cmd_bkst, "<chip>  (test) BK4829 RSSI / noise"},
+    {"eopb0", cmd_eopb0, "[224|96 dry|yes]  (test) SRAM size option byte"},
+    {"wfosr", cmd_wfosr, "[1|2]  (test) decoder steps 6.25 / 3.125 Hz (2: 224 KB only)"},
+    {"ramtest", cmd_ramtest, "[passes]  (test) upper 128 KB of SRAM"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"reboot", cmd_reboot, "restart; opens the bootloader window (flashing)"},
 };
