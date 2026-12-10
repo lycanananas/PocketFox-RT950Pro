@@ -1,11 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
 # Publish the web page between releases: docs/ from this branch with the firmware of the latest release (its .btf
-# and release.json as release.yml writes them). Started by hand (Actions, Pages, Run workflow). Refused when src/
-# differs from the release's, so the page never describes firmware that is not released.
+# and release.json as release.yml writes them). Started by a push to dev whose commit message has "[pages]", or by
+# hand (Actions, Pages, Run workflow: GitHub offers that only once this file is on main, after the next release).
+# Refused when src/ differs from the release's, so the page never describes firmware that is not released.
 name: Pages
 
 on:
+  push:
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +20,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pages]')
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
