@@ -43,6 +43,9 @@ uint32_t radio_tx_wait_ms(int parity);
 void radio_tx_recheck(int32_t decoded_slot);
 void radio_speaker_ready(void); /* the speaker may come on (after the boot splash) */
 bool radio_busy(void);          /* keyed or calibrating */
+/* (test) receive on BK4829 `chip` (-1: back to the Si4732) at hz with a bkrx profile and REG_48 AF gain (12 bits).
+ * Returns NULL or an error. */
+const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12);
 
 /* For the console: run something that needs the radio's bus in the radio task. */
 typedef void (*radio_fn_t)(void *arg);

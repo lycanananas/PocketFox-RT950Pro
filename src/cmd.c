@@ -12,6 +12,8 @@
 #include "qlog.h"
 #include "qso.h"
 #include "radio.h"
+#include "bk4829.h"
+#include "bkrx.h"
 #include "rfpath.h"
 #include "rx.h"
 #include "si4732.h"
@@ -734,6 +736,55 @@ static void cmd_tone(const args_t *a)
     ok();
 }
 
+/* (test) bkrx off | <chip> <hz> [fm|ssb|raw|r13|r15] [gain12 hex]: receive on a BK4829 */
+static void cmd_bkrx(const args_t *a)
+{
+    const char *e;
+    if (!strcmp(arg(a, 1), "off")) {
+        e = radio_bkrx(-1, 0, 0, 0);
+    } else if (a->argc >= 3) {
+        int prof = a->argc > 3 ? choice(arg(a, 3), BKRX_PROFILES, "fm|ssb|raw|r13|r15") : BKRX_SSB;
+        uint16_t g = a->argc > 4 ? (uint16_t)strtoul(arg(a, 4), NULL, 16) : 0x2B8u;
+        if (prof < 0) {
+            err("profile");
+            return;
+        }
+        e = radio_bkrx(atoi(arg(a, 1)), (uint32_t)strtoul(arg(a, 2), NULL, 10), prof, (uint16_t)(g & 0xFFFu));
+    } else {
+        OUT("bkrx chip %d\r\n", bkrx_chip());
+        ok();
+        return;
+    }
+    if (e) {
+        err(e);
+    } else {
+        ok();
+    }
+}
+
+/* (test) bkreg <chip> <reg hex> [value hex]: read / write a BK4829 register (the TX interlock still applies) */
+static void cmd_bkreg(const args_t *a)
+{
+    int n = atoi(arg(a, 1));
+    uint8_t r = (uint8_t)strtoul(arg(a, 2), NULL, 16);
+    if (a->argc > 3 && !bk_write(n, r, (uint16_t)strtoul(arg(a, 3), NULL, 16))) {
+        err("refused");
+        return;
+    }
+    OUT("bk%d %02X = %04X\r\n", n, r, bk_read(n, r));
+    ok();
+}
+
+/* (test) bkst <chip>: RSSI, noise, glitch */
+static void cmd_bkst(const args_t *a)
+{
+    int n = atoi(arg(a, 1));
+    bk_status_t st = bk_status(n);
+    OUT("bk%d rssi %d.%d dBm noise %u glitch %u freq %lu\r\n", n, st.rssi_half_dbm / 2, (st.rssi_half_dbm & 1) * 5,
+        st.noise, st.glitch, (unsigned long)bk_freq(n));
+    ok();
+}
+
 static void cmd_ui(const args_t *a)
 {
     ui_hold = !strcmp(arg(a, 1), "hold");
@@ -779,6 +830,9 @@ static const cmd_t cmds[] = {
     {"busy", cmd_busy, "[parity]  (test) busy audio channels"},
     {"wf", cmd_wf, "(test) binary dump of the last slot's waterfall: DUMP <bytes> <blocks>x<row>, data, SLOT"},
     {"tone", cmd_tone, "<lo Hz> <hi Hz> <rows>  (test) strongest tone, mean and spread"},
+    {"bkrx", cmd_bkrx, "off | <chip> <hz> [fm|ssb|raw|r13|r15] [gain hex]  (test) receive on a BK4829"},
+    {"bkreg", cmd_bkreg, "<chip> <reg> [val]  (test) BK4829 register (hex)"},
+    {"bkst", cmd_bkst, "<chip>  (test) BK4829 RSSI / noise"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"reboot", cmd_reboot, "restart; opens the bootloader window (flashing)"},
 };
