@@ -6,7 +6,7 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
-## 0.9.3 (unreleased)
+## 0.9.3 (2026-12-10)
 
 ### Added
 - QSO log on the radio (menu *QSO log*, `OK`): the list newest first, each QSO in full (locator with distance and
