@@ -12,6 +12,9 @@
 #include <stdio.h>
 
 #define PAGE ((const volatile uint16_t *)MEMSETUP_PAGE)
+#define REQ_IDX 0x200u /* the request half-word, at offset 0x400 of the sector */
+#define REQ_96  0x0096u
+#define REQ_224 0x0224u
 
 static uint32_t tries_get(void)
 {
@@ -24,7 +27,7 @@ static uint32_t tries_get(void)
 
 static void tries_reset(void)
 {
-    if (PAGE[0] == 0xFFFFu && PAGE[1] == 0xFFFFu) {
+    if (PAGE[0] == 0xFFFFu && PAGE[1] == 0xFFFFu && PAGE[REQ_IDX] == 0xFFFFu) {
         return; /* erased already: no wear */
     }
     flash_unlock();
@@ -99,8 +102,24 @@ void memsetup_fail(const char *what, const char *why)
     }
 }
 
+bool memsetup_request(bool big)
+{
+    tries_reset();
+    flash_unlock();
+    flash_halfword_program(MEMSETUP_PAGE + 2u * REQ_IDX, big ? REQ_224 : REQ_96);
+    flash_lock();
+    return PAGE[REQ_IDX] == (big ? REQ_224 : REQ_96);
+}
+
 void memsetup_boot(bool want_big)
 {
+    uint16_t req = PAGE[REQ_IDX];
+    if (req != 0xFFFFu) { /* a request from the console (or leftovers): this start only, then forgotten */
+        if (req == REQ_96 || req == REQ_224) {
+            want_big = req == REQ_224;
+        }
+        tries_reset();
+    }
     uint32_t n = tries_get();
     if (eopb0_big() == want_big) {
         tries_reset();

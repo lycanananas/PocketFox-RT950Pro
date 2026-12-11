@@ -104,7 +104,7 @@ SECTIONS
 
   .ram2 (NOLOAD) :
   {
-    _sram2 = .;
+    _ram2_start = .;
     *(.ram2*)
     . = ALIGN(8);
     _ram2_free = .; /* the rest of RAM2 goes to the FreeRTOS heap (src/mem.c) */

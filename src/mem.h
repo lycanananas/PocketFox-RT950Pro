@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 /* Memory: PocketFox runs only with 224 KB of SRAM: the 96 KB every radio has, plus the upper 128 KB (RAM2) that
- * the EOPB0 option byte adds (src/eopb0.h, agent-docs/sram-224k.md). Started with 96 KB, it switches and restarts
+ * the EOPB0 option byte adds (src/eopb0.h, agent-docs/ram-224k.md). Started with 96 KB, it switches and restarts
  * first (src/memsetup.h).
  *
  * mem_init(), first thing in main: in 224 KB mode tests RAM2 and clears the static .ram2 section; hands the FreeRTOS

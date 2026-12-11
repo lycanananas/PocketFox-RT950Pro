@@ -6,7 +6,7 @@
  * (src/memsetup.h, restarting once), then says so on the screen and on the console. It keys nothing and sets up no
  * radio chip.
  *
- * Console (115200 Bd, the PocketFox protocol): get (fw=...), sram ("sram 96 KB, ready for the original firmware"),
+ * Console (115200 Bd, the PocketFox protocol): get (fw=...), ram ("ram 96 KB, ready for the original firmware"),
  * reboot (into the bootloader window, to install other firmware). */
 #include "app.h"
 #include "board.h"
@@ -65,8 +65,8 @@ static void run_line(const char *l)
 {
     if (!strcmp(l, "get")) {
         console_printf("fw=%s %s\r\nsetup=1\r\nOK\r\n", TOOL_NAME, FW_VERSION);
-    } else if (!strcmp(l, "sram")) {
-        console_puts("sram 96 KB, ready for the original firmware\r\nOK\r\n");
+    } else if (!strcmp(l, "ram")) {
+        console_puts("ram 96 KB, ready for the original firmware\r\nOK\r\n");
     } else if (!strcmp(l, "reboot")) {
         console_puts("OK\r\n");
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -74,7 +74,7 @@ static void run_line(const char *l)
         board_safe_state();
         NVIC_SystemReset();
     } else {
-        console_puts("ERR memory tool: get, sram, reboot\r\n");
+        console_puts("ERR memory tool: get, ram, reboot\r\n");
     }
 }
 

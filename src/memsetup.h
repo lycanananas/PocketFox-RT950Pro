@@ -18,6 +18,12 @@
 
 void memsetup_boot(bool want_big); /* returns only at the wanted size */
 
+/* From the running program (console "ram 96 yes", a test): store a request for the next start, which then sets that
+ * size instead of want_big (once; the request is erased). The caller restarts at once: the write itself happens at
+ * the start, before anything else runs, so it never meets a transmission or a calibration. False: flash write
+ * failed. */
+bool memsetup_request(bool big);
+
 /* Stop with an error on the screen (drawn without the scheduler) and on the console. OK restarts the radio (another
  * MEMSETUP_TRIES tries); the power switch still turns it off. */
 void memsetup_fail(const char *what, const char *why) __attribute__((noreturn));

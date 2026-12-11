@@ -29,14 +29,14 @@ first start.
 Because FAP is already `FF/FF`, erasing the option bytes leaves it exactly as it is. The only way to brick the radio
 is to program `0xA5` into FAP, so the firmware has no code path that writes that address.
 
-## Procedure (src/eopb0.c; the console command was `eopb0` until 2026-12-11, now `sram`)
+## Procedure (src/eopb0.c; the console command was `eopb0` on 2026-12-10)
 
 1. Refuse unless: FAP stored as `FF/FF`, sLib off, every other byte at a default value (or USDERR set: a write cut
    short, repaired by the erase), no transmission. Until 2026-12-11 also USDERR 0 and the battery at 40 %.
-2. `sram 224 dry`: unlock the flash and the option bytes, check the unlock flag, lock again. Nothing is written.
-3. `sram 224 yes`: interrupts off; erase the option bytes; program `0x01FE` at `0x1FFFF810` (EOPB0 `0xFE` with its
+2. `eopb0 224 dry`: unlock the flash and the option bytes, check the unlock flag, lock again. Nothing is written.
+3. `eopb0 224 yes`: interrupts off; erase the option bytes; program `0x01FE` at `0x1FFFF810` (EOPB0 `0xFE` with its
    inverse); lock; check the readback (FAP still `FFFF`, EOPB0 `01FE`); reset.
-4. Going back to 96 KB: `sram 96 yes` (erase only: EOPB0 becomes `FF/FF`, the default).
+4. Going back to 96 KB: `eopb0 96 yes` (erase only: EOPB0 becomes `FF/FF`, the default).
 
 The library function `flash_user_system_data_erase()` is not used: when FAP is off it programs `0xA5` itself.
 
@@ -78,15 +78,17 @@ PocketFox runs **only with 224 KB**. There is no 96 KB fallback for the receiver
 - **Going back to the original firmware**: the *memory tool* (`pocketfox-memtool-<version>.btf`, src/memtool.c, about
   20 KB) is installed like PocketFox (install page, or `tools/flash.py`). It runs `memsetup_boot(false)`: sets 96 KB
   and restarts once (the same counter and error screen), then shows *Now you may install stock firmware back* and
-  answers `sram` on the console with
-  `sram 96 KB, ready for the original firmware`. The install page installs it and waits for that answer. The
+  answers `ram` on the console with
+  `ram 96 KB, ready for the original firmware`. The install page installs it and waits for that answer. The
   original firmware is then installed with its own tool (the page takes PocketFox images only).
-- Console in PocketFox: `sram` (size, RAM2, heap). `sram 96 yes` is a test: back to 96 KB; the next start switches
-  to 224 KB again.
+- Console in PocketFox: `ram` (size, RAM2, heap). `ram 96 yes` is a test: it does not write the option byte while
+  the program runs; it stores a request in the counter sector (half-word at offset `0x400`) and restarts. That start
+  writes 96 KB before anything else runs (no race with a transmission or a calibration) and restarts; the next
+  start switches back to 224 KB. (Until 2026-12-11 the command was `sram` and wrote at once.)
 
-Tested on one radio on 2026-12-11: PocketFox at 224 KB starts normally (`sram`: heap 59976 bytes, 39432 free);
-the memory tool set 96 KB and answered `sram 96 KB, ready for the original firmware`; PocketFox installed again
-wrote 224 KB at its start (`# RAM 224 KB written (try 1), restarting`) and ran; `sram 96 yes` then the next start
+Tested on one radio on 2026-12-11: PocketFox at 224 KB starts normally (`ram`: heap 59976 bytes, 39432 free);
+the memory tool set 96 KB and answered `ram 96 KB, ready for the original firmware`; PocketFox installed again
+wrote 224 KB at its start (`# RAM 224 KB written (try 1), restarting`) and ran; `sram 96 yes` (the old immediate version) then the next start
 showed `try 1` again (the counter was cleared). Not yet seen on the radio: the error screen and its `OK`.
 
 ### Why no battery limit and no warning

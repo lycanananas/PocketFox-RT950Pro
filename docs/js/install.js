@@ -221,7 +221,7 @@ async function memtoolWatch(log) {
   while (Date.now() < end) {
     await new Promise((r) => setTimeout(r, 2000));
     try {
-      const l = (await radio.command('sram', 1500)).find((x) => x.startsWith('sram ')) || '';
+      const l = (await radio.command('ram', 1500)).find((x) => x.startsWith('ram ')) || '';
       if (l.includes('ready for the original firmware')) {
         log('Done: 96 KB of RAM, the factory setting. Now you may install stock firmware back, with its own tool.');
         return true;

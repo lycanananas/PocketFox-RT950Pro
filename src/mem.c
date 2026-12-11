@@ -9,7 +9,7 @@
 #include <string.h>
 
 /* linker (ld/rt950_app.ld) */
-extern uint8_t _sram2[], _ram2_free[], _eram2[];
+extern uint8_t _ram2_start[], _ram2_free[], _eram2[];
 
 static uint8_t heap1[configTOTAL_HEAP_SIZE] __attribute__((aligned(8)));
 
@@ -57,7 +57,7 @@ void mem_init(void)
     HeapRegion_t r[3] = {{heap1, sizeof heap1}, {NULL, 0}, {NULL, 0}};
     heap_bytes = sizeof heap1;
     if (state == MEM_224) {
-        memset(_sram2, 0, (size_t)(_ram2_free - _sram2)); /* .ram2 starts zeroed, like .bss */
+        memset(_ram2_start, 0, (size_t)(_ram2_free - _ram2_start)); /* .ram2 starts zeroed, like .bss */
         size_t n = (size_t)(_eram2 - _ram2_free);
         if (n >= 1024u) {
             r[1].pucStartAddress = _ram2_free;
@@ -70,5 +70,5 @@ void mem_init(void)
 
 mem_state_t mem_state(void) { return state; }
 bool mem_big(void) { return state == MEM_224; }
-uint32_t mem_ram2_static(void) { return (uint32_t)(_ram2_free - _sram2); }
+uint32_t mem_ram2_static(void) { return (uint32_t)(_ram2_free - _ram2_start); }
 uint32_t mem_heap_size(void) { return heap_bytes; }

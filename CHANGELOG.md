@@ -12,7 +12,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - PocketFox now runs only with 224 KB of RAM. At its first start, before the screen lights up, it sets the radio's
   processor from 96 KB (the factory setting) to 224 KB and restarts. The extra memory is tested at every start. If
   either fails, the screen says *PocketFox memory error* (after 10 tries, counted in flash; `OK` tries again).
-  Console `sram`.
+  Console `ram`.
 - Memory tool (`pocketfox-memtool-<version>.btf`): sets the radio back to 96 KB before going back to the original
   firmware; it then says *Now you may install stock firmware back*. Install page: *Install the memory tool*;
   `tools/flash.py` takes it too. Manual, home page and README explain going back.

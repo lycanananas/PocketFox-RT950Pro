@@ -16,6 +16,7 @@
 #include "bkrx.h"
 #include "eopb0.h"
 #include "mem.h"
+#include "memsetup.h"
 #include "rfpath.h"
 #include "rx.h"
 #include "si4732.h"
@@ -233,39 +234,36 @@ static void cmd_usd(const args_t *a)
         (unsigned long)(r >> 10 & 0xFFu), (unsigned long)(r >> 18 & 0xFFu));
     OUT("slib_sts0 %08lX slib_sts1 %08lX epps %08lX\r\n", (unsigned long)FLASH->slib_sts0,
         (unsigned long)FLASH->slib_sts1, (unsigned long)FLASH->epps);
-    OUT("flash_size %u KB sram %s\r\n", (unsigned)*(const volatile uint16_t *)0x1FFFF7E0u,
+    OUT("flash_size %u KB ram %s\r\n", (unsigned)*(const volatile uint16_t *)0x1FFFF7E0u,
         (u[8] & 1u) ? "96 KB (eopb0 bit 0 = 1)" : "224 KB (eopb0 bit 0 = 0)");
     ok();
 }
 
-/* sram [96 dry|yes]: SRAM size (src/mem.h). PocketFox runs only with 224 KB. Without arguments: the size, the heap.
- * "96 yes" (a test): back to 96 KB and restart; the start then switches to 224 KB again (src/memsetup.h).
- * Before the original firmware use the memory tool (src/memtool.c) instead. */
-static void cmd_sram(const args_t *a)
+/* ram [96 yes]: RAM size (src/mem.h). PocketFox runs only with 224 KB. Without arguments: the size, the heap.
+ * "96 yes" (a test): ask for 96 KB at the next start and restart now (src/memsetup.h); that start writes 96 KB and
+ * restarts, and the one after switches back to 224 KB. Before the original firmware use the memory tool instead. */
+static void cmd_ram(const args_t *a)
 {
-    if (a->argc < 3) {
-        OUT("sram 224 KB, ram2 static %lu heap %lu free %u min %u\r\n", (unsigned long)mem_ram2_static(),
+    if (a->argc < 2) {
+        OUT("ram 224 KB, ram2 static %lu heap %lu free %u min %u\r\n", (unsigned long)mem_ram2_static(),
             (unsigned long)mem_heap_size(), (unsigned)xPortGetFreeHeapSize(),
             (unsigned)xPortGetMinimumEverFreeHeapSize());
         ok();
         return;
     }
-    bool dry = !strcmp(arg(a, 2), "dry");
-    if (strcmp(arg(a, 1), "96") != 0 || (!dry && strcmp(arg(a, 2), "yes") != 0)) {
-        err("sram 96 dry|yes");
+    if (strcmp(arg(a, 1), "96") != 0 || strcmp(arg(a, 2), "yes") != 0) {
+        err("ram 96 yes");
         return;
     }
-    const char *e = eopb0_set(false, dry);
-    if (e) {
-        err(e);
+    txleak_stop();
+    flash_write_begin();
+    bool done = memsetup_request(false);
+    flash_write_end();
+    if (!done) {
+        err("flash write failed");
         return;
     }
-    if (dry) {
-        OUT("dry run: unlocked and locked, nothing written\r\n");
-        ok();
-        return;
-    }
-    OUT("written; restarting\r\n");
+    OUT("96 KB at the next start; restarting\r\n");
     ok();
     vTaskDelay(pdMS_TO_TICKS(100));
     __disable_irq();
@@ -882,7 +880,7 @@ static const cmd_t cmds[] = {
     {"bkrx", cmd_bkrx, "off | <chip> <hz> [fm|ssb|raw|r13|r15] [gain hex]  (test) receive on a BK4829"},
     {"bkreg", cmd_bkreg, "<chip> <reg> [val]  (test) BK4829 register (hex)"},
     {"bkst", cmd_bkst, "<chip>  (test) BK4829 RSSI / noise"},
-    {"sram", cmd_sram, "[96 dry|yes]  SRAM size (PocketFox needs 224 KB; 96: a test, it switches back)"},
+    {"ram", cmd_ram, "[96 yes]  RAM size (PocketFox needs 224 KB; 96: a test at the next start, then back)"},
     {"wfosr", cmd_wfosr, "[1|2]  (test) decoder steps 6.25 / 3.125 Hz (2: 224 KB only)"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"reboot", cmd_reboot, "restart; opens the bootloader window (flashing)"},

@@ -66,7 +66,7 @@
 - MCU option bytes (user system data, 0x1FFFF800): the only code that writes them is `eopb0_set()` in
   src/eopb0.c (SRAM 96 KB <-> 224 KB), approved by the maintainer on 2026-12-10. Its callers: `memsetup_boot()` at
   start (PocketFox switches to 224 KB; the memory tool src/memtool.c sets 96 KB back), approved 2026-12-11, and the
-  `sram 96` console test. It erases the user system data and programs EOPB0 (0x1FFFF810) only. Never write the FAP
+  `ram 96` console test (it only stores a request and restarts: the write happens at the next start). It erases the user system data and programs EOPB0 (0x1FFFF810) only. Never write the FAP
   address 0x1FFFF800 (0xA5 there mass-erases the flash including the bootloader: a dead radio without SWD) and never
   call the library's `flash_user_system_data_erase()` (it may program FAP). FAP must read as stored `FFFF`; no
   transmission meanwhile; at most one write per power-on (no restart loop). No battery limit (decided 2026-12-11:
