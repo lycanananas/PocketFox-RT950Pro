@@ -74,7 +74,8 @@ typedef struct {
     uint8_t sig_s;     /* signal level shown as 0: dBm, 1: S units (was padding: 0 in old settings) */
     uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
     uint8_t gps;       /* gps_mode_t (v3) */
-    uint8_t rsv[3];
+    uint8_t cq_slot;   /* our CQ's slot: 0 the next one, 1 1st (even), 2 2nd (odd) (was reserved 0) */
+    uint8_t rsv[2];
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;

@@ -102,6 +102,8 @@ you need there. These keys work everywhere:</p>
   <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
   <tr><td><kbd>#</kbd></td><td>Help for the current screen.</td></tr>
   <tr><td>Side key 1 held</td><td>Calibrate now (when a QSO is sending: at the start of a slot it does not send in).</td></tr>
+  <tr><td>Side key 2</td><td>CQ slot: 1st (even) / 2nd (odd). A CQ being called moves to the other slot at once; the
+    choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change.</td></tr>
 </table>
 <p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
 anything else. Side key 2 and the number keys other than <kbd>0</kbd> do nothing in this firmware.</p>
@@ -126,6 +128,8 @@ yellow ones are what you sent. The line above the keys says what you transmit ne
   <tr><td><kbd>LEFT</kbd></td><td>QSO screen.</td></tr>
   <tr><td><kbd>A/B/C</kbd></td><td>Next band (a note on the screen shows which).</td></tr>
   <tr><td><kbd>BACK</kbd></td><td>Unselect.</td></tr>
+  <tr><td><kbd>1</kbd></td><td>Big waterfall, the cursor on your TX freq: knob, then <kbd>OK</kbd> (also on the QSO screen).</td></tr>
+  <tr><td><kbd>3</kbd></td><td>TX freq back to auto: a free spot now (also on the QSO screen).</td></tr>
 </table>
 <p>The top line also shows the battery, as a percentage or a voltage (menu <b>Battery</b>): green, yellow below
 40 %, red below 15 %.</p>
@@ -140,7 +144,7 @@ sender's callsign and locator, distance and bearing. <kbd>OK</kbd> replies to th
 
 <h3>Waterfall screen</h3>
 <div class="side"><img class="screen" src="img/screens/waterfall.png" alt="Waterfall screen"><div>
-<p>Menu, <b>Display</b>, <b>Waterfall</b>. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
+<p>Key <kbd>1</kbd> on the receive or QSO screen, or Menu, <b>Display</b>, <b>Waterfall</b>. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
 free spot, the red one is where you transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd>
 faster); <kbd>OK</kbd> fixes your TX freq there; <kbd>BACK</kbd> goes back.</p>
 </div></div>
@@ -288,6 +292,7 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>TX freq</td><td>auto, 200-2400 Hz</td><td>How far above the dial frequency you transmit. Auto picks a free spot.</td></tr>
   <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
+  <tr><td>CQ slot</td><td>the next one, 1st (even), 2nd (odd)</td><td>Which slot your CQ goes in. Side key 2 switches 1st / 2nd.</td></tr>
   <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
   <tr><td>After QSO</td><td>stop, call CQ again</td><td>For QSOs that answered your CQ.</td></tr>
   <tr><td>Auto reply</td><td>on, off</td><td>Off: you choose every message yourself.</td></tr>

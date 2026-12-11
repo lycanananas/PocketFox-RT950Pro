@@ -488,11 +488,21 @@ static void cmd_set(const args_t *a)
                 return;
             }
             cfg.auto_cq = (uint8_t)(c);
+        } else if (!strcmp(k, "cqslot")) {
+            int c = choice(v, 3, "next 1st 2nd");
+            if (c < 0) {
+                err("cqslot 0|1|2 (next|1st|2nd)");
+                return;
+            }
+            cfg.cq_slot = (uint8_t)c;
+            if (c) {
+                qso_set_parity(c - 1);
+            }
         } else if (!strcmp(k, "tot")) {
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|pick|autocq|tot|gps> <value>");
+            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|pick|autocq|tot|gps|cqslot> <value>");
             return;
         }
     }
@@ -515,8 +525,8 @@ static void cmd_get(const args_t *a)
         cfg.cq_type);
     OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
         cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
-    OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\nlog=%lu\r\nclock=%s\r\n", cfg.bat_volts,
-        (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, (unsigned long)qlog_count(),
+    OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\ncqslot=%u\r\nlog=%lu\r\nclock=%s\r\n", cfg.bat_volts,
+        (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, cfg.cq_slot, (unsigned long)qlog_count(),
         utc_date_known() ? "set" : utc_valid() ? "synced" : "unset");
     ok();
 }
@@ -862,7 +872,7 @@ static const cmd_t cmds[] = {
     {"info", cmd_info, "firmware, clock, band, radio state"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps cqslot"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
     {"band", cmd_band, "[160m..10m|custom|0-10] | custom <kHz>  change band (TX 17-10 m)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},

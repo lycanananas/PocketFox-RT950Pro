@@ -144,6 +144,9 @@ bool settings_load(void)
     if (f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f) && settings_sane(f) && f->cq_pick < PICK_TYPES &&
         f->qrg_hz >= QRG_MIN_HZ && f->qrg_hz <= QRG_MAX_HZ) {
         cfg = *f;
+        if (cfg.cq_slot > 2u) {
+            cfg.cq_slot = 0;
+        }
     } else if (f->magic == SETTINGS_MAGIC_V3 && f->crc == settings_crc(f) && f->band <= NBANDS_V3 &&
                settings_sane(f) && f->cq_pick < PICK_TYPES) {
         cfg = *f;

@@ -49,7 +49,7 @@ const fields = {
   call: 's-call', grid: 's-grid', band: 's-band', freq: 's-freq', power: 's-power', txhz: 's-txhz', cq: 's-cq',
   pick: 's-pick', autocq: 's-autocq', tot: 's-tot', autoseq: 's-autoseq', calauto: 's-calauto',
   timeauto: 's-timeauto', light: 's-light', speaker: 's-speaker', signal: 's-signal', bat: 's-bat', uart: 's-uart',
-  gps: 's-gps',
+  gps: 's-gps', cqslot: 's-cqslot',
 };
 
 const BAND_NAMES = ['17m', '15m', '12m', '10m', '160m', '80m', '60m', '40m', '30m', '20m'];
@@ -59,6 +59,7 @@ function fillSettings(s) {
   $('s-speaker').disabled = !('speaker' in s); // nor a speaker setting
   $('s-signal').disabled = !('signal' in s); // nor a signal scale
   $('s-gps').disabled = !('gps' in s); // nor GPS
+  $('s-cqslot').disabled = !('cqslot' in s); // firmware before 0.9.4 has no CQ slot
   for (const [k, id] of Object.entries(fields)) {
     const el = $(id);
     if (!(k in s)) continue;
@@ -119,6 +120,7 @@ $('save').onclick = async () => {
   if (!$('s-speaker').disabled) cmds.push('set speaker ' + b('s-speaker'));
   if (!$('s-signal').disabled) cmds.push('set signal ' + $('s-signal').value);
   if (!$('s-gps').disabled) cmds.push('set gps ' + $('s-gps').value);
+  if (!$('s-cqslot').disabled) cmds.push('set cqslot ' + $('s-cqslot').value);
   cmds.push('band ' + $('s-band').value, 'save');
   $('savemsg').textContent = 'Saving...';
   try {

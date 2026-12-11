@@ -17,6 +17,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   firmware; it then says *Now you may install stock firmware back*. Install page: *Install the memory tool*;
   `tools/flash.py` takes it too. Manual, home page and README explain going back.
 - Side key 1 held: calibrate now.
+- CQ slot: menu *FT8, CQ slot* (the next one, 1st, 2nd); side key 2 switches 1st / 2nd, also while calling CQ.
+  Console `set cqslot next|1st|2nd`; a list in the Workbench.
+- Key `1` on the receive and QSO screens: the big waterfall with the cursor on your TX freq (knob, `OK`); key `3`:
+  TX freq back to auto (a free spot).
 - Menu *Advanced, Calibration*: *off*, *start* (start-up and band change only), *15*, *30* (the default, as the old
   *auto*) or *60 min*. Console `set calauto off|start|15|30|60`; a list in the Workbench.
 

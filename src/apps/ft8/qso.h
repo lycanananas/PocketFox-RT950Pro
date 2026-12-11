@@ -45,6 +45,9 @@ void qso_toggle_tx(void);
 void qso_halt(void);                    /* TX off now (the radio stops a transmission) */
 void qso_clear(void);
 void qso_set_hz(uint16_t hz);
+/* Our slot, 0 1st (even) or 1 2nd (odd), while calling CQ or idle; false in a QSO (its slot follows the other
+ * station's). */
+bool qso_set_parity(int parity);
 
 /* TX watchdog: seconds left before TX goes off for lack of activity; -1 when off or not transmitting. */
 int32_t qso_tot_left_s(void);

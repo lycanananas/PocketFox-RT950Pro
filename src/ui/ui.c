@@ -581,12 +581,12 @@ static void list_move(int d)
 typedef enum {
     MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_LOG, MI_ABOUT,
     MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_SIG, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
-    MI_TUNE, MI_SAVE, MI_GPS, MI_COUNT
+    MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Band", "Frequency", "TX power", "FT8", "Display", "Advanced", "Clock", "QSO log", "About",
     "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker", "Signal",
-    "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS"};
+    "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
@@ -598,12 +598,12 @@ static const char *const menu_hints[MI_COUNT] = {
     " Hold side key 1 to calibrate",  " Receiver audio, knob: volume", " Signal level: dBm or S units",
     " Big waterfall, pick TX freq",    " Display backlight",           " Top line: percent or voltage",
     " Decodes on the cable console",   " Steady carrier, 30 s at most", " Settings save on menu exit",
-    " Clock (and locator) from GPS"};
+    " Clock (and locator) from GPS",   " Your CQ's slot; side key 2"};
 /* Menu levels: the essentials, then three groups. */
 typedef enum { ML_MAIN = 0, ML_FT8, ML_DISP, ML_ADV, ML_COUNT } menu_level_t;
 static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG,   MI_POWER, MI_FT8,
                                     MI_DISP, MI_ADV,  MI_CLOCK, MI_GPS, MI_LOG, MI_ABOUT};
-static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT};
+static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT};
 static const uint8_t menu_disp[] = {MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
 static const uint8_t menu_adv[] = {MI_CAL, MI_TUNE, MI_UART, MI_SAVE};
 static const struct {
@@ -707,6 +707,9 @@ static void menu_value(int i, char *b, size_t n)
     case MI_CQ:
         snprintf(b, n, "%s", cq_names[cfg.cq_type]);
         break;
+    case MI_CQSLOT:
+        snprintf(b, n, "%s", cfg.cq_slot == 1 ? "1st (even)" : cfg.cq_slot == 2 ? "2nd (odd)" : "the next one");
+        break;
     case MI_PICK:
         snprintf(b, n, "%s", pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0]);
         break;
@@ -799,6 +802,12 @@ static void menu_change(int i, int d)
     }
     case MI_CQ:
         cfg.cq_type = (uint8_t)((cfg.cq_type + CQ_TYPES + d) % CQ_TYPES);
+        break;
+    case MI_CQSLOT:
+        cfg.cq_slot = (uint8_t)((cfg.cq_slot + 3 + d) % 3);
+        if (cfg.cq_slot) {
+            qso_set_parity(cfg.cq_slot - 1); /* a CQ being called moves now */
+        }
         break;
     case MI_PICK:
         cfg.cq_pick = (uint8_t)((cfg.cq_pick + PICK_TYPES + d) % PICK_TYPES);
@@ -1683,7 +1692,7 @@ typedef struct {
 static const help_t help_rx[] = {
     {"UP DN", "select (knob too)"}, {"OK", "reply to the selected"}, {"RIGHT", "message details"},
     {"LEFT", "QSO screen"},         {"*", "call CQ"},                {"0", "filter: all / CQ"},
-    {"A/B/C", "next band"},         {"BACK", "unselect"},
+    {"A/B/C", "next band"},         {"BACK", "unselect"},             {"1 / 3", "TX freq: pick / auto"},
 };
 static const help_t help_wf[] = {
     {"knob", "move the cursor"}, {"UP DN", "move it faster"}, {"OK", "TX freq at the cursor"},
@@ -1691,6 +1700,7 @@ static const help_t help_wf[] = {
 };
 static const help_t help_qso[] = {
     {"UP DN", "choose next message"}, {"OK", "TX on / off"}, {"BACK", "back to the list"},
+    {"1 / 3", "TX freq: pick / auto"},
 };
 static const help_t help_det[] = {{"OK", "reply to this station"}, {"BACK", "back to the list"}};
 static const help_t help_menu[] = {
@@ -1708,7 +1718,7 @@ static const help_t help_clock[] = {
 };
 static const help_t help_all[] = {
     {"PTT", "TX off (stop, cancel)"}, {"OK long", "settings menu"}, {"V/M", "status"}, {"#", "this help"},
-    {"Side 1", "held: calibrate now"},
+    {"Side1/2", "cal. (hold) / CQ slot"},
 };
 
 static void screen_help(void)
@@ -1897,6 +1907,49 @@ static void reply_selected(void)
     }
 }
 
+/* Side key 2: our CQ to the other slot (1st <-> 2nd), now if one is being called; kept as the CQ slot setting. */
+static void slot_toggle(void)
+{
+    qso_t q = qso_get();
+    if (q.active && !q.cq) {
+        toast("In a QSO: its slot stays");
+        return;
+    }
+    int cur = q.active ? q.parity : cfg.cq_slot ? cfg.cq_slot - 1 : (int)((utc_slot() + 1) & 1);
+    int p = cur ^ 1;
+    cfg.cq_slot = (uint8_t)(p + 1);
+    menu_dirty = true;
+    qso_set_parity(p);
+    toast(p ? "CQ slot: 2nd (odd)" : "CQ slot: 1st (even)");
+}
+
+/* Key 1: the big waterfall, its cursor on our TX freq (knob, OK). Key 3: TX freq back to auto (a free spot). */
+static void wf_open(screen_t from)
+{
+    uint16_t hz = qso_get().hz ? qso_get().hz : cfg.tx_hz;
+    if (hz >= RX_HZ_MIN) {
+        int c = (int)(hz - RX_HZ_MIN) / 25;
+        wf_cursor = c < 4 ? 4 : c > 86 ? 86 : c;
+    }
+    wf_from = from;
+    go(SC_WF);
+}
+
+static void txhz_auto(void)
+{
+    qso_t q = qso_get();
+    cfg.tx_hz = 0;
+    menu_dirty = true;
+    uint16_t f = rx_free_hz(q.active ? q.parity : (int)((utc_slot() + 1) & 1));
+    if (!f) {
+        f = 1500u;
+    }
+    qso_set_hz(f);
+    char t[COLS + 1];
+    snprintf(t, sizeof t, "TX freq auto: %u Hz", f);
+    toast(t);
+}
+
 static bool ok_swallow; /* OK acts on release; not after a long press or when it stopped tuning */
 
 static void on_key(const key_ev_t *e)
@@ -1914,6 +1967,10 @@ static void on_key(const key_ev_t *e)
             }
             toast("Calibrating");
         }
+        return;
+    }
+    if (e->key == K_SIDE2 && e->kind == KE_PRESS) {
+        slot_toggle();
         return;
     }
     if (e->key == K_SIDE1 || e->key == K_SIDE2) {
@@ -2014,6 +2071,10 @@ static void on_key(const key_ev_t *e)
         } else if (e->key == K_BACK) {
             sel = -1;
             sel_seq = UINT32_MAX;
+        } else if (e->key == K_1) {
+            wf_open(SC_RX);
+        } else if (e->key == K_3) {
+            txhz_auto();
         }
         break;
     case SC_WF:
@@ -2051,6 +2112,10 @@ static void on_key(const key_ev_t *e)
             }
         } else if (e->key == K_BACK || e->key == K_LEFT) {
             go(SC_RX);
+        } else if (e->key == K_1) {
+            wf_open(SC_QSO);
+        } else if (e->key == K_3) {
+            txhz_auto();
         }
         break;
     case SC_DETAIL:

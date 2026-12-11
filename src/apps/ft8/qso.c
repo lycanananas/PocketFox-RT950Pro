@@ -460,6 +460,9 @@ void qso_call_cq(void)
     if (now % RX_SLOT_MS < 1000u) {
         s--;
     }
+    if (cfg.cq_slot && (s & 1) != cfg.cq_slot - 1) {
+        s++; /* the slot chosen in the menu (CQ slot) or with side key 2 */
+    }
     q.parity = (uint8_t)(s & 1);
     q.hz = pick_hz(q.parity);
     q.tx_enabled = true;
@@ -559,6 +562,20 @@ void qso_clear(void)
     q.hz = hz;
     wd_kick();
     xSemaphoreGive(lock);
+}
+
+bool qso_set_parity(int parity)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool ok = !q.active || q.cq; /* in a QSO the slot is the other station's opposite */
+    if (ok && q.parity != (uint8_t)parity) {
+        q.parity = (uint8_t)parity;
+        if (!cfg.tx_hz) {
+            q.hz = pick_hz(q.parity); /* the free spot of the other slot */
+        }
+    }
+    xSemaphoreGive(lock);
+    return ok;
 }
 
 void qso_set_hz(uint16_t hz)

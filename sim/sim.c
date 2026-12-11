@@ -194,6 +194,7 @@ void qso_set_tx(bool on) { q_now.tx_enabled = on; }
 void qso_toggle_tx(void) { q_now.tx_enabled = !q_now.tx_enabled; }
 void qso_halt(void) { q_now.tx_enabled = false; }
 void qso_set_hz(uint16_t hz) { q_now.hz = hz; }
+bool qso_set_parity(int parity) { q_now.parity = (uint8_t)parity; return true; }
 int32_t qso_tot_left_s(void) { return q_now.tx_enabled ? 287 : -1; }
 void qso_text(uint8_t step, char out[36])
 {
