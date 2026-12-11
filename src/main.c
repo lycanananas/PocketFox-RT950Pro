@@ -62,7 +62,7 @@ int main(void)
     memsetup_boot(true); /* PocketFox needs 224 KB: at 96 KB write EOPB0 and restart (before the display) */
     mem_init();          /* before anything allocates: tests RAM2, sets up the heap */
     if (!mem_big()) {
-        board_fault("RAM2 test failed", 0);
+        memsetup_fail("RAM test failed", "upper 128 KB");
     }
     bk_bus_init();
     si_bus_init();

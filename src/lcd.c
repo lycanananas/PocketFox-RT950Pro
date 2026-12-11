@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "lcd.h"
 #include "board.h"
+#include "clock.h"
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -148,6 +149,16 @@ uint16_t lcd_text(uint16_t x, uint16_t y, const char *s, uint16_t fg, uint16_t b
     return (uint16_t)(x + len * cw);
 }
 
+/* lcd_init() also runs before the scheduler (the start-up error screen, src/memsetup.c): busy-wait then. */
+static void wait_ms(uint32_t ms)
+{
+    if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
+        vTaskDelay(pdMS_TO_TICKS(ms));
+    } else {
+        delay_us(ms * 1000u);
+    }
+}
+
 void lcd_init(uint16_t bg)
 {
     pin_mode(PIN_LCD_WR, PIN_CFG_OUT_PP_FAST);
@@ -161,15 +172,15 @@ void lcd_init(uint16_t bg)
         pin_mode(PIN(GPIOD, n), PIN_CFG_OUT_PP_FAST);
     }
 
-    vTaskDelay(pdMS_TO_TICKS(1));
+    wait_ms(1);
     pin_clr(PIN_LCD_RST);
-    vTaskDelay(pdMS_TO_TICKS(10));
+    wait_ms(10);
     pin_set(PIN_LCD_RST);
-    vTaskDelay(pdMS_TO_TICKS(120));
+    wait_ms(120);
     cmd(SWRESET);
-    vTaskDelay(pdMS_TO_TICKS(150));
+    wait_ms(150);
     cmd(SLPOUT);
-    vTaskDelay(pdMS_TO_TICKS(120));
+    wait_ms(120);
     const uint8_t colmod = 0x55, madctl = MADCTL_RT950;
     cmd_data(COLMOD, &colmod, 1);
     cmd_data(MADCTL, &madctl, 1);
