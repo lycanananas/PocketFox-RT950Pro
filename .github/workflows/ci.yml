@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-# Every push and pull request: build the firmware, build and run the UI simulator, check scripts, web code and
-# licence headers. Nothing is published from here (see release.yml).
+# Every push to dev or main and every pull request: build the firmware, build and run the UI simulator, check
+# scripts, web code and licence headers. Skipped for "Docs update" commits on main (text only, the same files were
+# already checked on dev). Nothing is published from here (see release.yml).
 name: CI
 
 on:
@@ -19,12 +20,15 @@ concurrency:
 
 jobs:
   firmware:
+    if: ${{ !startsWith(github.event.head_commit.message, 'Docs update') }}
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Toolchain
         run: |
-          sudo apt-get update -qq
+          # a broken third-party list on the runner (it happened: packages.microsoft.com 403) must not stop us;
+          # if Ubuntu's own lists failed, apt-get install below fails with a clear error
+          sudo apt-get update -qq || echo '::warning::apt-get update reported errors (third-party lists?); going on'
           sudo apt-get install -y -qq --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
           arm-none-eabi-gcc --version | head -1
       - name: Cache libraries
@@ -51,12 +55,15 @@ jobs:
           retention-days: 14
 
   checks:
+    if: ${{ !startsWith(github.event.head_commit.message, 'Docs update') }}
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tools
         run: |
-          sudo apt-get update -qq
+          # a broken third-party list on the runner (it happened: packages.microsoft.com 403) must not stop us;
+          # if Ubuntu's own lists failed, apt-get install below fails with a clear error
+          sudo apt-get update -qq || echo '::warning::apt-get update reported errors (third-party lists?); going on'
           sudo apt-get install -y -qq --no-install-recommends python3-pil
           pipx install 'reuse[charset-normalizer]==6.3.0'
       - name: Licence headers (REUSE)

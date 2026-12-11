@@ -60,9 +60,10 @@ release instead.
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | push to dev or main, pull requests | firmware build (no compiler warnings allowed), UI simulator, Python and JavaScript syntax, `reuse lint` |
+| `ci.yml` | push to dev or main (not "Docs update" commits), pull requests | firmware build (no compiler warnings allowed), UI simulator, Python and JavaScript syntax, `reuse lint` |
 | `release.yml` | push to main: "Release x.y.z" commit | release build, tag, GitHub release, then the web page (job `site`) |
 | `release.yml` | push to main: "Docs update" commit | only the web page (job `site`) with the latest release's firmware; refused if `src/` changed since that release |
+| `release.yml` | push to main: any other commit | fails (job `guard`): only "Release" and "Docs update" commits belong on main |
 
 Both run on GitHub's Ubuntu 26.04 runners with Ubuntu's `gcc-arm-none-eabi` and the libraries at the commits in
 `tools/fetch_deps.sh`. A firmware build takes under a minute.
