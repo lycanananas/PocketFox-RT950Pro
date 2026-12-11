@@ -20,6 +20,9 @@
 #include "rfpath.h"
 #include "rx.h"
 #include "si4732.h"
+#include "agc.h"
+#include "dedrift.h"
+#include "ft8dec.h"
 #include "ssbpatch.h"
 #include "txleak.h"
 #include "at32f403a_407.h"
@@ -33,7 +36,7 @@
 #include <strings.h>
 
 #define LINE_MAX 128
-#define ARGS_MAX 8
+#define ARGS_MAX 10
 
 typedef struct {
     int argc;
@@ -53,7 +56,10 @@ static int choice(const char *v, int n, const char *names)
     if (*v >= '0' && *v <= '9') {
         char *end;
         long x = strtol(v, &end, 10);
-        return *end == 0 && x < n ? (int)x : -1;
+        if (*end == 0) {
+            return x < n ? (int)x : -1;
+        }
+        /* not a number ("1st"): a name */
     }
     size_t len = strlen(v);
     int i = 0;
@@ -200,7 +206,7 @@ static void cmd_band(const args_t *a)
     ok();
 }
 
-/* dectune [min osd sub ap]: the decoder's knobs, for tests (not saved) */
+/* dectune [min osd sub ap [nsync early]]: the decoder's knobs, for tests (not saved) */
 static void cmd_dectune(const args_t *a)
 {
     if (a->argc >= 5) {
@@ -209,7 +215,18 @@ static void cmd_dectune(const args_t *a)
         rx_dec_sub = atoi(arg(a, 3));
         rx_dec_ap = atoi(arg(a, 4));
     }
-    OUT("min %d osd %d sub %d ap %d\r\n", rx_dec_min, rx_dec_osd, rx_dec_sub, rx_dec_ap);
+    if (a->argc >= 7) {
+        ft8dec_nsync_min = atoi(arg(a, 5));
+        ft8dec_ldpc_early = atoi(arg(a, 6));
+    }
+    if (a->argc >= 8) {
+        rx_dec_skip = atoi(arg(a, 7));
+    }
+    if (a->argc >= 9) {
+        ft8dec_side = atoi(arg(a, 8));
+    }
+    OUT("min %d osd %d sub %d ap %d nsync %d early %d skip %d side %d\r\n", rx_dec_min, rx_dec_osd, rx_dec_sub,
+        rx_dec_ap, ft8dec_nsync_min, ft8dec_ldpc_early, rx_dec_skip, ft8dec_side);
     ok();
 }
 
@@ -498,21 +515,44 @@ static void cmd_set(const args_t *a)
             if (c) {
                 qso_set_parity(c - 1);
             }
+        } else if (!strcmp(k, "agc")) {
+            int c = choice(v, AGC_TYPES, "chip slot");
+            if (c < 0) {
+                err("agc 0|1 (chip|slot)");
+                return;
+            }
+            cfg.agc = (uint8_t)c; /* the radio task applies it within 10 ms */
+        } else if (!strcmp(k, "drift")) {
+            int c = choice(v, DRIFT_TYPES, "costas line piecewise off");
+            if (c < 0) {
+                err("drift 0-3 (costas|line|piecewise|off)");
+                return;
+            }
+            cfg.drift = (uint8_t)c; /* from the next slot's decode */
+        } else if (!strcmp(k, "rx")) {
+            int c = choice(v, RX_CHIPS, "si bk");
+            if (c < 0) {
+                err("rx 0|1 (si|bk)");
+                return;
+            }
+            cfg.rx = (uint8_t)c; /* the radio task retunes within 10 ms */
         } else if (!strcmp(k, "tot")) {
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|pick|autocq|tot|gps|cqslot> <value>");
+            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|pick|autocq|tot|gps|cqslot|agc|rx|drift> <value>");
             return;
         }
     }
     OUT("call %s grid %s band %u power %s txhz %u cq %s autoseq %u calauto %u timeauto %u light %u uart %u\r\n",
         cfg.call, cfg.grid, cfg.band, power_names[cfg.power], cfg.tx_hz, cq_names[cfg.cq_type], cfg.auto_seq,
         cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log);
-    OUT("pick %s autocq %u tot %u bat %s speaker %u signal %s gps %s\r\n",
+    OUT("pick %s autocq %u tot %u bat %s speaker %u signal %s gps %s agc %s rx %s drift %s\r\n",
         pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0], cfg.auto_cq, cfg.tot_min,
         cfg.bat_volts ? "volts" : "percent", (unsigned)!cfg.spk_off, cfg.sig_s ? "s" : "dbm",
-        cfg.gps == GPS_TIME ? "time" : cfg.gps == GPS_TIME_GRID ? "locator" : "off");
+        cfg.gps == GPS_TIME ? "time" : cfg.gps == GPS_TIME_GRID ? "locator" : "off",
+        cfg.agc == AGC_CHIP ? "chip" : "slot", cfg.rx == RX_BK4829 ? "bk" : "si",
+        cfg.drift == DRIFT_LINE ? "line" : cfg.drift == DRIFT_PIECE ? "piecewise" : cfg.drift == DRIFT_OFF ? "off" : "costas");
     ok();
 }
 
@@ -525,9 +565,10 @@ static void cmd_get(const args_t *a)
         cfg.cq_type);
     OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
         cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
-    OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\ncqslot=%u\r\nlog=%lu\r\nclock=%s\r\n", cfg.bat_volts,
-        (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, cfg.cq_slot, (unsigned long)qlog_count(),
-        utc_date_known() ? "set" : utc_valid() ? "synced" : "unset");
+    OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\ncqslot=%u\r\nagc=%u\r\nrx=%u\r\ndrift=%u\r\nlog=%lu\r\n"
+        "clock=%s\r\n",
+        cfg.bat_volts, (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, cfg.cq_slot, cfg.agc, cfg.rx, cfg.drift,
+        (unsigned long)qlog_count(), utc_date_known() ? "set" : utc_valid() ? "synced" : "unset");
     ok();
 }
 
@@ -783,6 +824,103 @@ static void cmd_wf(const args_t *a)
     ok();
 }
 
+/* wf4: the last decoded slot as stored, 4-bit, while the waterfall runs: "DUMP4 <blocks> <bytes> <bins> <levels>",
+ * then <blocks> floors (0.5 dB from -120 dB) and <blocks> x <bytes> (TSUB rows of <bins> nibbles, low nibble first;
+ * nibble q = floor + level q), then "SLOT <slot> BAD <first block perhaps overwritten before it was sent;
+ * <blocks> if none>". */
+extern const uint8_t ft8dec_level[16];
+
+static void cmd_wf4(const args_t *a)
+{
+    bool fine = arg(a, 1)[0] == '2';
+    uint32_t blocks, bytes, bins;
+    rx_dump4_dims(&blocks, &bytes, &bins, fine);
+    OUT("DUMP4 %lu %lu %lu", (unsigned long)blocks, (unsigned long)bytes, (unsigned long)bins);
+    for (int q = 0; q < 16; q++) {
+        OUT("%c%u", q ? ',' : ' ', ft8dec_level[q]);
+    }
+    OUT("\r\n");
+    int32_t s;
+    uint32_t bad = rx_dump4(dump_put, &s, fine);
+    OUT("\r\nSLOT %ld BAD %lu\r\n", (long)s, (unsigned long)bad);
+    ok();
+}
+
+/* agc [<index> [<volume>] | run]: (test) the receiver gain. <index> holds the Si4732 at that AGC index (0 the most
+ * gain) and <volume> (0-63, else the control's), the per-slot control paused; run: the control on again. Runs on
+ * the radio task, like every Si4732 call. */
+typedef struct {
+    int force; /* -2 keep, -1 run, 0..: index */
+    int vol;
+    bool ok;
+    agc_info_t i;
+    si_rsq_t q;
+} agc_req_t;
+
+static void agc_call(void *arg)
+{
+    agc_req_t *r = arg;
+    if (r->force >= -1) {
+        agc_force(r->force, r->vol);
+    }
+    r->ok = agc_info(&r->i) && si_rsq(&r->q) == SI_OK;
+}
+
+/* siprop <prop hex> <value hex>: (test) set a Si4732 property (on the radio task, like every Si4732 call) */
+typedef struct {
+    uint16_t prop, val;
+    si_err_t e;
+} siprop_req_t;
+
+static void siprop_call(void *arg)
+{
+    siprop_req_t *r = arg;
+    r->e = si_set_prop(r->prop, r->val);
+}
+
+static void cmd_siprop(const args_t *a)
+{
+    static siprop_req_t r; /* static: a late call (after a timeout) must not write a dead stack frame */
+    if (a->argc < 3) {
+        err("siprop <prop hex> <value hex>");
+        return;
+    }
+    r.prop = (uint16_t)strtoul(arg(a, 1), NULL, 16);
+    r.val = (uint16_t)strtoul(arg(a, 2), NULL, 16);
+    if (!radio_call(siprop_call, &r, 2000) || r.e != SI_OK) {
+        err("si4732");
+        return;
+    }
+    OUT("prop %04X = %04X\r\n", r.prop, r.val);
+    ok();
+}
+
+static void cmd_agc(const args_t *a)
+{
+    static agc_req_t r; /* static: a late call (after a timeout) must not write a dead stack frame */
+    r = (agc_req_t){.force = -2, .vol = -1};
+    const char *s = arg(a, 1);
+    if (!strcmp(s, "run")) {
+        r.force = -1;
+    } else if (*s >= '0' && *s <= '9') {
+        r.force = atoi(s);
+        r.vol = *arg(a, 2) ? atoi(arg(a, 2)) : -1;
+    } else if (*s) {
+        err("agc [<index 0-36> [<volume 0-63>] | run]");
+        return;
+    }
+    if (!radio_call(agc_call, &r, 2000) || !r.ok) {
+        err("radio busy, or no answer");
+        return;
+    }
+    rx_stat_t st = rx_stats();
+    OUT("agc mode %s, chip %s index %u, volume %u%s, avc %s\r\n", cfg.agc == AGC_CHIP ? "chip" : "slot",
+        r.i.manual ? "held" : "own", r.i.idx, r.i.vol, r.i.forced ? " (fixed by agc)" : "", r.i.avc ? "on" : "off");
+    OUT("last slot noise %u dB clip %u step %d; adc rms %u, blanked %u; rssi %u dBuV snr %u dB\r\n", r.i.noise_db,
+        r.i.last_clip, r.i.last_step, st.adc_rms, st.adc_blank, r.q.rssi, r.q.snr);
+    ok();
+}
+
 extern float rx_meas_std;
 extern volatile bool ui_hold;
 
@@ -795,14 +933,39 @@ static void cmd_tone(const args_t *a)
     ok();
 }
 
-/* (test) bkrx off | <chip> <hz> [fm|ssb|raw|r13|r15] [gain12 hex]: receive on a BK4829 */
+/* (test) budget [ms]: the decoder's time per slot */
+static void cmd_budget(const args_t *a)
+{
+    if (a->argc > 1) {
+        int ms = atoi(arg(a, 1));
+        rx_budget_ms = (uint32_t)(ms < 600 ? 600 : ms > 10000 ? 10000 : ms);
+    }
+    OUT("budget %lu ms\r\n", (unsigned long)rx_budget_ms);
+    ok();
+}
+
+/* (test) pilot on [ref Hz] | off: the BK4829 pilot that holds the Si4732's BFO on frequency */
+static void cmd_pilot(const args_t *a)
+{
+    if (!strcmp(arg(a, 1), "on")) {
+        radio_pilot(true, (uint16_t)atoi(arg(a, 2)));
+    } else if (!strcmp(arg(a, 1), "off")) {
+        radio_pilot(false, 0);
+    } else {
+        err("on [ref Hz] | off");
+        return;
+    }
+    ok();
+}
+
+/* (test) bkrx off | <chip> <hz> [fm|ssb|raw|r13|r15|dsb] [gain12 hex]: receive on a BK4829 */
 static void cmd_bkrx(const args_t *a)
 {
     const char *e;
     if (!strcmp(arg(a, 1), "off")) {
         e = radio_bkrx(-1, 0, 0, 0);
     } else if (a->argc >= 3) {
-        int prof = a->argc > 3 ? choice(arg(a, 3), BKRX_PROFILES, "fm|ssb|raw|r13|r15") : BKRX_SSB;
+        int prof = a->argc > 3 ? choice(arg(a, 3), BKRX_PROFILES, "fm|ssb|raw|r13|r15|dsb") : BKRX_SSB;
         uint16_t g = a->argc > 4 ? (uint16_t)strtoul(arg(a, 4), NULL, 16) : 0x2B8u;
         if (prof < 0) {
             err("profile");
@@ -872,24 +1035,29 @@ static const cmd_t cmds[] = {
     {"info", cmd_info, "firmware, clock, band, radio state"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps cqslot"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps cqslot agc rx drift"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
     {"band", cmd_band, "[160m..10m|custom|0-10] | custom <kHz>  change band (TX 17-10 m)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"msgs", cmd_msgs, "[n]  the last n received / sent messages"},
     {"qso", cmd_qso, "[cq | reply <msg no.> | tx on|off | pick <1-6> | clear | hz <Hz>]  QSO control"},
-    {"dectune", cmd_dectune, "[min osd sub ap]  (test) decoder knobs: min sync score, OSD, subtraction, a-priori"},
+    {"dectune", cmd_dectune, "[min osd sub ap [nsync early [skip [side]]]]  (test) decoder knobs: min sync score, OSD, subtraction, a-priori, Costas hard-sync gate, LDPC early stop, skip repeats, half-tone retry weight"},
     {"usd", cmd_usd, "(test) MCU option bytes and flash protection status (read only)"},
     {"sfread", cmd_sfread, "<addr> <len>  read the SPI flash (factory data backup; read only)"},
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
+    {"siprop", cmd_siprop, "<prop> <value>  (test) set a Si4732 property (hex)"},
+    {"agc", cmd_agc, "[<index> [<volume>] | run]  receiver gain: state; (test) hold it, or the control on again"},
     {"halt", cmd_halt, "TX off now"},
     {"log", cmd_log, "[adif | del <no.> | clear yes]  QSO log; adif: for download"},
     {"key", cmd_key, "<name> [long | knob steps]  press a key (ok back up down left right 0-9 * # abc vm ptt knob)"},
     {"stat", cmd_stat, "receiver, TX, memory, task stacks"},
     {"busy", cmd_busy, "[parity]  (test) busy audio channels"},
+    {"wf4", cmd_wf4, "[2]  (test) the last slot's 4-bit waterfall (2: the 3.125 Hz plane), without stopping it: DUMP4 ..., floors, data, SLOT"},
     {"wf", cmd_wf, "(test) binary dump of the last slot's waterfall: DUMP <bytes> <blocks>x<row>, data, SLOT"},
     {"tone", cmd_tone, "<lo Hz> <hi Hz> <rows>  (test) strongest tone, mean and spread"},
-    {"bkrx", cmd_bkrx, "off | <chip> <hz> [fm|ssb|raw|r13|r15] [gain hex]  (test) receive on a BK4829"},
+    {"budget", cmd_budget, "[ms]  (test) the decoder's time per slot (1300)"},
+    {"pilot", cmd_pilot, "on [ref Hz] | off  (test) BK4829 pilot at dial+2750 Hz holds the Si4732 on frequency"},
+    {"bkrx", cmd_bkrx, "off | <chip> <hz> [fm|ssb|raw|r13|r15|dsb] [gain hex]  (test) receive on a BK4829"},
     {"bkreg", cmd_bkreg, "<chip> <reg> [val]  (test) BK4829 register (hex)"},
     {"bkst", cmd_bkst, "<chip>  (test) BK4829 RSSI / noise"},
     {"ram", cmd_ram, "[96 yes]  RAM size (PocketFox needs 224 KB; 96: a test at the next start, then back)"},

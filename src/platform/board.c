@@ -116,7 +116,7 @@ void board_fault(const char *what, uint32_t pc)
     if (CRM->apb1en & (1u << 19)) {
         pin_mode(PIN_UART_TX, PIN_CFG_AF_PP); /* the safe state made it a GPIO: the cable gets the message again */
     }
-    char line[96];
+    char line[160];
     snprintf(line, sizeof line, "\r\n*** FAULT %s pc=0x%08lx\r\n", what ? what : "?", (unsigned long)pc);
     console_panic_write(line);
     for (;;) {

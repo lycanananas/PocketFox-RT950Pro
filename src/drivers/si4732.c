@@ -21,6 +21,8 @@
 #define CMD_AM_TUNE       0x40u /* also SSB_TUNE_FREQ with the patch */
 #define CMD_AM_TUNE_STAT  0x42u
 #define CMD_AM_RSQ        0x43u
+#define CMD_AM_AGC_STATUS 0x47u /* also SSB with the patch */
+#define CMD_AM_AGC_OVR    0x48u
 
 #define ST_CTS    0x80u
 #define ST_ERR    0x40u
@@ -32,15 +34,19 @@
 
 /* SSB_MODE measured best on this radio: AFC off, AVC on, sideband cutoff filter, 3.0 kHz audio. */
 #define SSB_MODE_DEFAULT 0x9012u
+#define SSB_MODE_AVCEN   0x1000u
 #define VOLUME_DEFAULT   56u
 
 
 static uint32_t half_us = 5u;
 static si_mode_t mode = SI_OFF;
 static uint32_t tuned_hz;
+static bool avc_on = true;
 static bool usb = true;
 static int32_t corr_ppb;
 static int32_t khz_ppb; /* picks the kHz (see si_set_khz_ppb) */
+static int16_t bfo_base; /* the last SSB tune's BFO, before bfo_trim */
+static int16_t bfo_trim; /* Hz, added to the BFO (si_bfo_trim) */
 
 const char *si_strerror(si_err_t e)
 {
@@ -294,7 +300,7 @@ si_err_t si_power_up(si_mode_t m)
     sleep_ms(500); /* crystal oscillator settles (AN332) before tuning */
     mode = m;
     if (m == SI_SSB) {
-        e = si_set_prop(PROP_SSB_MODE, SSB_MODE_DEFAULT);
+        e = si_set_prop(PROP_SSB_MODE, avc_on ? SSB_MODE_DEFAULT : SSB_MODE_DEFAULT & ~SSB_MODE_AVCEN);
     }
     if (e == SI_OK) {
         e = si_volume(VOLUME_DEFAULT);
@@ -341,6 +347,17 @@ si_err_t si_bfo(int16_t hz)
     return si_set_prop(PROP_SSB_BFO, (uint16_t)hz);
 }
 
+si_err_t si_bfo_trim(int16_t hz)
+{
+    bfo_trim = hz;
+    if (mode != SI_SSB || !tuned_hz) {
+        return SI_OK; /* the next tune applies it */
+    }
+    return si_set_prop(PROP_SSB_BFO, (uint16_t)(int16_t)(bfo_base + hz));
+}
+
+int16_t si_bfo_trim_get(void) { return bfo_trim; }
+
 si_err_t si_tune(uint32_t hz)
 {
     si_err_t e;
@@ -380,7 +397,8 @@ si_err_t si_tune(uint32_t hz)
             e = wait_stc(CMD_AM_TUNE_STAT);
         }
         if (e == SI_OK) {
-            e = si_set_prop(PROP_SSB_BFO, (uint16_t)(int16_t)bfo);
+            bfo_base = (int16_t)bfo;
+            e = si_set_prop(PROP_SSB_BFO, (uint16_t)(int16_t)(bfo + bfo_trim));
         }
     } else {
         return SI_ESTATE;
@@ -390,6 +408,40 @@ si_err_t si_tune(uint32_t hz)
     }
     return e;
 }
+
+si_err_t si_agc_get(bool *manual, uint8_t *idx)
+{
+    if (mode != SI_AM && mode != SI_SSB) {
+        return SI_ESTATE;
+    }
+    uint8_t c[1] = {CMD_AM_AGC_STATUS}, r[3] = {0};
+    si_err_t e = si_command(c, 1, r, 3, 50);
+    if (e == SI_OK) {
+        *manual = (r[1] & 1u) != 0;
+        *idx = r[2];
+    }
+    return e;
+}
+
+si_err_t si_agc_set(bool manual, uint8_t idx)
+{
+    if (mode != SI_AM && mode != SI_SSB) {
+        return SI_ESTATE;
+    }
+    uint8_t c[3] = {CMD_AM_AGC_OVR, manual ? 1u : 0u, idx};
+    return si_command(c, 3, 0, 0, 50);
+}
+
+si_err_t si_avc(bool on)
+{
+    avc_on = on;
+    if (mode != SI_SSB) {
+        return SI_OK;
+    }
+    return si_set_prop(PROP_SSB_MODE, on ? SSB_MODE_DEFAULT : SSB_MODE_DEFAULT & ~SSB_MODE_AVCEN);
+}
+
+bool si_avc_on(void) { return avc_on; }
 
 si_err_t si_rsq(si_rsq_t *out)
 {

@@ -100,7 +100,10 @@ bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
-#define SETTINGS_MAGIC    0x46543804u /* "FT8" v4: v3's layout, 10 preset bands (Custom 4 -> 10) */
+#define SETTINGS_MAGIC    0x46543805u /* "FT8" v5: v4 + drift and 3 reserved bytes */
+#define SETTINGS_MAGIC_V4 0x46543804u /* v4: v3's layout, 10 preset bands (Custom 4 -> 10); the CRC at drift's place */
+#define SETTINGS_V4_SIZE  offsetof(settings_t, drift)
+_Static_assert(offsetof(settings_t, drift) == 48u, "v4's CRC was at offset 48");
 #define SETTINGS_MAGIC_V3 0x46543803u
 #define SETTINGS_MAGIC_V2 0x46543802u /* v2: the same up to qrg_hz, the CRC at offset 44 */
 #define SETTINGS_V2_SIZE  44u
@@ -131,7 +134,7 @@ static uint32_t settings_crc(const settings_t *s) { return dsp_crc32(0, s, offse
 
 _Static_assert(offsetof(settings_t, cq_pick) == 34u, "settings v1 prefix");
 _Static_assert(offsetof(settings_t, qrg_hz) == 40u && offsetof(settings_t, gps) == SETTINGS_V2_SIZE, "settings v2 prefix");
-_Static_assert(sizeof(settings_t) == 52u, "settings v3 layout");
+_Static_assert(sizeof(settings_t) == 56u, "settings v5 layout");
 
 static bool settings_sane(const settings_t *s)
 {
@@ -144,18 +147,33 @@ bool settings_load(void)
     if (f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f) && settings_sane(f) && f->cq_pick < PICK_TYPES &&
         f->qrg_hz >= QRG_MIN_HZ && f->qrg_hz <= QRG_MAX_HZ) {
         cfg = *f;
+        if (cfg.agc >= AGC_TYPES) {
+            cfg.agc = AGC_CHIP;
+        }
         if (cfg.cq_slot > 2u) {
             cfg.cq_slot = 0;
         }
-    } else if (f->magic == SETTINGS_MAGIC_V3 && f->crc == settings_crc(f) && f->band <= NBANDS_V3 &&
-               settings_sane(f) && f->cq_pick < PICK_TYPES) {
-        cfg = *f;
+    } else if ((f->magic == SETTINGS_MAGIC_V4 || f->magic == SETTINGS_MAGIC_V3) &&
+               *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V4_SIZE) ==
+                   dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V4_SIZE) &&
+               f->band <= (f->magic == SETTINGS_MAGIC_V3 ? NBANDS_V3 : NBAND_SEL - 1u) && settings_sane(f) &&
+               f->cq_pick < PICK_TYPES) {
+        /* v4 (and v3): all of it, the new fields at their defaults (saved as v5 on the next save) */
+        bool v3 = f->magic == SETTINGS_MAGIC_V3;
+        settings_defaults();
+        memcpy(&cfg, f, SETTINGS_V4_SIZE);
         cfg.magic = SETTINGS_MAGIC;
-        if (cfg.band == NBANDS_V3) {
+        if (v3 && cfg.band == NBANDS_V3) {
             cfg.band = BAND_QRG;
         }
         if (cfg.qrg_hz < QRG_MIN_HZ || cfg.qrg_hz > QRG_MAX_HZ) {
             cfg.qrg_hz = 27265000u;
+        }
+        if (cfg.agc >= AGC_TYPES) {
+            cfg.agc = AGC_CHIP;
+        }
+        if (cfg.cq_slot > 2u) {
+            cfg.cq_slot = 0;
         }
     } else if (f->magic == SETTINGS_MAGIC_V2 && settings_sane(f) && f->cq_pick < PICK_TYPES &&
                *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V2_SIZE) ==
@@ -180,6 +198,12 @@ bool settings_load(void)
     } else {
         settings_defaults();
         return false;
+    }
+    if (cfg.rx >= RX_CHIPS) {
+        cfg.rx = RX_SI4732;
+    }
+    if (cfg.drift >= DRIFT_TYPES) {
+        cfg.drift = DRIFT_COSTAS;
     }
     cfg.call[sizeof cfg.call - 1] = 0;
     cfg.grid[sizeof cfg.grid - 1] = 0;
@@ -217,6 +241,7 @@ bool settings_save(void)
 static volatile int64_t utc_off; /* UTC ms = tick + utc_off */
 static volatile bool utc_ok, utc_date;
 static volatile uint8_t utc_src; /* utc_src_t */
+static int32_t utc_auto_sum; /* ms moved from decodes since the last set */
 
 static int64_t utc_off_get(void)
 {
@@ -235,6 +260,7 @@ void utc_set_at(uint64_t ms, uint32_t tick, utc_src_t src)
     utc_ok = true;
     utc_date = ms > 1600000000000ull; /* after 2020: a real date */
     utc_src = (uint8_t)src;
+    utc_auto_sum = 0;
     taskEXIT_CRITICAL();
 }
 
@@ -246,6 +272,29 @@ void utc_set_manual(uint64_t ms)
         ms += utc_ms() / 86400000ull * 86400000ull; /* time only: keep the known date */
     }
     utc_set_at(ms, xTaskGetTickCount(), UTC_SRC_HAND);
+}
+
+int32_t utc_adjust_auto(int32_t ms)
+{
+    if (ms > UTC_AUTO_STEP_MS) {
+        ms = UTC_AUTO_STEP_MS;
+    } else if (ms < -UTC_AUTO_STEP_MS) {
+        ms = -UTC_AUTO_STEP_MS;
+    }
+    /* a time from the PC, GPS or hand is right to well under a second: decodes only trim it (stations with a bad
+     * clock, or our own echo, once walked it a second back) */
+    if (utc_src == UTC_SRC_PC || utc_src == UTC_SRC_GPS || utc_src == UTC_SRC_HAND) {
+        if (utc_auto_sum + ms > UTC_AUTO_MAX_MS) {
+            ms = UTC_AUTO_MAX_MS - utc_auto_sum;
+        } else if (utc_auto_sum + ms < -UTC_AUTO_MAX_MS) {
+            ms = -UTC_AUTO_MAX_MS - utc_auto_sum;
+        }
+    }
+    if (ms) {
+        utc_adjust(ms);
+        utc_auto_sum += ms;
+    }
+    return ms;
 }
 
 const char *utc_source_name(void)

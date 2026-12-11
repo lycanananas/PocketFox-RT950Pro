@@ -14,6 +14,7 @@ typedef enum {
     BKRX_RAW,    /* as BKRX_SSB with the RX AF filters bypassed */
     BKRX_R13,    /* FM receive set-up, AF route 13 */
     BKRX_R15,    /* FM receive set-up, AF route 15 */
+    BKRX_DSB,    /* the HF receiver (cfg.rx): FM set-up, narrow, AFC off, AF route 5 (flat): DSB around the dial */
     BKRX_PROFILES
 } bkrx_prof_t;
 

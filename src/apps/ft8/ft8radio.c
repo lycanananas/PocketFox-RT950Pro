@@ -162,6 +162,7 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     int rc = -101;
     uint32_t first = 0;
     radio_speaker(false);
+    radio_tx_begin(hz);
     if (path_set(PATH_HF) == PATH_OK) {
         vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
         uint64_t s0 = (uint64_t)slot * RX_SLOT_MS;
@@ -214,7 +215,8 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     ft8tx_swap_clear();
     swap_posted = false;
     radio_rx_path();
-    radio_si_retune();
+    radio_rx_retune();
+    radio_tx_end();
     if (rc == 0 || rc == RADIO_TX_TOO_LATE) {
         radio_clear_state(RS_RX); /* too late for this slot, the next one will do */
     } else {

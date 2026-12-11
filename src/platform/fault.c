@@ -5,6 +5,8 @@
 #include "FreeRTOS.h"
 #include "task.h"
 
+#include <stdio.h>
+
 void hardfault_c(uint32_t *frame) __attribute__((used, noreturn));
 
 __attribute__((naked)) void HardFault_Handler(void)
@@ -19,8 +21,12 @@ __attribute__((naked)) void HardFault_Handler(void)
 
 void hardfault_c(uint32_t *frame)
 {
-    /* Stacked frame: r0 r1 r2 r3 r12 lr pc xpsr. */
-    board_fault("hardfault", frame[6]);
+    /* Stacked frame: r0 r1 r2 r3 r12 lr pc xpsr. The task running, the stacked lr and the fault status say where. */
+    static char what[80];
+    const char *task = xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED ? pcTaskGetName(NULL) : "-";
+    snprintf(what, sizeof what, "hardfault task %s lr=0x%08lx cfsr=0x%08lx", task ? task : "?",
+             (unsigned long)frame[5], (unsigned long)*(volatile uint32_t *)0xE000ED28u);
+    board_fault(what, frame[6]);
 }
 
 void vApplicationStackOverflowHook(TaskHandle_t task, char *name)

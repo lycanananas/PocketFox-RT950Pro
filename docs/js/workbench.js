@@ -49,7 +49,7 @@ const fields = {
   call: 's-call', grid: 's-grid', band: 's-band', freq: 's-freq', power: 's-power', txhz: 's-txhz', cq: 's-cq',
   pick: 's-pick', autocq: 's-autocq', tot: 's-tot', autoseq: 's-autoseq', calauto: 's-calauto',
   timeauto: 's-timeauto', light: 's-light', speaker: 's-speaker', signal: 's-signal', bat: 's-bat', uart: 's-uart',
-  gps: 's-gps', cqslot: 's-cqslot',
+  gps: 's-gps', cqslot: 's-cqslot', agc: 's-agc', rx: 's-rx', drift: 's-drift',
 };
 
 const BAND_NAMES = ['17m', '15m', '12m', '10m', '160m', '80m', '60m', '40m', '30m', '20m'];
@@ -60,6 +60,9 @@ function fillSettings(s) {
   $('s-signal').disabled = !('signal' in s); // nor a signal scale
   $('s-gps').disabled = !('gps' in s); // nor GPS
   $('s-cqslot').disabled = !('cqslot' in s); // firmware before 0.9.4 has no CQ slot
+  $('s-agc').disabled = !('agc' in s); // nor an RX gain setting
+  $('s-rx').disabled = !('rx' in s); // nor a receiver choice
+  $('s-drift').disabled = !('drift' in s); // nor a drift fix
   for (const [k, id] of Object.entries(fields)) {
     const el = $(id);
     if (!(k in s)) continue;
@@ -121,6 +124,9 @@ $('save').onclick = async () => {
   if (!$('s-signal').disabled) cmds.push('set signal ' + $('s-signal').value);
   if (!$('s-gps').disabled) cmds.push('set gps ' + $('s-gps').value);
   if (!$('s-cqslot').disabled) cmds.push('set cqslot ' + $('s-cqslot').value);
+  if (!$('s-agc').disabled) cmds.push('set agc ' + $('s-agc').value);
+  if (!$('s-rx').disabled) cmds.push('set rx ' + $('s-rx').value);
+  if (!$('s-drift').disabled) cmds.push('set drift ' + $('s-drift').value);
   cmds.push('band ' + $('s-band').value, 'save');
   $('savemsg').textContent = 'Saving...';
   try {

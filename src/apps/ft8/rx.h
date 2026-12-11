@@ -43,6 +43,9 @@ typedef struct {
     uint16_t adc_rms;    /* raw ADC units, last slot */
     uint16_t adc_clip;   /* samples at the rails, last slot */
     int16_t peak_db;
+    int32_t adc_slot;    /* the slot adc_rms, adc_clip, noise_db and adc_blank are from */
+    uint8_t noise_db;    /* dB over 1 LSB rms: 20th percentile of the slot's 40 ms chunks (the noise under signals) */
+    uint8_t adc_blank;   /* 40 ms chunks blanked for a key (rx_tx_hold); 0: a whole receive slot */
 } rx_stat_t;
 
 void rx_start(void); /* the audio and decode tasks */
@@ -55,6 +58,12 @@ bool rx_msg_get(uint32_t seq, rx_msg_t *out);
 void rx_msg_add(const rx_msg_t *m); /* our own TX lines go in the list too */
 
 rx_stat_t rx_stats(void);
+
+/* Around a key (FT8, tuning; not calibration, which measures its own tone): on, before the key, with our tone 0's
+ * audio frequency (0: none); off once the receiver is back. Meanwhile and RX_SETTLE_MS after, the waterfall gets
+ * plain noise blocks with one line where we sent (not our own signal, which the next slot's decoder window would
+ * see), and the ADC figures skip it; at off the DC filter and the impulse blanker start again. */
+void rx_tx_hold(bool on, uint16_t hz);
 
 /* GUI waterfall: line n (0 = first since start); values 0-15 */
 uint32_t rx_wf_count(void);
@@ -73,14 +82,22 @@ bool rx_slot_skipped(int32_t slot); /* the slot was not decoded on purpose (we s
 /* Calibration: the strongest tone between lo and hi Hz, averaged over the rows of the next `rows` rows (80 ms
  * each). Blocks; returns the tone in mHz, or 0 if none. */
 uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows);
+/* (test) the strongest bin of the power summed over all rows (a weak steady tone); rx_meas_pk_db: its level over
+ * the window's median. mHz, 0 if none. */
+extern uint32_t rx_budget_ms; /* (test) the decoder's time per slot, ms (1300) */
+uint32_t rx_measure_sum(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows);
 extern float rx_meas_std; /* Hz: row spread of the last rx_measure_tone */
+extern float rx_meas_pk_db; /* (test) mean peak power over the window's mean power, dB */
 
 /* Debug: the last decoded slot's waterfall (89 blocks x 738 bytes, 0.5 dB from -120 dB); returns its slot. While
  * it runs the ring is not written (that slot is lost). */
 int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n));
 void rx_dump_dims(uint32_t *blocks, uint32_t *row); /* the dump's size: blocks x row bytes */
+/* 4-bit, no freeze; first bad block. fine: the 3.125 Hz plane (per row: even fine bins, then odd) */
+uint32_t rx_dump4(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot, bool fine);
+void rx_dump4_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *bins, bool fine);
 
 /* decoder knobs for tests (console `dectune`) */
-extern int rx_dec_min, rx_dec_osd, rx_dec_sub, rx_dec_ap;
+extern int rx_dec_min, rx_dec_osd, rx_dec_sub, rx_dec_ap, rx_dec_skip;
 
 #endif

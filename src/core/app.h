@@ -13,8 +13,8 @@
 #define PRIO_GUARD  4
 #define PRIO_RADIO  3 /* TX symbols every 2 ms, calibration, tuning */
 #define PRIO_AUDIO  3 /* one 40 ms chunk at a time */
-#define PRIO_UI     2
-#define PRIO_DECODE 1
+#define PRIO_DECODE 2 /* above the screen: the decoder gets the CPU at the end of each slot (radio, audio first) */
+#define PRIO_UI     1
 #define PRIO_CONSOLE 1
 
 #define NBANDS 10            /* preset FT8 frequencies: 0-3 the TX bands 17-10 m, 4-9 receive only 160-20 m */
@@ -43,6 +43,13 @@ extern const char *const cq_names[CQ_TYPES];
 typedef enum { PICK_AUTO = 0, PICK_FAR, PICK_STRONG, PICK_FIRST, PICK_TYPES } pick_t;
 /* Automatic calibration (cfg.cal_auto). 0 and 1 kept from the old off/on setting: on was every 30 min. */
 typedef enum { CAL_OFF = 0, CAL_30, CAL_START, CAL_15, CAL_60, CAL_TYPES } cal_auto_t;
+/* Receiver gain (cfg.agc): set between slots (src/radio/agc.c), or the Si4732's own AGC. */
+typedef enum { AGC_CHIP = 0, AGC_SLOT, AGC_TYPES } agc_mode_t;
+/* Receiver (cfg.rx): the Si4732 (SSB), or BK4829 chip 1 (DSB, 18-30 MHz; below that the Si4732 receives). */
+typedef enum { RX_SI4732 = 0, RX_BK4829, RX_CHIPS } rx_chip_t;
+/* The slot's common drift taken out before decoding (cfg.drift; src/apps/ft8/dedrift.c): from the Costas arrays
+ * (the default), or the older segment methods, or off. */
+typedef enum { DRIFT_COSTAS = 0, DRIFT_LINE, DRIFT_PIECE, DRIFT_OFF, DRIFT_TYPES } drift_fix_t;
 extern const char *const pick_names[PICK_TYPES];
 
 typedef enum { PWR_LOW = 0, PWR_MED, PWR_HIGH, PWR_LEVELS } power_t;
@@ -75,7 +82,10 @@ typedef struct {
     uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
     uint8_t gps;       /* gps_mode_t (v3) */
     uint8_t cq_slot;   /* our CQ's slot: 0 the next one, 1 1st (even), 2 2nd (odd) (was reserved 0) */
-    uint8_t rsv[2];
+    uint8_t agc;       /* agc_mode_t (was reserved 0: old settings get AGC_CHIP) */
+    uint8_t rx;        /* rx_chip_t (was reserved 0: old settings get the Si4732) */
+    uint8_t drift;     /* drift_fix_t (v5) */
+    uint8_t rsv[3];
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;
@@ -97,7 +107,12 @@ const char *utc_source_name(void);       /* who set the clock: "the PC", "hand",
 void utc_adjust(int32_t ms);
 bool utc_valid(void);
 bool utc_date_known(void);              /* a real date set (PC, GPS or by hand), not only adjusted from decodes */
-int32_t utc_slot(void);                  /* current 15 s slot number */
+int32_t utc_slot(void);
+/* From decodes ("Follow signals"): at most UTC_AUTO_STEP_MS a call, and at most UTC_AUTO_MAX_MS in all from a
+ * time set by the PC, GPS or hand. Returns the ms applied. */
+#define UTC_AUTO_STEP_MS 100
+#define UTC_AUTO_MAX_MS  1000
+int32_t utc_adjust_auto(int32_t ms);                  /* current 15 s slot number */
 uint32_t utc_tick_of(uint64_t ms);       /* the tick at which UTC is ms */
 uint64_t utc_at_tick(uint32_t tick);
 void utc_hms(uint64_t ms, char out[9]);  /* "hh:mm:ss" */

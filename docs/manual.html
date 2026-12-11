@@ -113,7 +113,7 @@ anything else. Side key 2 and the number keys other than <kbd>0</kbd> do nothing
 <div class="side"><img class="screen" src="img/screens/rx.png" alt="Receive screen"><div>
 <p>The top line shows the band, the frequency, TX when transmitting, and the clock (green: set, yellow: not set).
 Below: the signal level (its colour says how loud the band noise is), the calibration and the clock offset; a progress bar for the
-current 15-second slot; a small waterfall; and the list of messages, newest at the bottom, grouped by slot. Each line
+current 15-second slot; a small waterfall (while you transmit it stays dark, with one line where you send); and the list of messages, newest at the bottom, grouped by slot. Each line
 shows the signal in dB, the audio frequency and the text. Green lines are CQ calls, red ones are addressed to you,
 yellow ones are what you sent. The line above the keys says what you transmit next and when (for example
 <i>DL1ABC msg 1 in 12s</i>), or <i>TX off</i>.</p>
@@ -317,7 +317,17 @@ the title explains the selected item. The same settings are on the Workbench's <
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Receiver</td><td>Si4732 (SSB), BK4829 (DSB)</td><td>The chip that receives from 18 to 30 MHz (below that
+    always the Si4732). Si4732 (the default): one sideband, the more sensitive one, but its clock drifts after each of
+    our transmissions, so the slot after it decodes fewer stations. BK4829: both sidebands, so about 2-3 dB more
+    noise, but it stays on frequency after we transmit; it is also our transmitter, so it needs no calibration.
+    The screen explains it under the list.</td></tr>
+  <tr><td>Drift fix</td><td>Costas, line, piecewise, off</td><td>How the decoder takes the receiver's drift out of
+    each slot before decoding (the Si4732 drifts after we transmit). Costas (the default): every FT8 message carries
+    the same sync pattern at its start, middle and end; the drift is the one that lines up these patterns best for
+    all stations in the slot together. Line and piecewise: older methods, kept for tests. Off: no correction.</td></tr>
   <tr><td>Calibration</td><td>off, start, 15, 30, 60 min</td><td>Start: at start-up and 10 s after a band change. 15, 30, 60 min: that, and again every 15, 30 or 60 minutes. Off: only when you ask (side key 1 held). See <a href="#cal">Calibration and clock</a>.</td></tr>
+  <tr><td>RX gain</td><td>chip's AGC, per slot</td><td>Chip's AGC (the default): the receiver chip's own automatic gain, as in earlier versions; it is held while you transmit. Per slot (a test): the gain stays the same through each 15-second slot and is set between slots from the noise of the last one; it loses weak stations next to strong ones.</td></tr>
   <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
   <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
@@ -364,7 +374,8 @@ one), every 30 minutes, and when you hold side key 1 or press <kbd>OK</kbd> on t
 every <i>15</i>, <i>30</i> (the default) or <i>60 min</i>. It works anywhere from 18 to 30 MHz.</p>
 <p>The clock is set by the GPS, from the Workbench (or the console), or by hand on the <a href="#clock">Clock
 screen</a>. After that, <b>Follow signals</b> keeps it within a fraction of a second by watching the timing of decoded
-stations. The firmware forgets the clock when the radio is turned off: set it again after each power-on, or leave
+stations; it moves the clock at most 0.1 s a slot, and at most 1 s from a time set by the GPS, the Workbench or
+by hand. The firmware forgets the clock when the radio is turned off: set it again after each power-on, or leave
 the GPS on.</p>
 <p><b>GPS</b> (menu, off by default): the radio's GPS module is powered and its time messages read. With a fix
 (outdoors, a minute or more after power-on) it sets the date and the time, and again whenever the clock is more than
@@ -447,6 +458,9 @@ any serial terminal works too (see the <a href="https://github.com/lycanananas/P
   <tr><td><code>qso cq</code>, <code>qso reply &lt;no.&gt;</code>, <code>halt</code></td><td>QSO control, TX off</td></tr>
   <tr><td><code>log</code>, <code>log adif</code>, <code>log del &lt;no.&gt;</code></td><td>QSO log; delete one QSO by its number</td></tr>
   <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
+  <tr><td><code>agc</code>, <code>set agc chip|slot</code></td><td>Receiver gain: its state; the chip's AGC or per slot</td></tr>
+  <tr><td><code>set drift costas|line|piecewise|off</code></td><td>Drift fix: how the slot's drift is measured</td></tr>
+  <tr><td><code>set rx si|bk</code></td><td>Receiver: the Si4732 (SSB) or the BK4829 (DSB)</td></tr>
   <tr><td><code>set gps off|time|locator</code></td><td>GPS; <code>info</code> shows its state</td></tr>
   <tr><td><code>tune on</code>, <code>tune off</code></td><td>Tune signal (steady carrier)</td></tr>
   <tr><td><code>sfread &lt;addr&gt; &lt;len&gt;</code></td><td>Read the SPI flash (used by the factory data backup)</td></tr>

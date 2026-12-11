@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "rx.h"
+#include "dedrift.h"
 #include "radio.h"
 #include "ft8radio.h"
 #include "app.h"
@@ -9,6 +10,7 @@
 #include "qso.h"
 #include "tables.h"
 #include "mem.h"
+#include "clock.h"
 
 #include "FreeRTOS.h"
 #include "semphr.h"
@@ -21,6 +23,7 @@
 #include "ft8dec.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define RATE        6400u
@@ -43,6 +46,7 @@
 /* Decoded after block 88 (14.24 s): signals with DT up to +0.9 s are whole, and the answer is ready about 1.5 s
  * into the next slot. */
 #define DEC_BLOCKS  89u
+#define DRIFT_PRE   4u /* blocks before the slot that dedrift moves too */
 _Static_assert(DEC_BLOCKS <= FT8DEC_MAXBLK, "ft8dec.c maps at most FT8DEC_MAXBLK blocks of a slot");
 _Static_assert(RX_WF_LINES == RING - 2u, "rx.h RX_WF_LINES: the lines rx_wf_line serves");
 _Static_assert(ROW == 898u, "ft8dec.c MAG4 assumes a 898-value block");
@@ -50,7 +54,7 @@ _Static_assert(RX_HZ_MAX == (MAX_BIN - 1u) * 25u / 4u && RX_HZ_MIN == MIN_BIN * 
 _Static_assert(RX_WF_CH * 4u <= NUM_BINS, "GUI channels: 4 bins each");
 
 #define MIN_SCORE  6    /* host bench: -18 dB 30 -> 39 % against 10; affordable since 240 MHz */
-#define DEC_BUDGET_MS 1300u /* stop trying candidates (best first) after this: the answer must fit the next slot */
+#define DEC_BUDGET_MS rx_budget_ms /* stop trying candidates (best first) after this: the answer must fit the next slot */
 #define MAX_CANDS  100
 #define LDPC_ITERS 25
 #define AP_MAX_HARD 28 /* host bench: true a-priori decodes overrule 8-26 received bits; a false one had 30 */
@@ -72,9 +76,10 @@ static struct {
 } ws;
 
 /* 4-bit companding above the block floor (median - 4 dB): 2 dB steps over noise and weak signals, growing for strong
- * ones. Value q stands for ft8dec_level[q]. */
-static const uint8_t lvl_lo[16] = {0, 4, 8, 12, 16, 20, 24, 28, 34, 40, 48, 56, 66, 78, 92, 110};
-const uint8_t ft8dec_level[16] = {2, 6, 10, 14, 18, 22, 26, 31, 37, 44, 52, 61, 72, 85, 101, 119};
+ * ones, up to 76 dB. Value q stands for ft8dec_level[q]. The old top of 59.5 dB clipped +40 dB SNR stations: their
+ * tone and its neighbours all hit 15 and sync lost its contrast (bench: 56 % at +40 dB, 0 % at +50 dB; now 100 %). */
+static const uint8_t lvl_lo[16] = {0, 4, 8, 12, 16, 20, 24, 28, 34, 40, 48, 56, 68, 84, 106, 134};
+const uint8_t ft8dec_level[16] = {2, 6, 10, 14, 18, 22, 26, 31, 37, 44, 52, 62, 76, 95, 120, 152};
 const uint8_t *ft8dec_floor = ws.floor_;
 
 /* (test, 224 KB only) freq_osr 2 for the decoder: 3.125 Hz steps. Rows of both planes (bins 2b and 2b+1 of the
@@ -103,6 +108,7 @@ bool rx_set_fosr(int f)
     return true;
 }
 int ft8dec_base, ft8dec_nring = RING;
+uint32_t rx_budget_ms = 1300u; /* (test) console: budget */
 
 static SemaphoreHandle_t lock; /* messages, stats, GUI history, call hashes */
 static TaskHandle_t dec_task;
@@ -114,11 +120,82 @@ static volatile int32_t skip_lo = INT32_MAX, skip_hi = INT32_MIN; /* slots not d
 static volatile bool frozen;          /* debug dump: the ring is not written */
 static volatile uint32_t last_base;   /* ring block of the last decoded slot's block 0 */
 static volatile int32_t last_dec_slot = INT32_MIN;
+static volatile uint32_t last_g0, dec_req_g0; /* wf_n count of that slot's block 0 (rx_dump4) */
 static float peak_db;
 /* impulse blanker: running mean square x 2048 (acc += y2 - acc/2048: no rounding bias, also at low audio levels),
  * the sum of squares over a run of loud samples */
 static uint64_t nb_acc = 2048ull * 230u * 230u;
 static uint32_t nb_hold, nb_run, nb_sum;
+
+/* rx_tx_hold */
+#define RX_SETTLE_MS 400u /* after the key: the FFT window (240 ms) full of receiver audio again, and margin */
+#define NOISE_DB_N   96u  /* noise_db histogram: 1 dB steps */
+static volatile bool tx_hold, dsp_reset;
+static volatile uint32_t hold_end;           /* tick: blank until then */
+static volatile uint16_t tx_k0 = 0xFFFFu;    /* NUM_BINS index of our tone 0; 0xFFFF none */
+static struct {
+    uint16_t n[NOISE_DB_N];
+} noise_h __attribute__((section(".ram2")));
+
+void rx_tx_hold(bool on, uint16_t hz)
+{
+    if (on) {
+        uint32_t k = (uint32_t)hz * 4u / 25u; /* 6.25 Hz bins */
+        tx_k0 = hz && k >= MIN_BIN && k + 8u < MAX_BIN ? (uint16_t)(k - MIN_BIN) : 0xFFFFu;
+        tx_hold = true;
+    } else if (tx_hold) {
+        hold_end = xTaskGetTickCount() + pdMS_TO_TICKS(RX_SETTLE_MS);
+        dsp_reset = true;
+        tx_hold = false;
+    }
+}
+
+static unsigned db_of(uint64_t ms) /* 10 log10(mean square), 0..NOISE_DB_N-1 */
+{
+    float d = 10.0f * log10f((float)ms + 1.0f);
+    return d < (float)(NOISE_DB_N - 1u) ? (unsigned)d : NOISE_DB_N - 1u;
+}
+
+static uint8_t noise_pct20(void)
+{
+    uint32_t tot = 0;
+    for (unsigned i = 0; i < NOISE_DB_N; i++) {
+        tot += noise_h.n[i];
+    }
+    uint32_t acc = 0;
+    unsigned i = 0;
+    while (i < NOISE_DB_N - 1u && (acc += noise_h.n[i]) * 5u < tot) {
+        i++;
+    }
+    return (uint8_t)i;
+}
+
+/* A block for the time of a key: the previous floor, every value at the noise median, a line on our tones. */
+static void store_blank(uint32_t phys)
+{
+    uint32_t prev = (phys + RING - 1u) % RING;
+    uint16_t k0 = tx_k0;
+    ws.floor_[phys] = ws.floor_[prev];
+    uint8_t *m = ws.mag + phys * BLK_BYTES;
+    memset(m, 0x22, BLK_BYTES);
+    for (uint32_t t = 0; k0 != 0xFFFFu && t < TSUB; t++) {
+        for (uint32_t k = k0; k < k0 + 8u; k++) {
+            uint32_t i = t * NUM_BINS + k;
+            m[i / 2u] = (uint8_t)((m[i / 2u] & ((i & 1u) ? 0x0Fu : 0xF0u)) | (8u << ((i & 1u) * 4u)));
+        }
+    }
+    if (fosr == 2) {
+        ws2.floor_[phys] = ws2.floor_[prev];
+        uint8_t *m2 = ws2.mag + phys * BLK2;
+        memset(m2, 0x22, BLK2);
+        for (uint32_t r = 0; k0 != 0xFFFFu && r < TSUB * 2u; r++) {
+            for (uint32_t k = k0; k < k0 + 8u; k++) {
+                uint32_t i = r * NUM_BINS + k;
+                m2[i / 2u] = (uint8_t)((m2[i / 2u] & ((i & 1u) ? 0x0Fu : 0xF0u)) | (8u << ((i & 1u) * 4u)));
+            }
+        }
+    }
+}
 
 /* ---- messages ---- */
 static rx_msg_t msgs[RX_MSGS];
@@ -432,8 +509,19 @@ float rx_meas_std; /* Hz: spread of the last measurement's rows */
 float rx_meas_pk_db; /* (test) mean peak power over the mean power of the window, dB */
 static float meas_pk, meas_avg;
 
+#define MEAS_SUM_BINS 128u
+static bool meas_sum; /* rx_measure_sum: power per bin over all rows, not a peak per row */
+static float meas_bin[MEAS_SUM_BINS] __attribute__((section(".ram2")));
+
 static void measure_row(void)
 {
+    if (meas_sum) {
+        for (uint32_t k = meas_lo; k <= meas_hi; k++) {
+            meas_bin[k - meas_lo] += mag2_k(ws.buf, k);
+        }
+        meas_rows--;
+        return;
+    }
     float best = 0, sum = 0;
     uint32_t bk = 0;
     for (uint32_t k = meas_lo; k <= meas_hi; k++) {
@@ -460,6 +548,58 @@ static void measure_row(void)
 }
 
 #define MEAS_MAX_ROWS 750u /* 60 s */
+
+static int cmp_f(const void *a, const void *b)
+{
+    float x = *(const float *)a, y = *(const float *)b;
+    return (x > y) - (x < y);
+}
+
+uint32_t rx_measure_sum(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
+{
+    uint32_t lo = lo_hz * NFFT / RATE, hi = hi_hz * NFFT / RATE;
+    if (lo < 1u || hi >= NCPX || lo + 4u > hi || hi - lo + 1u > MEAS_SUM_BINS || rows == 0 || rows > MEAS_MAX_ROWS) {
+        return 0;
+    }
+    uint32_t n = hi - lo + 1u;
+    memset(meas_bin, 0, sizeof meas_bin);
+    meas_lo = lo;
+    meas_hi = hi;
+    meas_sum = true;
+    __asm volatile("" ::: "memory");
+    meas_rows = rows;
+    TickType_t t0 = xTaskGetTickCount();
+    while (meas_rows && (xTaskGetTickCount() - t0) < pdMS_TO_TICKS(rows * 80u + 1000u)) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    bool done = meas_rows == 0;
+    meas_rows = 0;
+    __asm volatile("" ::: "memory");
+    meas_sum = false;
+    rx_meas_pk_db = 0;
+    rx_meas_std = 0;
+    if (!done) {
+        return 0;
+    }
+    uint32_t bk = 0;
+    for (uint32_t i = 1; i < n; i++) {
+        if (meas_bin[i] > meas_bin[bk]) {
+            bk = i;
+        }
+    }
+    float best = meas_bin[bk];
+    float a = bk > 0 ? meas_bin[bk - 1] : 0, c = bk + 1 < n ? meas_bin[bk + 1] : 0;
+    float off = 0;
+    if (bk > 0 && bk + 1 < n && best > 0) {
+        float la = logf(a + 1e-20f), lb = logf(best), lc = logf(c + 1e-20f), d = la - 2.0f * lb + lc;
+        off = d < 0 ? 0.5f * (la - lc) / d : 0.0f;
+    }
+    qsort(meas_bin, n, sizeof meas_bin[0], cmp_f); /* the median: the noise */
+    float med = meas_bin[n / 2];
+    rx_meas_pk_db = med > 0 ? 10.0f * log10f(best / med) : 0.0f;
+    float fhz = ((float)(lo + bk) + off) * ((float)RATE / (float)NFFT);
+    return (uint32_t)(fhz * 1000.0f + 0.5f);
+}
 
 uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
 {
@@ -518,7 +658,8 @@ static void audio_task(void *arg)
         int32_t resid = 0;
         uint32_t base = 0;         /* ring block of the slot's block 0 */
         uint64_t sq = 0;
-        uint32_t nsq = 0, clip = 0;
+        uint32_t nsq = 0, clip = 0, blanked = 0;
+        bool blk_blank = false; /* the block being built had a blanked chunk */
         for (;;) {
             const uint16_t *b = capture_stream_next(500, &lost);
             if (!b) {
@@ -530,6 +671,21 @@ static void audio_task(void *arg)
             st.lost = lost;
             uint32_t todo = last_idx ? idx - last_idx : 1u;
             last_idx = idx;
+            bool blank = tx_hold || (int32_t)(xTaskGetTickCount() - hold_end) < 0;
+            if (dsp_reset && !tx_hold) {
+                /* the receiver is back: the DC filter and the blanker start from its audio, not the key's */
+                dsp_reset = false;
+                dc = -1;
+                nb_acc = 0;
+                nb_run = 0;
+                nb_sum = 0;
+                nb_hold = 0;
+                memset(ws.hist, 0, sizeof ws.hist);
+            }
+            if (blank) {
+                blk_blank = true;
+                blanked++;
+            }
             if (dc < 0) {
                 uint32_t sum = 0;
                 for (uint32_t i = 0; i < CHUNK; i++) {
@@ -537,14 +693,16 @@ static void audio_task(void *arg)
                 }
                 dc = (int32_t)(sum / CHUNK) << 8;
             }
+            uint64_t csq = 0;
+            uint32_t cclip = 0;
             for (uint32_t i = 0; i < CHUNK; i++) {
                 int32_t v = (int32_t)b[i];
                 if (v < 8 || v > 4087) {
-                    clip++;
+                    cclip++;
                 }
                 dc += v - (dc >> 8);
                 int32_t y = ((v << 8) - dc) >> 8;
-                sq += (uint64_t)((int64_t)y * y);
+                csq += (uint64_t)((int64_t)y * y);
                 /* impulse blanker (clicks from power lines, ignition, switching): a sample above 4x the running
                  * rms is zeroed with the 2 after it. Host bench: clicks at -12 dB 56 -> 94 % decoded, no loss on
                  * clean or crowded slots (3x costs a little on crowded ones). */
@@ -569,7 +727,13 @@ static void audio_task(void *arg)
                 }
                 x[i] = (int16_t)y;
             }
-            nsq += CHUNK;
+            if (!blank) {
+                /* the slot's figures from receiver audio only */
+                sq += csq;
+                clip += cclip;
+                nsq += CHUNK;
+                noise_h.n[db_of(csq / CHUNK)]++;
+            }
             /* chunks lost: zeros keep the timing */
             for (uint32_t c = 0; c < todo; c++) {
                 uint32_t n = idx - todo + 1u + c; /* this chunk's index; it covers ticks [t0+40(n-1), t0+40n) */
@@ -603,7 +767,12 @@ static void audio_task(void *arg)
                         do_fft();
                         do_row(r & 1u);
                         if ((r & 1u) && !frozen) {
-                            store_block(wf_n % RING);
+                            if (blk_blank) {
+                                store_blank(wf_n % RING);
+                            } else {
+                                store_block(wf_n % RING);
+                            }
+                            blk_blank = false;
                             wf_n++;
                         }
                     }
@@ -623,14 +792,21 @@ static void audio_task(void *arg)
                             base = phys;
                         }
                         if (!frozen) {
-                            store_block(phys);
-                            gui_block(phys);
+                            if (blk_blank) {
+                                store_blank(phys);
+                                wf_n++; /* not in the busy map: our own line is no other station */
+                            } else {
+                                store_block(phys);
+                                gui_block(phys);
+                            }
+                            blk_blank = false;
                         }
                         if (blk == DEC_BLOCKS - 1u) {
                             if (dec_busy) {
                                 st.late++;
                             } else if (!rx_slot_skipped(slot)) {
                                 dec_req_base = base;
+                                dec_req_g0 = wf_n - blk;
                                 dec_req_slot = slot;
                                 dec_req_resid = resid;
                                 dec_busy = true;
@@ -651,7 +827,12 @@ static void audio_task(void *arg)
                     st.adc_rms = (uint16_t)sqrtf((float)sq / (float)(nsq ? nsq : 1u));
                     st.adc_clip = (uint16_t)(clip > 65535u ? 65535u : clip);
                     st.peak_db = (int16_t)peak_db;
+                    st.adc_slot = slot;
+                    st.noise_db = noise_pct20();
+                    st.adc_blank = (uint8_t)(blanked > 255u ? 255u : blanked);
                     xSemaphoreGive(lock);
+                    memset(&noise_h, 0, sizeof noise_h);
+                    blanked = 0;
                     sq = 0;
                     nsq = 0;
                     clip = 0;
@@ -783,7 +964,7 @@ static uint8_t flags_of(const char *t)
 static ftx_candidate_t cands[MAX_CANDS];
 
 /* decoder knobs (console `dectune`, for tests): minimum sync score, OSD on, subtraction pass on, a-priori on */
-int rx_dec_min = MIN_SCORE, rx_dec_osd = 1, rx_dec_sub = 1, rx_dec_ap = 1;
+int rx_dec_min = MIN_SCORE, rx_dec_osd = 1, rx_dec_sub = 1, rx_dec_ap = 1, rx_dec_skip = 1;
 
 /* A-priori patterns for this slot: [our call] ... and, in a QSO, [our call] [partner] .... Only for standard calls
  * (message type 1/2). Returns how many. */
@@ -822,6 +1003,38 @@ static int make_ap(ft8dec_ap_t ap[2])
     return n;
 }
 
+/* A candidate on a decoded signal (within 6.25 Hz and a symbol: the same signal found again) is not decoded: it
+ * gives the same message again or, more often, a full LDPC run that fails. Host bench: half the LDPC runs, no decode
+ * lost. Bins of 3.125 Hz, times in half symbols. */
+static bool near_decoded(int f, int t, const ftx_candidate_t *dc, int nd)
+{
+    for (int j = 0; j < nd; j++) {
+        int df = f - (dc[j].freq_offset * 2 + dc[j].freq_sub), dt = t - (dc[j].time_offset * 2 + dc[j].time_sub);
+        if (df >= -2 && df <= 2 && dt >= -2 && dt <= 2) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Pass 2: the candidate was tried in pass 0 (with OSD then, or without it now: OSD goes by place in the list) and no
+ * subtracted signal (8 tones, 16 bins, +-2 filled) reaches it */
+static bool tried_before(int f, int t, bool osd, const int16_t *tf, const int16_t *tt, const uint8_t *tosd, int ntried,
+                         const ftx_candidate_t *dc, int nsub)
+{
+    bool same = false;
+    for (int j = 0; j < ntried && !same; j++) {
+        same = tf[j] == f && tt[j] == t && (tosd[j] || !osd);
+    }
+    for (int j = 0; j < nsub && same; j++) {
+        int fj = dc[j].freq_offset * 2 + dc[j].freq_sub;
+        if (f + 18 >= fj && f <= fj + 18) {
+            return false;
+        }
+    }
+    return same;
+}
+
 static void decode_task(void *arg)
 {
     (void)arg;
@@ -858,17 +1071,49 @@ static void decode_task(void *arg)
         int nap = rx_dec_ap ? make_ap(ap) : 0;
         static ftx_candidate_t dc[MAXDEC]; /* the decoded ones, for the subtraction */
         static uint8_t ok_bits[(MAX_CANDS + 7) / 8];
-        int n = 0, nd = 0;
+        /* pass 0's candidates (3.125 Hz bin, half symbol), for pass 2: one at the same place, away from every
+         * subtracted signal, sees the same waterfall and fails again (host bench: no decode lost) */
+        static int16_t tried_f[MAX_CANDS], tried_t[MAX_CANDS];
+        static uint8_t tried_osd[MAX_CANDS];
+        int n = 0, nd = 0, ntried = 0, nd_sub = 0, nskip = 0;
         uint32_t ms_cand = 0;
+        /* (test) cycles per stage: candidate search, the move to 3.125 Hz, subtraction, each pass's decodes */
+        uint32_t cy_find = 0, cy_refine = 0, cy_sub = 0, cy_pass[3] = {0, 0, 0}, cy_t;
+        memset(&ft8dec_prof, 0, sizeof ft8dec_prof);
+        ft8dec_clk = clock_cycles;
+        /* a drift common to the whole slot (the Si4732 after our own TX: agent-docs/si4732-drift-after-tx.md) out of
+         * both planes first. Blocks -4..88: the previous slot's decode moved its own up to -5. */
+        float drift[2] = {0, 0};
+        int drift_moved = 0;
+        uint32_t ms_drift = 0;
+        dedrift_mode = cfg.drift == DRIFT_LINE ? 0 : cfg.drift == DRIFT_PIECE ? 1 : 2;
+        if (two && cfg.drift != DRIFT_OFF) {
+            TickType_t td = xTaskGetTickCount();
+            static uint8_t *p1[DEC_BLOCKS + DRIFT_PRE], *p2[DEC_BLOCKS + DRIFT_PRE];
+            static uint8_t f1[DEC_BLOCKS + DRIFT_PRE], f2[DEC_BLOCKS + DRIFT_PRE];
+            for (uint32_t b = 0; b < DEC_BLOCKS + DRIFT_PRE; b++) {
+                uint32_t phys = (base + RING - DRIFT_PRE + b) % RING;
+                p1[b] = ws.mag + phys * BLK_BYTES;
+                p2[b] = ws2.mag + phys * BLK2;
+                f1[b] = ws.floor_[phys];
+                f2[b] = ws2.floor_[phys];
+            }
+            dedrift_wf_t dw = {p2, p1, f2, f1, lvl_lo, (int)(DEC_BLOCKS + DRIFT_PRE), (int)NUM_BINS, (int)TSUB,
+                               (int)DRIFT_PRE};
+            drift_moved = dedrift(&dw, drift);
+            ms_drift = (uint32_t)((xTaskGetTickCount() - td) * portTICK_PERIOD_MS);
+        }
         /* pass 0: every candidate; pass 1: the a-priori patterns on those that failed; pass 2 (time left): a new
          * search after removing the decoded signals from the waterfall */
         for (int pass = 0; pass < 3 && nd < MAXDEC; pass++) {
             uint32_t used = (uint32_t)(xTaskGetTickCount() - t0);
             if (used > pdMS_TO_TICKS(DEC_BUDGET_MS) || (pass == 1 && nap == 0) ||
-                (pass == 2 && (!rx_dec_sub || used > pdMS_TO_TICKS(DEC_BUDGET_MS - 500u)))) {
+                (pass == 2 && (!rx_dec_sub || used + pdMS_TO_TICKS(250u) > pdMS_TO_TICKS(DEC_BUDGET_MS)))) {
                 continue;
             }
             if (pass != 1) {
+                nd_sub = nd;
+                cy_t = clock_cycles();
                 for (int j = 0; pass == 2 && j < nd; j++) {
                     ftx_candidate_t c1 = dc[j];
                     c1.freq_sub = 0; /* 3.125 Hz bin 2f + s is in 6.25 Hz bin f */
@@ -881,9 +1126,13 @@ static void decode_task(void *arg)
                         ft8dec_subtract(&wf2, &dc[j], seen[j], 0, 2, 1);
                     }
                 }
+                cy_sub += clock_cycles() - cy_t;
                 TickType_t ts = xTaskGetTickCount();
                 ft8dec_floor = ws.floor_;
+                cy_t = clock_cycles();
                 n = ftx_find_candidates(&wf, MAX_CANDS, cands, rx_dec_min);
+                cy_find += clock_cycles() - cy_t;
+                cy_t = clock_cycles();
                 if (two) {
                     ft8dec_floor = ws2.floor_;
                     ft8dec_map(&wf2);
@@ -891,17 +1140,31 @@ static void decode_task(void *arg)
                         ft8dec_refine(&wf2, &cands[i]);
                     }
                 }
+                cy_refine += clock_cycles() - cy_t;
                 ms_cand += (uint32_t)(xTaskGetTickCount() - ts);
                 memset(ok_bits, 0, sizeof ok_bits);
             }
             ft8dec_floor = fl_d;
             ft8dec_map(wd);
+            cy_t = clock_cycles();
             for (int i = 0; i < n && nd < MAXDEC; i++) {
                 if ((uint32_t)(xTaskGetTickCount() - t0) > pdMS_TO_TICKS(DEC_BUDGET_MS)) {
                     break;
                 }
                 if (ok_bits[i >> 3] & (1u << (i & 7))) {
                     continue;
+                }
+                int fi = cands[i].freq_offset * 2 + cands[i].freq_sub, ti = cands[i].time_offset * 2 + cands[i].time_sub;
+                if (rx_dec_skip && (near_decoded(fi, ti, dc, nd) ||
+                                    (pass == 2 && tried_before(fi, ti, i < OSD_CANDS, tried_f, tried_t, tried_osd,
+                                                                 ntried, dc, nd_sub)))) {
+                    nskip++;
+                    continue;
+                }
+                if (pass == 0 && ntried < MAX_CANDS) {
+                    tried_f[ntried] = (int16_t)fi;
+                    tried_osd[ntried] = i < OSD_CANDS;
+                    tried_t[ntried++] = (int16_t)ti;
                 }
                 ftx_message_t msg;
                 ftx_decode_status_t ds;
@@ -950,9 +1213,11 @@ static void decode_task(void *arg)
                 m->flags = flags_of(m->text);
                 nd++;
             }
+            cy_pass[pass] += clock_cycles() - cy_t;
         }
         uint32_t ms = (uint32_t)(xTaskGetTickCount() - t0);
         last_base = base;
+        last_g0 = dec_req_g0;
         last_dec_slot = slot;
         /* time from the decodes: median DT */
         int16_t med = 0;
@@ -987,8 +1252,7 @@ static void decode_task(void *arg)
         /* a decode that ran into the next slot's writes may have read overwritten blocks */
         dec_busy = false;
         if (cfg.time_auto && nd >= 2 && med != 0) {
-            int32_t adj = -med / 2; /* half a step a slot: robust against one odd slot */
-            utc_adjust(adj);
+            utc_adjust_auto(-med / 2); /* half a step a slot: robust against one odd slot; limited (app.h) */
         }
         qso_on_slot(slot, out, nd);
         xSemaphoreTake(lock, portMAX_DELAY);
@@ -1003,8 +1267,16 @@ static void decode_task(void *arg)
                 console_printf("D %s %3d %+4.1f %4u %s\r\n", hms, out[i].snr, (double)out[i].dt10 / 10.0, out[i].hz,
                                out[i].text);
             }
-            console_printf("S %s dec %d cand %d ms %lu search %lu dt %d\r\n", hms, nd, n, (unsigned long)ms,
-                           (unsigned long)ms_cand, med);
+            console_printf("S %s dec %d cand %d ms %lu search %lu drift %d/%d/%lums dt %d\r\n", hms, nd, n,
+                           (unsigned long)ms, (unsigned long)ms_cand, (int)(drift[0] * 10.0f), drift_moved,
+                           (unsigned long)ms_drift, med);
+#define CMS(c) ((unsigned long)((c) / (SYSCLK_HZ / 1000u)))
+            const ft8dec_prof_t *pf = &ft8dec_prof;
+            console_printf("P find %lu refine %lu sub %lu pass %lu/%lu/%lu | sync %lu extract %lu ldpc %lu/%u ok %u "
+                           "osd %lu/%u gated %u skip %d\r\n", CMS(cy_find), CMS(cy_refine), CMS(cy_sub), CMS(cy_pass[0]),
+                           CMS(cy_pass[1]), CMS(cy_pass[2]), CMS(pf->sync), CMS(pf->extract), CMS(pf->ldpc),
+                           pf->n_ldpc, pf->n_ok, CMS(pf->osd), pf->n_osd, pf->n_gate, nskip);
+#undef CMS
         }
     }
 }
@@ -1032,10 +1304,41 @@ int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n))
     return last_dec_slot;
 }
 
+/* Debug: the last decoded slot as stored (4-bit), without stopping the waterfall: DEC_BLOCKS floors, then DEC_BLOCKS
+ * blocks of BLK_BYTES, sent straight from the ring. Sending a block (~40 ms at 115200) is quicker than storing one
+ * (160 ms), so the dump stays ahead of the writer when it starts within ~1.5 s of the decode. Returns the first block
+ * the writer may have reached before it was sent (DEC_BLOCKS: none). Decoded signals are already subtracted
+ * (pass 2). */
+uint32_t rx_dump4(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot, bool fine)
+{
+    uint32_t base = last_base, g0 = last_g0, bad = DEC_BLOCKS;
+    const uint8_t *fl = fine ? ws2.floor_ : ws.floor_, *mag = fine ? ws2.mag : ws.mag;
+    const uint32_t bytes = fine ? BLK2 : BLK_BYTES;
+    *slot = last_dec_slot;
+    for (uint32_t b = 0; b < DEC_BLOCKS; b++) {
+        put(&fl[(base + b) % RING], 1u);
+    }
+    for (uint32_t b = 0; b < DEC_BLOCKS; b++) {
+        put(mag + ((base + b) % RING) * bytes, bytes);
+        /* the writer stores over block b when wf_n gets to g0 + b + RING */
+        if (bad == DEC_BLOCKS && wf_n + 1u >= g0 + b + RING) {
+            bad = b;
+        }
+    }
+    return bad;
+}
+
+void rx_dump4_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *bins, bool fine)
+{
+    *blocks = DEC_BLOCKS;
+    *bytes = fine ? BLK2 : BLK_BYTES;
+    *bins = fine ? 2u * NUM_BINS : NUM_BINS;
+}
+
 void rx_start(void)
 {
     lock = xSemaphoreCreateMutex();
     peak_db = -120.0f;
-    xTaskCreate(decode_task, "dec", 1536, NULL, PRIO_DECODE, &dec_task);
+    xTaskCreate(decode_task, "dec", 2048, NULL, PRIO_DECODE, &dec_task);
     xTaskCreate(audio_task, "audio", 512, NULL, PRIO_AUDIO, NULL);
 }

@@ -42,6 +42,10 @@ bool radio_busy(void);          /* keyed or calibrating */
  * Returns NULL or an error. */
 const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12);
 
+/* (test) the BK4829 pilot that keeps the Si4732's BFO on frequency between our transmissions; ref_hz: also
+ * measure a tone there after each key (0: no). */
+void radio_pilot(bool on, uint16_t ref_hz);
+
 /* For the console: run something that needs the radio's bus in the radio task. */
 typedef void (*radio_fn_t)(void *arg);
 bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms);

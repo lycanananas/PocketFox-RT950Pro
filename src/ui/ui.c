@@ -581,31 +581,43 @@ static void list_move(int d)
 typedef enum {
     MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_LOG, MI_ABOUT,
     MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_SIG, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
-    MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_COUNT
+    MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Band", "Frequency", "TX power", "FT8", "Display", "Advanced", "Clock", "QSO log", "About",
     "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker", "Signal",
-    "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot"};
+    "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot", "RX gain",
+    "Receiver", "Drift fix"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
     " Custom dial frequency, kHz",     " Transmit power",              " TX freq, CQ, replies, timeout",
-    " Signal, battery, light, sound",  " Calibration, tuning, console", " Set the time by hand (UTC)",
+    " Signal, battery, light, sound",  " Receiver, calibration, gain", " Set the time by hand (UTC)",
     " Download: web page or getlog",   " Version, license, credits",
     " Our offset above the dial, Hz", " What your CQ call says",      " Who to answer when many call",
     " What to do when a QSO ends",     " TX stops after this idle time", " Send the next message itself",
     " Hold side key 1 to calibrate",  " Receiver audio, knob: volume", " Signal level: dBm or S units",
     " Big waterfall, pick TX freq",    " Display backlight",           " Top line: percent or voltage",
     " Decodes on the cable console",   " Steady carrier, 30 s at most", " Settings save on menu exit",
-    " Clock (and locator) from GPS",   " Your CQ's slot; side key 2"};
+    " Clock (and locator) from GPS",   " Your CQ's slot; side key 2",   " Chip's AGC, or fixed per slot",
+    " Which chip receives (HF)", " Si4732 drift out, in decoder"};
+/* More about the selected item, at the bottom of the screen when the list leaves room (30 columns). */
+static const char *const rx_help[] = {
+    " Si4732 (SSB): one sideband,",
+    " more sensitive; its clock",
+    " drifts after each of our TX.",
+    " BK4829 (DSB): both sidebands,",
+    " 2-3 dB more noise, steady.",
+    " BK4829 works 18-30 MHz only.",
+};
+#define RX_HELP_ROWS (int)(sizeof rx_help / sizeof rx_help[0])
 /* Menu levels: the essentials, then three groups. */
 typedef enum { ML_MAIN = 0, ML_FT8, ML_DISP, ML_ADV, ML_COUNT } menu_level_t;
 static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG,   MI_POWER, MI_FT8,
                                     MI_DISP, MI_ADV,  MI_CLOCK, MI_GPS, MI_LOG, MI_ABOUT};
 static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT};
 static const uint8_t menu_disp[] = {MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
-static const uint8_t menu_adv[] = {MI_CAL, MI_TUNE, MI_UART, MI_SAVE};
+static const uint8_t menu_adv[] = {MI_RX, MI_DRIFT, MI_CAL, MI_AGC, MI_TUNE, MI_UART, MI_SAVE};
 static const struct {
     const uint8_t *items;
     uint8_t n;
@@ -733,6 +745,16 @@ static void menu_value(int i, char *b, size_t n)
             snprintf(b, n, "%s min", cfg.cal_auto == CAL_15 ? "15" : cfg.cal_auto == CAL_30 ? "30" : "60");
         }
         break;
+    case MI_AGC:
+        snprintf(b, n, "%s", cfg.agc == AGC_CHIP ? "chip's AGC" : "per slot");
+        break;
+    case MI_RX:
+        snprintf(b, n, "%s", cfg.rx == RX_BK4829 ? "BK4829 (DSB)" : "Si4732 (SSB)");
+        break;
+    case MI_DRIFT:
+        snprintf(b, n, "%s", cfg.drift == DRIFT_LINE ? "line" : cfg.drift == DRIFT_PIECE ? "piecewise"
+                             : cfg.drift == DRIFT_OFF ? "off" : "Costas");
+        break;
     case MI_FT8:
     case MI_DISP:
     case MI_ADV:
@@ -842,6 +864,15 @@ static void menu_change(int i, int d)
         cfg.cal_auto = cal[k];
         break;
     }
+    case MI_AGC:
+        cfg.agc = (uint8_t)((cfg.agc + AGC_TYPES + d) % AGC_TYPES);
+        break;
+    case MI_RX:
+        cfg.rx = (uint8_t)((cfg.rx + RX_CHIPS + d) % RX_CHIPS); /* the radio task retunes within 10 ms */
+        break;
+    case MI_DRIFT:
+        cfg.drift = (uint8_t)((cfg.drift + DRIFT_TYPES + d) % DRIFT_TYPES); /* from the next slot's decode */
+        break;
     case MI_SPK:
         cfg.spk_off ^= 1u;
         break;
@@ -1197,7 +1228,9 @@ static void screen_menu(void)
     for (int r = 0; r < MENU_ROWS; r++) {
         int k = menu_top + r;
         if (k >= n) {
-            row(3 + r, "", C_WHITE, C_BLACK);
+            int h = r - (MENU_ROWS - RX_HELP_ROWS); /* the receiver's longer description, bottom rows */
+            bool help = menu_sel == MI_RX && h >= 0 && n - menu_top < MENU_ROWS - RX_HELP_ROWS;
+            row(3 + r, help ? rx_help[h] : "", C_GRAY, C_BLACK);
             continue;
         }
         int i = l[k];

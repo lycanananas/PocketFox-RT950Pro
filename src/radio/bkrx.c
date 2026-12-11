@@ -9,7 +9,7 @@
 
 static int active = -1; /* chip, or -1 */
 
-static const char *const names[BKRX_PROFILES] = {"fm", "ssb", "raw", "r13", "r15"};
+static const char *const names[BKRX_PROFILES] = {"fm", "ssb", "raw", "r13", "r15", "dsb"};
 
 const char *bkrx_prof_name(int p) { return p >= 0 && p < BKRX_PROFILES ? names[p] : "?"; }
 
@@ -60,6 +60,11 @@ const char *bkrx_start(int chip, uint32_t hz, bkrx_prof_t prof, uint16_t gain12)
                 modify(chip, (uint8_t)raw_extra[i][0], raw_extra[i][1], raw_extra[i][2]);
             }
         }
+        bk_write(chip, 0x47, 0x6540);
+    } else if (prof == BKRX_DSB) {
+        /* measured 2026-12-11 (agent-docs/si4732-drift-after-tx.md, variant C): 10 FT8 signals 20/20 at 0 dB */
+        bk_write(chip, 0x43, 0x4008);
+        modify(chip, 0x73, 0xFFFF, 0x4692);
         bk_write(chip, 0x47, 0x6540);
     } else {
         bk_af(chip, prof == BKRX_R13 ? 13u : prof == BKRX_R15 ? 15u : BK_AF_NORMAL);

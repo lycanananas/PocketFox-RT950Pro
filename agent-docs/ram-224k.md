@@ -57,6 +57,9 @@ The library function `flash_user_system_data_erase()` is not used: when FAP is o
   with 96 KB. The upper 128 KB (`0x20018000`-`0x20037FFF`, RAM2) holds the static `.ram2` section (the 3.125 Hz
   waterfall, 92.6 KB); what it leaves (about 37.6 KB) joins the FreeRTOS heap (heap_5, two regions). Only code that
   runs after the memory setup may use RAM2.
+- The heap block in the first 96 KB is 2 KB (was 20 KB until 2026-12-11). The heap as a whole used about 20 KB (task
+  stacks, queues), and 38 KB of it was never touched: RAM2's part alone holds it. The memory error screen runs
+  without the scheduler and needs only the console's mutex.
 - Time-critical code (`.text`: decoder, DSP, FreeRTOS, interrupts) is linked first and must end below
   `0x08020000` (a linker assert checks it); the user interface and console code (`.text_cold`) follow. On
   2026-12-11 the hot code ended at `0x080139BC`.

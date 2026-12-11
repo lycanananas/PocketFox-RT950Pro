@@ -42,6 +42,7 @@ set(APP_SRC
   src/console/cmd.c
   src/drivers/rfpath.c
   src/drivers/bk4829.c
+  src/radio/agc.c
   src/radio/bkrx.c
   src/platform/eopb0.c
   src/platform/mem.c
@@ -69,6 +70,7 @@ set(APP_SRC
   src/apps/ft8/ft8radio.c
   src/apps/ft8/tables.c
   src/apps/ft8/ft8dec_ldpc.c
+  src/apps/ft8/dedrift.c
 )
 # ft8_lib's decode.c, modified to read rx.c's 4-bit ring waterfall (MIT, notice kept in the file)
 set(FT8DEC_SRC src/apps/ft8/ft8dec.c)
@@ -139,7 +141,8 @@ set_source_files_properties(${APP_SRC} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra
 set_source_files_properties(${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w")
 # The decoder's hot loops (sync search, LDPC, OSD): speed over size.
 set_source_files_properties(${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w;-O2")
-set_source_files_properties(src/apps/ft8/ft8dec_ldpc.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter;-O2")
+set_source_files_properties(src/apps/ft8/ft8dec_ldpc.c src/apps/ft8/dedrift.c src/apps/ft8/rx.c src/drivers/dsp.c
+  PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter;-O2")
 
 target_link_options(${PROJECT_NAME}.elf PRIVATE
   -T${CMAKE_CURRENT_LIST_DIR}/ld/rt950_app.ld

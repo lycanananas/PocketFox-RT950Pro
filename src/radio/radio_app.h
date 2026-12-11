@@ -19,7 +19,9 @@ extern volatile bool ft8tx_abort; /* radio_halt(): stop the key now (read by ft8
 void radio_set_state(radio_state_t s, const char *err); /* err NULL: keep the last error */
 void radio_clear_state(radio_state_t s);                /* after a success: the last error no longer applies */
 void radio_speaker(bool on);                            /* off before every key */
-bool radio_rx_path(void);                               /* back to the receiver after a key */
-void radio_si_retune(void);                             /* the receiver on the band, with its correction */
+bool radio_rx_path(void);   /* back to the receiver's path after a key (si-am; hf when the BK4829 receives) */
+void radio_rx_retune(void); /* the receiver (cfg.rx) on the band; the Si4732 with its correction */
+void radio_tx_begin(uint16_t hz); /* before a key: the waterfall blanked (our tone 0 at hz), the chip's AGC held */
+void radio_tx_end(void);          /* after radio_rx_path and radio_rx_retune */
 
 #endif

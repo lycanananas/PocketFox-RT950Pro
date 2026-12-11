@@ -45,6 +45,9 @@ si_err_t si_tune(uint32_t hz);
 uint32_t si_tuned_hz(void);
 si_err_t si_ssb_sideband(bool usb);
 si_err_t si_bfo(int16_t hz); /* raw SSB_BFO property */
+/* A trim added to every SSB tune's BFO, applied now without a tune (BFO only). +1 Hz moves the audio up 1 Hz. */
+si_err_t si_bfo_trim(int16_t hz);
+int16_t si_bfo_trim_get(void);
 
 /* Correction for the Si4732's own frequency error, parts per billion (its synthesiser runs fast by this much).
  * Applied by every SSB tune: dial_cmd = dial * (1 - corr). */
@@ -61,6 +64,14 @@ typedef struct {
     bool valid;
 } si_rsq_t;
 si_err_t si_rsq(si_rsq_t *out);
+
+/* AGC (AM and SSB): manual holds the gain at index idx (0 the most gain, higher more attenuation); not manual: the
+ * chip's own AGC. si_agc_get reads the mode and the index in use. */
+si_err_t si_agc_get(bool *manual, uint8_t *idx);
+si_err_t si_agc_set(bool manual, uint8_t idx);
+/* SSB AVC (the chip's automatic audio level, SSB_MODE bit 12): on by default; kept over a power-up. */
+si_err_t si_avc(bool on);
+bool si_avc_on(void);
 
 /* Raw command: cmd bytes out, then wait for CTS and read `rn` reply bytes (reply[0] = status). */
 si_err_t si_command(const uint8_t *cmd, int n, uint8_t *reply, int rn, uint32_t timeout_ms);

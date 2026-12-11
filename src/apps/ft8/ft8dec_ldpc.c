@@ -31,8 +31,16 @@ static int parity_errors(const uint8_t plain[])
     return errors;
 }
 
+/* WSJT-X's early stop (decode174_91.f90): unsatisfied checks above EARLY_CHECKS that have not gone down for
+ * EARLY_FLAT iterations, after EARLY_ITERS: a candidate that will not converge */
+#define EARLY_ITERS  10
+#define EARLY_FLAT   5
+#define EARLY_CHECKS 15
+int ft8dec_ldpc_early = 1;
+
 void ft8dec_ldpc(const int16_t llr[], int max_iters, uint8_t plain[], int* errors_out)
 {
+    int last_errors = FTX_LDPC_M, flat = 0;
     int16_t post[FTX_LDPC_N];   /* posterior LLR of every bit */
     int16_t r[FTX_LDPC_M][7];   /* check-to-bit messages */
     for (int n = 0; n < FTX_LDPC_N; ++n)
@@ -68,6 +76,15 @@ void ft8dec_ldpc(const int16_t llr[], int max_iters, uint8_t plain[], int* error
         {
             break;
         }
+        if (iter > 0)
+        {
+            flat = errors < last_errors ? 0 : flat + 1;
+            if (ft8dec_ldpc_early && flat >= EARLY_FLAT && iter >= EARLY_ITERS && errors > EARLY_CHECKS)
+            {
+                break;
+            }
+        }
+        last_errors = errors;
         for (int m = 0; m < FTX_LDPC_M; ++m)
         {
             int deg = kFTX_LDPC_Num_rows[m];
