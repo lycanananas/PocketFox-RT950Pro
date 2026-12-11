@@ -45,7 +45,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pocketfox-rt950pro-${{ github.sha }}
-          path: build/pocketfox-rt950pro.btf
+          path: |
+            build/pocketfox-rt950pro.btf
+            build/pocketfox-memtool.btf
           retention-days: 14
 
   checks:

@@ -1,0 +1,53 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* The radio task: owns the Si4732, both BK4829s and the RF path. Band changes, calibration and the tune signal are
+ * requests that it carries out at the right moment of the slot; FT8 transmissions are the FT8 app's
+ * (src/apps/ft8/ft8radio.h), run from this task. */
+#ifndef RADIO_H
+#define RADIO_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#define RADIO_TX_TOO_LATE (-103) /* qso_tx_done rc: the slot had passed by the key; not sent, TX stays on */
+
+typedef enum { RS_INIT = 0, RS_RX, RS_TX, RS_CAL, RS_ERROR } radio_state_t;
+
+typedef struct {
+    radio_state_t state;
+    int32_t tx_slot;      /* slot of the current / last transmission */
+    uint32_t tx_ms;       /* how long it was keyed */
+    int tx_rc;            /* ft8tx_run's result, 0 = sent */
+    int32_t tx_start_ms;  /* first symbol sent, ms after the slot start */
+    uint8_t tx_first;     /* the first symbol sent (0: the whole message; more: started late, the rest sent) */
+    char tx_text[36];
+    int32_t cal_hz[3];    /* last calibration: the three measurements' errors, Hz at the dial */
+    uint8_t rssi;         /* receiver signal level, dBuV (Si4732 RSQ), read once a second in RX */
+    uint8_t rx_snr;       /* the Si4732's own SNR estimate, dB */
+    const char *err;      /* last error, NULL if none */
+} radio_status_t;
+
+void radio_start(void);
+radio_status_t radio_status(void);
+
+void radio_set_band(int band);  /* retune now (and calibrate at the next free slot if cal_auto) */
+void radio_calibrate(void);     /* at the next slot with no TX */
+void radio_set_qrg(uint32_t hz); /* own dial frequency (QRG_MIN_HZ..QRG_MAX_HZ), and switch to it */
+void radio_cal_mode(int drive); /* -1: BK stage B1 without the PA (default); else the PA at this drive */
+void radio_tune(bool on);       /* steady carrier for an antenna tuner: on (30 s at most) / off now */
+int32_t radio_tune_left_ms(void); /* ms of tuning left, -1 when not tuning */
+void radio_halt(void);          /* stops a transmission at once (and the sequencer's TX enable) */
+void radio_speaker_ready(void); /* the speaker may come on (after the boot splash) */
+bool radio_busy(void);          /* keyed or calibrating */
+/* (test) receive on BK4829 `chip` (-1: back to the Si4732) at hz with a bkrx profile and REG_48 AF gain (12 bits).
+ * Returns NULL or an error. */
+const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12);
+
+/* (test) the BK4829 pilot that keeps the Si4732's BFO on frequency between our transmissions; ref_hz: also
+ * measure a tone there after each key (0: no). */
+void radio_pilot(bool on, uint16_t ref_hz);
+
+/* For the console: run something that needs the radio's bus in the radio task. */
+typedef void (*radio_fn_t)(void *arg);
+bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms);
+
+#endif

@@ -55,6 +55,7 @@ jobs:
         run: |
           mkdir -p out
           cp build/pocketfox-rt950pro.btf "out/pocketfox-rt950pro-$V.btf"
+          cp build/pocketfox-memtool.btf "out/pocketfox-memtool-$V.btf"
           (cd out && sha256sum -- *.btf > SHA256SUMS)
           awk -v v="$V" 'index($0, "## " v " ") == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md section $V is empty"; exit 1; }
@@ -73,10 +74,14 @@ jobs:
           f="pocketfox-rt950pro-$V.btf"
           cp "out/$f" _site/fw/
           sha=$(sha256sum "out/$f" | cut -d' ' -f1)
+          m="pocketfox-memtool-$V.btf"
+          cp "out/$m" _site/fw/
+          msha=$(sha256sum "out/$m" | cut -d' ' -f1)
           cat > _site/release.json <<JSON
           {"version": "$V", "tag": "v$V", "commit": "${GITHUB_SHA::7}", "date": "$(date -u +%F)",
            "url": "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$V",
-           "firmware": {"file": "fw/$f", "size": $(stat -c%s "out/$f"), "sha256": "$sha"}}
+           "firmware": {"file": "fw/$f", "size": $(stat -c%s "out/$f"), "sha256": "$sha"},
+           "memtool": {"file": "fw/$m", "size": $(stat -c%s "out/$m"), "sha256": "$msha"}}
           JSON
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

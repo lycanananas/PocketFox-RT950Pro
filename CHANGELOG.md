@@ -6,6 +6,77 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
+## 0.9.4 (2026-12-11)
+
+### Added
+- PocketFox now runs only with 224 KB of RAM. At its first start, before the screen lights up, it sets the radio's
+  processor from 96 KB (the factory setting) to 224 KB and restarts. The extra memory is tested at every start. If
+  either fails, the screen says *PocketFox memory error* (after 10 tries, counted in flash; `OK` tries again).
+  Console `ram`.
+- Memory tool (`pocketfox-memtool-<version>.btf`): sets the radio back to 96 KB before going back to the original
+  firmware; it then says *Now you may install stock firmware back*. Install page: *Install the memory tool*;
+  `tools/flash.py` takes it too. Manual, home page and README explain going back.
+- Side key 1 held: calibrate now.
+- CQ slot: menu *FT8, CQ slot* (the next one, 1st, 2nd); side key 2 switches 1st / 2nd, also while calling CQ.
+  Console `set cqslot next|1st|2nd`; a list in the Workbench.
+- Key `1` on the receive and QSO screens: the big waterfall with the cursor on your TX freq (knob, `OK`); key `3`:
+  TX freq back to auto (a free spot).
+- Menu *Advanced, Calibration*: *off*, *start* (start-up and band change only), *15*, *30* (the default, as the old
+  *auto*) or *60 min*. Console `set calauto off|start|15|30|60`; a list in the Workbench.
+- Menu *Advanced, RX gain*: *chip's AGC* (the default, as before; now held while we transmit) or *per slot* (a
+  test: the receiver's own AGC and automatic audio level off, the gain set between slots from the last slot's noise;
+  it loses weak stations next to strong ones). Console `set agc chip|slot` and `agc` (state; for tests a fixed
+  gain); a list in the Workbench.
+- Menu *Advanced, Receiver*: *Si4732 (SSB)* (the default, as before) or *BK4829 (DSB)*, experimental,
+  18-30 MHz. The Si4732's clock drifts after each of our transmissions and the next slot decodes less; the BK4829
+  hears both sidebands (about 2-3 dB more noise) but stays on frequency, and needs no calibration. The screen explains it under the list.
+  Console `set rx si|bk`; a list in the Workbench.
+- Menu *Advanced, Drift fix*: the receiver's drift in each slot (the Si4732 after our own TX, up to 2-3 Hz/s and
+  100 Hz over minutes) is measured from the FT8 sync patterns of all stations in the slot together and taken out
+  before decoding (*Costas*, the default). Slots right after our CQ decode about 70 % of the stations instead of
+  about 47 %. *Line* and *piecewise* (the older segment methods) and *off* stay for tests. Console
+  `set drift costas|line|piecewise|off`; a list in the Workbench.
+- Console `wf4` (test): the last slot's waterfall as the decoder stores it, without stopping the waterfall; `wf4 2`
+  the 3.125 Hz plane.
+- Console (tests): `siprop` sets a Si4732 property; `dectune` takes the sync gate, LDPC early stop, repeat skip and
+  half-tone retry; after each slot a `P` line gives the decoder's time per stage.
+
+### Changed
+- The decoder is about twice as fast (a slot with 10 stations: about 0.6-0.9 s instead of 2 s, after our CQ 0.9-1 s
+  instead of 2.4 s), so it no longer runs out of time before the weaker candidates. It drops candidates with too
+  few sync symbols right (as WSJT-X), stops LDPC early on a candidate that will not converge, does not try the same
+  position again after subtracting the decoded signals, and runs above the screen. The search after subtraction now
+  runs if 250 ms of the budget are left (was 500 ms).
+- The decoder works at 3.125 Hz (was 6.25 Hz): it searches at 6.25 Hz, moves each candidate to the best 3.125 Hz
+  position and decodes there. About 0.6 dB more sensitive (host bench), no slower. Console `wfosr 1` goes back.
+- *Tune signal* moved from *Advanced* to the main menu, between *TX power* and *FT8*.
+- Calibration at start-up runs first thing, without waiting for the start of a slot. After a band change (band key
+  or leaving the menu) it waits 10 s after the last change, so stepping through the bands no longer calibrates too
+  early. A calibration that runs into the next slot skips decoding that slot too.
+- While we transmit, the receiver gain is held and the click blanker starts again 0.4 s after receiving resumes.
+- While we transmit, the waterfall shows plain dark lines with one line where we send, not our own (much too
+  strong) signal.
+- *Follow signals* moves the clock at most 0.1 s a slot, and at most 1 s in all from a time set by the PC, GPS or
+  hand. Stations with a bad clock had pulled it a second back.
+- README and home page: a FAQ on the slot after our own transmission (the receiver's drift from heat); 224 KB
+  of RAM in the FAQ, the RAM size option byte and the flash used in Safety; 2 m and
+  70 cm are no longer planned (PocketFox stays on HF).
+- Manual: a warning that the BK4829 receiver is experimental; the Status screen line by line; the manual, the README and the FAQ explain why the signal level reads
+  far too high.
+
+### Fixed
+- The slot after our own transmission decoded nothing, even stations at +12 dB: our transmitter warms the receiver's
+  clock crystal and its frequency then moves by about 30 Hz in 20 s, so every FT8 tone smears across several others.
+  The decoder now measures that drift from the slot's waterfall and takes it out first (see *Drift fix* above).
+- Strong stations between two 3.125 Hz bins, where their tones blur into the next ones, were often lost after our
+  CQ: a candidate that fails is now tried once more with each tone read together with the bins half a tone either
+  side. After our CQ, +12 dB stations went from 63 % to 83 % decoded (radio test, 8-10 slots).
+- Very strong stations (about +40 dB SNR and up) were often not decoded: the waterfall stored for the decoder
+  topped out 60 dB above the noise. It now goes to 76 dB.
+- Calibration no longer swings by about 170 Hz from one run to the next on 10 m (less on other bands): a new
+  correction moved the receiver to the next kHz, which has an error of its own. Now it moves only the fine tuning.
+- A calibration right after start-up, before the first slot, measured nothing (no tone).
+
 ## 0.9.3 (2026-12-10)
 
 ### Added

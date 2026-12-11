@@ -20,9 +20,25 @@
   everything else goes under "Advanced". On the web page, link to `tools/README.md` instead of quoting terminal
   commands.
 - In the manual, calling CQ comes before answering a CQ.
+- Names and titles that belong together are written the same way everywhere (screens, web page, docs, console),
+  punctuation included: `PocketFox memory tool`, `PocketFox memory error` (no colon after PocketFox). Before adding
+  a title, look at the existing ones and copy their pattern; after a change, grep for the old spelling.
 - Every user-visible change goes into CHANGELOG.md. The version base is `project(... VERSION x.y.z)` in
   CMakeLists.txt; builds add the commit and `-dirty` (cmake/version.cmake).
 - After a UI change run `sim/build.sh` and commit the new `docs/img/screens/*.png`; text must fit 30 columns.
+
+## Source layout
+
+- `src/` folders by layer (README, Layout): platform, drivers, radio, apps/ft8, ui, console, core, memtool. New code
+  goes where its layer is; a driver does not call the FT8 app, the radio does not depend on the UI. Each folder is in
+  the include path (CMakeLists.txt `PF_INC`, `sim/build.sh`): include by file name.
+- Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune
+  signal (`ft8tx` keying, `rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
+  runs its transmitter (`ft8radio_poll`); `drivers/gps.c` and `drivers/keys.c` read the settings (`app.h`), and
+  `gps.c` saves the locator only when `radio_busy()` is false; `platform/eopb0.c` refuses while `radio_busy()`;
+  `drivers/dac1.c` asks `txleak_pa_keyed()` (radio) before it drives the PA (DAC2), a safety check;
+  `platform/memsetup.c` draws the memory error screen and reads the keys (`lcd`, `keys`); the radio reads the
+  settings (`app.h`, in `core/` with `main.c`). `console.h` (log and panic output) may be included from any layer.
 
 ## Licence headers (SPDX)
 
@@ -31,27 +47,47 @@
       SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
       SPDX-License-Identifier: GPL-3.0-only
 
-- Code from elsewhere keeps its own licence and copyright holder next to ours: `src/ft8dec.c` is MIT (ft8_lib),
-  `src/font8x16.c` is OFL-1.1 (Noto Sans Mono). Files that cannot carry a header (images, `tools/logo.txt`) are
+- Code from elsewhere keeps its own licence and copyright holder next to ours: `src/apps/ft8/ft8dec.c` is MIT (ft8_lib),
+  `src/drivers/font8x16.c` is OFL-1.1 (Noto Sans Mono). Files that cannot carry a header (images, `tools/logo.txt`) are
   listed in `REUSE.toml`. Licence texts live in `LICENSES/`.
 - Generators write the tags into what they generate (`tools/gen_logo.py`, `tools/gen_font.py`).
 - `reuse lint` must pass (CI runs it). No e-mail addresses in the tags.
 
 ## Branches and releases
 
-- Work on `dev` (or a branch merged into `dev`). Never commit or push to `main` directly: `main` holds only
+- Work on `dev` (or a branch merged into `dev`).
+- New features and research go on a `feature/<name>` branch cut from `dev` (for example `feature/BK4829-receiver`),
+  pushed to GitHub and merged back into `dev` when done; small fixes may go straight to `dev`. Never commit or push to `main` directly: `main` holds only
   "Release x.y.z" commits made by `tools/release.sh`, and a push there starts the release workflow.
 - Only the maintainer starts a release. Agents may prepare one on `dev` (version in CMakeLists.txt, dated CHANGELOG
   section) when asked, but do not run `tools/release.sh`.
 - Library versions are pinned in `tools/fetch_deps.sh`; change a pin only on purpose, in its own commit.
 - CI must stay green: no compiler warnings in our code, the simulator renders, `reuse lint` passes.
 
+## Technical findings (agent-docs/)
+
+- Hardware and firmware findings (measurements, register behaviour, what works and what does not) go to
+  `agent-docs/`, one Markdown file per topic, listed in `agent-docs/README.md`. Written for the public: plain English,
+  what was measured, how (set-up, levels, commands), the numbers, the conclusion, and open questions. Corrections
+  are made in place (say what was wrong), not appended as contradictions.
+- Keep it factual and reproducible; no personal data, no third-party code or firmware dumps (register values and
+  measured facts are fine, with the source named).
+
 ## Hardware safety (never relax these)
 
-- Never write the radio's calibration data, the MCU option bytes or the SPI flash (SPI is read-only).
+- Never write the radio's calibration data or the SPI flash (SPI is read-only).
+- MCU option bytes (user system data, 0x1FFFF800): the only code that writes them is `eopb0_set()` in
+  src/platform/eopb0.c (SRAM 96 KB <-> 224 KB), approved by the maintainer on 2026-12-10. Its callers: `memsetup_boot()` at
+  start (PocketFox switches to 224 KB; the memory tool src/memtool/memtool.c sets 96 KB back), approved 2026-12-11, and the
+  `ram 96` console test (it only stores a request and restarts: the write happens at the next start). It erases the user system data and programs EOPB0 (0x1FFFF810) only. Never write the FAP
+  address 0x1FFFF800 (0xA5 there mass-erases the flash including the bootloader: a dead radio without SWD) and never
+  call the library's `flash_user_system_data_erase()` (it may program FAP). FAP must read as stored `FFFF`; no
+  transmission meanwhile; at most one write per power-on (no restart loop). No battery limit (decided 2026-12-11:
+  a power loss mid-write cannot reach FAP). No other option byte, ever.
 - Never touch the bootloader area 0x08000000-0x08003000; never redistribute the stock bootloader.
-- MCU flash the firmware may write: settings page 0x080FF800 and QSO log 0x080F8000-0x080FF7FF. Leave the page at
-  0x080F0000 alone. The program stays below 0x080F0000 (linker LENGTH 948K).
+- MCU flash the firmware may write: settings page 0x080FF800, QSO log 0x080F8000-0x080FF7FF, and the RAM size
+  counter sector 0x080EF800-0x080EFFFF (src/platform/memsetup.c, PocketFox and the memory tool). Leave the page at 0x080F0000
+  alone. The program stays below 0x080EF800 (linker LENGTH 946K).
 - RF relay: switch only when muted, 10 ms settle, at most 10 switches per minute.
 - PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
   FT8 messages (key <= 15 s) and the tuning carrier (key <= 30 s) only inside the

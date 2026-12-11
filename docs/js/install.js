@@ -12,11 +12,13 @@ function canFlash() {
 }
 function canBackup() {
   for (const id of ['bk-cal', 'bk-all']) $(id).disabled = !(radio.connected && running);
+  $('memtool').disabled = !radio.connected;
 }
 
 PocketFox.page = {
   needRadio: [],
-  connected: () => { running = true; canBackup(); canFlash(); },
+  // s.setup: the memory setup or the memory tool answers (src/platform/memsetup.h): no backup from there
+  connected: (s) => { running = !(s && s.setup); canBackup(); canFlash(); },
   notRunning: () => {
     running = false;
     canBackup();
@@ -186,6 +188,13 @@ $('flash').onclick = async () => {
   $('flash').disabled = true;
   try {
     let img = firmware;
+    if (isMemtool(img)) {
+      await radio.flash(PocketFox.toBtf(img), log, (x) => { $('bar').style.width = (x * 100).toFixed(1) + '%'; });
+      log('Memory tool installed. Waiting for the radio to set 96 KB...');
+      await memtoolWatch(log);
+      canFlash();
+      return;
+    }
     if (PocketFox.findPatch(img) < 0) {
       const patch = $('ssb-file').checked ? ssbFromFile : await ssbFromNet(log);
       img = await PocketFox.addPatch(img, patch);
@@ -200,6 +209,58 @@ $('flash').onclick = async () => {
     log('Stopped: ' + e.message);
   }
   canFlash();
+};
+
+// ---- back to the original firmware: the memory tool sets 96 KB of RAM (src/memtool/memtool.c, src/platform/memsetup.h) ----
+const MEMTOOL_MARK = 'PocketFox memory tool';
+const isMemtool = (img) => PocketFox.findText(img, MEMTOOL_MARK) >= 0;
+
+// After the memory tool was installed: ask it until it reports 96 KB (it restarts once while switching).
+async function memtoolWatch(log) {
+  const end = Date.now() + 60000;
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 2000));
+    try {
+      const l = (await radio.command('ram', 1500)).find((x) => x.startsWith('ram ')) || '';
+      if (l.includes('ready for the original firmware')) {
+        log('Done: 96 KB of RAM, the factory setting. Now you may install stock firmware back, with its own tool.');
+        return true;
+      }
+    } catch (e) {
+      // restarting
+    }
+  }
+  log('No answer that it is ready: check the radio\'s screen.');
+  return false;
+}
+
+$('memtool').onclick = async () => {
+  const log = (t) => { $('mtlog').textContent += t + '\n'; };
+  $('mtlog').textContent = '';
+  $('mtbar').style.width = '0';
+  $('memtool').disabled = true;
+  try {
+    let img;
+    if (release && release.memtool) {
+      log('Downloading the memory tool...');
+      const r = await fetch(release.memtool.file, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(`download failed (${r.status})`);
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if ((await sha256hex(bytes)) !== release.memtool.sha256) throw new Error('the download does not match its checksum');
+      img = PocketFox.firmwareImage(release.memtool.file, bytes);
+    } else if (firmware && isMemtool(firmware)) {
+      img = firmware;
+    } else {
+      throw new Error('no memory tool with this page: choose pocketfox-memtool-<version>.btf as the file in step 2');
+    }
+    if (!confirm('Install the memory tool? PocketFox is replaced until you install it again.')) throw new Error('cancelled');
+    await radio.flash(PocketFox.toBtf(img), log, (x) => { $('mtbar').style.width = (x * 100).toFixed(1) + '%'; });
+    log('Installed. Waiting for the radio to set 96 KB...');
+    await memtoolWatch(log);
+  } catch (e) {
+    log('Stopped: ' + e.message);
+  }
+  canBackup();
 };
 
 canBackup();

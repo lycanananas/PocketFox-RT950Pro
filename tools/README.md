@@ -59,6 +59,13 @@ takes about 15 seconds. Settings and the QSO log are kept.
 Keep the cable connected until it says the radio restarted. If it stops halfway, the radio stays in its bootloader
 (the screen stays dark): run the same command again. The bootloader and the factory calibration are never touched.
 
+PocketFox runs only with 224 KB of RAM. At its first start it sets the radio's processor from 96 KB (the factory
+setting) to 224 KB and restarts, before the screen lights up. Before going back to
+the original firmware, set 96 KB back with the memory tool (a small image, `pocketfox-memtool-<version>.btf` in each
+release), then install the original firmware with its own tool:
+
+    tools/flash.py /dev/ttyUSB0 pocketfox-memtool-<version>.btf
+
 ## 4. Download the QSO log
 
     tools/getlog.py /dev/ttyUSB0 mylog.adi
@@ -94,5 +101,5 @@ Type `help` for the full list. The usual ones:
 | `fetch_deps.sh` | the libraries the build needs, at pinned commits |
 | `release.sh` | make a release (maintainer only, see [CONTRIBUTING.md](../CONTRIBUTING.md)) |
 | `backup.py`, `flash.py`, `getlog.py` | described above |
-| `gen_logo.py`, `logo.txt` | the logo: edit `logo.txt`, run the script, get `src/logo.c` and `docs/img/logo.png` |
+| `gen_logo.py`, `logo.txt` | the logo: edit `logo.txt`, run the script, get `src/ui/logo.c` and `docs/img/logo.png` |
 | `gen_font.py` | the 8x16 display font, rendered from Noto Sans Mono |

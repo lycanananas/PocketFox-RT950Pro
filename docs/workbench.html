@@ -88,6 +88,9 @@ this computer. To install or update the firmware, go to <a href="install.html">I
         <select id="s-cq"><option value="0">CQ</option><option value="1">CQ DX</option><option value="2">CQ POTA</option>
           <option value="3">CQ TEST</option></select>
         <span class="hint"></span>
+        <label for="s-cqslot">CQ slot</label>
+        <span><select id="s-cqslot"><option value="0">the next one</option><option value="1">1st (even)</option><option value="2">2nd (odd)</option></select> side key 2 switches it</span>
+        <span class="hint"></span>
         <label for="s-pick">Pick caller</label>
         <select id="s-pick"><option value="0">best (distance and signal)</option><option value="1">farthest</option>
           <option value="2">strongest</option><option value="3">first decoded</option></select>
@@ -100,9 +103,15 @@ this computer. To install or update the firmware, go to <a href="install.html">I
       </div>
       <h3>Radio</h3>
       <div class="fields">
-        <label for="s-calauto">Calibration</label><span><input type="checkbox" id="s-calauto"> automatic (start-up, band change, every 30 min)</span>
+        <label for="s-rx">Receiver</label><span><select id="s-rx"><option value="0">Si4732 (SSB)</option><option value="1">BK4829 (DSB)</option></select> the chip that receives, 18-30 MHz (below: the Si4732)</span>
+        <span class="hint">Si4732: more sensitive, but its clock drifts after each of our transmissions and the slot after it decodes less. BK4829: about 2-3 dB more noise (both sidebands), steady after TX; no calibration needed.</span>
+        <label for="s-drift">Drift fix</label><span><select id="s-drift"><option value="0">Costas</option><option value="1">line</option><option value="2">piecewise</option><option value="3">off</option></select> the receiver's drift in each slot, taken out before decoding</span>
+        <span class="hint">Costas: measured from the sync patterns of all stations in the slot. Line, piecewise: older methods, for tests.</span>
+        <label for="s-calauto">Calibration</label><span><select id="s-calauto"><option value="0">off</option><option value="2">start</option><option value="3">15 min</option><option value="1">30 min</option><option value="4">60 min</option></select> automatic: at start-up, 10 s after a band change, then every 15/30/60 min</span>
         <span class="hint"></span>
-        <label for="s-timeauto">Clock</label><span><input type="checkbox" id="s-timeauto"> keep in step from received signals</span>
+        <label for="s-agc">RX gain</label><span><select id="s-agc"><option value="0">chip's AGC</option><option value="1">per slot</option></select> per slot (test): fixed through each slot, set between slots</span>
+        <span class="hint">Chip's AGC: how earlier versions worked.</span>
+        <label for="s-timeauto">Clock</label><span><input type="checkbox" id="s-timeauto"> keep in step from received signals (at most 1 s from a time set by the PC, GPS or hand)</span>
         <span class="hint"></span>
         <label for="s-gps">GPS</label><span><select id="s-gps"><option value="0">off</option><option value="1">time</option><option value="2">time and locator</option></select> clock (and locator) from the radio's GPS</span>
         <span class="hint"></span>

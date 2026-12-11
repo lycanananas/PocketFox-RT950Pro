@@ -62,8 +62,20 @@ if anything else ever overwrites it.</p>
 <div class="note warn"><b>Keep the backup safe:</b> copy the <code>.bin</code> and <code>.txt</code> somewhere other than this computer too (a USB stick, cloud storage). The calibration belongs to your radio alone: another radio's file will not do, and it cannot be downloaded anywhere.</div>
 <p>Without a browser, the same install and backup work from a terminal: see the
 <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
-<p>The bootloader and the radio's factory calibration are never changed. To go back to the original firmware,
-install the manufacturer's firmware file with the manufacturer's update tool, as for any update.</p>
+<div class="side"><img class="screen" src="img/screens/memory-error.png" alt="The memory error screen"><div>
+<p><b>224 KB of RAM.</b> PocketFox runs only with 224 KB of RAM. The radio's processor has it, but leaves the
+factory with 96 KB selected. At its first start, before the screen lights up, PocketFox selects 224 KB (a setting
+inside the processor) and restarts once; you only see the start a moment later than usual. If that does not work,
+the screen says <i>PocketFox memory error</i>, with what failed (after 10 tries): press <kbd>OK</kbd> to try
+again.</p>
+</div></div>
+<div class="side"><img class="screen" src="img/screens/memtool.png" alt="The memory tool's screen"><div>
+<p><b>Going back to the original firmware.</b> The original firmware was made for 96 KB, so set it back first: on
+<a href="install.html">Install</a>, press <b>Install the memory tool</b>. It puts a small program on the radio that
+selects 96 KB and then says <i>Now you may install stock firmware back</i>. Then install the manufacturer's firmware
+file with the manufacturer's update tool, as for any update. The bootloader, the read protection and the radio's
+factory calibration are never changed. To use PocketFox again, install it as above.</p>
+</div></div>
 
 <h2 id="first">3. First start</h2>
 <ol>
@@ -89,16 +101,19 @@ you need there. These keys work everywhere:</p>
   <tr><td><kbd>OK</kbd> held</td><td>Settings menu.</td></tr>
   <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
   <tr><td><kbd>#</kbd></td><td>Help for the current screen.</td></tr>
+  <tr><td>Side key 1 held</td><td>Calibrate now (when a QSO is sending: at the start of a slot it does not send in).</td></tr>
+  <tr><td>Side key 2</td><td>CQ slot: 1st (even) / 2nd (odd). A CQ being called moves to the other slot at once; the
+    choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change.</td></tr>
 </table>
 <p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
-anything else. The side keys and the number keys other than <kbd>0</kbd> do nothing in this firmware.</p>
+anything else. Side key 2 and the number keys other than <kbd>0</kbd> do nothing in this firmware.</p>
 <p>The LED is green while receiving and red while transmitting.</p>
 
 <h3>Receive screen</h3>
 <div class="side"><img class="screen" src="img/screens/rx.png" alt="Receive screen"><div>
 <p>The top line shows the band, the frequency, TX when transmitting, and the clock (green: set, yellow: not set).
 Below: the signal level (its colour says how loud the band noise is), the calibration and the clock offset; a progress bar for the
-current 15-second slot; a small waterfall; and the list of messages, newest at the bottom, grouped by slot. Each line
+current 15-second slot; a small waterfall (while you transmit it stays dark, with one line where you send); and the list of messages, newest at the bottom, grouped by slot. Each line
 shows the signal in dB, the audio frequency and the text. Green lines are CQ calls, red ones are addressed to you,
 yellow ones are what you sent. The line above the keys says what you transmit next and when (for example
 <i>DL1ABC msg 1 in 12s</i>), or <i>TX off</i>.</p>
@@ -113,6 +128,8 @@ yellow ones are what you sent. The line above the keys says what you transmit ne
   <tr><td><kbd>LEFT</kbd></td><td>QSO screen.</td></tr>
   <tr><td><kbd>A/B/C</kbd></td><td>Next band (a note on the screen shows which).</td></tr>
   <tr><td><kbd>BACK</kbd></td><td>Unselect.</td></tr>
+  <tr><td><kbd>1</kbd></td><td>Big waterfall, the cursor on your TX freq: knob, then <kbd>OK</kbd> (also on the QSO screen).</td></tr>
+  <tr><td><kbd>3</kbd></td><td>TX freq back to auto: a free spot now (also on the QSO screen).</td></tr>
 </table>
 <p>The top line also shows the battery, as a percentage or a voltage (menu <b>Battery</b>): green, yellow below
 40 %, red below 15 %.</p>
@@ -127,7 +144,7 @@ sender's callsign and locator, distance and bearing. <kbd>OK</kbd> replies to th
 
 <h3>Waterfall screen</h3>
 <div class="side"><img class="screen" src="img/screens/waterfall.png" alt="Waterfall screen"><div>
-<p>Menu, <b>Display</b>, <b>Waterfall</b>. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
+<p>Key <kbd>1</kbd> on the receive or QSO screen, or Menu, <b>Display</b>, <b>Waterfall</b>. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
 free spot, the red one is where you transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd>
 faster); <kbd>OK</kbd> fixes your TX freq there; <kbd>BACK</kbd> goes back.</p>
 </div></div>
@@ -141,9 +158,33 @@ reports, your TX freq and slot, and the automation state. <kbd>UP</kbd>/<kbd>DOW
 
 <h3>Status screen</h3>
 <div class="side"><img class="screen" src="img/screens/status.png" alt="Status screen"><div>
-<p>Calibration per band, clock, decoder, audio level, the last transmission, the battery voltage and errors. <kbd>OK</kbd>
-calibrates now.</p>
+<p><kbd>V/M</kbd> opens it from any screen except the menu and the Clock screen; <kbd>V/M</kbd> or
+<kbd>BACK</kbd> goes back to the receive screen. <kbd>OK</kbd> calibrates the frequency now (three short,
+low-power keys).</p>
 </div></div>
+<table>
+  <tr><th>Line</th><th>What it shows</th></tr>
+  <tr><td>Frequency calibration</td><td>One line per band the radio can calibrate (17, 15, 12, 10 m and Custom): the
+    correction in Hz and when it was measured (UTC). <i>--</i>: not calibrated since power-on. The receive-only bands
+    below 18 MHz are not listed: they use the correction of a band above 18 MHz.</td></tr>
+  <tr><td>Clock</td><td>Set or not, and how far decoded stations are off on average (should stay within a few tenths
+    of a second).</td></tr>
+  <tr><td>Decoded</td><td>The last slot: messages decoded, of how many candidates, and how long the decoder took.</td></tr>
+  <tr><td>Signal</td><td>The signal level (see <a href="#signal">below</a>) and the audio level into the processor
+    (about 200 is right).</td></tr>
+  <tr><td>clip, gap, err, late</td><td>Audio problems since power-on: samples at the limit (too loud), lost
+    samples, read errors, slots decoded late. All should stay at or near 0.</td></tr>
+  <tr><td>TX last</td><td>When the last transmission started and how long it lasted.</td></tr>
+  <tr><td>Cal err</td><td>The three readings of the last calibration, in Hz; they should agree within a few Hz.</td></tr>
+  <tr><td>Memory</td><td>Free memory now and the lowest so far.</td></tr>
+  <tr><td>Battery</td><td>Voltage and percentage.</td></tr>
+  <tr><td>last line</td><td>The last error (a refused transmission, a calibration that heard no tone), or <i>no
+    errors</i>.</td></tr>
+</table>
+<p id="signal"><b>The signal level reads high.</b> It is the receiver chip's own reading and it is not calibrated. On the test radio it shows about &minus;45 dBm (S9+25) on
+plain band noise, where a calibrated receiver would show S3 or less. Use it to compare (antenna or none, one band
+against another, a noise source on or off), not as a real level; its colour likewise. Whether a station decodes
+depends on its own signal-to-noise ratio, which the decoded list shows.</p>
 <h3>Help</h3>
 <div class="side"><img class="screen" src="img/screens/help.png" alt="Help screen"><div>
 <p><kbd>#</kbd> shows the keys of the screen you are on, then the keys that work everywhere. <kbd>#</kbd> again goes
@@ -236,6 +277,7 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Frequency</td><td>1800-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit). Below
     18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</td></tr>
   <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
+  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
   <tr><td>FT8, Display, Advanced</td><td></td><td>The groups below.</td></tr>
   <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
   <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
@@ -251,6 +293,7 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>TX freq</td><td>auto, 200-2400 Hz</td><td>How far above the dial frequency you transmit. Auto picks a free spot.</td></tr>
   <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
+  <tr><td>CQ slot</td><td>the next one, 1st (even), 2nd (odd)</td><td>Which slot your CQ goes in. Side key 2 switches 1st / 2nd.</td></tr>
   <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
   <tr><td>After QSO</td><td>stop, call CQ again</td><td>For QSOs that answered your CQ.</td></tr>
   <tr><td>Auto reply</td><td>on, off</td><td>Off: you choose every message yourself.</td></tr>
@@ -262,8 +305,8 @@ the title explains the selected item. The same settings are on the Workbench's <
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>Signal</td><td>dBm, S units</td><td>The signal level on the receive screen (S9 = &minus;73 dBm). It is the
-    receiver chip's own reading, not calibrated. Its colour shows how loud the band noise is: green S3 or less,
-    yellow S4&ndash;S5, orange S6&ndash;S7, red S8 and up.</td></tr>
+    receiver chip's own reading, not calibrated, and it reads far too high (<a href="#signal">why</a>). Its colour:
+    green S3 or less, yellow S4&ndash;S5, orange S6&ndash;S7, red S8 and up.</td></tr>
   <tr><td>Battery</td><td>percent, voltage</td><td>How the top line shows the battery.</td></tr>
   <tr><td>Backlight</td><td>on, off</td><td></td></tr>
   <tr><td>Speaker</td><td>on, off</td><td>The received signal on the speaker; the radio's volume knob sets the level.
@@ -275,11 +318,26 @@ the title explains the selected item. The same settings are on the Workbench's <
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Calibration</td><td>auto, manual</td><td>Auto: at start-up, at band change, every 30 minutes.</td></tr>
-  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
+  <tr><td>Receiver</td><td>Si4732 (SSB), BK4829 (DSB)</td><td>The chip that receives from 18 to 30 MHz (below that
+    always the Si4732). Si4732 (the default): one sideband, the more sensitive one, but its clock drifts after each of
+    our transmissions, so the slot after it decodes fewer stations. BK4829: both sidebands, so about 2-3 dB more
+    noise, but it stays on frequency after we transmit; it is also our transmitter, so it needs no calibration.
+    The BK4829 receiver is experimental (see below). The screen explains it under the list.</td></tr>
+  <tr><td>Drift fix</td><td>Costas, line, piecewise, off</td><td>How the decoder takes the receiver's drift out of
+    each slot before decoding (the Si4732 drifts after we transmit). Costas (the default): every FT8 message carries
+    the same sync pattern at its start, middle and end; the drift is the one that lines up these patterns best for
+    all stations in the slot together. Line and piecewise: older methods, kept for tests. Off: no correction.</td></tr>
+  <tr><td>Calibration</td><td>off, start, 15, 30, 60 min</td><td>Start: at start-up and 10 s after a band change. 15, 30, 60 min: that, and again every 15, 30 or 60 minutes. Off: only when you ask (side key 1 held). See <a href="#cal">Calibration and clock</a>.</td></tr>
+  <tr><td>RX gain</td><td>chip's AGC, per slot</td><td>Chip's AGC (the default): the receiver chip's own automatic gain, as in earlier versions; it is held while you transmit. Per slot (a test): the gain stays the same through each 15-second slot and is set between slots from the noise of the last one; it loses weak stations next to strong ones.</td></tr>
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
   <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
 </table>
+<div class="note warn"><b>Receiver BK4829 is experimental.</b> The BK4829 is the radio's VHF/UHF chip; PocketFox uses
+  it as an HF receiver in a mode it was not made for. It hears both sidebands, so the noise from the other sideband
+  comes in too (about 2-3 dB less sensitive), and signals below the dial frequency show up on the waterfall as
+  mirror images (they are not decoded, but they add to the noise). It works from 18 to 30 MHz only, and it has been tested only on the bench, not on the air. Keep the
+  Si4732 for normal use; try the BK4829 if the slots after your own transmissions decode badly, and switch back if
+  it hears less.</div>
 
 <h3 id="clock">Clock screen</h3>
 <div class="side"><img class="screen" src="img/screens/clock-set.png" alt="Setting the clock by hand"><div>
@@ -315,11 +373,15 @@ the menu go through them in order of frequency.
 <h2 id="cal">8. Calibration and clock</h2>
 <p class="small muted">More on both calibrations, and why a factory data backup matters: <a href="index.html#faq">FAQ</a>.</p>
 <p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone
-(about one second, three times) and measures it with its own receiver. This happens at start-up, at a band change,
-every 30 minutes and when you press <kbd>OK</kbd> on the status screen. It works anywhere from 18 to 30 MHz.</p>
+(about one second, three times; about 7 seconds in all) and measures it with its own receiver. This happens first
+thing at start-up, 10 seconds after the last band change (so stepping through the bands does not calibrate on each
+one), every 30 minutes, and when you hold side key 1 or press <kbd>OK</kbd> on the status screen. Menu
+<b>Advanced, Calibration</b> sets how often: <i>off</i>, <i>start</i> (start-up and band change only), or that and
+every <i>15</i>, <i>30</i> (the default) or <i>60 min</i>. It works anywhere from 18 to 30 MHz.</p>
 <p>The clock is set by the GPS, from the Workbench (or the console), or by hand on the <a href="#clock">Clock
 screen</a>. After that, <b>Follow signals</b> keeps it within a fraction of a second by watching the timing of decoded
-stations. The firmware forgets the clock when the radio is turned off: set it again after each power-on, or leave
+stations; it moves the clock at most 0.1 s a slot, and at most 1 s from a time set by the GPS, the Workbench or
+by hand. The firmware forgets the clock when the radio is turned off: set it again after each power-on, or leave
 the GPS on.</p>
 <p><b>GPS</b> (menu, off by default): the radio's GPS module is powered and its time messages read. With a fix
 (outdoors, a minute or more after power-on) it sets the date and the time, and again whenever the clock is more than
@@ -352,7 +414,7 @@ them first if you need them. In the Workbench: <b>QSO log</b>, <b>Show log</b>, 
 
 <h2 id="tune">10. Tune signal</h2>
 <div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
-<p>Menu, <b>Advanced</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
+<p>Menu, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
 the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
 counts down. It stops by itself
 after 30 seconds; any key stops it sooner (except the side keys). From the console: <code>tune on</code> / <code>tune off</code>.</p>
@@ -402,6 +464,9 @@ any serial terminal works too (see the <a href="https://github.com/lycanananas/P
   <tr><td><code>qso cq</code>, <code>qso reply &lt;no.&gt;</code>, <code>halt</code></td><td>QSO control, TX off</td></tr>
   <tr><td><code>log</code>, <code>log adif</code>, <code>log del &lt;no.&gt;</code></td><td>QSO log; delete one QSO by its number</td></tr>
   <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
+  <tr><td><code>agc</code>, <code>set agc chip|slot</code></td><td>Receiver gain: its state; the chip's AGC or per slot</td></tr>
+  <tr><td><code>set drift costas|line|piecewise|off</code></td><td>Drift fix: how the slot's drift is measured</td></tr>
+  <tr><td><code>set rx si|bk</code></td><td>Receiver: the Si4732 (SSB) or the BK4829 (DSB)</td></tr>
   <tr><td><code>set gps off|time|locator</code></td><td>GPS; <code>info</code> shows its state</td></tr>
   <tr><td><code>tune on</code>, <code>tune off</code></td><td>Tune signal (steady carrier)</td></tr>
   <tr><td><code>sfread &lt;addr&gt; &lt;len&gt;</code></td><td>Read the SPI flash (used by the factory data backup)</td></tr>
