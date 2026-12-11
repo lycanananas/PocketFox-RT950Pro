@@ -77,10 +77,10 @@
      git push origin HEAD:main
      cd - && git worktree remove ../pf-main
      ```
-  3. The push starts `pages.yml`: the web page (GitHub Pages) is always published from `main`, never from `dev`,
-     with the latest release's firmware (refused if `src/` differs from that release). Check the Pages run and the
-     live page. The release workflow ignores commits not starting with "Release ", so nothing is built or tagged;
-     the next `tools/release.sh` still squashes `dev` on top of it.
+  3. The push starts `release.yml`, which for a "Docs update" skips the firmware and runs only its `site` job (the
+     same one a release uses): the web page (GitHub Pages) is always published from `main`, never from `dev`, with
+     the latest release's firmware (refused if `src/` differs from that release). Check the run and the live page.
+     The next `tools/release.sh` still squashes `dev` on top of it.
 - Library versions are pinned in `tools/fetch_deps.sh`; change a pin only on purpose, in its own commit.
 - CI must stay green: no compiler warnings in our code, the simulator renders, `reuse lint` passes.
 

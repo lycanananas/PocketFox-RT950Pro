@@ -1,8 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-# A release: a "Release x.y.z" commit on main (made by tools/release.sh). Builds the firmware as x.y.z, creates the
-# tag vx.y.z and the GitHub release with the .btf, and publishes the web page with the same firmware, so the page
-# and the firmware always belong to the same release. The .btf has no SSB patch: the installers add it.
+# Everything published comes from main, through this one workflow. A push to main does something only when the
+# commit's first line starts with:
+#   "Release x.y.z" (made by tools/release.sh): build the firmware as x.y.z, create the tag vx.y.z and the GitHub
+#                   release, then the web page with that release's firmware.
+#   "Docs update"   (procedure in AGENTS.md): only the web page, with the latest release's firmware; refused when
+#                   src/ differs from that release, so the page never describes firmware that is not released.
+# Both build the page with the same job (site), from the release's own files, so the page and the firmware always
+# belong to the same release. The .btf has no SSB patch: the installers add it.
 name: Release
 
 on:
@@ -17,13 +22,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    if: startsWith(github.event.head_commit.message, 'Release ')
+  firmware:
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release ')
     runs-on: ubuntu-26.04
     permissions:
       contents: write # the tag and the release
     outputs:
-      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Version
@@ -38,6 +43,7 @@ jobs:
           grep -Eq "^## $v_re \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" CHANGELOG.md || { echo "::error::CHANGELOG.md has no dated section for $v"; exit 1; }
           ! gh release view "v$v" >/dev/null 2>&1 || { echo "::error::v$v is already released"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
       - name: Toolchain
         run: |
           sudo apt-get update -qq
@@ -65,30 +71,74 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.v.outputs.version }}
         run: gh release create "v$V" out/* --target "$GITHUB_SHA" --title "PocketFox $V" --notes-file notes.md
-      - name: Web page with this release
+
+  site:
+    needs: firmware
+    # after a successful release, or for a docs update (then the firmware job is skipped)
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      ((startsWith(github.event.head_commit.message, 'Release ') && needs.firmware.result == 'success') ||
+       startsWith(github.event.head_commit.message, 'Docs update'))
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Which release
+        id: rel
         env:
-          V: ${{ steps.v.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          NEW_TAG: ${{ needs.firmware.outputs.tag }}
         run: |
+          if [ -n "$NEW_TAG" ]; then
+            tag=$NEW_TAG # the release just made
+          else
+            tag=$(gh release view --json tagName --jq .tagName)
+            [ -n "$tag" ] || { echo "::error::no release yet"; exit 1; }
+            git fetch -q --tags
+            if ! git diff --quiet "$tag" HEAD -- src; then
+              echo "::error::src/ differs from $tag: the page would describe unreleased firmware; make a release instead"
+              git diff --stat "$tag" HEAD -- src
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Web page with the release's firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          v=${TAG#v}
+          f="pocketfox-rt950pro-$v.btf"
           cp -r docs _site
           mkdir -p _site/fw
-          f="pocketfox-rt950pro-$V.btf"
-          cp "out/$f" _site/fw/
-          sha=$(sha256sum "out/$f" | cut -d' ' -f1)
-          m="pocketfox-memtool-$V.btf"
-          cp "out/$m" _site/fw/
-          msha=$(sha256sum "out/$m" | cut -d' ' -f1)
+          gh release download "$TAG" -p "$f" -D _site/fw
+          gh release download "$TAG" -p SHA256SUMS -D /tmp
+          (cd _site/fw && grep " $f\$" /tmp/SHA256SUMS | sha256sum -c -)
+          git fetch -q --tags
+          commit=$(git rev-list -n1 "$TAG" | cut -c1-7)
+          date=$(gh release view "$TAG" --json publishedAt --jq '.publishedAt[:10]')
+          sha=$(sha256sum "_site/fw/$f" | cut -d' ' -f1)
+          # the memory tool (releases from 0.9.4 on): optional
+          m="pocketfox-memtool-$v.btf"
+          memtool=""
+          if gh release download "$TAG" -p "$m" -D _site/fw 2>/dev/null; then
+            (cd _site/fw && grep " $m\$" /tmp/SHA256SUMS | sha256sum -c -)
+            msha=$(sha256sum "_site/fw/$m" | cut -d' ' -f1)
+            memtool=", \"memtool\": {\"file\": \"fw/$m\", \"size\": $(stat -c%s "_site/fw/$m"), \"sha256\": \"$msha\"}"
+          fi
           cat > _site/release.json <<JSON
-          {"version": "$V", "tag": "v$V", "commit": "${GITHUB_SHA::7}", "date": "$(date -u +%F)",
-           "url": "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$V",
-           "firmware": {"file": "fw/$f", "size": $(stat -c%s "out/$f"), "sha256": "$sha"},
-           "memtool": {"file": "fw/$m", "size": $(stat -c%s "out/$m"), "sha256": "$msha"}}
+          {"version": "$v", "tag": "$TAG", "commit": "$commit", "date": "$date",
+           "url": "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG",
+           "firmware": {"file": "fw/$f", "size": $(stat -c%s "_site/fw/$f"), "sha256": "$sha"}$memtool}
           JSON
+          cat _site/release.json
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
 
   pages:
-    needs: build
+    needs: site
     runs-on: ubuntu-26.04
     permissions:
       pages: write

@@ -39,8 +39,8 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
    - builds the firmware as `x.y.z` with the libraries pinned in `tools/fetch_deps.sh`;
    - creates the tag `vx.y.z` and the GitHub release: `pocketfox-rt950pro-x.y.z.btf`, `SHA256SUMS`, and the
      CHANGELOG section as the notes;
-   - publishes the web page with that same firmware (`fw/`) and `release.json`, so the Install page offers it and
-     every page shows the version.
+   - then, in its `site` job, publishes the web page with that release's firmware (`fw/`) and `release.json`, so
+     the Install page offers it and every page shows the version.
 5. On dev: raise the version in CMakeLists.txt and add `## <next> (unreleased)` to CHANGELOG.md.
 
 **The first release only** (once, when main does not exist yet):
@@ -51,8 +51,8 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
   pushes; only release commits).
 
 The web page is always published from main. It changes with a release; text fixes between releases go out as a
-"Docs update" commit on main (procedure in AGENTS.md, Branches and releases), which starts `pages.yml` (or by hand:
-Actions, *Pages*, *Run workflow* on main). It publishes main's `docs/` with the latest release's firmware and refuses
+"Docs update" commit on main (procedure in AGENTS.md, Branches and releases). The same workflow (`release.yml`) then
+skips the firmware and runs only its `site` job: main's `docs/` with the latest release's firmware. It refuses
 when `src/` differs from that release, so the page never describes firmware that is not released; then make a
 release instead.
 
@@ -61,8 +61,8 @@ release instead.
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | push to dev or main, pull requests | firmware build (no compiler warnings allowed), UI simulator, Python and JavaScript syntax, `reuse lint` |
-| `pages.yml` | a "Docs update" commit on main, or by hand on main | the web page from main's `docs/` with the latest release's firmware; refused if `src/` changed since that release |
-| `release.yml` | a "Release x.y.z" commit on main | release build, tag, GitHub release, web page |
+| `release.yml` | push to main: "Release x.y.z" commit | release build, tag, GitHub release, then the web page (job `site`) |
+| `release.yml` | push to main: "Docs update" commit | only the web page (job `site`) with the latest release's firmware; refused if `src/` changed since that release |
 
 Both run on GitHub's Ubuntu 26.04 runners with Ubuntu's `gcc-arm-none-eabi` and the libraries at the commits in
 `tools/fetch_deps.sh`. A firmware build takes under a minute.
