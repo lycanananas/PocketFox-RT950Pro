@@ -105,7 +105,7 @@ $('save').onclick = async () => {
   const call = $('s-call').value.trim().toUpperCase();
   const grid = $('s-grid').value.trim().toUpperCase();
   if (call && !/^[A-Z0-9/]{3,11}$/.test(call)) return alert('Callsign: letters, digits and /, 3-11 characters.');
-  if (grid && !/^[A-R]{2}[0-9]{2}$/.test(grid)) return alert('Locator: 4 characters like JO90.');
+  if (grid && !/^[A-R]{2}[0-9]{2}([A-X]{2})?$/.test(grid)) return alert('Locator: 4 or 6 characters like JO90 or JO90AB.');
   const freq = Number($('s-freq').value);
   if (!(freq >= 1800 && freq <= 30000)) return alert('Custom frequency: 1800 to 30000 kHz (TX from 18000).');
   const txhz = Number($('s-txhz').value);

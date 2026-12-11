@@ -97,10 +97,10 @@ moves with temperature. In the 20 seconds after one of our transmissions the rec
 The decoder measures this drift from the stations in the slot and takes it out before decoding (menu <b>Advanced, Drift fix</b>). That brings most of them back, but not all yet: in bench tests about 60-70 % of the stations are
 decoded in the slot after our CQ, against about 90 % without a transmission before it. We are still working on it.</p>
 <h3>Why only HF, and not 2 m and 70 cm?</h3>
-<p>FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it
-covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
-receive FT8 through them.
-They could, but PocketFox stays on HF: the BK4829 transmitter's spurious signals, measured on HF, are not risked on 2 m and 70 cm.</p>
+<p>FT8 is received with the Si4732, which covers HF only, up to 30 MHz. The radio's 2 m and 70 cm receivers and its
+transmitter are the BK4829 chips; they could do FT8 there, but PocketFox stays on HF: the BK4829 transmitter's
+spurious signals, measured on HF, are not risked on 2 m and 70 cm. (On HF the BK4829 can also receive, as an
+experimental option: menu Advanced, Receiver.)</p>
 <h3>Why does the signal level read so high?</h3>
 <p>The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about &minus;45 dBm (S9+25) on plain band noise, where a
 calibrated receiver would show S3 or less. It is useful to compare (antenna or none, band to band), not as a real
@@ -110,8 +110,8 @@ message.</p>
 <p>The radio's HF filters are made mainly for CB (27 MHz). 12 m and 10 m are close to it and work well; 17 m and 15 m
 are further away, so they may work noticeably worse and still need more testing and measurements.</p>
 <h3>Do I need a computer or a phone?</h3>
-<p>Only to install the firmware and to enter your callsign. The clock (and, if you want, the locator) can come from the
-radio's GPS, or from the Workbench. After that
+<p>Only to install the firmware. The callsign and locator can be entered on the radio itself (or in the Workbench), and
+the clock (and, if you want, the locator) can come from the radio's GPS or be set by hand. After that
 the radio receives, decodes, makes QSOs and logs them on its own.</p>
 <h3>What is the factory calibration, and why back it up?</h3>
 <p>Every radio is adjusted at the factory, and the settings are stored in its SPI flash (4 KB): transmit power levels,
