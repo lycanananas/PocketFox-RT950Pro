@@ -58,9 +58,9 @@ int main(void)
         board_fault("clock", 0);
     }
     board_init();
+    mem_init(); /* before anything allocates (console_init creates a mutex): tests RAM2, sets up the heap */
     console_init(CONSOLE_BAUD_DEFAULT);
     memsetup_boot(true); /* PocketFox needs 224 KB: at 96 KB write EOPB0 and restart (before the display) */
-    mem_init();          /* before anything allocates: tests RAM2, sets up the heap */
     if (!mem_big()) {
         memsetup_fail("RAM test failed", "upper 128 KB");
     }
