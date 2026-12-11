@@ -11,7 +11,7 @@ function canFlash() {
   $('flash').disabled = !(radio.connected && firmware && ssbOk);
 }
 function canBackup() {
-  for (const id of ['bk-cal', 'bk-all']) $(id).disabled = !(radio.connected && running);
+  for (const id of ['bk-cal', 'bk-all', 'sram96']) $(id).disabled = !(radio.connected && running);
 }
 
 PocketFox.page = {
@@ -200,6 +200,42 @@ $('flash').onclick = async () => {
     log('Stopped: ' + e.message);
   }
   canFlash();
+};
+
+// ---- back to the original firmware: the factory memory setting (96 KB; src/mem.h) ----
+async function sramLine() {
+  return (await radio.command('sram')).find((l) => l.startsWith('sram ')) || '';
+}
+
+$('sram96').onclick = async () => {
+  const msg = $('srammsg');
+  let st;
+  try {
+    st = await sramLine();
+  } catch (e) {
+    msg.textContent = 'This PocketFox version never changes the memory setting: nothing to set back.';
+    return;
+  }
+  if (!st.startsWith('sram 224 KB')) {
+    msg.textContent = 'The radio already runs with 96 KB, the factory setting: you can install the original firmware.';
+    return;
+  }
+  if (!confirm('Set the memory back to 96 KB? The radio restarts.')) return;
+  $('sram96').disabled = true;
+  try {
+    msg.textContent = 'Writing the setting...';
+    await radio.command('sram 96 yes', 5000);
+    msg.textContent = 'Written; waiting for the radio to restart...';
+    await new Promise((r) => setTimeout(r, 5000));
+    const s = await afterConnect();
+    st = s ? await sramLine() : '';
+    msg.textContent = st.startsWith('sram 96 KB')
+      ? 'Done: 96 KB, the factory setting. You can install the original firmware now.'
+      : 'The radio does not answer yet: reconnect, then press the button again to check.';
+  } catch (e) {
+    msg.textContent = 'Stopped: ' + e.message.replace(/^.*ERR\s*/, '');
+  }
+  canBackup();
 };
 
 canBackup();

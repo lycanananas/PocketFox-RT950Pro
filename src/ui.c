@@ -9,6 +9,7 @@
 #include "keys.h"
 #include "console.h"
 #include "lcd.h"
+#include "mem.h"
 #include "logo.h"
 #include "qlog.h"
 #include "qso.h"
@@ -41,7 +42,7 @@
 #define C_DECWIN RGB(70, 40, 0)
 #define C_CY     RGB(0, 210, 230)
 
-typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD } screen_t;
+typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD, SC_SRAM } screen_t;
 
 static const uint16_t pal[16] = {
     RGB(0, 0, 0),      RGB(0, 0, 40),     RGB(0, 0, 80),     RGB(0, 20, 120),  RGB(0, 50, 160),  RGB(0, 90, 190),
@@ -934,6 +935,7 @@ static const chip_t ch_menu2[] = {{"OK", "Open/change"}, {"BACK", "Back"}};
 static const chip_t ch_edit1[] = {{"UD", "Char"}, {"LR", "Move"}};
 static const chip_t ch_edit2[] = {{"OK", "Done"}};
 static const chip_t ch_stat1[] = {{"OK", "Calibrate"}};
+static const chip_t ch_sram1[] = {{"BACK", "Later (next start)"}};
 static const chip_t ch_clk1[] = {{"UD", "Choose"}, {"OK", "Set/change"}};
 static const chip_t ch_clke1[] = {{"UD", "Digit"}, {"LR", "Move"}};
 static const chip_t ch_clke2[] = {{"OK", "Start clock"}, {"BACK", "Cancel"}};
@@ -1651,12 +1653,55 @@ static void screen_status(void)
         row(12, " TX last  -", C_WHITE, C_BLACK);
     }
     rowf(13, C_WHITE, C_BLACK, " Cal err  %+ld %+ld %+ld Hz", (long)rs.cal_hz[0], (long)rs.cal_hz[1], (long)rs.cal_hz[2]);
-    rowf(14, C_WHITE, C_BLACK, " Memory   %u free, min %u", (unsigned)xPortGetFreeHeapSize(),
+    mem_state_t ms = mem_state();
+    rowf(14, ms == MEM_224 || ms == MEM_96 ? C_WHITE : C_YELLOW, C_BLACK, " RAM %s heap %u min %u",
+         ms == MEM_224 ? "224K" : ms == MEM_96 ? "96K" : "96K!", (unsigned)xPortGetFreeHeapSize(),
          (unsigned)xPortGetMinimumEverFreeHeapSize());
     uint16_t mv = battery_mv();
     rowf(15, C_WHITE, C_BLACK, " Battery  %u.%02u V, %u%%", mv / 1000u, mv % 1000u / 10u, battery_pct(mv));
     rowf(16, rs.err ? C_LRED : C_GRAY, C_BLACK, " %s", rs.err ? rs.err : "no errors");
     CHIPS(ch_stat1, ch_back);
+}
+
+/* The switch to 224 KB of RAM waits for the battery (src/mem.h): ask for the charger, switch by itself once the
+ * battery reads 7.10 V (the top line reads it every 5 s), then restart. BACK: later, asked again at the next start. */
+static const char *sram_err;
+
+static void screen_sram(void)
+{
+    static const char *const t[] = {
+        " PocketFox moves the radio to",
+        " 224 KB of RAM once: a setting",
+        " in the processor, then a",
+        " restart. Settings and the QSO",
+        " log are kept.",
+    };
+    row(1, " Memory upgrade", C_YELLOW, C_DARK);
+    for (int i = 0; i < 5; i++) {
+        row(2 + i, t[i], C_WHITE, C_BLACK);
+    }
+    row(7, "", C_WHITE, C_BLACK);
+    uint16_t mv = battery_mv();
+    rowf(8, mv < MEM_SWITCH_MV ? C_LRED : C_LGREEN, C_BLACK, " Battery %u.%02u V, needs 7.10 V", mv / 1000u,
+         mv % 1000u / 10u);
+    row(9, " (20 %). Connect the charger:", C_WHITE, C_BLACK);
+    row(10, " the switch starts by itself.", C_WHITE, C_BLACK);
+    row(11, "", C_WHITE, C_BLACK);
+    row(12, " Risk: switching on a low", C_ORANGE, C_BLACK);
+    row(13, " battery can be cut short.", C_ORANGE, C_BLACK);
+    row(14, " Keep the charger on until", C_ORANGE, C_BLACK);
+    row(15, " the radio restarts.", C_ORANGE, C_BLACK);
+    rowf(16, C_LRED, C_BLACK, " %s", sram_err ? sram_err : "");
+    chip_row(18, ch_sram1, 1);
+    row(19, "", C_WHITE, C_DARK);
+    if (mem_state() == MEM_WAIT_BATTERY && mv >= MEM_SWITCH_MV && !radio_busy()) {
+        sram_err = mem_switch_now();
+        if (!sram_err) {
+            row(16, " Done: restarting...", C_LGREEN, C_BLACK);
+            vTaskDelay(pdMS_TO_TICKS(800));
+            mem_restart();
+        }
+    }
 }
 
 /* Help: the keys of the screen it was opened from, then the keys that work everywhere. */
@@ -1684,6 +1729,7 @@ static const help_t help_menu[] = {
     {"BACK", "back, exit (saved)"},
 };
 static const help_t help_stat[] = {{"OK", "calibrate now"}, {"BACK", "back"}};
+static const help_t help_sram[] = {{"BACK", "later: asks again at"}, {"", "the next start"}};
 static const help_t help_log[] = {
     {"UP DN", "choose (knob too)"}, {"OK RT", "the QSO in full"}, {"*", "delete all (asks)"}, {"BACK", "menu"},
 };
@@ -1699,7 +1745,8 @@ static const help_t help_all[] = {
 static void screen_help(void)
 {
     static const char *const names[] = {"Receive", "Waterfall", "QSO",   "Message", "Menu",
-                                        "Status",  "Help",      "About", "Clock",   "QSO log", "QSO"};
+                                        "Status",  "Help",      "About", "Clock",   "QSO log", "QSO",
+                                        "Memory"};
     const help_t *h = help_rx;
     int n = (int)(sizeof help_rx / sizeof help_rx[0]);
     switch (help_from) {
@@ -1726,6 +1773,9 @@ static void screen_help(void)
         break;
     case SC_LOGD:
         h = help_logd, n = (int)(sizeof help_logd / sizeof help_logd[0]);
+        break;
+    case SC_SRAM:
+        h = help_sram, n = (int)(sizeof help_sram / sizeof help_sram[0]);
         break;
     default:
         break;
@@ -2118,6 +2168,11 @@ static void on_key(const key_ev_t *e)
             go(SC_MENU);
         }
         break;
+    case SC_SRAM:
+        if (e->key == K_BACK) {
+            go(SC_RX);
+        }
+        break;
     }
     /* V/M: status, from the screens that are not editing */
     if (e->key == K_VM && scr != SC_MENU && scr != SC_STATUS && scr != SC_CLOCK) {
@@ -2166,6 +2221,9 @@ static void draw(void)
     case SC_LOGD:
         screen_logd();
         break;
+    case SC_SRAM:
+        screen_sram();
+        break;
     }
     txbar();
     scr_drawn = scr;
@@ -2183,6 +2241,11 @@ static void ui_task(void *arg)
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
     row_invalidate_all();
     radio_speaker_ready();
+    if (mem_state() == MEM_WAIT_BATTERY) {
+        go(SC_SRAM);
+    } else if (mem_state() == MEM_SWITCH_FAILED || mem_state() == MEM_224_BAD) {
+        toast("RAM: 96 KB in use (Status)");
+    }
     for (;;) {
         gps_poll();
         if (band_save >= 0 && cfg.band == band_save) {

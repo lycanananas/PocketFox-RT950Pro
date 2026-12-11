@@ -41,6 +41,7 @@ set(APP_SRC
   src/bk4829.c
   src/bkrx.c
   src/eopb0.c
+  src/mem.c
   src/si4732.c
   src/capture.c
   src/dsp.c
@@ -86,7 +87,7 @@ set(RTOS_SRC
   ${FREERTOS_DIR}/list.c
   ${FREERTOS_DIR}/timers.c
   ${FREERTOS_DIR}/portable/GCC/ARM_CM4F/port.c
-  ${FREERTOS_DIR}/portable/MemMang/heap_4.c
+  ${FREERTOS_DIR}/portable/MemMang/heap_5.c
 )
 
 set(FT8_SRC

@@ -7,7 +7,7 @@
 #include "console.h"
 #include "qso.h"
 #include "tables.h"
-#include "eopb0.h"
+#include "mem.h"
 
 #include "FreeRTOS.h"
 #include "semphr.h"
@@ -95,7 +95,7 @@ bool rx_set_fosr(int f)
     if (f != 1 && f != 2) {
         return false;
     }
-    if (f == 2 && !eopb0_big()) {
+    if (f == 2 && !mem_big()) {
         return false;
     }
     fosr = (uint8_t)f;

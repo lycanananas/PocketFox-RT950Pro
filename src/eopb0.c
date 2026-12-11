@@ -66,9 +66,8 @@ const char *eopb0_set(bool big, bool dry)
             return "a user system data byte is not default";
         }
     }
-    uint16_t mv = battery_mv();
-    if (battery_pct(mv) < 40u) {
-        return "battery below 40 %";
+    if (battery_mv() < EOPB0_MIN_MV) {
+        return "battery below 7.10 V";
     }
     if (radio_busy()) {
         return "radio transmitting";

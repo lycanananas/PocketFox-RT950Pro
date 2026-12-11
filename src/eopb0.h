@@ -7,13 +7,14 @@
  * (0xA5 there would mass-erase the flash, bootloader included) and does not use the library's
  * flash_user_system_data_erase(), which may program FAP. It refuses unless FAP is enabled as stored FF/FF (erasing
  * gives FF/FF again: the protection stays exactly as it is), the security library is off, every other byte is at
- * its erased/default value, the battery is at 40 % or more and the radio is not transmitting. */
+ * its erased/default value, the battery reads EOPB0_MIN_MV or more and the radio is not transmitting. */
 #ifndef EOPB0_H
 #define EOPB0_H
 #include <stdbool.h>
 
 #define RAM2_BASE 0x20018000u /* the upper 128 KB, present in 224 KB mode only */
 #define RAM2_SIZE (128u * 1024u)
+#define EOPB0_MIN_MV 7100u /* no write below 7.10 V (20 %): a power loss mid-write is harmless, but avoid it */
 
 bool eopb0_big(void); /* 224 KB now (as loaded at the last reset) */
 /* big: 224 KB (else back to 96 KB); dry: unlock and lock again, write nothing. Returns NULL or why not.

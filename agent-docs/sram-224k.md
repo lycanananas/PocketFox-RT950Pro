@@ -4,7 +4,8 @@
 
 The RT-950 Pro's MCU (Artery AT32F403A, 1024 KB flash) has 224 KB of SRAM, but only 96 KB is usable until the
 EOPB0 option byte selects the larger size. This page records how it was switched on one radio, what was checked
-before and after, and what it costs. Status: done on one radio on 2026-12-10, experimental (test branch only).
+before and after, what it costs, and how the firmware handles both sizes. Status: done on one radio on 2026-12-10;
+since 2026-12-11 (branch `feature/224kb+better-decoder`) PocketFox switches by itself at its first start.
 
 ## Facts from the reference manual (RM_AT32F403A_407 v2.06)
 
@@ -27,14 +28,14 @@ before and after, and what it costs. Status: done on one radio on 2026-12-10, ex
 Because FAP is already `FF/FF`, erasing the option bytes leaves it exactly as it is. The only way to brick the radio
 is to program `0xA5` into FAP, so the firmware has no code path that writes that address.
 
-## Procedure (`eopb0` console command, src/eopb0.c)
+## Procedure (src/eopb0.c; the console command was `eopb0` until 2026-12-11, now `sram`)
 
-1. Refuse unless: USDERR 0, FAP stored as `FF/FF`, sLib off, every other byte at a default value, battery >= 40 %,
-   no transmission.
-2. `eopb0 224 dry`: unlock the flash and the option bytes, check the unlock flag, lock again. Nothing is written.
-3. `eopb0 224 yes`: interrupts off; erase the option bytes; program `0x01FE` at `0x1FFFF810` (EOPB0 `0xFE` with its
+1. Refuse unless: USDERR 0, FAP stored as `FF/FF`, sLib off, every other byte at a default value, battery at
+   7.10 V or more (40 % until 2026-12-11), no transmission.
+2. `sram 224 dry`: unlock the flash and the option bytes, check the unlock flag, lock again. Nothing is written.
+3. `sram 224 yes`: interrupts off; erase the option bytes; program `0x01FE` at `0x1FFFF810` (EOPB0 `0xFE` with its
    inverse); lock; check the readback (FAP still `FFFF`, EOPB0 `01FE`); reset.
-4. Going back to 96 KB: `eopb0 96 yes` (erase only: EOPB0 becomes `FF/FF`, the default).
+4. Going back to 96 KB: `sram 96 yes` (erase only: EOPB0 becomes `FF/FF`, the default).
 
 The library function `flash_user_system_data_erase()` is not used: when FAP is off it programs `0xA5` itself.
 
@@ -46,17 +47,38 @@ The library function `flash_user_system_data_erase()` is not used: when FAP is o
 | EOPB0 | FF/00 (96 KB) | FE/01 (224 KB) |
 | Other bytes | FF/00 | FF/FF (erased, no USDERR) |
 | USDERR | 0 | 0 |
-| Upper 128 KB (`ramtest`, march + address test) | - | 1000 passes, 0 errors |
+| Upper 128 KB (`ramtest` command of the test build, march + address test) | - | 1000 passes, 0 errors |
 | Stock bootloader updates the firmware | yes | yes |
 
 ## Firmware layout for 224 KB
 
 - Everything the program needs still fits in the first 96 KB, so the same image runs in both modes. The upper
-  128 KB (`0x20018000`-`0x20037FFF`) holds only the `.ram2` section, which is used only when `eopb0_big()` says
-  224 KB is present.
+  128 KB (`0x20018000`-`0x20037FFF`, RAM2) holds the static `.ram2` section (the 3.125 Hz waterfall, 92.6 KB); what
+  it leaves (about 37.6 KB) joins the FreeRTOS heap (heap_5, two regions). Both are used only when RAM2 is present
+  and passed its test at this start (`mem_big()`, src/mem.c).
 - Time-critical code (`.text`: decoder, DSP, FreeRTOS, interrupts) is linked first and must end below
   `0x08020000` (a linker assert checks it); the user interface and console code (`.text_cold`) follow. On
-  2026-12-10 the hot code ended at `0x0801360C`.
+  2026-12-11 the hot code ended at `0x080139BC`.
+
+## How PocketFox handles the two sizes (src/mem.c, from 2026-12-11)
+
+- **At every start**, before anything allocates memory: in 224 KB mode RAM2 gets one march pass and one address pass
+  (a few ms). If it fails, PocketFox runs as with 96 KB and says so (Status screen `RAM 96K!`, console `sram`).
+- **First start in 96 KB mode**: PocketFox switches to 224 KB and restarts, once. It does not when the user chose to
+  stay at 96 KB (`sram 96 yes` sets that), and tries at most once per power-on: a marker in a RAM section that a
+  reset keeps (`.noinit`) tells it that a switch was already written. If the radio still has 96 KB after that
+  restart, it reports the failure instead of restarting again (no restart loop, no wear on the option bytes).
+- **Battery below 7.10 V** (20 % on the battery scale): no write. A screen asks for the charger and explains the
+  risk; the switch starts by itself once the battery reads 7.10 V, then the radio restarts. BACK postpones it to the
+  next start.
+- **Console `sram`**: the mode, the RAM2 test result, whether the automatic switch is on, the heap. `sram 224 yes`
+  switches and turns the automatic switch on again; `sram 96 yes` goes back to 96 KB and stays there.
+- **Going back to the original firmware**: the install page has a button that sends `sram 96 yes` and checks the
+  result after the restart. The original firmware is not installed by that page (it takes PocketFox images only);
+  the radio then runs at the factory setting for the vendor's tool.
+- Going back writes EOPB0 as `FF/FF` (erased), where the factory had `FF/00`. Both read as `0xFF` without a load
+  error, so the processor behaves the same. Rewriting the other bytes as `FF/00` too would make the option bytes
+  identical to the factory state, but it means programming more than EOPB0; not done.
 
 ## What the extra RAM buys (first use)
 

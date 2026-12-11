@@ -6,7 +6,8 @@
  * - The model tag "RT-950      " must sit at image offsets 0x3E0 (read by the updater) and 0x7E0 (compared by the
  *   bootloader at every power-on; a mismatch shows "Firmware Error!"). Facts from public RT-950 documentation.
  * - RAM: 96 KB (the default SRAM size) for everything the program needs. RAM2, the upper 128 KB, exists only after
- *   the EOPB0 option byte selected 224 KB (src/eopb0.h): only .ram2 (NOLOAD, never touched in 96 KB mode) goes there.
+ *   the EOPB0 option byte selected 224 KB (src/mem.h): .ram2 (NOLOAD, used only when mem_big()) goes there, and
+ *   what it leaves joins the FreeRTOS heap. .noinit keeps its value across a reset (not a power-off).
  * - In 224 KB mode only the first 128 KB of flash (to 0x08020000) run without wait states: the time-critical code
  *   (.text) is linked first and must end below that; the user interface and console (.text_cold) follow.
  */
@@ -88,6 +89,13 @@ SECTIONS
     _ebss = .;
   } > RAM
 
+  .noinit (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.noinit*)
+    . = ALIGN(4);
+  } > RAM
+
   ._heap_stack (NOLOAD) :
   {
     . = ALIGN(8);
@@ -102,10 +110,12 @@ SECTIONS
 
   .ram2 (NOLOAD) :
   {
-    . = ALIGN(4);
+    _sram2 = .;
     *(.ram2*)
-    . = ALIGN(4);
+    . = ALIGN(8);
+    _ram2_free = .; /* the rest of RAM2 goes to the FreeRTOS heap (src/mem.c) */
   } > RAM2
+  _eram2 = ORIGIN(RAM2) + LENGTH(RAM2);
 
   .ARM.attributes 0 : { *(.ARM.attributes) }
 }

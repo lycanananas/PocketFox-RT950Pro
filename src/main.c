@@ -10,6 +10,7 @@
 #include "clock.h"
 #include "console.h"
 #include "keys.h"
+#include "mem.h"
 #include "qlog.h"
 #include "qso.h"
 #include "radio.h"
@@ -55,6 +56,7 @@ int main(void)
     if (!clock_init()) {
         board_fault("clock", 0);
     }
+    mem_init(); /* before anything allocates: tests RAM2, sets up the heap */
     board_init();
     console_init(CONSOLE_BAUD_DEFAULT);
     bk_bus_init();
@@ -63,6 +65,7 @@ int main(void)
     battery_init();
     power_table_load();
     settings_load();
+    mem_boot_switch(); /* 96 KB: switch to 224 KB once and restart (battery permitting) */
     qlog_init();
     qso_init();
     rx_start();
