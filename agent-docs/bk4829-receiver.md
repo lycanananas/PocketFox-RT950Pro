@@ -62,8 +62,8 @@ file's noise, not the receivers' own noise, sets the SNR (checked: the Si4732 re
 
 | Receiver | 50 % decodes at (file SNR) |
 |---|---|
-| Si4732 (USB), 6.25 Hz waterfall | about -16.1 dB (second run: about -14.6 dB) |
-| Si4732 (USB), 3.125 Hz waterfall | about -15.8 dB (second run) |
+| Si4732 (USB), 6.25 Hz waterfall | about -16.1 dB (second run: about -14.7 dB; both runs together about -15.1 dB) |
+| Si4732 (USB), 3.125 Hz waterfall | about -16.2 dB (second run; +1 to +1.5 dB over 6.25 Hz) |
 | BK4829 DSB, narrow, 6.25 Hz | about -13.2 dB |
 | BK4829 DSB, narrow, 3.125 Hz waterfall | about -14.4 dB |
 | BK4829 with noise **only on the upper side** (what an SSB BK4829 would get) | about -18.1 dB |
