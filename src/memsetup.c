@@ -114,8 +114,10 @@ bool memsetup_request(bool big)
 void memsetup_boot(bool want_big)
 {
     uint16_t req = PAGE[REQ_IDX];
+    bool requested = false;
     if (req != 0xFFFFu) { /* a request from the console (or leftovers): this start only, then forgotten */
         if (req == REQ_96 || req == REQ_224) {
+            requested = want_big != (req == REQ_224);
             want_big = req == REQ_224;
         }
         tries_reset();
@@ -136,8 +138,12 @@ void memsetup_boot(bool want_big)
         tries_reset();
         memsetup_fail(want_big ? "RAM 224 KB not set" : "RAM 96 KB not set", e);
     }
-    tries_add(n);
-    console_printf("\r\n# RAM %s KB written (try %u), restarting\r\n", want_big ? "224" : "96", (unsigned)(n + 1u));
+    if (requested) { /* the request is erased already: no loop; not a try towards this image's size */
+        console_printf("\r\n# RAM %s KB written (requested), restarting\r\n", want_big ? "224" : "96");
+    } else {
+        tries_add(n);
+        console_printf("\r\n# RAM %s KB written (try %u), restarting\r\n", want_big ? "224" : "96", (unsigned)(n + 1u));
+    }
     delay_us(20000);
     __disable_irq();
     board_safe_state();

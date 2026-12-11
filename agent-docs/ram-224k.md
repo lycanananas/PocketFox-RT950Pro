@@ -90,6 +90,9 @@ Tested on one radio on 2026-12-11: PocketFox at 224 KB starts normally (`ram`: h
 the memory tool set 96 KB and answered `ram 96 KB, ready for the original firmware`; PocketFox installed again
 wrote 224 KB at its start (`# RAM 224 KB written (try 1), restarting`) and ran; `sram 96 yes` (the old immediate version) then the next start
 showed `try 1` again (the counter was cleared). Not yet seen on the radio: the error screen and its `OK`.
+After the change to a request: `ram 96 yes` printed `96 KB at the next start; restarting`, then
+`# RAM 96 KB written (requested), restarting`, `# RAM 224 KB written (try 1), restarting` and PocketFox started at
+224 KB (a requested write is not counted as a try).
 
 ### Why no battery limit and no warning
 
