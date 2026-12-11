@@ -613,11 +613,11 @@ static const char *const rx_help[] = {
 #define RX_HELP_ROWS (int)(sizeof rx_help / sizeof rx_help[0])
 /* Menu levels: the essentials, then three groups. */
 typedef enum { ML_MAIN = 0, ML_FT8, ML_DISP, ML_ADV, ML_COUNT } menu_level_t;
-static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG,   MI_POWER, MI_FT8,
-                                    MI_DISP, MI_ADV,  MI_CLOCK, MI_GPS, MI_LOG, MI_ABOUT};
+static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND,  MI_QRG, MI_POWER, MI_TUNE, MI_FT8,
+                                    MI_DISP, MI_ADV,  MI_CLOCK, MI_GPS, MI_LOG,   MI_ABOUT};
 static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT};
 static const uint8_t menu_disp[] = {MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
-static const uint8_t menu_adv[] = {MI_RX, MI_DRIFT, MI_CAL, MI_AGC, MI_TUNE, MI_UART, MI_SAVE};
+static const uint8_t menu_adv[] = {MI_RX, MI_DRIFT, MI_CAL, MI_AGC, MI_UART, MI_SAVE};
 static const struct {
     const uint8_t *items;
     uint8_t n;

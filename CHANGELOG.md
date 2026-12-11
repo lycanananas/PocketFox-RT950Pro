@@ -27,9 +27,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   test: the receiver's own AGC and automatic audio level off, the gain set between slots from the last slot's noise;
   it loses weak stations next to strong ones). Console `set agc chip|slot` and `agc` (state; for tests a fixed
   gain); a list in the Workbench.
-- Menu *Advanced, Receiver*: *Si4732 (SSB)* (the default, as before) or *BK4829 (DSB)*, 18-30 MHz. The Si4732's
-  clock drifts after each of our transmissions and the next slot decodes less; the BK4829 hears both sidebands (about
-  2-3 dB more noise) but stays on frequency, and needs no calibration. The screen explains it under the list.
+- Menu *Advanced, Receiver*: *Si4732 (SSB)* (the default, as before) or *BK4829 (DSB)*, experimental,
+  18-30 MHz. The Si4732's clock drifts after each of our transmissions and the next slot decodes less; the BK4829
+  hears both sidebands (about 2-3 dB more noise) but stays on frequency, and needs no calibration. The screen explains it under the list.
   Console `set rx si|bk`; a list in the Workbench.
 - Menu *Advanced, Drift fix*: the receiver's drift in each slot (the Si4732 after our own TX, up to 2-3 Hz/s and
   100 Hz over minutes) is measured from the FT8 sync patterns of all stations in the slot together and taken out
@@ -49,6 +49,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   runs if 250 ms of the budget are left (was 500 ms).
 - The decoder works at 3.125 Hz (was 6.25 Hz): it searches at 6.25 Hz, moves each candidate to the best 3.125 Hz
   position and decodes there. About 0.6 dB more sensitive (host bench), no slower. Console `wfosr 1` goes back.
+- *Tune signal* moved from *Advanced* to the main menu, between *TX power* and *FT8*.
 - Calibration at start-up runs first thing, without waiting for the start of a slot. After a band change (band key
   or leaving the menu) it waits 10 s after the last change, so stepping through the bands no longer calibrates too
   early. A calibration that runs into the next slot skips decoding that slot too.
@@ -57,9 +58,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   strong) signal.
 - *Follow signals* moves the clock at most 0.1 s a slot, and at most 1 s in all from a time set by the PC, GPS or
   hand. Stations with a bad clock had pulled it a second back.
-- README and home page: 224 KB of RAM in the FAQ, the RAM size option byte and the flash used in Safety; 2 m and
+- README and home page: a FAQ on the slot after our own transmission (the receiver's drift from heat); 224 KB
+  of RAM in the FAQ, the RAM size option byte and the flash used in Safety; 2 m and
   70 cm are no longer planned (PocketFox stays on HF).
-- Manual: the Status screen line by line; the manual, the README and the FAQ explain why the signal level reads
+- Manual: a warning that the BK4829 receiver is experimental; the Status screen line by line; the manual, the README and the FAQ explain why the signal level reads
   far too high.
 
 ### Fixed

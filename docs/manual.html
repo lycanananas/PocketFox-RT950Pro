@@ -277,6 +277,7 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Frequency</td><td>1800-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit). Below
     18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</td></tr>
   <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
+  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
   <tr><td>FT8, Display, Advanced</td><td></td><td>The groups below.</td></tr>
   <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
   <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
@@ -321,17 +322,22 @@ the title explains the selected item. The same settings are on the Workbench's <
     always the Si4732). Si4732 (the default): one sideband, the more sensitive one, but its clock drifts after each of
     our transmissions, so the slot after it decodes fewer stations. BK4829: both sidebands, so about 2-3 dB more
     noise, but it stays on frequency after we transmit; it is also our transmitter, so it needs no calibration.
-    The screen explains it under the list.</td></tr>
+    The BK4829 receiver is experimental (see below). The screen explains it under the list.</td></tr>
   <tr><td>Drift fix</td><td>Costas, line, piecewise, off</td><td>How the decoder takes the receiver's drift out of
     each slot before decoding (the Si4732 drifts after we transmit). Costas (the default): every FT8 message carries
     the same sync pattern at its start, middle and end; the drift is the one that lines up these patterns best for
     all stations in the slot together. Line and piecewise: older methods, kept for tests. Off: no correction.</td></tr>
   <tr><td>Calibration</td><td>off, start, 15, 30, 60 min</td><td>Start: at start-up and 10 s after a band change. 15, 30, 60 min: that, and again every 15, 30 or 60 minutes. Off: only when you ask (side key 1 held). See <a href="#cal">Calibration and clock</a>.</td></tr>
   <tr><td>RX gain</td><td>chip's AGC, per slot</td><td>Chip's AGC (the default): the receiver chip's own automatic gain, as in earlier versions; it is held while you transmit. Per slot (a test): the gain stays the same through each 15-second slot and is set between slots from the noise of the last one; it loses weak stations next to strong ones.</td></tr>
-  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
   <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
 </table>
+<div class="note warn"><b>Receiver BK4829 is experimental.</b> The BK4829 is the radio's VHF/UHF chip; PocketFox uses
+  it as an HF receiver in a mode it was not made for. It hears both sidebands, so the noise from the other sideband
+  comes in too (about 2-3 dB less sensitive), and signals below the dial frequency show up on the waterfall as
+  mirror images (they are not decoded, but they add to the noise). It works from 18 to 30 MHz only, and it has been tested only on the bench, not on the air. Keep the
+  Si4732 for normal use; try the BK4829 if the slots after your own transmissions decode badly, and switch back if
+  it hears less.</div>
 
 <h3 id="clock">Clock screen</h3>
 <div class="side"><img class="screen" src="img/screens/clock-set.png" alt="Setting the clock by hand"><div>
@@ -408,7 +414,7 @@ them first if you need them. In the Workbench: <b>QSO log</b>, <b>Show log</b>, 
 
 <h2 id="tune">10. Tune signal</h2>
 <div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
-<p>Menu, <b>Advanced</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
+<p>Menu, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
 the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
 counts down. It stops by itself
 after 30 seconds; any key stops it sooner (except the side keys). From the console: <code>tune on</code> / <code>tune off</code>.</p>

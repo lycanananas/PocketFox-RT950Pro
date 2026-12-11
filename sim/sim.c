@@ -362,7 +362,7 @@ int main(int argc, char **argv)
     shot("menu-advanced");
 
     /* tuning an antenna tuner, from the menu */
-    menu_goto(ML_ADV, list_index(menu_adv, (int)sizeof menu_adv, MI_TUNE));
+    menu_goto(ML_MAIN, list_index(menu_main, (int)sizeof menu_main, MI_TUNE));
     tune_ms = 21400;
     shot("tune");
     tune_ms = -1;

@@ -84,6 +84,14 @@ memory and time per slot for weak signals. The second is the receiver itself: th
 that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own (see
 [Measured on the bench](#measured-on-the-bench)).
 
+**Why does the slot right after my own transmission decode fewer stations?**
+Heat. Transmitting warms the radio, and the Si4732 receiver takes its frequency from a small clock crystal that
+moves with temperature. In the 20 seconds after one of our transmissions the receiver drifts by up to about 30 Hz
+(up to 2-3 Hz per second), which smears each FT8 tone into its neighbours, and it takes over a minute to settle.
+The decoder measures this drift from the stations in the slot and takes it out before decoding (menu *Advanced,
+Drift fix*). That brings most of them back, but not all yet: in bench tests about 60-70 % of the stations are
+decoded in the slot after our CQ, against about 90 % without a transmission before it. We are still working on it.
+
 **Why only HF, and not 2 m and 70 cm?**
 FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it
 covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
