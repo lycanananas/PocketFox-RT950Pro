@@ -67,14 +67,18 @@ PocketFox runs **only with 224 KB**. There is no 96 KB fallback for the receiver
 
 - **At every start, before the display** (`memsetup_boot(true)`, right after the clock, the pins and the console):
   if the processor has 96 KB, write EOPB0 and restart. No screen, no question, no battery limit (see below).
-- **One write per power-on**: a marker in a RAM section that a reset keeps (`.noinit`) says a write was made. If
-  the size did not change after that restart, PocketFox stops with a fault message on the console (red LED) instead
-  of writing again: no restart loop, no wear on the option bytes.
+- **At most 3 writes, counted in flash**: each write programs one more half-word to `0x0000` in the 2 KB sector
+  `0x080EF800` (outside every program image; the linker keeps the program below it). After 3 writes without the size
+  changing, PocketFox stops and shows *PocketFox: memory error* on the screen (and on the console, red LED) instead of
+  writing again: no restart loop, no wear on the option bytes. The sector is erased once the size is right, and when
+  the error is shown, so turning the radio off and on tries again. (A first version kept the count in RAM that a
+  reset does not clear; dropped, because the stock bootloader runs after every reset and may use that RAM.)
 - **Then** (`mem_init()`): RAM2 gets one march pass and one address pass (a few ms), the static `.ram2` section is
-  cleared like `.bss`, and the FreeRTOS heap gets its two regions. A RAM2 failure stops with a fault message.
+  cleared like `.bss`, and the FreeRTOS heap gets its two regions. A RAM2 failure shows the error screen.
 - **Going back to the original firmware**: the *memory tool* (`pocketfox-memtool-<version>.btf`, src/memtool.c, about
   20 KB) is installed like PocketFox (install page, or `tools/flash.py`). It runs `memsetup_boot(false)`: sets 96 KB
-  and restarts once, then shows *Now you may install stock firmware back* and answers `sram` on the console with
+  and restarts once (the same counter and error screen), then shows *Now you may install stock firmware back* and
+  answers `sram` on the console with
   `sram 96 KB, ready for the original firmware`. The install page installs it and waits for that answer. The
   original firmware is then installed with its own tool (the page takes PocketFox images only).
 - Console in PocketFox: `sram` (size, RAM2, heap). `sram 96 yes` is a test: back to 96 KB; the next start switches

@@ -7,7 +7,7 @@
 
 const BLOCK = 0x400;
 const MODEL_TAG = 'RT-950      ';
-const IMAGE_LIMIT = 948 * 1024; // the program stays below 0x080F0000 (settings and QSO log live above it)
+const IMAGE_LIMIT = 946 * 1024; // the program stays below 0x080EF800 (the RAM size counter, settings and QSO log above it)
 const FW_MARK = 'PocketFox';
 
 // Lines the firmware prints by itself (decodes, slot summaries, calibration, keys): not part of a command's reply.

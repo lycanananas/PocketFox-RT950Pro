@@ -76,8 +76,9 @@ screen.</p>
     second.</li>
   <li>Back up the radio's factory calibration on the <a href="install.html">Install</a> page and keep the file safe.
     It belongs to your radio alone; another radio's file will not do.</li>
-  <li>The radio's bootloader and factory calibration are never changed. The original firmware can be installed back
-    with the manufacturer's tool at any time.</li>
+  <li>The radio's bootloader and factory calibration are never changed. PocketFox switches the radio's processor to
+    224 KB of RAM; before going back to the original firmware, set it back with the memory tool on the
+    <a href="install.html">Install</a> page, then use the manufacturer's tool.</li>
   <li>What changed in each version: the <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/CHANGELOG.md">changelog</a>.</li>
   <li>The firmware is open source (GPL-3.0). Building it: see the
     <a href="https://github.com/lycanananas/PocketFox-RT950Pro#building">README</a>.</li>
@@ -139,8 +140,10 @@ firmware to use more of that hardware:</p>
   <li>maybe FT8, CW and FM on 2 m and 70 cm (no SSB there).</li>
 </ul>
 <h3>Can I go back to the original firmware?</h3>
-<p>Yes. The radio's bootloader and factory calibration are never changed, so the original firmware can be installed
-back with the manufacturer's tool at any time.</p>
+<p>Yes. The radio's bootloader and factory calibration are never changed. PocketFox runs only with 224 KB of RAM and
+selects it in the radio's processor at its first start; the original firmware was made for 96 KB. So first press
+<b>Install the memory tool</b> on the <a href="install.html">Install</a> page: it sets 96 KB back and then says
+<i>Now you may install stock firmware back</i>. Then install the original firmware with the manufacturer's tool.</p>
 </div></main>
 
 <footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.

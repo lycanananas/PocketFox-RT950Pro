@@ -4,15 +4,17 @@
  * original firmware. memsetup_boot(), early in main (before the display): if the processor is not at the size this
  * image needs, write the EOPB0 option byte (src/eopb0.h) and restart.
  *
- * Tries: a counter in .noinit, a RAM section that a reset keeps and a power-off clears (with a magic word and its
- * inverse, so the random content after power-on reads as 0). Each write adds one; at MEMSETUP_TRIES writes without
- * the size changing it stops and shows memsetup_fail() instead: no restart loop, no wear on the option bytes.
- * Turning the radio off and on clears the counter. */
+ * Tries are counted in MCU flash, in the 2 KB sector MEMSETUP_PAGE (the last one below the settings area, outside
+ * every program image: ld/rt950_app.ld): each write programs the next half-word to 0x0000 (no erase); the count is
+ * the number of 0x0000 half-words at the start. At MEMSETUP_TRIES writes without the size changing it stops and shows
+ * memsetup_fail() instead: no restart loop, no wear on the option bytes. The sector is erased when the size is
+ * right, and when the error is shown (turning the radio off and on then tries again). */
 #ifndef MEMSETUP_H
 #define MEMSETUP_H
 #include <stdbool.h>
 
 #define MEMSETUP_TRIES 3
+#define MEMSETUP_PAGE 0x080EF800u
 
 void memsetup_boot(bool want_big); /* returns only at the wanted size */
 

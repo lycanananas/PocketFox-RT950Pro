@@ -40,8 +40,8 @@ void memtool_draw(void)
         " Now you may install stock",
         " firmware back.",
         "",
-        " (Or PocketFox again, from",
-        " the install page.)",
+        " Or install PocketFox again",
+        " from the install page.",
     };
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
     lcd_text(0, 0, " PocketFox memory tool        ", C_YELLOW, C_DARK, 1);

@@ -140,8 +140,10 @@ firmware to use more of that hardware:
 - maybe FT8, CW and FM on 2 m and 70 cm (no SSB there).
 
 **Can I go back to the original firmware?**
-Yes. The radio's bootloader and factory calibration are never changed, so the original firmware can be installed back
-with the manufacturer's tool at any time.
+Yes. The radio's bootloader and factory calibration are never changed. PocketFox runs only with 224 KB of RAM and
+selects it in the radio's processor at its first start; the original firmware was made for 96 KB. So first install the
+memory tool (Install page, or `tools/flash.py` with `pocketfox-memtool-<version>.btf`): it sets 96 KB back and says
+*Now you may install stock firmware back*. Then install the original firmware with the manufacturer's tool.
 
 ## Building
 

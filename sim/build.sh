@@ -12,7 +12,7 @@ printf '#define FW_VERSION_BASE "%s"\n#define FW_VERSION "%s"\n' "$base" "$base"
 gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Isim/freertos -Ibuild-sim/gen -Isrc -Isim sim/sim.c src/font8x16.c src/logo.c -o build-sim/uisim -lm
 build-sim/uisim "$out"
 mkdir -p build-sim/stubs
-printf '%s\n' '/* host stand-in */' 'static inline void __disable_irq(void) {}' 'static inline void NVIC_SystemReset(void) {}' '#define NVIC_PRIORITY_GROUP_4 4' 'static inline void nvic_priority_group_config(int g) { (void)g; }' > build-sim/stubs/at32f403a_407.h
+printf '%s\n' '#pragma once' '/* host stand-in */' 'static inline void __disable_irq(void) {}' 'static inline void NVIC_SystemReset(void) {}' '#define NVIC_PRIORITY_GROUP_4 4' 'static inline void nvic_priority_group_config(int g) { (void)g; }' 'static inline void flash_unlock(void) {}' 'static inline void flash_lock(void) {}' 'static inline int flash_sector_erase(unsigned a) { (void)a; return 0; }' 'static inline int flash_halfword_program(unsigned a, unsigned short v) { (void)a; (void)v; return 0; }' > build-sim/stubs/at32f403a_407.h
 gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Isim/freertos -Ibuild-sim/stubs -Ibuild-sim/gen -Isrc -Isim sim/memsim.c src/font8x16.c -o build-sim/memsim
 build-sim/memsim "$out"
 python3 - "$out" <<'PY'

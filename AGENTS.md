@@ -69,8 +69,9 @@
   transmission meanwhile; at most one write per power-on (no restart loop). No battery limit (decided 2026-12-11:
   a power loss mid-write cannot reach FAP). No other option byte, ever.
 - Never touch the bootloader area 0x08000000-0x08003000; never redistribute the stock bootloader.
-- MCU flash the firmware may write: settings page 0x080FF800 and QSO log 0x080F8000-0x080FF7FF. Leave the page at
-  0x080F0000 alone. The program stays below 0x080F0000 (linker LENGTH 948K).
+- MCU flash the firmware may write: settings page 0x080FF800, QSO log 0x080F8000-0x080FF7FF, and the RAM size
+  counter sector 0x080EF800-0x080EFFFF (src/memsetup.c, PocketFox and the memory tool). Leave the page at 0x080F0000
+  alone. The program stays below 0x080EF800 (linker LENGTH 946K).
 - RF relay: switch only when muted, 10 ms settle, at most 10 switches per minute.
 - PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
   FT8 messages (key <= 15 s) and the tuning carrier (key <= 30 s) only inside the

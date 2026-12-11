@@ -62,8 +62,19 @@ if anything else ever overwrites it.</p>
 <div class="note warn"><b>Keep the backup safe:</b> copy the <code>.bin</code> and <code>.txt</code> somewhere other than this computer too (a USB stick, cloud storage). The calibration belongs to your radio alone: another radio's file will not do, and it cannot be downloaded anywhere.</div>
 <p>Without a browser, the same install and backup work from a terminal: see the
 <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
-<p>The bootloader and the radio's factory calibration are never changed. To go back to the original firmware,
-install the manufacturer's firmware file with the manufacturer's update tool, as for any update.</p>
+<div class="side"><img class="screen" src="img/screens/memory-error.png" alt="The memory error screen"><div>
+<p><b>224 KB of RAM.</b> PocketFox runs only with 224 KB of RAM. The radio's processor has it, but leaves the
+factory with 96 KB selected. At its first start, before the screen lights up, PocketFox selects 224 KB (a setting
+inside the processor) and restarts once; you only see the start a moment later than usual. If that does not work,
+the screen says <i>PocketFox: memory error</i>, with what failed: turn the radio off and on to try again.</p>
+</div></div>
+<div class="side"><img class="screen" src="img/screens/memtool.png" alt="The memory tool's screen"><div>
+<p><b>Going back to the original firmware.</b> The original firmware was made for 96 KB, so set it back first: on
+<a href="install.html">Install</a>, press <b>Install the memory tool</b>. It puts a small program on the radio that
+selects 96 KB and then says <i>Now you may install stock firmware back</i>. Then install the manufacturer's firmware
+file with the manufacturer's update tool, as for any update. The bootloader, the read protection and the radio's
+factory calibration are never changed. To use PocketFox again, install it as above.</p>
+</div></div>
 
 <h2 id="first">3. First start</h2>
 <ol>

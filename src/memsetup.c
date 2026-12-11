@@ -6,21 +6,43 @@
 #include "console.h"
 #include "eopb0.h"
 #include "lcd.h"
+#include "at32f403a_407.h"
 
 #include <stdio.h>
 
-#define TRIES_MAGIC 0x53524D32u /* "SRM2" */
-static struct {
-    uint32_t magic, inv, count;
-} tries __attribute__((section(".noinit")));
+#define PAGE ((const volatile uint16_t *)MEMSETUP_PAGE)
 
-static uint32_t tries_get(void) { return tries.magic == TRIES_MAGIC && tries.inv == ~TRIES_MAGIC ? tries.count : 0u; }
-
-static void tries_set(uint32_t n)
+static uint32_t tries_get(void)
 {
-    tries.magic = TRIES_MAGIC;
-    tries.inv = ~TRIES_MAGIC;
-    tries.count = n;
+    uint32_t n = 0;
+    while (n < 16u && PAGE[n] == 0x0000u) {
+        n++;
+    }
+    return n;
+}
+
+static void tries_reset(void)
+{
+    if (PAGE[0] == 0xFFFFu && PAGE[1] == 0xFFFFu) {
+        return; /* erased already: no wear */
+    }
+    flash_unlock();
+    flash_sector_erase(MEMSETUP_PAGE);
+    flash_lock();
+}
+
+static void tries_add(uint32_t n)
+{
+    if (PAGE[n] != 0xFFFFu) { /* not erased (leftovers of other firmware): start over */
+        tries_reset();
+        n = 0;
+    }
+    flash_unlock();
+    flash_halfword_program(MEMSETUP_PAGE + 2u * n, 0x0000u);
+    flash_lock();
+    if (PAGE[n] != 0x0000u) {
+        memsetup_fail("RAM size counter", "flash write failed");
+    }
 }
 
 void memsetup_fail(const char *what, const char *why)
@@ -30,7 +52,7 @@ void memsetup_fail(const char *what, const char *why)
     lcd_init(C_BLACK);
     lcd_backlight(true);
     char b[40];
-    lcd_text(0, 0, " Memory setup error           ", C_YELLOW, C_DARK, 1);
+    lcd_text(0, 0, " PocketFox: memory error      ", C_YELLOW, C_DARK, 1);
     snprintf(b, sizeof b, " %s", what);
     lcd_text(0, 32, b, C_WHITE, C_BLACK, 1);
     snprintf(b, sizeof b, " %.29s", why);
@@ -60,21 +82,21 @@ void memsetup_boot(bool want_big)
 {
     uint32_t n = tries_get();
     if (eopb0_big() == want_big) {
-        tries_set(0);
+        tries_reset();
         return;
     }
     char b[40];
     if (n >= MEMSETUP_TRIES) {
-        tries_set(0);
+        tries_reset();
         snprintf(b, sizeof b, "%u writes, still %s KB", (unsigned)n, want_big ? "96" : "224");
         memsetup_fail(want_big ? "RAM 224 KB not set" : "RAM 96 KB not set", b);
     }
     const char *e = eopb0_set(want_big, false);
     if (e) {
-        tries_set(0);
+        tries_reset();
         memsetup_fail(want_big ? "RAM 224 KB not set" : "RAM 96 KB not set", e);
     }
-    tries_set(n + 1u);
+    tries_add(n);
     console_printf("\r\n# RAM %s KB written (try %u), restarting\r\n", want_big ? "224" : "96", (unsigned)(n + 1u));
     delay_us(20000);
     __disable_irq();
