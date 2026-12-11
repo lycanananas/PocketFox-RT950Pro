@@ -103,19 +103,17 @@ programming cable and press <b>Connect</b>.</p>
 
 <section class="card">
   <h2 style="margin-top:0">3. Going back to the original firmware</h2>
-  <p>PocketFox runs only with 224 KB of RAM. At its first start it sets the radio's processor from 96 KB (the factory
-  setting) to 224 KB and restarts; with the battery below 7.10 V it first asks for the charger. The original firmware
-  was made for 96 KB, so set it back first: <b>Install the memory tool</b> puts a small program on the radio that sets
-  96 KB and then says it is ready. After that, install the original firmware with its own tool.</p>
+  <p>PocketFox runs only with 224 KB of RAM: at its first start it sets the radio's processor from 96 KB (the
+  factory setting) to 224 KB and restarts, before the screen lights up. The original firmware was made for 96 KB, so
+  set it back first: <b>Install the memory tool</b> puts a small program on the radio that sets 96 KB and then says
+  <i>Now you may install stock firmware back</i>. Then install the original firmware with its own tool.</p>
   <div class="row">
     <button class="btn secondary" id="memtool" disabled>Install the memory tool</button>
   </div>
   <div class="progress"><div id="mtbar"></div></div>
   <pre class="console" id="mtlog" style="height:100px"></pre>
-  <p class="small muted">The memory tool needs the battery at 7.10 V or more, or the charger; on a low battery the
-  radio's screen offers to switch anyway, at your own risk. It changes only the RAM size: the radio's read protection,
-  its bootloader, the factory calibration, the settings and the QSO log are never touched. To use PocketFox again,
-  install it as above.</p>
+  <p class="small muted">It changes only the RAM size: the radio's read protection, its bootloader, the factory
+  calibration, the settings and the QSO log are never touched. To use PocketFox again, install it as above.</p>
 </section>
 </div></main>
 

@@ -57,16 +57,17 @@ int main(void)
     if (!clock_init()) {
         board_fault("clock", 0);
     }
-    mem_init(); /* before anything allocates: tests RAM2, sets up the heap */
     board_init();
     console_init(CONSOLE_BAUD_DEFAULT);
+    memsetup_boot(true); /* PocketFox needs 224 KB: at 96 KB write EOPB0 and restart (before the display) */
+    mem_init();          /* before anything allocates: tests RAM2, sets up the heap */
+    if (!mem_big()) {
+        board_fault("RAM2 test failed", 0);
+    }
     bk_bus_init();
     si_bus_init();
     capture_init();
     battery_init();
-    if (!mem_big()) {
-        memsetup_run(true, mem_state() == MEM_224_BAD); /* PocketFox needs 224 KB: switch and restart */
-    }
     power_table_load();
     settings_load();
     qlog_init();

@@ -60,7 +60,7 @@ Keep the cable connected until it says the radio restarted. If it stops halfway,
 (the screen stays dark): run the same command again. The bootloader and the factory calibration are never touched.
 
 PocketFox runs only with 224 KB of RAM. At its first start it sets the radio's processor from 96 KB (the factory
-setting) to 224 KB and restarts; with the battery below 7.10 V it asks for the charger first. Before going back to
+setting) to 224 KB and restarts, before the screen lights up. Before going back to
 the original firmware, set 96 KB back with the memory tool (a small image, `pocketfox-memtool-<version>.btf` in each
 release), then install the original firmware with its own tool:
 

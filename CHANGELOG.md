@@ -9,10 +9,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.4 (unreleased)
 
 ### Added
-- PocketFox now runs only with 224 KB of RAM. At its first start it sets the radio's processor from 96 KB (the
-  factory setting) to 224 KB and restarts, once. With the battery below 7.10 V the screen says BATTERY LOW and asks
-  for the charger; it switches by itself once the battery reads 7.10 V, or at once after `*` and a second question
-  (at your own risk). The extra memory is tested at every start. Console `sram`.
+- PocketFox now runs only with 224 KB of RAM. At its first start, before the screen lights up, it sets the radio's
+  processor from 96 KB (the factory setting) to 224 KB and restarts, once. The extra memory is tested at every
+  start. Console `sram`.
 - Memory tool (`pocketfox-memtool-<version>.btf`): sets the radio back to 96 KB before going back to the original
   firmware. Install page: *Install the memory tool*; `tools/flash.py` takes it too.
 

@@ -1,7 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "eopb0.h"
-#include "battery.h"
 #include "radio.h"
 #include "at32f403a_407.h"
 
@@ -48,26 +47,23 @@ static void usd_lock(void)
     FLASH->ctrl_bit.oplk = TRUE;
 }
 
-const char *eopb0_set(bool big, bool dry, bool force)
+const char *eopb0_set(bool big, bool dry)
 {
-    /* preconditions: nothing we could lose, nothing that changes besides EOPB0 */
-    if ((FLASH->usd & 1u) != 0) {
-        return "usd load error flag set";
-    }
-    if (((FLASH->usd >> 1) & 1u) != 1u || USD_HW[0] != 0xFFFFu) {
+    /* preconditions: FAP stays exactly as it is (stored FF/FF: protection on, the erased state), nothing else that
+     * changes besides EOPB0. A load error (USDERR) is allowed: it is what a write cut short by a power loss leaves
+     * (pairs half erased), and erasing and programming again repairs it. */
+    bool usderr = (FLASH->usd & 1u) != 0;
+    if (USD_HW[0] != 0xFFFFu || (!usderr && ((FLASH->usd >> 1) & 1u) != 1u)) {
         return "FAP is not the factory FF/FF: refusing";
     }
     if (FLASH->slib_sts0 != 0) {
         return "security library on";
     }
-    for (int i = 1; i < 24; i++) {
+    for (int i = 1; i < 24 && !usderr; i++) {
         uint16_t v = USD_HW[i];
         if (v != 0x00FFu && v != 0xFFFFu && !(i == 8 && v == EOPB0_224)) {
             return "a user system data byte is not default";
         }
-    }
-    if (!force && battery_mv() < EOPB0_MIN_MV) {
-        return "battery below 7.10 V";
     }
     if (radio_busy()) {
         return "radio transmitting";

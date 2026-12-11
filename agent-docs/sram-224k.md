@@ -31,8 +31,8 @@ is to program `0xA5` into FAP, so the firmware has no code path that writes that
 
 ## Procedure (src/eopb0.c; the console command was `eopb0` until 2026-12-11, now `sram`)
 
-1. Refuse unless: USDERR 0, FAP stored as `FF/FF`, sLib off, every other byte at a default value, battery at
-   7.10 V or more (40 % until 2026-12-11), no transmission.
+1. Refuse unless: FAP stored as `FF/FF`, sLib off, every other byte at a default value (or USDERR set: a write cut
+   short, repaired by the erase), no transmission. Until 2026-12-11 also USDERR 0 and the battery at 40 %.
 2. `sram 224 dry`: unlock the flash and the option bytes, check the unlock flag, lock again. Nothing is written.
 3. `sram 224 yes`: interrupts off; erase the option bytes; program `0x01FE` at `0x1FFFF810` (EOPB0 `0xFE` with its
    inverse); lock; check the readback (FAP still `FFFF`, EOPB0 `01FE`); reset.
@@ -61,29 +61,35 @@ The library function `flash_user_system_data_erase()` is not used: when FAP is o
   `0x08020000` (a linker assert checks it); the user interface and console code (`.text_cold`) follow. On
   2026-12-11 the hot code ended at `0x080139BC`.
 
-## How PocketFox handles the RAM size (src/mem.c, src/memsetup.c, from 2026-12-11)
+## How PocketFox handles the RAM size (src/memsetup.c, src/mem.c, from 2026-12-11)
 
 PocketFox runs **only with 224 KB**. There is no 96 KB fallback for the receiver or the decoder.
 
-- **At every start**, before anything allocates memory (`mem_init()`): in 224 KB mode RAM2 gets one march pass and one
-  address pass (a few ms), then the static `.ram2` section is cleared like `.bss`.
-- **Started with 96 KB** (the first start after installing, or after the memory tool): instead of the program, the
-  *memory setup* runs (screen, keys, console; no radio chip is set up, nothing keys). It switches to 224 KB and
-  restarts.
-- **Battery below 7.10 V** (20 % on the battery scale): the screen says BATTERY LOW and asks to connect the charger or
-  charge the battery; it switches by itself once the battery reads 7.10 V. `*` offers to switch anyway; a second
-  screen explains the risk and asks again (`OK` yes, `BACK` no). Console: `sram force`.
-- **One write per power-on**: a marker in a RAM section that a reset keeps (`.noinit`) says a switch was written. If
-  the size did not change after that restart, the screen reports it instead of writing again (no restart loop, no
-  wear on the option bytes). Turning the radio off and on allows one more try.
-- **RAM2 fails its test**: the screen says PocketFox cannot run on this radio and points to the memory tool.
-- **Going back to the original firmware**: the *memory tool* (`pocketfox-memtool-<version>.btf`, src/memtool.c) is a
-  small image installed like PocketFox (install page, or `tools/flash.py`). It runs the same memory setup with 96 KB
-  as the goal, then reports on its screen and on the console (`sram` answers `... ready for the original
-  firmware`) that the original firmware can be installed with its own tool. The install page installs the tool and
-  waits for that answer. The original firmware is not installed by the page (it takes PocketFox images only).
-- Console in PocketFox: `sram` (size, RAM2, heap). `sram 96 yes` is a test: back to 96 KB; the next start runs the
-  memory setup, which switches to 224 KB again.
+- **At every start, before the display** (`memsetup_boot(true)`, right after the clock, the pins and the console):
+  if the processor has 96 KB, write EOPB0 and restart. No screen, no question, no battery limit (see below).
+- **One write per power-on**: a marker in a RAM section that a reset keeps (`.noinit`) says a write was made. If
+  the size did not change after that restart, PocketFox stops with a fault message on the console (red LED) instead
+  of writing again: no restart loop, no wear on the option bytes.
+- **Then** (`mem_init()`): RAM2 gets one march pass and one address pass (a few ms), the static `.ram2` section is
+  cleared like `.bss`, and the FreeRTOS heap gets its two regions. A RAM2 failure stops with a fault message.
+- **Going back to the original firmware**: the *memory tool* (`pocketfox-memtool-<version>.btf`, src/memtool.c, about
+  20 KB) is installed like PocketFox (install page, or `tools/flash.py`). It runs `memsetup_boot(false)`: sets 96 KB
+  and restarts once, then shows *Now you may install stock firmware back* and answers `sram` on the console with
+  `sram 96 KB, ready for the original firmware`. The install page installs it and waits for that answer. The
+  original firmware is then installed with its own tool (the page takes PocketFox images only).
+- Console in PocketFox: `sram` (size, RAM2, heap). `sram 96 yes` is a test: back to 96 KB; the next start switches
+  to 224 KB again.
+
+### Why no battery limit and no warning
+
+A power loss during the write (well under a second, interrupts off) leaves either the old bytes, or pairs that are
+half erased: their inverse does not match, the processor sets the load error flag (USDERR) and reads them as `0xFF`,
+the defaults, so the radio starts with 96 KB. Erasing can only set bits to 1; FAP is stored as `FF/FF` already, so
+no interrupted erase can turn it into `0xA5` (the only value that would erase the flash with the bootloader).
+`eopb0_set()` accepts the USDERR state (FAP still read as `FFFF`) and the next start repairs it by erasing and
+programming again. The chance of a power loss inside that window is negligible; the result would not brick the
+radio either way.
+
 - Going back writes EOPB0 as `FF/FF` (erased), where the factory had `FF/00`. Both read as `0xFF` without a load
   error, so the processor behaves the same. Rewriting the other bytes as `FF/00` too would make the option bytes
   identical to the factory state, but it means programming more than EOPB0; not done.

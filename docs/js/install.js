@@ -215,31 +215,20 @@ $('flash').onclick = async () => {
 const MEMTOOL_MARK = 'PocketFox memory tool';
 const isMemtool = (img) => PocketFox.findText(img, MEMTOOL_MARK) >= 0;
 
-// After the memory tool was installed: ask it until it reports 96 KB (it may restart once while switching).
+// After the memory tool was installed: ask it until it reports 96 KB (it restarts once while switching).
 async function memtoolWatch(log) {
-  const end = Date.now() + 120000;
-  let said = '';
+  const end = Date.now() + 60000;
   while (Date.now() < end) {
     await new Promise((r) => setTimeout(r, 2000));
-    let l = '';
     try {
-      l = (await radio.command('sram', 1500)).find((x) => x.startsWith('sram ')) || '';
+      const l = (await radio.command('sram', 1500)).find((x) => x.startsWith('sram ')) || '';
+      if (l.includes('ready for the original firmware')) {
+        log('Done: 96 KB of RAM, the factory setting. Now you may install stock firmware back, with its own tool.');
+        return true;
+      }
     } catch (e) {
-      continue; // restarting
+      // restarting
     }
-    if (l.includes('ready for the original firmware')) {
-      log('Done: 96 KB of RAM, the factory setting. Install the original firmware with its own tool now.');
-      return true;
-    }
-    let msg = l;
-    if (l.includes('battery low')) {
-      msg = 'Battery low: connect the charger (it then switches by itself), or press * on the radio to switch anyway.';
-    } else if (l.includes('error')) {
-      log('The radio says: ' + l);
-      return false;
-    }
-    if (msg && msg !== said) log(msg);
-    said = msg;
   }
   log('No answer that it is ready: check the radio\'s screen.');
   return false;

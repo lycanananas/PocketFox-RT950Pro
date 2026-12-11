@@ -239,7 +239,7 @@ static void cmd_usd(const args_t *a)
 }
 
 /* sram [96 dry|yes]: SRAM size (src/mem.h). PocketFox runs only with 224 KB. Without arguments: the size, the heap.
- * "96 yes" (a test): back to 96 KB and restart; the memory setup then switches to 224 KB again (src/memsetup.h).
+ * "96 yes" (a test): back to 96 KB and restart; the start then switches to 224 KB again (src/memsetup.h).
  * Before the original firmware use the memory tool (src/memtool.c) instead. */
 static void cmd_sram(const args_t *a)
 {
@@ -255,7 +255,7 @@ static void cmd_sram(const args_t *a)
         err("sram 96 dry|yes");
         return;
     }
-    const char *e = eopb0_set(false, dry, false);
+    const char *e = eopb0_set(false, dry);
     if (e) {
         err(e);
         return;
