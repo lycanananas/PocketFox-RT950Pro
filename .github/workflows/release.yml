@@ -139,6 +139,8 @@ jobs:
 
   pages:
     needs: site
+    # always(): without it a skipped firmware job (docs update) would skip this one too
+    if: always() && needs.site.result == 'success'
     runs-on: ubuntu-26.04
     permissions:
       pages: write
