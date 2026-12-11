@@ -6,6 +6,7 @@
 #                   release, then the web page with that release's firmware.
 #   "Docs update"   (procedure in AGENTS.md): only the web page, with the latest release's firmware; refused when
 #                   src/ differs from that release, so the page never describes firmware that is not released.
+# Any other commit on main is an error (job guard): main gets only these two.
 # Both build the page with the same job (site), from the release's own files, so the page and the firmware always
 # belong to the same release. The .btf has no SSB patch: the installers add it.
 name: Release
@@ -22,6 +23,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  guard:
+    if: >-
+      !startsWith(github.event.head_commit.message, 'Release ') &&
+      !startsWith(github.event.head_commit.message, 'Docs update')
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Only "Release x.y.z" and "Docs update" commits belong on main
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          echo "::error::main got '$(printf '%s' "$MSG" | head -1)': only \"Release x.y.z\" (tools/release.sh) and \"Docs update: ...\" commits (AGENTS.md) belong on main"
+          exit 1
+
   firmware:
     if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release ')
     runs-on: ubuntu-26.04
@@ -46,7 +60,9 @@ jobs:
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
       - name: Toolchain
         run: |
-          sudo apt-get update -qq
+          # a broken third-party list on the runner (it happened: packages.microsoft.com 403) must not stop us;
+          # if Ubuntu's own lists failed, apt-get install below fails with a clear error
+          sudo apt-get update -qq || echo '::warning::apt-get update reported errors (third-party lists?); going on'
           sudo apt-get install -y -qq --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Libraries (pinned commits)
         run: tools/fetch_deps.sh .deps
