@@ -57,10 +57,30 @@
 
 - Work on `dev` (or a branch merged into `dev`).
 - New features and research go on a `feature/<name>` branch cut from `dev` (for example `feature/BK4829-receiver`),
-  pushed to GitHub and merged back into `dev` when done; small fixes may go straight to `dev`. Never commit or push to `main` directly: `main` holds only
-  "Release x.y.z" commits made by `tools/release.sh`, and a push there starts the release workflow.
+  pushed to GitHub and merged back into `dev` when done; small fixes may go straight to `dev`. Never commit or push to `main` directly, except a docs update (below):
+  `main` holds "Release x.y.z" commits made by `tools/release.sh` (a push of one starts the release workflow) and
+  "Docs update" commits.
 - Only the maintainer starts a release. Agents may prepare one on `dev` (version in CMakeLists.txt, dated CHANGELOG
   section) when asked, but do not run `tools/release.sh`.
+- **Docs update** (web page and documentation only, no release), when the maintainer asks for one:
+  1. Fix the text on `dev`: `docs/` and documentation files (`*.md`, never `CHANGELOG.md`), nothing in `src/`.
+     Text must describe the released firmware, not unreleased changes on `dev`.
+     Commit on `dev` and push.
+  2. Put the same files on `main`, as a commit on top of the last one (fast-forward, never force):
+     ```sh
+     git fetch origin
+     git worktree add --detach ../pf-main origin/main
+     cd ../pf-main
+     git checkout origin/dev -- docs AGENTS.md            # the paths changed in step 1
+     git diff --cached --stat                             # only those paths
+     git commit -m "Docs update: <what>"                  # never starts with "Release "
+     git push origin HEAD:main
+     cd - && git worktree remove ../pf-main
+     ```
+  3. The push starts `pages.yml`: the web page (GitHub Pages) is always published from `main`, never from `dev`,
+     with the latest release's firmware (refused if `src/` differs from that release). Check the Pages run and the
+     live page. The release workflow ignores commits not starting with "Release ", so nothing is built or tagged;
+     the next `tools/release.sh` still squashes `dev` on top of it.
 - Library versions are pinned in `tools/fetch_deps.sh`; change a pin only on purpose, in its own commit.
 - CI must stay green: no compiler warnings in our code, the simulator renders, `reuse lint` passes.
 

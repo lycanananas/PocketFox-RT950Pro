@@ -16,7 +16,7 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
 ```
 
 - **dev**: all work. Every push and pull request runs CI (firmware build, simulator, checks).
-- **main**: releases only. Each commit is "Release x.y.z", made by `tools/release.sh`: a squash of everything on dev
+- **main**: releases, plus "Docs update" commits between them (web page and documentation text only). Each release commit is "Release x.y.z", made by `tools/release.sh`: a squash of everything on dev
   since the previous release, with exactly dev's files and the previous release as its parent. Because main never
   gets merges, dev and main never conflict. After the first release the default branch on GitHub is main, so the
   repository page shows the released code, matching the web page (until then: dev).
@@ -50,17 +50,18 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
 - After the release workflow finished: make main the default branch, and protect it (no direct pushes, no force
   pushes; only release commits).
 
-The web page changes with a release. Text fixes between releases can go out on their own: a push to dev with `[pages]`
-in the commit message (or, once `pages.yml` is on main, Actions, *Pages*, *Run workflow*) publishes dev's `docs/`
-with the latest release's firmware. It refuses when `src/` differs from
-that release, so the page never describes firmware that is not released; then make a release instead.
+The web page is always published from main. It changes with a release; text fixes between releases go out as a
+"Docs update" commit on main (procedure in AGENTS.md, Branches and releases), which starts `pages.yml` (or by hand:
+Actions, *Pages*, *Run workflow* on main). It publishes main's `docs/` with the latest release's firmware and refuses
+when `src/` differs from that release, so the page never describes firmware that is not released; then make a
+release instead.
 
 ## CI
 
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | push to dev or main, pull requests | firmware build (no compiler warnings allowed), UI simulator, Python and JavaScript syntax, `reuse lint` |
-| `pages.yml` | push to dev with `[pages]` in the message, or by hand | the web page from this branch's `docs/` with the latest release's firmware; refused if `src/` changed since that release |
+| `pages.yml` | a "Docs update" commit on main, or by hand on main | the web page from main's `docs/` with the latest release's firmware; refused if `src/` changed since that release |
 | `release.yml` | a "Release x.y.z" commit on main | release build, tag, GitHub release, web page |
 
 Both run on GitHub's Ubuntu 26.04 runners with Ubuntu's `gcc-arm-none-eabi` and the libraries at the commits in
