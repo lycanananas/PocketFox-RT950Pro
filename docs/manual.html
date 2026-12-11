@@ -17,7 +17,7 @@
 
 <main><div class="wrap">
 <h1>Manual</h1>
-<p class="muted">PocketFox firmware 0.9 for the RT-950 Pro, by Adrian Grzeca, SQ5FOX (Lycanananas).</p>
+<p class="muted">PocketFox firmware for the RT-950 Pro, by Adrian Grzeca, SQ5FOX (Lycanananas).</p>
 
 <div class="card toc">
   <a href="#need">1. What you need</a><br>
@@ -106,7 +106,7 @@ you need there. These keys work everywhere:</p>
     choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change.</td></tr>
 </table>
 <p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
-anything else. Side key 2 and the number keys other than <kbd>0</kbd> do nothing in this firmware.</p>
+anything else. The number keys other than <kbd>0</kbd>, <kbd>1</kbd> and <kbd>3</kbd> do nothing in this firmware.</p>
 <p>The LED is green while receiving and red while transmitting.</p>
 
 <h3>Receive screen</h3>
@@ -428,7 +428,8 @@ the carrier lasted.</p>
   <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds; each is followed by at least
     as long a pause.</li>
   <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one.</li>
-  <li>The firmware never writes the radio's factory calibration or the processor's option bytes.</li>
+  <li>The firmware never writes the radio's factory calibration. In the processor's option bytes it changes only the RAM
+  size (224 KB); the memory tool sets it back.</li>
 </ul>
 
 <h2 id="trouble">12. Troubleshooting</h2>
@@ -436,13 +437,14 @@ the carrier lasted.</p>
 <a href="index.html#faq">FAQ</a>.</p>
 <table>
   <tr><th>Problem</th><th>Try</th></tr>
-  <tr><td>Nothing decodes, clock is yellow</td><td>Set the clock (connect the Workbench).</td></tr>
+  <tr><td>Nothing decodes, clock is yellow</td><td>Set the clock: GPS, the Workbench, or Menu, Clock.</td></tr>
   <tr><td>Nothing decodes, clock is green</td><td>Antenna? Band open? Look at the waterfall for traces. Check the clock
     against a time source: FT8 needs it right within a second.</td></tr>
   <tr><td>"TX: set your callsign"</td><td>Set your callsign in the menu.</td></tr>
   <tr><td>"TX: message not encodable"</td><td>FT8 has room for only one long (non-standard) callsign per
     message: a QSO between two such calls can't be made.</td></tr>
-  <tr><td>"RX only" on the Custom band</td><td>The frequency is outside the amateur bands.</td></tr>
+  <tr><td>"RX only below 18 MHz"</td><td>The band or Custom frequency is below 18 MHz: the radio only receives there.</td></tr>
+  <tr><td>"RX only: not an amateur band"</td><td>The Custom frequency is outside the amateur bands.</td></tr>
   <tr><td>"no SSB patch: install again"</td><td>The firmware was installed without the receiver's SSB patch: install
     it again with the Install page or <code>tools/flash.py</code>, which add it.</td></tr>
   <tr><td>Screen dark after an interrupted update</td><td>The radio waits in its bootloader: install again.</td></tr>
