@@ -27,43 +27,53 @@ foreach(d ${AT32_DIR} ${FREERTOS_DIR} ${FT8LIB_DIR})
   endif()
 endforeach()
 
+# src/ folders, each an include directory (#include "radio.h" works from anywhere)
+set(PF_INC src/apps/ft8 src/console src/core src/drivers src/memtool src/platform src/radio src/ui)
+
 set(APP_SRC
-  src/startup.c
-  src/fault.c
-  src/board.c
-  src/clock.c
-  src/console.c
-  src/main.c
-  src/app.c
-  src/gps.c
-  src/cmd.c
-  src/rfpath.c
-  src/bk4829.c
-  src/si4732.c
-  src/capture.c
-  src/dsp.c
-  src/syscalls.c
-  src/lcd.c
-  src/font8x16.c
-  src/rx.c
-  src/radio.c
-  src/qso.c
-  src/keys.c
-  src/ui.c
-  src/logo.c
-  src/qlog.c
-  src/ft8msg.c
-  src/battery.c
-  src/spiflash.c
-  src/ssbpatch.c
-  src/txleak.c
-  src/dac1.c
-  src/ft8tx.c
-  src/tables.c
-  src/ft8dec_ldpc.c
+  src/platform/startup.c
+  src/platform/fault.c
+  src/platform/board.c
+  src/platform/clock.c
+  src/console/console.c
+  src/core/main.c
+  src/core/app.c
+  src/drivers/gps.c
+  src/console/cmd.c
+  src/drivers/rfpath.c
+  src/drivers/bk4829.c
+  src/radio/agc.c
+  src/radio/bkrx.c
+  src/platform/eopb0.c
+  src/platform/mem.c
+  src/platform/memsetup.c
+  src/drivers/si4732.c
+  src/drivers/capture.c
+  src/drivers/dsp.c
+  src/platform/syscalls.c
+  src/drivers/lcd.c
+  src/drivers/font8x16.c
+  src/apps/ft8/rx.c
+  src/radio/radio.c
+  src/apps/ft8/qso.c
+  src/drivers/keys.c
+  src/ui/ui.c
+  src/ui/logo.c
+  src/apps/ft8/qlog.c
+  src/apps/ft8/ft8msg.c
+  src/drivers/battery.c
+  src/drivers/spiflash.c
+  src/drivers/ssbpatch.c
+  src/radio/txleak.c
+  src/drivers/dac1.c
+  src/apps/ft8/ft8tx.c
+  src/apps/ft8/ft8radio.c
+  src/apps/ft8/tables.c
+  src/apps/ft8/ft8dec_ldpc.c
+  src/apps/ft8/dedrift.c
 )
 # ft8_lib's decode.c, modified to read rx.c's 4-bit ring waterfall (MIT, notice kept in the file)
-set(FT8DEC_SRC src/ft8dec.c)
+set(FT8DEC_SRC src/apps/ft8/ft8dec.c)
 
 
 set(AT32_SRC
@@ -84,7 +94,7 @@ set(RTOS_SRC
   ${FREERTOS_DIR}/list.c
   ${FREERTOS_DIR}/timers.c
   ${FREERTOS_DIR}/portable/GCC/ARM_CM4F/port.c
-  ${FREERTOS_DIR}/portable/MemMang/heap_4.c
+  ${FREERTOS_DIR}/portable/MemMang/heap_5.c
 )
 
 set(FT8_SRC
@@ -109,7 +119,7 @@ add_dependencies(${PROJECT_NAME}.elf fw_version)
 
 target_include_directories(${PROJECT_NAME}.elf PRIVATE
   ${CMAKE_BINARY_DIR}/gen
-  src
+  ${PF_INC}
   ${AT32_DIR}/cmsis/cm4/core_support
   ${AT32_DIR}/cmsis/cm4/device_support
   ${AT32_DIR}/drivers/inc
@@ -131,7 +141,8 @@ set_source_files_properties(${APP_SRC} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra
 set_source_files_properties(${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w")
 # The decoder's hot loops (sync search, LDPC, OSD): speed over size.
 set_source_files_properties(${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w;-O2")
-set_source_files_properties(src/ft8dec_ldpc.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter;-O2")
+set_source_files_properties(src/apps/ft8/ft8dec_ldpc.c src/apps/ft8/dedrift.c src/apps/ft8/rx.c src/drivers/dsp.c
+  PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter;-O2")
 
 target_link_options(${PROJECT_NAME}.elf PRIVATE
   -T${CMAKE_CURRENT_LIST_DIR}/ld/rt950_app.ld
@@ -148,3 +159,51 @@ add_custom_command(TARGET ${PROJECT_NAME}.elf POST_BUILD
   COMMAND ${CMAKE_OBJCOPY} -O binary --gap-fill 0xFF ${PROJECT_NAME}.elf ${IMG}.bin
   COMMAND ${CMAKE_SIZE} ${PROJECT_NAME}.elf
   COMMENT "Image: ${IMG}.bin")
+
+# The memory tool: a small image that sets the processor back to 96 KB of RAM before the original firmware is
+# installed (src/memtool/memtool.c, src/platform/memsetup.h). The same drivers, heap_4 (no RAM2).
+set(MEMTOOL_SRC
+  src/platform/startup.c
+  src/platform/fault.c
+  src/platform/board.c
+  src/platform/clock.c
+  src/console/console.c
+  src/platform/syscalls.c
+  src/drivers/lcd.c
+  src/drivers/font8x16.c
+  src/drivers/keys.c
+  src/platform/eopb0.c
+  src/platform/memsetup.c
+  src/memtool/memtool.c
+)
+set(MEMTOOL_RTOS_SRC
+  ${FREERTOS_DIR}/tasks.c
+  ${FREERTOS_DIR}/queue.c
+  ${FREERTOS_DIR}/list.c
+  ${FREERTOS_DIR}/timers.c
+  ${FREERTOS_DIR}/portable/GCC/ARM_CM4F/port.c
+  ${FREERTOS_DIR}/portable/MemMang/heap_4.c
+)
+set_source_files_properties(src/memtool/memtool.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter")
+set_source_files_properties(${FREERTOS_DIR}/portable/MemMang/heap_4.c PROPERTIES COMPILE_OPTIONS "-w")
+add_executable(pocketfox_memtool.elf ${MEMTOOL_SRC} ${AT32_SRC} ${MEMTOOL_RTOS_SRC})
+add_dependencies(pocketfox_memtool.elf fw_version)
+target_include_directories(pocketfox_memtool.elf PRIVATE
+  ${CMAKE_BINARY_DIR}/gen
+  ${PF_INC}
+  ${AT32_DIR}/cmsis/cm4/core_support
+  ${AT32_DIR}/cmsis/cm4/device_support
+  ${AT32_DIR}/drivers/inc
+  ${FREERTOS_DIR}/include
+  ${FREERTOS_DIR}/portable/GCC/ARM_CM4F
+)
+target_compile_definitions(pocketfox_memtool.elf PRIVATE AT32F403AVGT7 USE_STDPERIPH_DRIVER HEXT_VALUE=8000000)
+target_link_options(pocketfox_memtool.elf PRIVATE
+  -T${CMAKE_CURRENT_LIST_DIR}/ld/rt950_app.ld
+  -Wl,-Map=pocketfox_memtool.map
+  -Wl,--no-warn-rwx-segments
+)
+add_custom_command(TARGET pocketfox_memtool.elf POST_BUILD
+  COMMAND ${CMAKE_OBJCOPY} -O binary --gap-fill 0xFF pocketfox_memtool.elf pocketfox-memtool.bin
+  COMMAND ${CMAKE_SIZE} pocketfox_memtool.elf
+  COMMENT "Image: pocketfox-memtool.bin")

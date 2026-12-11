@@ -14,7 +14,7 @@ import sys
 
 BLOCK = 0x400
 TAG = b"RT-950      "
-LIMIT = 948 * 1024  # the program must stay below 0x080F0000
+LIMIT = 946 * 1024  # the program must stay below 0x080EF800 (the RAM size counter sector, then 0x080F0000)
 
 
 def pack(img: bytes) -> bytes:

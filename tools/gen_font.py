@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-"""Render an 8x16 bitmap font (ASCII 32-126) from a TTF into src/font8x16.c.
+"""Render an 8x16 bitmap font (ASCII 32-126) from a TTF into src/drivers/font8x16.c.
 
 Default source: Noto Sans Mono (SIL Open Font License 1.1, which allows embedding).
     tools/gen_font.py [font.ttf] [size] [out.c] [--preview]
@@ -17,7 +17,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     ttf = args[0] if len(args) > 0 else "/usr/share/fonts/noto/NotoSansMono-Bold.ttf"
     size = int(args[1]) if len(args) > 1 else 13
-    out = Path(args[2] if len(args) > 2 else "src/font8x16.c")
+    out = Path(args[2] if len(args) > 2 else "src/drivers/font8x16.c")
     font = ImageFont.truetype(ttf, size)
     asc, desc = font.getmetrics()
     top = (H - (asc + desc)) // 2

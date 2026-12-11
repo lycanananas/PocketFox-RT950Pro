@@ -7,7 +7,7 @@
 
 const BLOCK = 0x400;
 const MODEL_TAG = 'RT-950      ';
-const IMAGE_LIMIT = 948 * 1024; // the program stays below 0x080F0000 (settings and QSO log live above it)
+const IMAGE_LIMIT = 946 * 1024; // the program stays below 0x080EF800 (the RAM size counter, settings and QSO log above it)
 const FW_MARK = 'PocketFox';
 
 // Lines the firmware prints by itself (decodes, slot summaries, calibration, keys): not part of a command's reply.
@@ -93,7 +93,7 @@ function toBtf(img) {
   return btf;
 }
 
-// ---- the receiver's SSB patch (src/ssbpatch.h, tools/ssbpatch.py) ----
+// ---- the receiver's SSB patch (src/drivers/ssbpatch.h, tools/ssbpatch.py) ----
 // Not part of PocketFox: added after the program while installing. The default source is the PU2CLR library at
 // the commit the firmware is tested with.
 const SSB = {
@@ -395,5 +395,5 @@ class Radio {
 }
 
 window.PocketFox = {
-  Radio, firmwareImage, toBtf, crc32, sha256hex, SSB, patchFromFile, findPatch, addPatch,
+  Radio, firmwareImage, toBtf, crc32, sha256hex, SSB, patchFromFile, findPatch, addPatch, findText,
 };

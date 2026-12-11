@@ -72,7 +72,7 @@ The Si4732 needs Silicon Labs' SSB patch to receive FT8. Its origin is unclear a
 redistribute it, so it is in no file this project publishes: not in the repository, not in CI artifacts, not in
 releases. The installers add it on the user's computer: `tools/flash.py` / `tools/ssbpatch.py` and the Install page
 download it from the PU2CLR SI4735 library at a pinned commit, check its SHA-256 and place it after the program
-(format in `src/ssbpatch.h`). The firmware reads it from there.
+(format in `src/drivers/ssbpatch.h`). The firmware reads it from there.
 
 ## Building locally
 

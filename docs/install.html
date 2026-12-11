@@ -100,6 +100,21 @@ programming cable and press <b>Connect</b>.</p>
   <p class="small muted">No browser with Web Serial? The same install and backup work from a terminal:
   <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
 </section>
+
+<section class="card">
+  <h2 style="margin-top:0">3. Going back to the original firmware</h2>
+  <p>PocketFox runs only with 224 KB of RAM: at its first start it sets the radio's processor from 96 KB (the
+  factory setting) to 224 KB and restarts, before the screen lights up. The original firmware was made for 96 KB, so
+  set it back first: <b>Install the memory tool</b> puts a small program on the radio that sets 96 KB and then says
+  <i>Now you may install stock firmware back</i>. Then install the original firmware with its own tool.</p>
+  <div class="row">
+    <button class="btn secondary" id="memtool" disabled>Install the memory tool</button>
+  </div>
+  <div class="progress"><div id="mtbar"></div></div>
+  <pre class="console" id="mtlog" style="height:100px"></pre>
+  <p class="small muted">It changes only the RAM size: the radio's read protection, its bootloader, the factory
+  calibration, the settings and the QSO log are never touched. To use PocketFox again, install it as above.</p>
+</section>
 </div></main>
 
 <footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.

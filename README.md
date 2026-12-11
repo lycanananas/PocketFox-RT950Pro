@@ -21,7 +21,7 @@ By **Adrian Grzeca, SQ5FOX** (Lycanananas), vibed with Claude.
 The screens come from the firmware's own drawing code, run on a PC (`sim/build.sh`).
 
 - **RX** from 1.8 to 30 MHz through the radio's Si4732 (USB); below 18 MHz receive only and untested. The audio is sampled continuously at 6400 Hz and
-  decoded on the radio's MCU, an AT32F403A at 240 MHz with 96 KB of RAM. The decoder is based on ft8_lib and works
+  decoded on the radio's MCU, an AT32F403A at 240 MHz with 224 KB of RAM. The decoder is based on ft8_lib and works
   over a 4-bit waterfall.
 - **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory HF power table (High is
   full power), FT8 inside the amateur bands only. The FT8 tones come from the chip's own tone generator,
@@ -77,10 +77,8 @@ This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample
 ## FAQ
 
 **Why is the sensitivity lower than on other FT8 receivers?**
-Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 96 KB of RAM.
-The chip has 224 KB of RAM, but the other 128 KB can only be switched on by
-rewriting the MCU's option bytes, and a mistake there could brick the radio, so this firmware does not do it; the
-gain is not worth the risk. A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
+Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 224 KB of RAM
+(PocketFox switches it on; the factory setting is 96 KB). A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
 memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
 that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own (see
 [Measured on the bench](#measured-on-the-bench)).
@@ -89,6 +87,7 @@ that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs
 FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it
 covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
 receive FT8 through them.
+They could, but PocketFox stays on HF: the BK4829 transmitter's spurious signals, measured on HF, are not risked on 2 m and 70 cm.
 
 **Why does the signal level read so high?**
 The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about −45 dBm (S9+25) on plain band noise, where a calibrated
@@ -119,8 +118,9 @@ while the radio runs and needs no backup.
 The Si4732 receiver is not exact: on the test radio it runs about 50 ppm fast (about 1.4 kHz at 28 MHz), and the
 error also changes by up to about ±140 Hz from one kHz to the next. FT8 tones are 6.25 Hz apart, so this has to be
 corrected. PocketFox does it while it runs: the BK4829 sends a short tone at low power (about 1 s), the Si4732
-receives it, and the firmware measures the offset and corrects both the RX and the TX frequency. It does this at
-boot, at every band change and every 30 minutes, at the frequency in use, because the error depends on the
+receives it, and the firmware measures the offset and corrects both the RX and the TX frequency. It does this
+first thing at boot, 10 s after a band change and every 30 minutes (menu: off, start, 15, 30 or 60 min; side key 1
+held: now), at the frequency in use, because the error depends on the
 frequency. Repeated measurements agree within ±0.2 Hz. It works anywhere from 18 to 30 MHz, also where the radio
 does not transmit FT8. The result is on the Status screen. Nothing is written to the radio's factory data.
 
@@ -132,16 +132,16 @@ pulse-per-second line to the processor, so the clock it sets is within a few ten
 does the rest. For the same reason it does not help the frequency calibration.
 
 **What may come later?**
-Ideas, not promises. The radio has two transceiver chips: one fixed on VHF, the other on either HF or UHF. The aim is for the
-firmware to use more of that hardware:
+Ideas, not promises. PocketFox stays on HF; the aim is to do more there:
 
 - CW and FM on the same HF bands as FT8;
-- SSB voice reception on the same bands;
-- maybe FT8, CW and FM on 2 m and 70 cm (no SSB there).
+- SSB voice reception on the same bands.
 
 **Can I go back to the original firmware?**
-Yes. The radio's bootloader and factory calibration are never changed, so the original firmware can be installed back
-with the manufacturer's tool at any time.
+Yes. The radio's bootloader and factory calibration are never changed. PocketFox runs only with 224 KB of RAM and
+selects it in the radio's processor at its first start; the original firmware was made for 96 KB. So first install the
+memory tool (Install page, or `tools/flash.py` with `pocketfox-memtool-<version>.btf`): it sets 96 KB back and says
+*Now you may install stock firmware back*. Then install the original firmware with the manufacturer's tool.
 
 ## Building
 
@@ -166,7 +166,7 @@ Build:
 
 The Si4732 needs Silicon Labs' SSB patch to receive FT8 (USB). It is not part of this repository or of any release:
 `tools/flash.py` and the Install page add it after the program while installing, from the public PU2CLR SI4735
-library (`tools/ssbpatch.py`, firmware side `src/ssbpatch.c`). Without it the radio starts but cannot receive.
+library (`tools/ssbpatch.py`, firmware side `src/drivers/ssbpatch.c`). Without it the radio starts but cannot receive.
 
 Branches, versions, CI and releases: [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -188,9 +188,11 @@ browser with Web Serial (Firefox 151+ or Chromium-based 89+).
 ## Safety
 
 The image is loaded by the radio's own bootloader, which stays untouched. Nothing in this firmware writes the radio's
-calibration data or the MCU option bytes. The SPI flash is only read. Settings are kept in the last 2 KB of the MCU's
-internal flash (0x080FF800) and the QSO log just below it (0x080F8000–0x080FF7FF); both survive firmware updates.
-The program stays below 0x080F0000.
+calibration data. The SPI flash is only read. The only MCU option byte it changes is the RAM size (EOPB0,
+96 KB or 224 KB): to 224 KB at the first start, back to 96 KB from the memory tool; read protection and the other
+option bytes stay as they are. Settings are kept in the last 2 KB of the MCU's internal flash (0x080FF800) and the
+QSO log just below it (0x080F8000–0x080FF7FF); both survive firmware updates. A counter of RAM size tries uses
+0x080EF800–0x080EFFFF. The program stays below 0x080EF800.
 
 You need an amateur radio licence to transmit. The firmware transmits FT8 only inside the 17 / 15 / 12 / 10 m amateur
 bands, with limits on key time (an FT8 message, or a tune signal of at most 30 s, then at least as long a pause).
@@ -198,28 +200,41 @@ Calibration keys last about 1 s at low drive.
 
 ## Layout
 
+`src/` is split by layer; each folder is an include directory:
+
+| Folder | Contents |
+|---|---|
+| `src/platform/` | start-up, clocks, board pins, RAM size (224 KB), faults |
+| `src/drivers/` | chips and peripherals: Si4732, BK4829, RF relays, display, keys, ADC capture, GPS, battery, SPI flash |
+| `src/radio/` | the radio itself: band, receiver tuning, calibration, keying the transmitter |
+| `src/apps/ft8/` | the FT8 app: waterfall and decoder, encoder and tones, QSO sequencing, QSO log |
+| `src/ui/`, `src/console/` | the GUI, the cable console |
+| `src/core/` | `main.c`, settings, bands, clock |
+| `src/memtool/` | the memory tool (a separate image) |
+
 | Path | Contents |
 |---|---|
-| `src/rx.c` | audio stream, waterfall, slot timing, decode task |
-| `src/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
-| `src/radio.c` | radio task: band, calibration, transmit |
-| `src/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
-| `src/qlog.c` | QSO log in flash |
-| `src/ft8tx.c`, `src/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
-| `src/ui.c`, `src/lcd.c`, `src/keys.c` | GUI, ST7789 display, keypad and encoder |
-| `src/cmd.c` | debug console |
-| `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
+| `src/apps/ft8/rx.c` | audio stream, waterfall, slot timing, decode task |
+| `src/apps/ft8/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
+| `src/radio/radio.c`, `src/radio/radio_app.h` | radio task: band, receiver, calibration, tune signal; what it offers an app |
+| `src/apps/ft8/ft8radio.c` | the FT8 app's transmitter in the radio task: slot timing, late start, swap |
+| `src/apps/ft8/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
+| `src/apps/ft8/qlog.c` | QSO log in flash |
+| `src/apps/ft8/ft8tx.c`, `src/radio/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
+| `src/ui/ui.c`, `src/drivers/lcd.c`, `src/drivers/keys.c` | GUI, ST7789 display, keypad and encoder |
+| `src/console/cmd.c` | debug console |
+| `src/drivers/si4732.c`, `src/drivers/bk4829.c`, `src/drivers/rfpath.c`, `src/platform/board.c` | chip drivers and board support |
 | `tools/` | command-line flasher, backup and log download, image packer, SSB patch tool, logo and font generators ([tools/README.md](tools/README.md)) |
 | `docs/` | the web page: Install, Workbench, manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
-| `sim/` | UI simulator: `sim/build.sh` builds `src/ui.c` on a PC and renders every screen to PNG |
+| `sim/` | UI simulator: `sim/build.sh` builds `src/ui/ui.c` on a PC and renders every screen to PNG |
 
 ## License
 
 Copyright (C) 2026 Adrian Grzeca, SQ5FOX (Lycanananas). GNU General Public License v3.0 (GPL-3.0-only), see
 [LICENSE](LICENSE).
 
-`src/ft8dec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
-in at build time is MIT-licensed. The bitmap font in `src/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
+`src/apps/ft8/ft8dec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
+in at build time is MIT-licensed. The bitmap font in `src/drivers/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
 
 ## Notes
 

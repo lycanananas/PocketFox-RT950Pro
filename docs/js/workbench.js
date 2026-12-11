@@ -49,7 +49,7 @@ const fields = {
   call: 's-call', grid: 's-grid', band: 's-band', freq: 's-freq', power: 's-power', txhz: 's-txhz', cq: 's-cq',
   pick: 's-pick', autocq: 's-autocq', tot: 's-tot', autoseq: 's-autoseq', calauto: 's-calauto',
   timeauto: 's-timeauto', light: 's-light', speaker: 's-speaker', signal: 's-signal', bat: 's-bat', uart: 's-uart',
-  gps: 's-gps',
+  gps: 's-gps', cqslot: 's-cqslot', agc: 's-agc', rx: 's-rx', drift: 's-drift',
 };
 
 const BAND_NAMES = ['17m', '15m', '12m', '10m', '160m', '80m', '60m', '40m', '30m', '20m'];
@@ -59,6 +59,10 @@ function fillSettings(s) {
   $('s-speaker').disabled = !('speaker' in s); // nor a speaker setting
   $('s-signal').disabled = !('signal' in s); // nor a signal scale
   $('s-gps').disabled = !('gps' in s); // nor GPS
+  $('s-cqslot').disabled = !('cqslot' in s); // firmware before 0.9.4 has no CQ slot
+  $('s-agc').disabled = !('agc' in s); // nor an RX gain setting
+  $('s-rx').disabled = !('rx' in s); // nor a receiver choice
+  $('s-drift').disabled = !('drift' in s); // nor a drift fix
   for (const [k, id] of Object.entries(fields)) {
     const el = $(id);
     if (!(k in s)) continue;
@@ -112,13 +116,17 @@ $('save').onclick = async () => {
   if (grid) cmds.push('set grid ' + grid);
   cmds.push('set freq ' + freq, 'set power ' + $('s-power').value, 'set txhz ' + txhz, 'set cq ' + $('s-cq').value,
     'set pick ' + $('s-pick').value, 'set autocq ' + $('s-autocq').value, 'set tot ' + $('s-tot').value,
-    'set autoseq ' + b('s-autoseq'), 'set calauto ' + b('s-calauto'), 'set timeauto ' + b('s-timeauto'),
+    'set autoseq ' + b('s-autoseq'), 'set calauto ' + $('s-calauto').value, 'set timeauto ' + b('s-timeauto'),
     'set light ' + b('s-light'), 'set uart ' + b('s-uart'));
   // firmware before 0.9.1 has no battery setting: send it only when the radio reported one
   if (!$('s-bat').disabled) cmds.push('set bat ' + $('s-bat').value);
   if (!$('s-speaker').disabled) cmds.push('set speaker ' + b('s-speaker'));
   if (!$('s-signal').disabled) cmds.push('set signal ' + $('s-signal').value);
   if (!$('s-gps').disabled) cmds.push('set gps ' + $('s-gps').value);
+  if (!$('s-cqslot').disabled) cmds.push('set cqslot ' + $('s-cqslot').value);
+  if (!$('s-agc').disabled) cmds.push('set agc ' + $('s-agc').value);
+  if (!$('s-rx').disabled) cmds.push('set rx ' + $('s-rx').value);
+  if (!$('s-drift').disabled) cmds.push('set drift ' + $('s-drift').value);
   cmds.push('band ' + $('s-band').value, 'save');
   $('savemsg').textContent = 'Saving...';
   try {
