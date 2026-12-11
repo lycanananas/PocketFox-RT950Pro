@@ -36,5 +36,9 @@ void keys_inject(key_ev_t e);
 const char *key_name(key_id_t k);
 bool key_parse(const char *s, key_id_t *out);
 bool keys_ptt_down(void);
+/* Without the input task (before the scheduler, src/memsetup.c): set up the pins, then read the keys held now as a
+ * bit mask (1 << key_id_t), not debounced. */
+void keys_pins_init(void);
+uint32_t keys_raw(void);
 
 #endif

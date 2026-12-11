@@ -67,11 +67,11 @@ PocketFox runs **only with 224 KB**. There is no 96 KB fallback for the receiver
 
 - **At every start, before the display** (`memsetup_boot(true)`, right after the clock, the pins and the console):
   if the processor has 96 KB, write EOPB0 and restart. No screen, no question, no battery limit (see below).
-- **At most 3 writes, counted in flash**: each write programs one more half-word to `0x0000` in the 2 KB sector
-  `0x080EF800` (outside every program image; the linker keeps the program below it). After 3 writes without the size
-  changing, PocketFox stops and shows *PocketFox: memory error* on the screen (and on the console, red LED) instead of
+- **At most 10 writes, counted in flash**: each write programs one more half-word to `0x0000` in the 2 KB sector
+  `0x080EF800` (outside every program image; the linker keeps the program below it). After 10 writes without the size
+  changing, PocketFox stops and shows *PocketFox memory error* on the screen (and on the console, red LED) instead of
   writing again: no restart loop, no wear on the option bytes. The sector is erased once the size is right, and when
-  the error is shown, so turning the radio off and on tries again. (A first version kept the count in RAM that a
+  the error is shown, so `OK` on the error screen (or turning the radio off and on) tries again. (A first version kept the count in RAM that a
   reset does not clear; dropped, because the stock bootloader runs after every reset and may use that RAM.)
 - **Then** (`mem_init()`): RAM2 gets one march pass and one address pass (a few ms), the static `.ram2` section is
   cleared like `.bss`, and the FreeRTOS heap gets its two regions. A RAM2 failure shows the error screen.

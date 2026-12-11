@@ -113,9 +113,8 @@ static uint32_t scan(void)
     return m;
 }
 
-static void input_task(void *arg)
+void keys_pins_init(void)
 {
-    (void)arg;
     for (int i = 0; i < 4; i++) {
         pin_mode(drive[i], PIN_CFG_OUT_OD);
         pin_set(drive[i]);
@@ -128,6 +127,14 @@ static void input_task(void *arg)
     pin_input_pullup(PIN_SIDE2);
     pin_input_pullup(PIN_ENC_A);
     pin_input_pullup(PIN_ENC_B);
+}
+
+uint32_t keys_raw(void) { return scan(); }
+
+static void input_task(void *arg)
+{
+    (void)arg;
+    keys_pins_init();
     static const int8_t gray[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
     uint8_t ab = (uint8_t)((pin_read(PIN_ENC_A) << 1) | pin_read(PIN_ENC_B));
     int acc = 0;

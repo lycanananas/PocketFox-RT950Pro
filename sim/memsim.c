@@ -34,6 +34,8 @@ void console_printf(const char *fmt, ...) { (void)fmt; }
 void console_puts(const char *s) { (void)s; }
 int console_getc(uint32_t t) { (void)t; return -1; }
 void delay_cycles(uint32_t n) { (void)n; }
+void keys_pins_init(void) {}
+uint32_t keys_raw(void) { return 0; }
 bool eopb0_big(void) { return false; }
 const char *eopb0_set(bool big, bool dry) { (void)big; (void)dry; return NULL; }
 
@@ -44,5 +46,5 @@ int main(int argc, char **argv)
     }
     memtool_draw();
     save(out, "memtool");
-    memsetup_fail("RAM 224 KB not set", "3 writes, still 96 KB"); /* saves memory-error, exits */
+    memsetup_fail("RAM 224 KB not set", "10 writes, still 96 KB"); /* saves memory-error, exits */
 }

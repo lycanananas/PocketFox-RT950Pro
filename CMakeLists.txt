@@ -164,6 +164,7 @@ set(MEMTOOL_SRC
   src/syscalls.c
   src/lcd.c
   src/font8x16.c
+  src/keys.c
   src/eopb0.c
   src/memsetup.c
   src/memtool.c

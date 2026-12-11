@@ -8,18 +8,18 @@
  * every program image: ld/rt950_app.ld): each write programs the next half-word to 0x0000 (no erase); the count is
  * the number of 0x0000 half-words at the start. At MEMSETUP_TRIES writes without the size changing it stops and shows
  * memsetup_fail() instead: no restart loop, no wear on the option bytes. The sector is erased when the size is
- * right, and when the error is shown (turning the radio off and on then tries again). */
+ * right, and when the error is shown: OK on the error screen (or turning the radio off and on) tries again. */
 #ifndef MEMSETUP_H
 #define MEMSETUP_H
 #include <stdbool.h>
 
-#define MEMSETUP_TRIES 3
+#define MEMSETUP_TRIES 10
 #define MEMSETUP_PAGE 0x080EF800u
 
 void memsetup_boot(bool want_big); /* returns only at the wanted size */
 
-/* Stop with an error on the screen (drawn without the scheduler) and on the console; the power switch still turns
- * the radio off. */
+/* Stop with an error on the screen (drawn without the scheduler) and on the console. OK restarts the radio (another
+ * MEMSETUP_TRIES tries); the power switch still turns it off. */
 void memsetup_fail(const char *what, const char *why) __attribute__((noreturn));
 
 #endif

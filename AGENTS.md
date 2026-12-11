@@ -20,6 +20,9 @@
   everything else goes under "Advanced". On the web page, link to `tools/README.md` instead of quoting terminal
   commands.
 - In the manual, calling CQ comes before answering a CQ.
+- Names and titles that belong together are written the same way everywhere (screens, web page, docs, console),
+  punctuation included: `PocketFox memory tool`, `PocketFox memory error` (no colon after PocketFox). Before adding
+  a title, look at the existing ones and copy their pattern; after a change, grep for the old spelling.
 - Every user-visible change goes into CHANGELOG.md. The version base is `project(... VERSION x.y.z)` in
   CMakeLists.txt; builds add the commit and `-dirty` (cmake/version.cmake).
 - After a UI change run `sim/build.sh` and commit the new `docs/img/screens/*.png`; text must fit 30 columns.
