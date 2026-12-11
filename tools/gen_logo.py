@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-"""Turn the pixel-art logo in tools/logo.txt (one character per pixel, see PAL) into src/logo.c and src/logo.h,
+"""Turn the pixel-art logo in tools/logo.txt (one character per pixel, see PAL) into src/ui/logo.c and src/ui/logo.h,
 4 bits per pixel, and optionally a PNG with a transparent background for the web page.
 
     tools/gen_logo.py [--png docs/img/logo.png] [--scale 8] [--favicon docs/img/favicon.png]

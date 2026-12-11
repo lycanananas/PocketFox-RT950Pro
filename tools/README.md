@@ -101,5 +101,5 @@ Type `help` for the full list. The usual ones:
 | `fetch_deps.sh` | the libraries the build needs, at pinned commits |
 | `release.sh` | make a release (maintainer only, see [CONTRIBUTING.md](../CONTRIBUTING.md)) |
 | `backup.py`, `flash.py`, `getlog.py` | described above |
-| `gen_logo.py`, `logo.txt` | the logo: edit `logo.txt`, run the script, get `src/logo.c` and `docs/img/logo.png` |
+| `gen_logo.py`, `logo.txt` | the logo: edit `logo.txt`, run the script, get `src/ui/logo.c` and `docs/img/logo.png` |
 | `gen_font.py` | the 8x16 display font, rendered from Noto Sans Mono |

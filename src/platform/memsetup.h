@@ -1,8 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* RAM size at start: PocketFox runs only with 224 KB, the memory tool (src/memtool.c) sets 96 KB back before the
+/* RAM size at start: PocketFox runs only with 224 KB, the memory tool (src/memtool/memtool.c) sets 96 KB back before the
  * original firmware. memsetup_boot(), early in main (before the display): if the processor is not at the size this
- * image needs, write the EOPB0 option byte (src/eopb0.h) and restart.
+ * image needs, write the EOPB0 option byte (src/platform/eopb0.h) and restart.
  *
  * Tries are counted in MCU flash, in the 2 KB sector MEMSETUP_PAGE (the last one below the settings area, outside
  * every program image: ld/rt950_app.ld): each write programs the next half-word to 0x0000 (no erase); the count is

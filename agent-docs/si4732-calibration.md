@@ -3,12 +3,12 @@
 # Si4732 frequency calibration: kHz steps and the BFO
 
 PocketFox corrects the Si4732's frequency error by sending a short, weak tone with BK4829 chip 1 and measuring it
-with the Si4732 (`calibrate()` in `src/radio.c`). This page records why repeated calibrations used to swing by
+with the Si4732 (`calibrate()` in `src/radio/radio.c`). This page records why repeated calibrations used to swing by
 about 170 Hz, and the fix (2026-12-11, branch `feature/224kb+better-decoder`).
 
 ## How an SSB tune is built
 
-`si_tune()` (src/si4732.c) splits the corrected zero-beat frequency into a whole-kHz `AM_TUNE` and the `SSB_BFO`
+`si_tune()` (src/drivers/si4732.c) splits the corrected zero-beat frequency into a whole-kHz `AM_TUNE` and the `SSB_BFO`
 property (Hz). The correction is in ppb (`si_set_corr_ppb`); the default for this radio is 51000 ppb.
 
 ## What was measured

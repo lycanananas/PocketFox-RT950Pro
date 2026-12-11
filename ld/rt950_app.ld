@@ -6,7 +6,7 @@
  * - The model tag "RT-950      " must sit at image offsets 0x3E0 (read by the updater) and 0x7E0 (compared by the
  *   bootloader at every power-on; a mismatch shows "Firmware Error!"). Facts from public RT-950 documentation.
  * - RAM: 96 KB (the default SRAM size) for everything the program needs. RAM2, the upper 128 KB, exists only after
- *   the EOPB0 option byte selected 224 KB (src/mem.h): .ram2 (NOLOAD, used only when mem_big()) goes there, and
+ *   the EOPB0 option byte selected 224 KB (src/platform/mem.h): .ram2 (NOLOAD, used only when mem_big()) goes there, and
  *   what it leaves joins the FreeRTOS heap.
  * - In 224 KB mode only the first 128 KB of flash (to 0x08020000) run without wait states: the time-critical code
  *   (.text) is linked first and must end below that; the user interface and console (.text_cold) follow.
@@ -16,8 +16,8 @@ ENTRY(Reset_Handler)
 MEMORY
 {
   /* The program ends below 0x080EF800: the 2 KB sector 0x080EF800-0x080EFFFF counts the RAM size writes at start
-   * (src/memsetup.c, the memory tool too). Not ours above it: 0x080F0000 (a sector other firmware uses as a marker,
-   * left alone); 0x080F8000-0x080FF7FF the QSO log (src/qlog.c); 0x080FF800 the settings (src/app.c). */
+   * (src/platform/memsetup.c, the memory tool too). Not ours above it: 0x080F0000 (a sector other firmware uses as a marker,
+   * left alone); 0x080F8000-0x080FF7FF the QSO log (src/apps/ft8/qlog.c); 0x080FF800 the settings (src/core/app.c). */
   FLASH (rx)  : ORIGIN = 0x08003000, LENGTH = 946K
   RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 96K
   RAM2  (rwx) : ORIGIN = 0x20018000, LENGTH = 128K
@@ -107,7 +107,7 @@ SECTIONS
     _ram2_start = .;
     *(.ram2*)
     . = ALIGN(8);
-    _ram2_free = .; /* the rest of RAM2 goes to the FreeRTOS heap (src/mem.c) */
+    _ram2_free = .; /* the rest of RAM2 goes to the FreeRTOS heap (src/platform/mem.c) */
   } > RAM2
   _eram2 = ORIGIN(RAM2) + LENGTH(RAM2);
 

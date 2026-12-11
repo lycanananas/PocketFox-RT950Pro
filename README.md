@@ -169,7 +169,7 @@ Build:
 
 The Si4732 needs Silicon Labs' SSB patch to receive FT8 (USB). It is not part of this repository or of any release:
 `tools/flash.py` and the Install page add it after the program while installing, from the public PU2CLR SI4735
-library (`tools/ssbpatch.py`, firmware side `src/ssbpatch.c`). Without it the radio starts but cannot receive.
+library (`tools/ssbpatch.py`, firmware side `src/drivers/ssbpatch.c`). Without it the radio starts but cannot receive.
 
 Branches, versions, CI and releases: [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -201,28 +201,40 @@ Calibration keys last about 1 s at low drive.
 
 ## Layout
 
+`src/` is split by layer; each folder is an include directory:
+
+| Folder | Contents |
+|---|---|
+| `src/platform/` | start-up, clocks, board pins, RAM size (224 KB), faults |
+| `src/drivers/` | chips and peripherals: Si4732, BK4829, RF relays, display, keys, ADC capture, GPS, battery, SPI flash |
+| `src/radio/` | the radio itself: band, receiver tuning, calibration, keying the transmitter |
+| `src/apps/ft8/` | the FT8 app: waterfall and decoder, encoder and tones, QSO sequencing, QSO log |
+| `src/ui/`, `src/console/` | the GUI, the cable console |
+| `src/core/` | `main.c`, settings, bands, clock |
+| `src/memtool/` | the memory tool (a separate image) |
+
 | Path | Contents |
 |---|---|
-| `src/rx.c` | audio stream, waterfall, slot timing, decode task |
-| `src/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
-| `src/radio.c` | radio task: band, calibration, transmit |
-| `src/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
-| `src/qlog.c` | QSO log in flash |
-| `src/ft8tx.c`, `src/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
-| `src/ui.c`, `src/lcd.c`, `src/keys.c` | GUI, ST7789 display, keypad and encoder |
-| `src/cmd.c` | debug console |
-| `src/si4732.c`, `src/bk4829.c`, `src/rfpath.c`, `src/board.c` | chip drivers and board support |
+| `src/apps/ft8/rx.c` | audio stream, waterfall, slot timing, decode task |
+| `src/apps/ft8/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
+| `src/radio/radio.c` | radio task: band, calibration, transmit |
+| `src/apps/ft8/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
+| `src/apps/ft8/qlog.c` | QSO log in flash |
+| `src/apps/ft8/ft8tx.c`, `src/radio/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
+| `src/ui/ui.c`, `src/drivers/lcd.c`, `src/drivers/keys.c` | GUI, ST7789 display, keypad and encoder |
+| `src/console/cmd.c` | debug console |
+| `src/drivers/si4732.c`, `src/drivers/bk4829.c`, `src/drivers/rfpath.c`, `src/platform/board.c` | chip drivers and board support |
 | `tools/` | command-line flasher, backup and log download, image packer, SSB patch tool, logo and font generators ([tools/README.md](tools/README.md)) |
 | `docs/` | the web page: Install, Workbench, manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
-| `sim/` | UI simulator: `sim/build.sh` builds `src/ui.c` on a PC and renders every screen to PNG |
+| `sim/` | UI simulator: `sim/build.sh` builds `src/ui/ui.c` on a PC and renders every screen to PNG |
 
 ## License
 
 Copyright (C) 2026 Adrian Grzeca, SQ5FOX (Lycanananas). GNU General Public License v3.0 (GPL-3.0-only), see
 [LICENSE](LICENSE).
 
-`src/ft8dec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
-in at build time is MIT-licensed. The bitmap font in `src/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
+`src/apps/ft8/ft8dec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
+in at build time is MIT-licensed. The bitmap font in `src/drivers/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
 
 ## Notes
 

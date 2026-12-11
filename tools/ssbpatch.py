@@ -16,7 +16,7 @@ SRC (also tools/flash.py --ssb SRC): a saved patch (.bin), or PU2CLR's patch_ini
 else a download from PU2CLR. The cache is ~/.cache/pocketfox (or $XDG_CACHE_HOME/pocketfox).
 
 Where it goes: a 64-byte header ("PFXSSB01", length, CRC-32, SHA-256) and the patch at the first 1 KB boundary
-after the program (src/ssbpatch.h). The firmware reads it from there; nothing else in the radio changes.
+after the program (src/drivers/ssbpatch.h). The firmware reads it from there; nothing else in the radio changes.
 """
 import hashlib
 import os

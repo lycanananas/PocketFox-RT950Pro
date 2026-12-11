@@ -26,7 +26,7 @@ extern int ft8dec_last_hard;
 void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, const uint8_t payload[10], int row0, int rows,
                      int bins); /* the last ft8dec_decode_ap's overruled bits (for tuning) */
 
-/* FT8's LDPC decoder in integers (src/ft8dec_ldpc.c): LLRs > 0 mean bit 1, in FT8DEC_LQ units. */
+/* FT8's LDPC decoder in integers (src/apps/ft8/ft8dec_ldpc.c): LLRs > 0 mean bit 1, in FT8DEC_LQ units. */
 #define FT8DEC_LQ 32 /* LLR units per nat */
 void ft8dec_ldpc(const int16_t llr[], int max_iters, uint8_t plain[], int* errors_out);
 

@@ -29,7 +29,7 @@ first start.
 Because FAP is already `FF/FF`, erasing the option bytes leaves it exactly as it is. The only way to brick the radio
 is to program `0xA5` into FAP, so the firmware has no code path that writes that address.
 
-## Procedure (src/eopb0.c; the console command was `eopb0` on 2026-12-10)
+## Procedure (src/platform/eopb0.c; the console command was `eopb0` on 2026-12-10)
 
 1. Refuse unless: FAP stored as `FF/FF`, sLib off, every other byte at a default value (or USDERR set: a write cut
    short, repaired by the erase), no transmission. Until 2026-12-11 also USDERR 0 and the battery at 40 %.
@@ -61,7 +61,7 @@ The library function `flash_user_system_data_erase()` is not used: when FAP is o
   `0x08020000` (a linker assert checks it); the user interface and console code (`.text_cold`) follow. On
   2026-12-11 the hot code ended at `0x080139BC`.
 
-## How PocketFox handles the RAM size (src/memsetup.c, src/mem.c, from 2026-12-11)
+## How PocketFox handles the RAM size (src/platform/memsetup.c, src/platform/mem.c, from 2026-12-11)
 
 PocketFox runs **only with 224 KB**. There is no 96 KB fallback for the receiver or the decoder.
 
@@ -75,7 +75,7 @@ PocketFox runs **only with 224 KB**. There is no 96 KB fallback for the receiver
   reset does not clear; dropped, because the stock bootloader runs after every reset and may use that RAM.)
 - **Then** (`mem_init()`): RAM2 gets one march pass and one address pass (a few ms), the static `.ram2` section is
   cleared like `.bss`, and the FreeRTOS heap gets its two regions. A RAM2 failure shows the error screen.
-- **Going back to the original firmware**: the *memory tool* (`pocketfox-memtool-<version>.btf`, src/memtool.c, about
+- **Going back to the original firmware**: the *memory tool* (`pocketfox-memtool-<version>.btf`, src/memtool/memtool.c, about
   20 KB) is installed like PocketFox (install page, or `tools/flash.py`). It runs `memsetup_boot(false)`: sets 96 KB
   and restarts once (the same counter and error screen), then shows *Now you may install stock firmware back* and
   answers `ram` on the console with

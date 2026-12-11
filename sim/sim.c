@@ -1,11 +1,11 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* UI simulator: builds the real src/ui.c on a PC against a made-up band and writes every screen as an image.
+/* UI simulator: builds the real src/ui/ui.c on a PC against a made-up band and writes every screen as an image.
  *
  *     sim/build.sh            (images go to docs/img/screens)
  *
  * The radio, decoder, QSO sequencer and clock are stand-ins below; the drawing code is the firmware's own. */
-#include "../src/ui.c"
+#include "../src/ui/ui.c"
 
 #include <stdio.h>
 

@@ -29,7 +29,7 @@ static const struct { uint8_t r; uint16_t v; } bypass[] = {
     {0x29, 0xA000}, {0x7E, 0x3006}, {0x2B, 0x0007}, {0x47, 0x6043}, {0x7D, 0xE97F},
 };
 
-/* FT8's frequency pulse (3 symbols long), sampled every UPD_MS: [-1.5 T, 1.5 T): ft8tx_pulse (src/tables.c). */
+/* FT8's frequency pulse (3 symbols long), sampled every UPD_MS: [-1.5 T, 1.5 T): ft8tx_pulse (src/apps/ft8/tables.c). */
 _Static_assert(3 * UPD_PER == sizeof ft8tx_pulse / sizeof ft8tx_pulse[0], "tools/gen_tables.py: UPD_PER");
 _Static_assert(BT == 2.0f, "tools/gen_tables.py: BT");
 

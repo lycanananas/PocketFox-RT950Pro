@@ -5,7 +5,7 @@
 
 #include <stdint.h>
 
-/* Constant tables in flash (src/tables.c, made by tools/gen_tables.py). */
+/* Constant tables in flash (src/apps/ft8/tables.c, made by tools/gen_tables.py). */
 extern const float dsp_sin_q[513];   /* sin(2 pi k / 2048), k = 0..512 */
 extern const float ft8tx_pulse[240]; /* FT8 GFSK frequency pulse, BT 2, every 2 ms over 3 symbols */
 #define FT8DEC_PHI_N 157

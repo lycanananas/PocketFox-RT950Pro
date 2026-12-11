@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-"""Write src/tables.c: constant tables kept in flash instead of being computed into RAM at start-up.
+"""Write src/apps/ft8/tables.c: constant tables kept in flash instead of being computed into RAM at start-up.
 
     tools/gen_tables.py
 
 - dsp_sin_q: sin(2 pi k / 2048) for k = 0..512, the FFT's quarter-wave table (rx.c, NFFT 2048).
 - ft8dec_phi: phi(x) = -ln(tanh(x / 2)) in 1/32 units (x = i / 32; i = 0 stands for 1/64), up to the first 0: the
-  check-node function of the fixed-point LDPC decoder (src/ft8dec_ldpc.c).
+  check-node function of the fixed-point LDPC decoder (src/apps/ft8/ft8dec_ldpc.c).
 - ft8tx_pulse: FT8's GFSK frequency pulse (BT 2), 3 symbols long, sampled every 2 ms at the middle of each step
   (ft8tx.c, UPD_PER 80).
 """
@@ -63,7 +63,7 @@ const float ft8tx_pulse[{len(pulse)}] = {{
 }};
 """
     (ROOT / "src" / "tables.c").write_text(text)
-    print(f"src/tables.c: {len(sin_q)} + {len(phi)} + {len(pulse)} values")
+    print(f"src/apps/ft8/tables.c: {len(sin_q)} + {len(phi)} + {len(pulse)} values")
 
 
 if __name__ == "__main__":

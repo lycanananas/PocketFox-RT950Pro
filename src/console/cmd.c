@@ -239,8 +239,8 @@ static void cmd_usd(const args_t *a)
     ok();
 }
 
-/* ram [96 yes]: RAM size (src/mem.h). PocketFox runs only with 224 KB. Without arguments: the size, the heap.
- * "96 yes" (a test): ask for 96 KB at the next start and restart now (src/memsetup.h); that start writes 96 KB and
+/* ram [96 yes]: RAM size (src/platform/mem.h). PocketFox runs only with 224 KB. Without arguments: the size, the heap.
+ * "96 yes" (a test): ask for 96 KB at the next start and restart now (src/platform/memsetup.h); that start writes 96 KB and
  * restarts, and the one after switches back to 224 KB. Before the original firmware use the memory tool instead. */
 static void cmd_ram(const args_t *a)
 {

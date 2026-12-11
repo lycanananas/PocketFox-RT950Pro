@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* Memory tool simulator: builds the real src/memtool.c and src/memsetup.c on a PC and writes their screens as
+/* Memory tool simulator: builds the real src/memtool/memtool.c and src/platform/memsetup.c on a PC and writes their screens as
  * images: memtool.png (the memory tool), memory-error.png (the start-up error screen). Called by sim/build.sh. */
 #define BOARD_H /* no hardware: the few board functions memtool.c uses are stand-ins below */
 #include <stdbool.h>
@@ -14,9 +14,9 @@ void board_power_off(void);
 void board_led(bool red, bool green);
 
 #define main memtool_main
-#include "../src/memtool.c"
+#include "../src/memtool/memtool.c"
 #undef main
-#include "../src/memsetup.c"
+#include "../src/platform/memsetup.c"
 #include "lcdsim.h"
 
 static const char *out = "docs/img/screens";

@@ -149,7 +149,7 @@ uint16_t lcd_text(uint16_t x, uint16_t y, const char *s, uint16_t fg, uint16_t b
     return (uint16_t)(x + len * cw);
 }
 
-/* lcd_init() also runs before the scheduler (the start-up error screen, src/memsetup.c): busy-wait then. */
+/* lcd_init() also runs before the scheduler (the start-up error screen, src/platform/memsetup.c): busy-wait then. */
 static void wait_ms(uint32_t ms)
 {
     if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {

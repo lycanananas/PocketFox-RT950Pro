@@ -17,7 +17,7 @@ function canBackup() {
 
 PocketFox.page = {
   needRadio: [],
-  // s.setup: the memory setup or the memory tool answers (src/memsetup.h): no backup from there
+  // s.setup: the memory setup or the memory tool answers (src/platform/memsetup.h): no backup from there
   connected: (s) => { running = !(s && s.setup); canBackup(); canFlash(); },
   notRunning: () => {
     running = false;
@@ -211,7 +211,7 @@ $('flash').onclick = async () => {
   canFlash();
 };
 
-// ---- back to the original firmware: the memory tool sets 96 KB of RAM (src/memtool.c, src/memsetup.h) ----
+// ---- back to the original firmware: the memory tool sets 96 KB of RAM (src/memtool/memtool.c, src/platform/memsetup.h) ----
 const MEMTOOL_MARK = 'PocketFox memory tool';
 const isMemtool = (img) => PocketFox.findText(img, MEMTOOL_MARK) >= 0;
 

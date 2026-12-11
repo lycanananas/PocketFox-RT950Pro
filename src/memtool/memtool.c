@@ -3,7 +3,7 @@
 /* PocketFox memory tool: a small firmware image that sets the processor back to 96 KB of RAM, the factory setting,
  * before the original firmware is installed (PocketFox runs only with 224 KB and switches at its start). Installed
  * like PocketFox (the install page's "Install the memory tool", or tools/flash.py). At start it sets 96 KB
- * (src/memsetup.h, restarting once), then says so on the screen and on the console. It keys nothing and sets up no
+ * (src/platform/memsetup.h, restarting once), then says so on the screen and on the console. It keys nothing and sets up no
  * radio chip.
  *
  * Console (115200 Bd, the PocketFox protocol): get (fw=...), ram ("ram 96 KB, ready for the original firmware"),

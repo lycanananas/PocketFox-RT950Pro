@@ -93,7 +93,7 @@ function toBtf(img) {
   return btf;
 }
 
-// ---- the receiver's SSB patch (src/ssbpatch.h, tools/ssbpatch.py) ----
+// ---- the receiver's SSB patch (src/drivers/ssbpatch.h, tools/ssbpatch.py) ----
 // Not part of PocketFox: added after the program while installing. The default source is the PU2CLR library at
 // the commit the firmware is tested with.
 const SSB = {

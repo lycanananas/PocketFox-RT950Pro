@@ -27,6 +27,12 @@
   CMakeLists.txt; builds add the commit and `-dirty` (cmake/version.cmake).
 - After a UI change run `sim/build.sh` and commit the new `docs/img/screens/*.png`; text must fit 30 columns.
 
+## Source layout
+
+- `src/` folders by layer (README, Layout): platform, drivers, radio, apps/ft8, ui, console, core, memtool. New code
+  goes where its layer is; a driver does not call the FT8 app, the radio does not depend on the UI. Each folder is in
+  the include path (CMakeLists.txt `PF_INC`, `sim/build.sh`): include by file name.
+
 ## Licence headers (SPDX)
 
 - Every file starts with SPDX tags, in the file's own comment style (after a `#!` line, after `<!DOCTYPE html>`):
@@ -34,8 +40,8 @@
       SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
       SPDX-License-Identifier: GPL-3.0-only
 
-- Code from elsewhere keeps its own licence and copyright holder next to ours: `src/ft8dec.c` is MIT (ft8_lib),
-  `src/font8x16.c` is OFL-1.1 (Noto Sans Mono). Files that cannot carry a header (images, `tools/logo.txt`) are
+- Code from elsewhere keeps its own licence and copyright holder next to ours: `src/apps/ft8/ft8dec.c` is MIT (ft8_lib),
+  `src/drivers/font8x16.c` is OFL-1.1 (Noto Sans Mono). Files that cannot carry a header (images, `tools/logo.txt`) are
   listed in `REUSE.toml`. Licence texts live in `LICENSES/`.
 - Generators write the tags into what they generate (`tools/gen_logo.py`, `tools/gen_font.py`).
 - `reuse lint` must pass (CI runs it). No e-mail addresses in the tags.
@@ -64,8 +70,8 @@
 
 - Never write the radio's calibration data or the SPI flash (SPI is read-only).
 - MCU option bytes (user system data, 0x1FFFF800): the only code that writes them is `eopb0_set()` in
-  src/eopb0.c (SRAM 96 KB <-> 224 KB), approved by the maintainer on 2026-12-10. Its callers: `memsetup_boot()` at
-  start (PocketFox switches to 224 KB; the memory tool src/memtool.c sets 96 KB back), approved 2026-12-11, and the
+  src/platform/eopb0.c (SRAM 96 KB <-> 224 KB), approved by the maintainer on 2026-12-10. Its callers: `memsetup_boot()` at
+  start (PocketFox switches to 224 KB; the memory tool src/memtool/memtool.c sets 96 KB back), approved 2026-12-11, and the
   `ram 96` console test (it only stores a request and restarts: the write happens at the next start). It erases the user system data and programs EOPB0 (0x1FFFF810) only. Never write the FAP
   address 0x1FFFF800 (0xA5 there mass-erases the flash including the bootloader: a dead radio without SWD) and never
   call the library's `flash_user_system_data_erase()` (it may program FAP). FAP must read as stored `FFFF`; no
@@ -73,7 +79,7 @@
   a power loss mid-write cannot reach FAP). No other option byte, ever.
 - Never touch the bootloader area 0x08000000-0x08003000; never redistribute the stock bootloader.
 - MCU flash the firmware may write: settings page 0x080FF800, QSO log 0x080F8000-0x080FF7FF, and the RAM size
-  counter sector 0x080EF800-0x080EFFFF (src/memsetup.c, PocketFox and the memory tool). Leave the page at 0x080F0000
+  counter sector 0x080EF800-0x080EFFFF (src/platform/memsetup.c, PocketFox and the memory tool). Leave the page at 0x080F0000
   alone. The program stays below 0x080EF800 (linker LENGTH 946K).
 - RF relay: switch only when muted, 10 ms settle, at most 10 switches per minute.
 - PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
