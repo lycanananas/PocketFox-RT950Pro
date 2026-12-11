@@ -11,6 +11,7 @@
 #include "console.h"
 #include "keys.h"
 #include "mem.h"
+#include "memsetup.h"
 #include "qlog.h"
 #include "qso.h"
 #include "radio.h"
@@ -63,9 +64,11 @@ int main(void)
     si_bus_init();
     capture_init();
     battery_init();
+    if (!mem_big()) {
+        memsetup_run(true, mem_state() == MEM_224_BAD); /* PocketFox needs 224 KB: switch and restart */
+    }
     power_table_load();
     settings_load();
-    mem_boot_switch(); /* 96 KB: switch to 224 KB once and restart (battery permitting) */
     qlog_init();
     qso_init();
     rx_start();

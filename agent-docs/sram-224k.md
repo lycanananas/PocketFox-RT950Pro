@@ -5,7 +5,8 @@
 The RT-950 Pro's MCU (Artery AT32F403A, 1024 KB flash) has 224 KB of SRAM, but only 96 KB is usable until the
 EOPB0 option byte selects the larger size. This page records how it was switched on one radio, what was checked
 before and after, what it costs, and how the firmware handles both sizes. Status: done on one radio on 2026-12-10;
-since 2026-12-11 (branch `feature/224kb+better-decoder`) PocketFox switches by itself at its first start.
+since 2026-12-11 (branch `feature/224kb+better-decoder`) PocketFox needs 224 KB and switches by itself at its
+first start.
 
 ## Facts from the reference manual (RM_AT32F403A_407 v2.06)
 
@@ -52,30 +53,37 @@ The library function `flash_user_system_data_erase()` is not used: when FAP is o
 
 ## Firmware layout for 224 KB
 
-- Everything the program needs still fits in the first 96 KB, so the same image runs in both modes. The upper
-  128 KB (`0x20018000`-`0x20037FFF`, RAM2) holds the static `.ram2` section (the 3.125 Hz waterfall, 92.6 KB); what
-  it leaves (about 37.6 KB) joins the FreeRTOS heap (heap_5, two regions). Both are used only when RAM2 is present
-  and passed its test at this start (`mem_big()`, src/mem.c).
+- `.data`, `.bss`, the main stack and a FreeRTOS heap block stay in the first 96 KB, so the memory setup can run
+  with 96 KB. The upper 128 KB (`0x20018000`-`0x20037FFF`, RAM2) holds the static `.ram2` section (the 3.125 Hz
+  waterfall, 92.6 KB); what it leaves (about 37.6 KB) joins the FreeRTOS heap (heap_5, two regions). Only code that
+  runs after the memory setup may use RAM2.
 - Time-critical code (`.text`: decoder, DSP, FreeRTOS, interrupts) is linked first and must end below
   `0x08020000` (a linker assert checks it); the user interface and console code (`.text_cold`) follow. On
   2026-12-11 the hot code ended at `0x080139BC`.
 
-## How PocketFox handles the two sizes (src/mem.c, from 2026-12-11)
+## How PocketFox handles the RAM size (src/mem.c, src/memsetup.c, from 2026-12-11)
 
-- **At every start**, before anything allocates memory: in 224 KB mode RAM2 gets one march pass and one address pass
-  (a few ms). If it fails, PocketFox runs as with 96 KB and says so (Status screen `RAM 96K!`, console `sram`).
-- **First start in 96 KB mode**: PocketFox switches to 224 KB and restarts, once. It does not when the user chose to
-  stay at 96 KB (`sram 96 yes` sets that), and tries at most once per power-on: a marker in a RAM section that a
-  reset keeps (`.noinit`) tells it that a switch was already written. If the radio still has 96 KB after that
-  restart, it reports the failure instead of restarting again (no restart loop, no wear on the option bytes).
-- **Battery below 7.10 V** (20 % on the battery scale): no write. A screen asks for the charger and explains the
-  risk; the switch starts by itself once the battery reads 7.10 V, then the radio restarts. BACK postpones it to the
-  next start.
-- **Console `sram`**: the mode, the RAM2 test result, whether the automatic switch is on, the heap. `sram 224 yes`
-  switches and turns the automatic switch on again; `sram 96 yes` goes back to 96 KB and stays there.
-- **Going back to the original firmware**: the install page has a button that sends `sram 96 yes` and checks the
-  result after the restart. The original firmware is not installed by that page (it takes PocketFox images only);
-  the radio then runs at the factory setting for the vendor's tool.
+PocketFox runs **only with 224 KB**. There is no 96 KB fallback for the receiver or the decoder.
+
+- **At every start**, before anything allocates memory (`mem_init()`): in 224 KB mode RAM2 gets one march pass and one
+  address pass (a few ms), then the static `.ram2` section is cleared like `.bss`.
+- **Started with 96 KB** (the first start after installing, or after the memory tool): instead of the program, the
+  *memory setup* runs (screen, keys, console; no radio chip is set up, nothing keys). It switches to 224 KB and
+  restarts.
+- **Battery below 7.10 V** (20 % on the battery scale): the screen says BATTERY LOW and asks to connect the charger or
+  charge the battery; it switches by itself once the battery reads 7.10 V. `*` offers to switch anyway; a second
+  screen explains the risk and asks again (`OK` yes, `BACK` no). Console: `sram force`.
+- **One write per power-on**: a marker in a RAM section that a reset keeps (`.noinit`) says a switch was written. If
+  the size did not change after that restart, the screen reports it instead of writing again (no restart loop, no
+  wear on the option bytes). Turning the radio off and on allows one more try.
+- **RAM2 fails its test**: the screen says PocketFox cannot run on this radio and points to the memory tool.
+- **Going back to the original firmware**: the *memory tool* (`pocketfox-memtool-<version>.btf`, src/memtool.c) is a
+  small image installed like PocketFox (install page, or `tools/flash.py`). It runs the same memory setup with 96 KB
+  as the goal, then reports on its screen and on the console (`sram` answers `... ready for the original
+  firmware`) that the original firmware can be installed with its own tool. The install page installs the tool and
+  waits for that answer. The original firmware is not installed by the page (it takes PocketFox images only).
+- Console in PocketFox: `sram` (size, RAM2, heap). `sram 96 yes` is a test: back to 96 KB; the next start runs the
+  memory setup, which switches to 224 KB again.
 - Going back writes EOPB0 as `FF/FF` (erased), where the factory had `FF/00`. Both read as `0xFF` without a load
   error, so the processor behaves the same. Rewriting the other bytes as `FF/00` too would make the option bytes
   identical to the factory state, but it means programming more than EOPB0; not done.

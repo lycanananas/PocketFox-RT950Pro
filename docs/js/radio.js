@@ -395,5 +395,5 @@ class Radio {
 }
 
 window.PocketFox = {
-  Radio, firmwareImage, toBtf, crc32, sha256hex, SSB, patchFromFile, findPatch, addPatch,
+  Radio, firmwareImage, toBtf, crc32, sha256hex, SSB, patchFromFile, findPatch, addPatch, findText,
 };

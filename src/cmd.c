@@ -238,33 +238,24 @@ static void cmd_usd(const args_t *a)
     ok();
 }
 
-/* sram [224|96 dry|yes]: SRAM size (src/mem.h). Without arguments: the mode, the RAM2 test at start, the heap.
- * "224 yes": 224 KB (and automatic again); "96 yes": back to 96 KB and stay there (before installing other firmware).
- * "dry" unlocks and locks only. "yes" writes the option byte and restarts the radio. */
+/* sram [96 dry|yes]: SRAM size (src/mem.h). PocketFox runs only with 224 KB. Without arguments: the size, the heap.
+ * "96 yes" (a test): back to 96 KB and restart; the memory setup then switches to 224 KB again (src/memsetup.h).
+ * Before the original firmware use the memory tool (src/memtool.c) instead. */
 static void cmd_sram(const args_t *a)
 {
     if (a->argc < 3) {
-        static const char *const st[] = {"96 KB", "224 KB", "224 KB selected, RAM2 bad: 96 KB in use",
-                                         "96 KB, switch waits for 7.10 V", "96 KB, switch failed"};
-        mem_state_t m = mem_state();
-        OUT("sram %s\r\n", st[m]);
-        OUT("auto %s\r\n", cfg.sram_keep ? "off (stay at 96 KB)" : "on");
-        if (mem_error()) {
-            OUT("error %s\r\n", mem_error());
-        }
-        OUT("ram2 static %lu heap %lu free %u min %u\r\n", (unsigned long)(mem_big() ? mem_ram2_static() : 0u),
+        OUT("sram 224 KB, ram2 static %lu heap %lu free %u min %u\r\n", (unsigned long)mem_ram2_static(),
             (unsigned long)mem_heap_size(), (unsigned)xPortGetFreeHeapSize(),
             (unsigned)xPortGetMinimumEverFreeHeapSize());
         ok();
         return;
     }
-    bool big = !strcmp(arg(a, 1), "224");
     bool dry = !strcmp(arg(a, 2), "dry");
-    if ((!big && strcmp(arg(a, 1), "96") != 0) || (!dry && strcmp(arg(a, 2), "yes") != 0)) {
-        err("sram 224|96 dry|yes");
+    if (strcmp(arg(a, 1), "96") != 0 || (!dry && strcmp(arg(a, 2), "yes") != 0)) {
+        err("sram 96 dry|yes");
         return;
     }
-    const char *e = mem_set(big, dry);
+    const char *e = eopb0_set(false, dry, false);
     if (e) {
         err(e);
         return;
@@ -277,6 +268,8 @@ static void cmd_sram(const args_t *a)
     OUT("written; restarting\r\n");
     ok();
     vTaskDelay(pdMS_TO_TICKS(100));
+    __disable_irq();
+    board_safe_state();
     NVIC_SystemReset();
 }
 
@@ -435,13 +428,6 @@ static void cmd_set(const args_t *a)
                 return;
             }
             cfg.backlight = (uint8_t)(c);
-        } else if (!strcmp(k, "sramauto")) {
-            int c = choice(v, 2, "off on");
-            if (c < 0) {
-                err("sramauto 0|1 (stay at 96 KB | switch to 224 KB at the next start)");
-                return;
-            }
-            cfg.sram_keep = (uint8_t)(c == 0);
         } else if (!strcmp(k, "speaker")) {
             int c = choice(v, 2, "off on");
             if (c < 0) {
@@ -506,7 +492,7 @@ static void cmd_set(const args_t *a)
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|pick|autocq|tot|gps|sramauto> <value>");
+            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|pick|autocq|tot|gps> <value>");
             return;
         }
     }
@@ -529,8 +515,8 @@ static void cmd_get(const args_t *a)
         cfg.cq_type);
     OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
         cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
-    OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\nsramauto=%u\r\nlog=%lu\r\nclock=%s\r\n", cfg.bat_volts,
-        (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, (unsigned)!cfg.sram_keep, (unsigned long)qlog_count(),
+    OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\nlog=%lu\r\nclock=%s\r\n", cfg.bat_volts,
+        (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, (unsigned long)qlog_count(),
         utc_date_known() ? "set" : utc_valid() ? "synced" : "unset");
     ok();
 }
@@ -876,7 +862,7 @@ static const cmd_t cmds[] = {
     {"info", cmd_info, "firmware, clock, band, radio state"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps sramauto"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
     {"band", cmd_band, "[160m..10m|custom|0-10] | custom <kHz>  change band (TX 17-10 m)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
@@ -896,7 +882,7 @@ static const cmd_t cmds[] = {
     {"bkrx", cmd_bkrx, "off | <chip> <hz> [fm|ssb|raw|r13|r15] [gain hex]  (test) receive on a BK4829"},
     {"bkreg", cmd_bkreg, "<chip> <reg> [val]  (test) BK4829 register (hex)"},
     {"bkst", cmd_bkst, "<chip>  (test) BK4829 RSSI / noise"},
-    {"sram", cmd_sram, "[224|96 dry|yes]  SRAM size: 96 KB, or 224 KB (set by itself at the first start)"},
+    {"sram", cmd_sram, "[96 dry|yes]  SRAM size (PocketFox needs 224 KB; 96: a test, it switches back)"},
     {"wfosr", cmd_wfosr, "[1|2]  (test) decoder steps 6.25 / 3.125 Hz (2: 224 KB only)"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"reboot", cmd_reboot, "restart; opens the bootloader window (flashing)"},

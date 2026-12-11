@@ -48,7 +48,7 @@ static void usd_lock(void)
     FLASH->ctrl_bit.oplk = TRUE;
 }
 
-const char *eopb0_set(bool big, bool dry)
+const char *eopb0_set(bool big, bool dry, bool force)
 {
     /* preconditions: nothing we could lose, nothing that changes besides EOPB0 */
     if ((FLASH->usd & 1u) != 0) {
@@ -66,7 +66,7 @@ const char *eopb0_set(bool big, bool dry)
             return "a user system data byte is not default";
         }
     }
-    if (battery_mv() < EOPB0_MIN_MV) {
+    if (!force && battery_mv() < EOPB0_MIN_MV) {
         return "battery below 7.10 V";
     }
     if (radio_busy()) {

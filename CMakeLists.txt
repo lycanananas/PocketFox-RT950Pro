@@ -42,6 +42,7 @@ set(APP_SRC
   src/bkrx.c
   src/eopb0.c
   src/mem.c
+  src/memsetup.c
   src/si4732.c
   src/capture.c
   src/dsp.c
@@ -151,3 +152,52 @@ add_custom_command(TARGET ${PROJECT_NAME}.elf POST_BUILD
   COMMAND ${CMAKE_OBJCOPY} -O binary --gap-fill 0xFF ${PROJECT_NAME}.elf ${IMG}.bin
   COMMAND ${CMAKE_SIZE} ${PROJECT_NAME}.elf
   COMMENT "Image: ${IMG}.bin")
+
+# The memory tool: a small image that sets the processor back to 96 KB of RAM before the original firmware is
+# installed (src/memtool.c, src/memsetup.h). The same drivers, heap_4 (no RAM2).
+set(MEMTOOL_SRC
+  src/startup.c
+  src/fault.c
+  src/board.c
+  src/clock.c
+  src/console.c
+  src/syscalls.c
+  src/lcd.c
+  src/font8x16.c
+  src/battery.c
+  src/keys.c
+  src/eopb0.c
+  src/memsetup.c
+  src/memtool.c
+)
+set(MEMTOOL_RTOS_SRC
+  ${FREERTOS_DIR}/tasks.c
+  ${FREERTOS_DIR}/queue.c
+  ${FREERTOS_DIR}/list.c
+  ${FREERTOS_DIR}/timers.c
+  ${FREERTOS_DIR}/portable/GCC/ARM_CM4F/port.c
+  ${FREERTOS_DIR}/portable/MemMang/heap_4.c
+)
+set_source_files_properties(src/memtool.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter")
+set_source_files_properties(${FREERTOS_DIR}/portable/MemMang/heap_4.c PROPERTIES COMPILE_OPTIONS "-w")
+add_executable(pocketfox_memtool.elf ${MEMTOOL_SRC} ${AT32_SRC} ${MEMTOOL_RTOS_SRC})
+add_dependencies(pocketfox_memtool.elf fw_version)
+target_include_directories(pocketfox_memtool.elf PRIVATE
+  ${CMAKE_BINARY_DIR}/gen
+  src
+  ${AT32_DIR}/cmsis/cm4/core_support
+  ${AT32_DIR}/cmsis/cm4/device_support
+  ${AT32_DIR}/drivers/inc
+  ${FREERTOS_DIR}/include
+  ${FREERTOS_DIR}/portable/GCC/ARM_CM4F
+)
+target_compile_definitions(pocketfox_memtool.elf PRIVATE AT32F403AVGT7 USE_STDPERIPH_DRIVER HEXT_VALUE=8000000)
+target_link_options(pocketfox_memtool.elf PRIVATE
+  -T${CMAKE_CURRENT_LIST_DIR}/ld/rt950_app.ld
+  -Wl,-Map=pocketfox_memtool.map
+  -Wl,--no-warn-rwx-segments
+)
+add_custom_command(TARGET pocketfox_memtool.elf POST_BUILD
+  COMMAND ${CMAKE_OBJCOPY} -O binary --gap-fill 0xFF pocketfox_memtool.elf pocketfox-memtool.bin
+  COMMAND ${CMAKE_SIZE} pocketfox_memtool.elf
+  COMMENT "Image: pocketfox-memtool.bin")

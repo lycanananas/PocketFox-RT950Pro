@@ -55,10 +55,18 @@ jobs:
           commit=$(git rev-list -n1 "$TAG" | cut -c1-7)
           date=$(gh release view "$TAG" --json publishedAt --jq '.publishedAt[:10]')
           sha=$(sha256sum "_site/fw/$f" | cut -d' ' -f1)
+          # the memory tool (releases from 0.9.4 on): optional
+          m="pocketfox-memtool-$v.btf"
+          memtool=""
+          if gh release download "$TAG" -p "$m" -D _site/fw 2>/dev/null; then
+            (cd _site/fw && grep " $m\$" /tmp/SHA256SUMS | sha256sum -c -)
+            msha=$(sha256sum "_site/fw/$m" | cut -d' ' -f1)
+            memtool=", \"memtool\": {\"file\": \"fw/$m\", \"size\": $(stat -c%s "_site/fw/$m"), \"sha256\": \"$msha\"}"
+          fi
           cat > _site/release.json <<JSON
           {"version": "$v", "tag": "$TAG", "commit": "$commit", "date": "$date",
            "url": "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG",
-           "firmware": {"file": "fw/$f", "size": $(stat -c%s "_site/fw/$f"), "sha256": "$sha"}}
+           "firmware": {"file": "fw/$f", "size": $(stat -c%s "_site/fw/$f"), "sha256": "$sha"}$memtool}
           JSON
           cat _site/release.json
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

@@ -139,14 +139,8 @@ bool grid_dist(const char *a, const char *b, int *km, int *az)
     return true;
 }
 void console_printf(const char *fmt, ...) { (void)fmt; }
-static uint16_t sim_mv = 8040;
-uint16_t battery_mv(void) { return sim_mv; }
-uint16_t battery_read_mv(void) { return sim_mv; }
-static mem_state_t sim_mem = MEM_224;
-mem_state_t mem_state(void) { return sim_mem; }
-const char *mem_switch_now(void) { return "battery below 7.10 V"; }
-bool radio_busy(void) { return false; }
-void mem_restart(void) { exit(1); }
+uint16_t battery_mv(void) { return 8040; }
+uint16_t battery_read_mv(void) { return 8040; }
 uint8_t battery_pct(uint16_t mv) { return mv <= 6800 ? 0 : mv >= 8300 ? 100 : (uint8_t)((mv - 6800) / 15); }
 /* the QSO log: 37 made-up QSOs, oldest first (neutral calls) */
 uint32_t qlog_count(void) { return 37; }
@@ -469,12 +463,6 @@ int main(int argc, char **argv)
 
     go(SC_ABOUT);
     shot("about");
-    sim_mem = MEM_WAIT_BATTERY; /* the memory switch waiting for the charger */
-    sim_mv = 6950;
-    go(SC_SRAM);
-    shot("memory");
-    sim_mem = MEM_224;
-    sim_mv = 8040;
 
     /* menu, QSO log: the list, one QSO, deleting */
     menu_goto(ML_MAIN, list_index(menu_main, (int)sizeof menu_main, MI_LOG));

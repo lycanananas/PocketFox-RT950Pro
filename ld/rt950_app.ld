@@ -45,8 +45,8 @@ SECTIONS
 
   .text ORIGIN(FLASH) + 0x800 :
   {
-    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ft8msg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .text*)
-    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ft8msg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .rodata*)
+    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ft8msg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *mem.c.obj *memsetup.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .text*)
+    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ft8msg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *mem.c.obj *memsetup.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .rodata*)
     KEEP(*(.init))
     KEEP(*(.fini))
     . = ALIGN(4);

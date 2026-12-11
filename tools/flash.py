@@ -7,6 +7,7 @@
     tools/flash.py /dev/ttyUSB0 pocketfox-rt950pro.btf           # or the .bin (packed on the fly)
     tools/flash.py /dev/ttyUSB0 firmware.btf --ssb patch.bin        # offline: the SSB patch from a file
     tools/flash.py /dev/ttyUSB0 firmware.btf --no-ssb               # as it is (the radio won't receive FT8)
+    tools/flash.py /dev/ttyUSB0 pocketfox-memtool.btf               # before the original firmware: 96 KB of RAM
 
 The receiver's SSB patch is added on the way (tools/ssbpatch.py): from --ssb, else the cached copy, else a
 download from the PU2CLR library. A file that already has the patch is installed as it is.
@@ -94,7 +95,9 @@ def main():
         img = ssbpatch.image_of(open(path, "rb").read(), path)
         if b"PocketFox" not in img:
             sys.exit("this file is not PocketFox firmware: refused")
-        if no_ssb:
+        if b"PocketFox memory tool" in img:
+            print("memory tool: sets the processor back to 96 KB of RAM (no SSB patch needed)")
+        elif no_ssb:
             print("without the SSB patch: the radio will not receive FT8")
         elif ssb_src or ssbpatch.find(img) is None:
             img = ssbpatch.add(img, ssbpatch.load(ssb_src))

@@ -11,12 +11,14 @@ function canFlash() {
   $('flash').disabled = !(radio.connected && firmware && ssbOk);
 }
 function canBackup() {
-  for (const id of ['bk-cal', 'bk-all', 'sram96']) $(id).disabled = !(radio.connected && running);
+  for (const id of ['bk-cal', 'bk-all']) $(id).disabled = !(radio.connected && running);
+  $('memtool').disabled = !radio.connected;
 }
 
 PocketFox.page = {
   needRadio: [],
-  connected: () => { running = true; canBackup(); canFlash(); },
+  // s.setup: the memory setup or the memory tool answers (src/memsetup.h): no backup from there
+  connected: (s) => { running = !(s && s.setup); canBackup(); canFlash(); },
   notRunning: () => {
     running = false;
     canBackup();
@@ -186,6 +188,13 @@ $('flash').onclick = async () => {
   $('flash').disabled = true;
   try {
     let img = firmware;
+    if (isMemtool(img)) {
+      await radio.flash(PocketFox.toBtf(img), log, (x) => { $('bar').style.width = (x * 100).toFixed(1) + '%'; });
+      log('Memory tool installed. Waiting for the radio to set 96 KB...');
+      await memtoolWatch(log);
+      canFlash();
+      return;
+    }
     if (PocketFox.findPatch(img) < 0) {
       const patch = $('ssb-file').checked ? ssbFromFile : await ssbFromNet(log);
       img = await PocketFox.addPatch(img, patch);
@@ -202,38 +211,65 @@ $('flash').onclick = async () => {
   canFlash();
 };
 
-// ---- back to the original firmware: the factory memory setting (96 KB; src/mem.h) ----
-async function sramLine() {
-  return (await radio.command('sram')).find((l) => l.startsWith('sram ')) || '';
+// ---- back to the original firmware: the memory tool sets 96 KB of RAM (src/memtool.c, src/memsetup.h) ----
+const MEMTOOL_MARK = 'PocketFox memory tool';
+const isMemtool = (img) => PocketFox.findText(img, MEMTOOL_MARK) >= 0;
+
+// After the memory tool was installed: ask it until it reports 96 KB (it may restart once while switching).
+async function memtoolWatch(log) {
+  const end = Date.now() + 120000;
+  let said = '';
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 2000));
+    let l = '';
+    try {
+      l = (await radio.command('sram', 1500)).find((x) => x.startsWith('sram ')) || '';
+    } catch (e) {
+      continue; // restarting
+    }
+    if (l.includes('ready for the original firmware')) {
+      log('Done: 96 KB of RAM, the factory setting. Install the original firmware with its own tool now.');
+      return true;
+    }
+    let msg = l;
+    if (l.includes('battery low')) {
+      msg = 'Battery low: connect the charger (it then switches by itself), or press * on the radio to switch anyway.';
+    } else if (l.includes('error')) {
+      log('The radio says: ' + l);
+      return false;
+    }
+    if (msg && msg !== said) log(msg);
+    said = msg;
+  }
+  log('No answer that it is ready: check the radio\'s screen.');
+  return false;
 }
 
-$('sram96').onclick = async () => {
-  const msg = $('srammsg');
-  let st;
+$('memtool').onclick = async () => {
+  const log = (t) => { $('mtlog').textContent += t + '\n'; };
+  $('mtlog').textContent = '';
+  $('mtbar').style.width = '0';
+  $('memtool').disabled = true;
   try {
-    st = await sramLine();
+    let img;
+    if (release && release.memtool) {
+      log('Downloading the memory tool...');
+      const r = await fetch(release.memtool.file, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(`download failed (${r.status})`);
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if ((await sha256hex(bytes)) !== release.memtool.sha256) throw new Error('the download does not match its checksum');
+      img = PocketFox.firmwareImage(release.memtool.file, bytes);
+    } else if (firmware && isMemtool(firmware)) {
+      img = firmware;
+    } else {
+      throw new Error('no memory tool with this page: choose pocketfox-memtool-<version>.btf as the file in step 2');
+    }
+    if (!confirm('Install the memory tool? PocketFox is replaced until you install it again.')) throw new Error('cancelled');
+    await radio.flash(PocketFox.toBtf(img), log, (x) => { $('mtbar').style.width = (x * 100).toFixed(1) + '%'; });
+    log('Installed. Waiting for the radio to set 96 KB...');
+    await memtoolWatch(log);
   } catch (e) {
-    msg.textContent = 'This PocketFox version never changes the memory setting: nothing to set back.';
-    return;
-  }
-  if (!st.startsWith('sram 224 KB')) {
-    msg.textContent = 'The radio already runs with 96 KB, the factory setting: you can install the original firmware.';
-    return;
-  }
-  if (!confirm('Set the memory back to 96 KB? The radio restarts.')) return;
-  $('sram96').disabled = true;
-  try {
-    msg.textContent = 'Writing the setting...';
-    await radio.command('sram 96 yes', 5000);
-    msg.textContent = 'Written; waiting for the radio to restart...';
-    await new Promise((r) => setTimeout(r, 5000));
-    const s = await afterConnect();
-    st = s ? await sramLine() : '';
-    msg.textContent = st.startsWith('sram 96 KB')
-      ? 'Done: 96 KB, the factory setting. You can install the original firmware now.'
-      : 'The radio does not answer yet: reconnect, then press the button again to check.';
-  } catch (e) {
-    msg.textContent = 'Stopped: ' + e.message.replace(/^.*ERR\s*/, '');
+    log('Stopped: ' + e.message);
   }
   canBackup();
 };
