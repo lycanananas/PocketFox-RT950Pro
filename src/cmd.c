@@ -883,7 +883,7 @@ static const cmd_t cmds[] = {
     {"bkreg", cmd_bkreg, "<chip> <reg> [val]  (test) BK4829 register (hex)"},
     {"bkst", cmd_bkst, "<chip>  (test) BK4829 RSSI / noise"},
     {"ram", cmd_ram, "[96 yes]  RAM size (PocketFox needs 224 KB; 96: a test at the next start, then back)"},
-    {"wfosr", cmd_wfosr, "[1|2]  (test) decoder steps 6.25 / 3.125 Hz (2: 224 KB only)"},
+    {"wfosr", cmd_wfosr, "[1|2]  (test) decoder steps 6.25 / 3.125 Hz (2, the default: search 6.25, decode 3.125)"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"reboot", cmd_reboot, "restart; opens the bootloader window (flashing)"},
 };

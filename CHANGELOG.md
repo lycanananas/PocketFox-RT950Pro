@@ -21,6 +21,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   *auto*) or *60 min*. Console `set calauto off|start|15|30|60`; a list in the Workbench.
 
 ### Changed
+- The decoder works at 3.125 Hz (was 6.25 Hz): it searches at 6.25 Hz, moves each candidate to the best 3.125 Hz
+  position and decodes there. About 0.6 dB more sensitive (host bench), no slower. Console `wfosr 1` goes back.
 - Calibration at start-up runs first thing, without waiting for the start of a slot. After a band change (band key
   or leaving the menu) it waits 10 s after the last change, so stepping through the bands no longer calibrates too
   early. A calibration that runs into the next slot skips decoding that slot too.

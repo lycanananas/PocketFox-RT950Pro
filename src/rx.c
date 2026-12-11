@@ -86,7 +86,7 @@ static struct {
     uint8_t mag[RING * BLK2];
     uint8_t floor_[RING];
 } ws2 __attribute__((section(".ram2")));
-static volatile uint8_t fosr = 1;
+static volatile uint8_t fosr = 2; /* PocketFox runs only with 224 KB */
 
 int rx_fosr(void) { return fosr; }
 
@@ -837,12 +837,21 @@ static void decode_task(void *arg)
         wf.num_blocks = DEC_BLOCKS;
         wf.num_bins = NUM_BINS;
         wf.time_osr = TSUB;
-        bool two = fosr == 2;
-        wf.freq_osr = two ? 2 : 1;
-        wf.mag = two ? ws2.mag : ws.mag;
-        wf.block_stride = two ? (int)ROW2 : (int)ROW;
-        ft8dec_floor = two ? ws2.floor_ : ws.floor_;
+        wf.freq_osr = 1;
+        wf.mag = ws.mag;
+        wf.block_stride = (int)ROW;
         wf.protocol = FTX_PROTOCOL_FT8;
+        /* freq_osr 2: search at 6.25 Hz (wf, ws), then each candidate to the best 3.125 Hz position and the decode in
+         * wf2 (ws2). Host bench: as sensitive as a full 3.125 Hz search (50 % at -18.6 dB against -18.0 at 6.25 Hz),
+         * no slower than 6.25 Hz alone (the full search took 2.3x) */
+        bool two = fosr == 2;
+        static ftx_waterfall_t wf2;
+        wf2 = wf;
+        wf2.freq_osr = 2;
+        wf2.mag = ws2.mag;
+        wf2.block_stride = (int)ROW2;
+        ftx_waterfall_t *wd = two ? &wf2 : &wf; /* the one decoded */
+        const uint8_t *fl_d = two ? ws2.floor_ : ws.floor_;
         /* a-priori: messages to us (our call known), and in a QSO from our partner (both calls known) */
         static ft8dec_ap_t ap[2];
         int nap = rx_dec_ap ? make_ap(ap) : 0;
@@ -860,13 +869,32 @@ static void decode_task(void *arg)
             }
             if (pass != 1) {
                 for (int j = 0; pass == 2 && j < nd; j++) {
-                    ft8dec_subtract(&wf, &dc[j], seen[j], 0, 2, 1);
+                    ftx_candidate_t c1 = dc[j];
+                    c1.freq_sub = 0; /* 3.125 Hz bin 2f + s is in 6.25 Hz bin f */
+                    ft8dec_floor = ws.floor_;
+                    ft8dec_map(&wf);
+                    ft8dec_subtract(&wf, &c1, seen[j], 0, 2, 1);
+                    if (two) {
+                        ft8dec_floor = ws2.floor_;
+                        ft8dec_map(&wf2);
+                        ft8dec_subtract(&wf2, &dc[j], seen[j], 0, 2, 1);
+                    }
                 }
                 TickType_t ts = xTaskGetTickCount();
+                ft8dec_floor = ws.floor_;
                 n = ftx_find_candidates(&wf, MAX_CANDS, cands, rx_dec_min);
+                if (two) {
+                    ft8dec_floor = ws2.floor_;
+                    ft8dec_map(&wf2);
+                    for (int i = 0; i < n; i++) {
+                        ft8dec_refine(&wf2, &cands[i]);
+                    }
+                }
                 ms_cand += (uint32_t)(xTaskGetTickCount() - ts);
                 memset(ok_bits, 0, sizeof ok_bits);
             }
+            ft8dec_floor = fl_d;
+            ft8dec_map(wd);
             for (int i = 0; i < n && nd < MAXDEC; i++) {
                 if ((uint32_t)(xTaskGetTickCount() - t0) > pdMS_TO_TICKS(DEC_BUDGET_MS)) {
                     break;
@@ -880,10 +908,10 @@ static void decode_task(void *arg)
                 ft8dec_osd_max = rx_dec_osd && i < OSD_CANDS ? OSD_MAX_D : 0;
                 ft8dec_last_osd = -1;
                 if (pass != 1) {
-                    okd = ftx_decode_candidate(&wf, &cands[i], LDPC_ITERS, &msg, &ds);
+                    okd = ftx_decode_candidate(wd, &cands[i], LDPC_ITERS, &msg, &ds);
                 } else {
                     for (int k = 0; k < nap && !okd; k++) {
-                        okd = ft8dec_decode_ap(&wf, &cands[i], LDPC_ITERS, &ap[k], AP_MAX_HARD, &msg, &ds);
+                        okd = ft8dec_decode_ap(wd, &cands[i], LDPC_ITERS, &ap[k], AP_MAX_HARD, &msg, &ds);
                     }
                 }
                 if (!okd) {

@@ -33,6 +33,11 @@ void ft8dec_ldpc(const int16_t llr[], int max_iters, uint8_t plain[], int* error
 /* Ordered statistics decoding (order 1) of 174 LLRs: the nearest codeword it finds, and its distance (sum of
  * |LLR| x 64 over the bits it overrules), or -1. The caller checks the CRC. ~2.5 KB of stack. */
 int ft8dec_osd(const int16_t llr[], uint8_t plain[]);
+/* Search at 6.25 Hz, decode at 3.125 Hz: ftx_find_candidates on the coarse waterfall (freq_osr 1), then
+ * ft8dec_map(wf2) (with ft8dec_floor set to wf2's floors) and ft8dec_refine on each candidate: it becomes the best
+ * of the four 3.125 Hz positions around it in wf2 (freq_osr 2, the same blocks and bins), by sync score. */
+void ft8dec_map(const ftx_waterfall_t* wf); /* the ring the next calls read (ftx_find_candidates maps its own) */
+void ft8dec_refine(const ftx_waterfall_t* wf2, ftx_candidate_t* c);
 #define FT8DEC_MAXBLK 96 /* blocks of one slot the decoder maps (rx.c DEC_BLOCKS must fit) */
 extern int ft8dec_osd_max; /* ft8dec.c: try OSD when the LDPC fails and accept up to this distance; 0: off */
 extern int ft8dec_last_osd;  /* the last OSD distance (for tuning) */

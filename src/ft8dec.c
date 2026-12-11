@@ -392,6 +392,30 @@ int ftx_find_candidates(const ftx_waterfall_t* wf, int num_candidates, ftx_candi
     return heap_size;
 }
 
+void ft8dec_map(const ftx_waterfall_t* wf) { ring_map(wf); }
+
+void ft8dec_refine(const ftx_waterfall_t* wf2, ftx_candidate_t* c)
+{
+    /* coarse bin f covers FFT bins 2f and 2f+1; one either side too, in case the pair's max hid the better half */
+    ftx_candidate_t t = *c, best = *c;
+    int f2 = 2 * c->freq_offset, top = -1 << 30;
+    for (int fine = f2 - 1; fine <= f2 + 2; ++fine)
+    {
+        t.freq_offset = fine >> 1; /* fine >= -1: -1 >> 1 is -1, skipped below */
+        t.freq_sub = fine & 1;
+        if (fine < 0 || t.freq_offset + 7 >= wf2->num_bins)
+            continue;
+        int s = ft8_sync_score(wf2, &t);
+        if (s > top)
+        {
+            top = s;
+            best = t;
+        }
+    }
+    best.score = c->score; /* the order stays the coarse search's */
+    *c = best;
+}
+
 /* The LDPC result to a message: CRC check, payload. */
 static bool finish(const ftx_waterfall_t* wf, const uint8_t plain174[], ftx_message_t* message, ftx_decode_status_t* status)
 {
