@@ -22,7 +22,8 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
 
 - **RX** from 1.8 to 30 MHz through the radio's Si4732 (USB); below 18 MHz receive only and untested. The audio is sampled continuously at 6400 Hz and
   decoded on the radio's MCU, an AT32F403A at 240 MHz with 224 KB of RAM. The decoder is based on ft8_lib and works
-  over a 4-bit waterfall.
+  over a 4-bit waterfall. The Si4732's frequency drifts after each of our own transmissions; the drift is measured from
+  the sync patterns of all FT8 signals in the slot and taken out before decoding (menu *Advanced, Drift fix*).
 - **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory HF power table (High is
   full power), FT8 inside the amateur bands only. The FT8 tones come from the chip's own tone generator,
   phase-continuous and shaped (GFSK) as the protocol defines.
