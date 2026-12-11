@@ -6,7 +6,7 @@ Question: can the RT-950 Pro's second BK4829 (chip 1, which reaches HF through t
 17-10 m instead of, or next to, the Si4732? Measured on 10 m (28.074 MHz) on 2026-12-10/11.
 
 **Answer: it receives, but only as DSB (both sidebands on top of each other). No register setting found makes it
-single-sideband. On a real band that costs about 5 dB against the Si4732, so the BK4829 is not useful for FT8 on HF
+single-sideband. On a real band that costs about 5 dB, which leaves it about 2-3 dB behind the Si4732, so the BK4829 is not useful for FT8 on HF
 as it is.** Its local oscillator is much cleaner than the Si4732's, which would make it about 2 dB *better* than the
 Si4732 if the other sideband were empty.
 
