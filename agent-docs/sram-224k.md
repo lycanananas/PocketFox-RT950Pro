@@ -84,6 +84,11 @@ PocketFox runs **only with 224 KB**. There is no 96 KB fallback for the receiver
 - Console in PocketFox: `sram` (size, RAM2, heap). `sram 96 yes` is a test: back to 96 KB; the next start switches
   to 224 KB again.
 
+Tested on one radio on 2026-12-11: PocketFox at 224 KB starts normally (`sram`: heap 59976 bytes, 39432 free);
+the memory tool set 96 KB and answered `sram 96 KB, ready for the original firmware`; PocketFox installed again
+wrote 224 KB at its start (`# RAM 224 KB written (try 1), restarting`) and ran; `sram 96 yes` then the next start
+showed `try 1` again (the counter was cleared). Not yet seen on the radio: the error screen and its `OK`.
+
 ### Why no battery limit and no warning
 
 A power loss during the write (well under a second, interrupts off) leaves either the old bytes, or pairs that are
