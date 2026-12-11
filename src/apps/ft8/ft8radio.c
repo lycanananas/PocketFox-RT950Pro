@@ -1,0 +1,278 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* The FT8 app's transmitter, run by the radio task (radio.c asks ft8radio_poll every 10 ms): when a message goes
+ * out in the slot, its symbols and tone frequencies, the late start, and the swap when a late decode changes what
+ * should be sent. Moved from radio.c (2026-12-11) so the radio itself knows nothing about FT8. */
+#include "ft8radio.h"
+#include "app.h"
+#include "console.h"
+#include "ft8msg.h"
+#include "ft8tx.h"
+#include "qso.h"
+#include "radio_app.h"
+#include "rfpath.h"
+#include "rx.h"
+#include "txleak.h"
+
+#include "FreeRTOS.h"
+#include "task.h"
+
+#include <ft8/encode.h>
+#include <ft8/message.h>
+#include <string.h>
+
+#define TX_GLIDE_MS 103   /* ft8tx_run: from the key to symbol 0 */
+#define TX_SYM0_MS  500u  /* symbol 0 after the slot start (the FT8 convention) */
+#define TX_SYM_MS   160u
+/* Late in the slot: the whole message may start up to TX_SLIP_MS late (the other station sees DT up to +0.5 s and
+ * still has its time to decode); later than that it starts on the symbol that is due by the clock, the ones before it
+ * left out (like a message that started on time but was not heard at first). The last symbol always ends on time. */
+#define TX_SLIP_MS  500u
+#define TX_LAST_SYM 72u   /* the latest first symbol: at least the last sync block (7 symbols, ~1.1 s) goes out */
+#define TX_PREP_MS  (20u + TX_GLIDE_MS + 10u) /* relay settle, the glide, margin */
+/* Wait for the previous slot's decode (and the sequencer's answer to it) only as long as the whole message can still
+ * start: later, start with what the sequencer has and let a late decode swap the rest (radio_tx_recheck). */
+#define TX_DEC_WAIT_MS (TX_SYM0_MS + TX_SLIP_MS - TX_PREP_MS)
+
+extern ftx_callsign_hash_interface_t rx_hash_if;
+
+#define lock radio_lock /* the moved code as it was */
+#define rs   radio_rs
+#define set_state   radio_set_state
+#define clear_state radio_clear_state
+#define speaker_set radio_speaker
+#define rx_path     radio_rx_path
+#define si_retune   radio_si_retune
+
+/* NULL: ready to send; else why not */
+/* The message's symbols; NULL if ready, else why not. Also called by the decode task (radio_tx_recheck). */
+static const char *tx_encode(const char *text, uint8_t *sym)
+{
+    ftx_message_t msg;
+    if (!cfg.call[0]) {
+        return "TX: set your callsign";
+    }
+    if (ft8msg_encode(&msg, &rx_hash_if, text) != FTX_MESSAGE_RC_OK) {
+        return "TX: message not encodable";
+    }
+    /* ft8_lib packs some calls it cannot represent (e.g. 4 letters after the digit) without an error: decode our
+     * own payload and send only what reads back as the text */
+    char back[40];
+    ftx_message_offsets_t offs;
+    if (ftx_message_decode(&msg, &rx_hash_if, back, &offs) != FTX_MESSAGE_RC_OK || strcmp(back, text) != 0) {
+        return "TX: message not encodable";
+    }
+    ft8_encode(msg.payload, sym);
+    return NULL;
+}
+
+static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t *sym)
+{
+    const char *why = tx_encode(text, sym);
+    if (why) {
+        return why;
+    }
+    /* carrier on a 10 Hz step: tone 0 = carrier + 55.5..65.5 Hz */
+    uint32_t want = band_dial(cfg.band) + hz; /* tone 0, Hz */
+    uint32_t c = (want - 56u) / 10u * 10u;
+    float off = (float)(want - c);             /* 56..65 Hz */
+    float m0 = (off / FT8TX_TONE_B - 1.0f) * 256.0f;
+    float step = 6.25f / FT8TX_TONE_B * 256.0f;
+    p->hz = c;
+    p->drive = power_drive(cfg.power, c);
+    p->exp = 2;
+    p->m0_x16 = (uint32_t)(m0 * 16.0f + 0.5f);
+    p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
+    p->sym = sym;
+    p->first = 0;
+    return txleak_ham_band(c) && txleak_ham_band(c + 120u) ? NULL : "TX refused: RX-only band";
+}
+
+/* The first symbol a message can start with if it is keyed at `pos` ms into the slot (+ TX_PREP_MS), and when
+ * (ms into the slot) that symbol starts. */
+static uint32_t tx_first_sym(uint32_t pos, uint32_t *at_ms)
+{
+    uint32_t t = pos + TX_PREP_MS; /* the earliest symbol 0 */
+    if (t <= TX_SYM0_MS) {
+        *at_ms = TX_SYM0_MS;
+        return 0;
+    }
+    if (t <= TX_SYM0_MS + TX_SLIP_MS) {
+        *at_ms = t; /* the whole message, a little late */
+        return 0;
+    }
+    uint32_t k = (t - TX_SYM0_MS + TX_SYM_MS - 1u) / TX_SYM_MS;
+    *at_ms = TX_SYM0_MS + k * TX_SYM_MS;
+    return k;
+}
+
+/* A decode that comes in after our transmission started (late, or the sequencer moved on) may change what we
+ * should be sending: the decode task re-encodes it here and the rest of the message is swapped (ft8tx_swap). In a QSO
+ * only the end differs (report, R, RR73, 73, CRC: from about symbol 26, 4.7 s), so this works for most of the
+ * message. */
+static uint8_t swap_sym[FT8_SYMBOLS];
+static char swap_text[36];
+static volatile bool swap_posted;
+
+void radio_tx_recheck(int32_t decoded_slot)
+{
+    radio_status_t s = radio_status();
+    if (s.state != RS_TX || s.tx_slot != decoded_slot + 1 || swap_posted || !strcmp(s.tx_text, "TUNE")) {
+        return;
+    }
+    char text[36];
+    if (!qso_text_now(s.tx_slot, text) || !strcmp(text, s.tx_text)) {
+        return;
+    }
+    if (tx_encode(text, swap_sym) != NULL) {
+        return;
+    }
+    /* post it only to the transmission it was made for: transmit() clears any swap when it starts the next one */
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool same = rs.state == RS_TX && rs.tx_slot == s.tx_slot && !swap_posted;
+    if (same) {
+        strcpy(swap_text, text);
+        swap_posted = true;
+        ft8tx_swap(swap_sym);
+    }
+    xSemaphoreGive(lock);
+    if (same && cfg.uart_log) {
+        console_printf("T swap asked: %s\r\n", text);
+    }
+}
+
+static void transmit(int32_t slot, const char *text_in, uint16_t hz)
+{
+    static uint8_t sym[FT8_SYMBOLS];
+    char text[36];
+    strncpy(text, text_in, sizeof text - 1u);
+    text[sizeof text - 1u] = 0;
+    ft8tx_t p;
+    /* state and slot together: radio_tx_recheck looks at both. A swap left from an earlier transmission is dropped,
+     * and BACK (ft8tx_abort) counts from here on: the UI sees RS_TX from this point. */
+    xSemaphoreTake(lock, portMAX_DELAY);
+    ft8tx_swap_clear();
+    swap_posted = false;
+    ft8tx_abort = false;
+    rs.tx_slot = slot;
+    strncpy(rs.tx_text, text, sizeof rs.tx_text - 1u);
+    rs.tx_ms = 0;
+    rs.tx_first = 0;
+    rs.state = RS_TX;
+    xSemaphoreGive(lock);
+    const char *why = tx_params(text, hz, &p, sym);
+    if (why) {
+        set_state(RS_RX, why);
+        qso_tx_done(slot, text, -100, 0, false);
+        return;
+    }
+    rx_skip_slot(slot);
+    int rc = -101;
+    uint32_t first = 0;
+    speaker_set(false);
+    if (path_set(PATH_HF) == PATH_OK) {
+        vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
+        uint64_t s0 = (uint64_t)slot * RX_SLOT_MS;
+        int64_t pos_ms = (int64_t)utc_ms() - (int64_t)s0; /* < 0 if the clock was just set back a little */
+        uint32_t pos = pos_ms < 0 ? 0u : (uint32_t)pos_ms;
+        uint32_t at;
+        first = tx_first_sym(pos > 20u ? pos - 20u : 0u, &at); /* the relay's 20 ms are already spent */
+        if (first > TX_LAST_SYM) {
+            rc = RADIO_TX_TOO_LATE; /* too late for this slot after all */
+        } else {
+            uint32_t t_sym = utc_tick_of(s0 + at);
+            int32_t wait = (int32_t)(t_sym - (uint32_t)TX_GLIDE_MS - xTaskGetTickCount());
+            if (wait > 0) {
+                vTaskDelay((TickType_t)wait);
+            }
+            int32_t start = (int32_t)(utc_ms() - s0) + TX_GLIDE_MS;
+            uint32_t held = 0;
+            p.sym = sym;
+            p.first = first;
+            /* BACK between qso_tx_for() and RS_TX turned TX off before ft8tx_abort counted: check it here too */
+            if (!ft8tx_abort && qso_get().tx_enabled) {
+                rc = ft8tx_run(&p, &held);
+            } else {
+                rc = -102;
+            }
+            xSemaphoreTake(lock, portMAX_DELAY);
+            rs.tx_ms = held;
+            rs.tx_rc = rc;
+            rs.tx_start_ms = start;
+            rs.tx_first = (uint8_t)first;
+            xSemaphoreGive(lock);
+            if (cfg.uart_log) {
+                console_printf("T slot+%ld ms, from symbol %lu, rc %d\r\n", (long)start, (unsigned long)first, rc);
+            }
+        }
+    }
+    /* a swap asked for during the run: what actually went out */
+    bool swapped = false;
+    if (swap_posted) {
+        int r = ft8tx_swap_result();
+        swapped = r == FT8TX_SWAP_DONE && strcmp(swap_text, text) != 0;
+        if (swapped) {
+            strcpy(text, swap_text);
+        }
+        if (cfg.uart_log) {
+            console_printf("T swap %s\r\n", r == FT8TX_SWAP_DONE ? "done" : r == FT8TX_SWAP_LATE ? "too late" : "not reached");
+        }
+    }
+    ft8tx_swap_clear();
+    swap_posted = false;
+    rx_path();
+    si_retune();
+    if (rc == 0 || rc == RADIO_TX_TOO_LATE) {
+        clear_state(RS_RX); /* too late for this slot, the next one will do */
+    } else {
+        set_state(RS_RX, "TX cut or refused");
+    }
+    qso_tx_done(slot, text, rc, (uint8_t)first, swapped);
+}
+
+uint32_t radio_tx_wait_ms(int parity)
+{
+    uint64_t now = utc_ms();
+    int32_t slot = (int32_t)(now / RX_SLOT_MS);
+    uint32_t pos = (uint32_t)(now % RX_SLOT_MS), at;
+    if ((slot & 1) == parity && tx_first_sym(pos, &at) <= TX_LAST_SYM) {
+        return 0;
+    }
+    int32_t next = slot + 1 + (((slot + 1) & 1) != parity);
+    return (uint32_t)((uint64_t)next * RX_SLOT_MS + TX_SYM0_MS - now);
+}
+
+bool ft8radio_sending(int32_t slot, bool *here)
+{
+    qso_t q = qso_get();
+    bool sending = q.active && q.tx_enabled;
+    *here = sending && (slot & 1) == q.parity;
+    return sending;
+}
+
+bool ft8radio_poll(int32_t slot, uint32_t pos)
+{
+    static int32_t tx_checked = INT32_MIN;
+    /* transmit in this slot? Checked again and again until it is too late, so a reply chosen in the middle of
+     * our slot still goes out (from the symbol due by then); but only after the previous slot's decode, so the
+     * sequencer answers what it heard */
+    if (slot != tx_checked) {
+        uint32_t at;
+        if (tx_first_sym(pos, &at) > TX_LAST_SYM) {
+            tx_checked = slot; /* too late: the next slot */
+        } else {
+            rx_stat_t s = rx_stats();
+            bool decoded = s.seq_slot >= slot - 1 || rx_slot_skipped(slot - 1) || rs.tx_slot == slot - 1 ||
+                           pos > TX_DEC_WAIT_MS;
+            char text[36];
+            uint16_t hz;
+            /* the off time after the last key (calibration): wait for it */
+            if (decoded && txleak_pause_left_ms() == 0 && qso_tx_for(slot, text, &hz)) {
+                tx_checked = slot;
+                transmit(slot, text, hz);
+                return true;
+            }
+        }
+    }
+    return false;
+}

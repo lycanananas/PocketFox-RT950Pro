@@ -8,6 +8,9 @@
 
 #include <stdint.h>
 
+/* Tone k of the BK4829 tone generator: carrier + B (1 + m/256) Hz, REG_40 exponent 2 (measured with an SDR). */
+#define FT8TX_TONE_B 55.33f
+
 #define FT8_SYMBOLS 79
 
 typedef struct {

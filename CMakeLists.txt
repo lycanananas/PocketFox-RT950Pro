@@ -66,6 +66,7 @@ set(APP_SRC
   src/radio/txleak.c
   src/drivers/dac1.c
   src/apps/ft8/ft8tx.c
+  src/apps/ft8/ft8radio.c
   src/apps/ft8/tables.c
   src/apps/ft8/ft8dec_ldpc.c
 )

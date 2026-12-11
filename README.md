@@ -217,7 +217,8 @@ Calibration keys last about 1 s at low drive.
 |---|---|
 | `src/apps/ft8/rx.c` | audio stream, waterfall, slot timing, decode task |
 | `src/apps/ft8/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
-| `src/radio/radio.c` | radio task: band, calibration, transmit |
+| `src/radio/radio.c`, `src/radio/radio_app.h` | radio task: band, receiver, calibration, tune signal; what it offers an app |
+| `src/apps/ft8/ft8radio.c` | the FT8 app's transmitter in the radio task: slot timing, late start, swap |
 | `src/apps/ft8/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
 | `src/apps/ft8/qlog.c` | QSO log in flash |
 | `src/apps/ft8/ft8tx.c`, `src/radio/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
