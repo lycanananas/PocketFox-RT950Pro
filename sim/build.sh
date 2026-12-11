@@ -9,8 +9,12 @@ mkdir -p build-sim/gen "$out" "$out/frames"
 base=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
 # the pictures go into the docs: the plain version, no commit
 printf '#define FW_VERSION_BASE "%s"\n#define FW_VERSION "%s"\n' "$base" "$base" > build-sim/gen/version.h
-gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Isim/freertos -Ibuild-sim/gen -Isrc sim/sim.c src/font8x16.c src/logo.c -o build-sim/uisim -lm
+gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Isim/freertos -Ibuild-sim/gen -Isrc -Isim sim/sim.c src/font8x16.c src/logo.c -o build-sim/uisim -lm
 build-sim/uisim "$out"
+mkdir -p build-sim/stubs
+printf '%s\n' '/* host stand-in */' 'static inline void __disable_irq(void) {}' 'static inline void NVIC_SystemReset(void) {}' > build-sim/stubs/at32f403a_407.h
+gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Isim/freertos -Ibuild-sim/stubs -Ibuild-sim/gen -Isrc -Isim sim/memsim.c src/font8x16.c -o build-sim/memsim
+build-sim/memsim "$out"
 python3 - "$out" <<'PY'
 import sys, pathlib
 from PIL import Image

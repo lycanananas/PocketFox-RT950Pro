@@ -57,6 +57,21 @@ static void line(int r, const char *s, uint16_t fg, uint16_t bg)
     lcd_text(0, (uint16_t)(r * 16), t, fg, bg, 1);
 }
 
+/* A key line as in PocketFox: the key in a light box, black letters, then what it does. */
+#define C_CHIP RGB(200, 200, 200)
+static void keyline(int r, const char *key, const char *label)
+{
+    uint16_t y = (uint16_t)(r * 16);
+    lcd_fill(0, y, LCD_W, 16, C_DARK);
+    if (!key[0]) {
+        return;
+    }
+    uint16_t w = (uint16_t)(strlen(key) * 8u + 4u);
+    lcd_fill(2, (uint16_t)(y + 1u), w, 14, C_CHIP);
+    lcd_text(4, y, key, C_BLACK, C_CHIP, 1);
+    lcd_text((uint16_t)(2u + w + 3u), y, label, C_WHITE, C_DARK, 1);
+}
+
 static void draw(uint16_t mv)
 {
     char b[40];
@@ -71,7 +86,7 @@ static void draw(uint16_t mv)
         t[i] = "";
     }
     uint16_t fg = C_WHITE;
-    const char *k1 = "", *k2 = "";
+    const char *k1 = "", *l1 = "", *k2 = "", *l2 = "";
     switch (st) {
     case ST_START:
         break;
@@ -92,7 +107,8 @@ static void draw(uint16_t mv)
         t[6] = " Connect the charger or";
         t[7] = " charge the battery: it then";
         t[8] = " switches by itself.";
-        k1 = "* Switch anyway (risk)";
+        k1 = "*";
+        l1 = "Switch anyway (risk)";
         break;
     case ST_CONFIRM:
         fg = C_YELLOW;
@@ -103,8 +119,10 @@ static void draw(uint16_t mv)
         t[5] = " The read protection and the";
         t[6] = " bootloader are not touched.";
         t[8] = " At your own risk.";
-        k1 = "OK  Yes, switch now";
-        k2 = "BACK  No, wait";
+        k1 = "OK";
+        l1 = "Yes, switch now";
+        k2 = "BACK";
+        l2 = "No, wait";
         break;
     case ST_WRITING:
         t[0] = " Done: restarting...";
@@ -131,8 +149,8 @@ static void draw(uint16_t mv)
     for (int i = 0; i < 11; i++) {
         line(5 + i, t[i], fg, C_BLACK);
     }
-    line(18, k1, C_WHITE, C_DARK);
-    line(19, k2, C_WHITE, C_DARK);
+    keyline(18, k1, l1);
+    keyline(19, k2, l2);
 }
 
 static void step(uint16_t mv)
