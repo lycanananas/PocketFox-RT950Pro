@@ -5,7 +5,10 @@
  * - The bootloader owns 0x08000000-0x08002FFF and jumps to the image at 0x08003000.
  * - The model tag "RT-950      " must sit at image offsets 0x3E0 (read by the updater) and 0x7E0 (compared by the
  *   bootloader at every power-on; a mismatch shows "Firmware Error!"). Facts from public RT-950 documentation.
- * - RAM: 96 KB (the default SRAM size; the option bytes that enlarge it are never written).
+ * - RAM: 96 KB (the default SRAM size) for everything the program needs. RAM2, the upper 128 KB, exists only after
+ *   the EOPB0 option byte selected 224 KB (src/eopb0.h): only .ram2 (NOLOAD, never touched in 96 KB mode) goes there.
+ * - In 224 KB mode only the first 128 KB of flash (to 0x08020000) run without wait states: the time-critical code
+ *   (.text) is linked first and must end below that; the user interface and console (.text_cold) follow.
  */
 ENTRY(Reset_Handler)
 
@@ -15,6 +18,7 @@ MEMORY
    * left alone); 0x080F8000-0x080FF7FF the QSO log (src/qlog.c); 0x080FF800 the settings (src/app.c). */
   FLASH (rx)  : ORIGIN = 0x08003000, LENGTH = 948K
   RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 96K
+  RAM2  (rwx) : ORIGIN = 0x20018000, LENGTH = 128K
 }
 
 _estack = ORIGIN(RAM) + LENGTH(RAM);
@@ -40,10 +44,18 @@ SECTIONS
 
   .text ORIGIN(FLASH) + 0x800 :
   {
-    *(.text*)
-    *(.rodata*)
+    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ft8msg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .text*)
+    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ft8msg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .rodata*)
     KEEP(*(.init))
     KEEP(*(.fini))
+    . = ALIGN(4);
+    _ehot = .;
+  } > FLASH
+
+  .text_cold :
+  {
+    *(.text*)
+    *(.rodata*)
     . = ALIGN(4);
   } > FLASH
 
@@ -88,7 +100,15 @@ SECTIONS
     . = ALIGN(8);
   } > RAM
 
+  .ram2 (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.ram2*)
+    . = ALIGN(4);
+  } > RAM2
+
   .ARM.attributes 0 : { *(.ARM.attributes) }
 }
 
 ASSERT(SIZEOF(.isr_vector) <= 0x3E0, "vector table overlaps the model tag")
+ASSERT(_ehot <= 0x08020000, "time-critical .text must end in the first 128 KB of flash (zero wait in 224 KB mode)")

@@ -3,6 +3,7 @@
 #include "radio.h"
 #include "app.h"
 #include "bk4829.h"
+#include "bkrx.h"
 #include "board.h"
 #include "console.h"
 #include "ft8tx.h"
@@ -208,6 +209,44 @@ static void tune(void)
 }
 
 void radio_cal_mode(int drive) { cal_drive = drive; }
+
+/* (test) receive on a BK4829 */
+typedef struct {
+    int chip;
+    uint32_t hz;
+    int prof;
+    uint16_t gain;
+    const char *err;
+} bkrx_req_t;
+
+static void bkrx_call(void *arg)
+{
+    bkrx_req_t *r = arg;
+    r->err = NULL;
+    if (rs.state != RS_RX || tune_on) {
+        r->err = "radio busy";
+        return;
+    }
+    if (r->chip < 0) {
+        if (bkrx_active()) {
+            bkrx_stop();
+            si_volume(SI_VOLUME);
+            si_retune();
+        }
+        return;
+    }
+    r->err = bkrx_start(r->chip, r->hz, (bkrx_prof_t)r->prof, r->gain);
+}
+
+const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12)
+{
+    static bkrx_req_t r; /* static: a late call (after a timeout) must not write a dead stack frame */
+    r = (bkrx_req_t){chip, hz, prof, gain12, NULL};
+    if (!radio_call(bkrx_call, &r, 15000)) {
+        return "timeout";
+    }
+    return r.err;
+}
 
 void radio_halt(void)
 {
@@ -589,6 +628,9 @@ static void radio_task(void *arg)
             continue;
         }
         speaker_set(spk_ready && !cfg.spk_off && rs.state == RS_RX && !tune_on);
+        if (bkrx_active()) {
+            continue; /* (test) receiving on a BK4829: nothing else until it is stopped */
+        }
         if (rs.state == RS_RX && !tune_on && (TickType_t)(xTaskGetTickCount() - rsq_tick) >= pdMS_TO_TICKS(1000)) {
             rsq_tick = xTaskGetTickCount();
             si_rsq_t q;

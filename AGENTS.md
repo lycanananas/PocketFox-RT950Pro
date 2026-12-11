@@ -59,7 +59,12 @@
 
 ## Hardware safety (never relax these)
 
-- Never write the radio's calibration data, the MCU option bytes or the SPI flash (SPI is read-only).
+- Never write the radio's calibration data or the SPI flash (SPI is read-only).
+- MCU option bytes (user system data, 0x1FFFF800): the only write allowed is the `eopb0` console command (SRAM
+  96 KB <-> 224 KB), approved by the maintainer on 2026-12-10. It erases the user system data and programs EOPB0
+  (0x1FFFF810) only. Never write the FAP address 0x1FFFF800 (0xA5 there mass-erases the flash including the
+  bootloader: a dead radio without SWD) and never call the library's `flash_user_system_data_erase()` (it may
+  program FAP). Only with the battery >= 40 % and no transmission. No other option byte, ever.
 - Never touch the bootloader area 0x08000000-0x08003000; never redistribute the stock bootloader.
 - MCU flash the firmware may write: settings page 0x080FF800 and QSO log 0x080F8000-0x080FF7FF. Leave the page at
   0x080F0000 alone. The program stays below 0x080F0000 (linker LENGTH 948K).
