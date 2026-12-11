@@ -6,7 +6,7 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
-## 0.9.4 (unreleased)
+## 0.9.4 (2026-12-11)
 
 ### Added
 - PocketFox now runs only with 224 KB of RAM. At its first start, before the screen lights up, it sets the radio's
