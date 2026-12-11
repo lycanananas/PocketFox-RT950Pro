@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
 # Every push to dev or main and every pull request: build the firmware, build and run the UI simulator, check
-# scripts, web code and licence headers. Skipped for "Docs update" commits on main (text only, the same files were
-# already checked on dev). Nothing is published from here (see release.yml).
+# scripts, web code and licence headers. On main only for "Release x.y.z" commits: a "Docs update" is text
+# already checked on dev, and any other commit there is an error (release.yml, job guard). Nothing is published from here (see release.yml).
 name: CI
 
 on:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   firmware:
-    if: ${{ !startsWith(github.event.head_commit.message, 'Docs update') }}
+    if: ${{ github.ref != 'refs/heads/main' || startsWith(github.event.head_commit.message, 'Release ') }}
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,7 +55,7 @@ jobs:
           retention-days: 14
 
   checks:
-    if: ${{ !startsWith(github.event.head_commit.message, 'Docs update') }}
+    if: ${{ github.ref != 'refs/heads/main' || startsWith(github.event.head_commit.message, 'Release ') }}
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
