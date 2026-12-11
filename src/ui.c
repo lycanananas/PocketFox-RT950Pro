@@ -594,7 +594,7 @@ static const char *const menu_hints[MI_COUNT] = {
     " Download: web page or getlog",   " Version, license, credits",
     " Our offset above the dial, Hz", " What your CQ call says",      " Who to answer when many call",
     " What to do when a QSO ends",     " TX stops after this idle time", " Send the next message itself",
-    " Auto: at start, band change",    " Receiver audio, knob: volume", " Signal level: dBm or S units",
+    " Hold side key 1 to calibrate",  " Receiver audio, knob: volume", " Signal level: dBm or S units",
     " Big waterfall, pick TX freq",    " Display backlight",           " Top line: percent or voltage",
     " Decodes on the cable console",   " Steady carrier, 30 s at most", " Settings save on menu exit",
     " Clock (and locator) from GPS"};
@@ -723,7 +723,11 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", cfg.auto_seq ? "on" : "off");
         break;
     case MI_CAL:
-        snprintf(b, n, "%s", cfg.cal_auto ? "auto" : "manual");
+        if (cfg.cal_auto == CAL_OFF || cfg.cal_auto == CAL_START) {
+            snprintf(b, n, "%s", cfg.cal_auto == CAL_OFF ? "off" : "start");
+        } else {
+            snprintf(b, n, "%s min", cfg.cal_auto == CAL_15 ? "15" : cfg.cal_auto == CAL_30 ? "30" : "60");
+        }
         break;
     case MI_FT8:
     case MI_DISP:
@@ -816,9 +820,18 @@ static void menu_change(int i, int d)
     case MI_AUTOSEQ:
         cfg.auto_seq ^= 1u;
         break;
-    case MI_CAL:
-        cfg.cal_auto ^= 1u;
+    case MI_CAL: {
+        static const uint8_t cal[] = {CAL_OFF, CAL_START, CAL_15, CAL_30, CAL_60}; /* menu order */
+        int k = 0;
+        for (int j = 0; j < (int)sizeof cal; j++) {
+            if (cal[j] == cfg.cal_auto) {
+                k = j;
+            }
+        }
+        k = (k + (int)sizeof cal + d) % (int)sizeof cal;
+        cfg.cal_auto = cal[k];
         break;
+    }
     case MI_SPK:
         cfg.spk_off ^= 1u;
         break;
@@ -1694,6 +1707,7 @@ static const help_t help_clock[] = {
 };
 static const help_t help_all[] = {
     {"PTT", "TX off (stop, cancel)"}, {"OK long", "settings menu"}, {"V/M", "status"}, {"#", "this help"},
+    {"Side 1", "held: calibrate now"},
 };
 
 static void screen_help(void)
@@ -1887,8 +1901,20 @@ static bool ok_swallow; /* OK acts on release; not after a long press or when it
 static void on_key(const key_ev_t *e)
 {
     radio_status_t rs = radio_status();
-    /* The side keys do nothing. PTT only ever stops: the tune signal, a transmission on the air and a message
-     * waiting for its slot (TX off), from any screen. It never starts anything. */
+    /* Side key 1 held: calibrate now (or when our TX lets it). Side key 2 does nothing. PTT only ever stops: the
+     * tune signal, a transmission on the air and a message waiting for its slot (TX off), from any screen. It never
+     * starts anything. */
+    if (e->key == K_SIDE1 && e->kind == KE_LONG) {
+        if (band_dial(cfg.band) < QRG_TX_MIN_HZ) {
+            toast("No calibration below 18 MHz");
+        } else {
+            if (rs.state != RS_CAL) {
+                radio_calibrate();
+            }
+            toast("Calibrating");
+        }
+        return;
+    }
     if (e->key == K_SIDE1 || e->key == K_SIDE2) {
         return;
     }

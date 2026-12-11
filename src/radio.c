@@ -33,7 +33,8 @@
 #define CAL_SETTLE_MS  350u
 #define CAL_ROWS       8u     /* 640 ms */
 #define CAL_REPS       3
-#define CAL_EVERY_MS   (30u * 60u * 1000u)
+#define CAL_BAND_MS    10000u /* after the last band change (band key or leaving the menu) */
+#define CAL_LONG_MS    8000u  /* a calibration lasts about 7.3 s */
 
 /* TX: tone k at carrier + B (1 + m/256) Hz, REG_40 exponent 2 (measured with an SDR). */
 #define TONE_B      55.33f
@@ -55,7 +56,9 @@ extern ftx_callsign_hash_interface_t rx_hash_if;
 static SemaphoreHandle_t lock;
 static radio_status_t rs;
 static volatile int band_req = -1;
-static volatile bool cal_req;
+static volatile bool cal_req;      /* calibrate as soon as possible (side key 1, console, Status) */
+static bool cal_band_wait;         /* calibrate at cal_band_at: the band changed */
+static TickType_t cal_band_at;
 static uint32_t cal_tick[NBAND_SEL];
 static volatile radio_fn_t call_fn;
 static void *volatile call_arg;
@@ -317,6 +320,7 @@ static bool radio_init(void)
         set_state(RS_ERROR, "path si-am");
         return false;
     }
+    si_set_khz_ppb(SI_CORR_DEFAULT);
     si_err_t e = si_power_up(SI_SSB);
     if (e == SI_OK) {
         e = si_ssb_sideband(true);
@@ -351,7 +355,8 @@ static void calibrate(int32_t slot)
         return; /* the key (carrier + tone) would be above 30 MHz: the top 1 kHz is not calibrated */
     }
     set_state(RS_CAL, NULL);
-    rx_skip_slot(slot);
+    /* not decoded: this slot, and the next one if the calibration runs into it */
+    rx_skip_slots(slot, slot + ((utc_ms() % RX_SLOT_MS) + CAL_LONG_MS >= RX_SLOT_MS ? 1 : 0));
     int32_t err_mhz[CAL_REPS];
     int good = 0;
     int32_t tone_mhz = (int32_t)(TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
@@ -605,13 +610,25 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     qso_tx_done(slot, text, rc, (uint8_t)first, swapped);
 }
 
+/* Minutes between automatic calibrations of the band in use; 0: none. cfg.cal_auto: CAL_OFF, CAL_30 (the
+ * default), CAL_START (at start and band change only), CAL_15, CAL_60. */
+static uint32_t cal_every_min(void)
+{
+    switch (cfg.cal_auto) {
+    case CAL_15: return 15u;
+    case CAL_30: return 30u;
+    case CAL_60: return 60u;
+    default: return 0u;
+    }
+}
+
 static void radio_task(void *arg)
 {
     (void)arg;
     if (radio_init()) {
         set_state(RS_RX, NULL);
-        if (cfg.cal_auto) {
-            cal_req = true;
+        if (cfg.cal_auto != CAL_OFF) {
+            calibrate(utc_slot()); /* first thing, not waiting for a slot: nothing is sent yet */
         }
     }
     int32_t tx_checked = INT32_MIN;
@@ -648,9 +665,9 @@ static void radio_task(void *arg)
             cfg.band = (uint8_t)band_req;
             band_req = -1;
             si_retune();
-            if (cfg.cal_auto && !bandcal[cfg.band].valid) {
-                cal_req = true;
-            }
+            /* 10 s after the last change: someone stepping through the bands is not keyed on every one */
+            cal_band_wait = cfg.cal_auto != CAL_OFF && !bandcal[cfg.band].valid;
+            cal_band_at = xTaskGetTickCount() + pdMS_TO_TICKS(CAL_BAND_MS);
         }
         uint64_t now = utc_ms();
         int32_t slot = (int32_t)(now / RX_SLOT_MS);
@@ -676,13 +693,22 @@ static void radio_task(void *arg)
                 }
             }
         }
-        /* calibration: at the start of a slot we do not transmit in */
-        bool due = cfg.cal_auto && bandcal[cfg.band].valid &&
-                   (uint32_t)(xTaskGetTickCount() - cal_tick[cfg.band]) > pdMS_TO_TICKS(CAL_EVERY_MS);
-        if ((cal_req || due) && pos > 200u && pos < 1500u) {
+        /* calibration. Asked for, or after a band change: now, unless we transmit (then at the start of a slot
+         * we do not transmit in). Every 15/30/60 min: at the start of such a slot. */
+        TickType_t tk = xTaskGetTickCount();
+        if (cal_band_wait && (int32_t)(tk - cal_band_at) >= 0) {
+            cal_band_wait = false;
+            cal_req = cal_req || !bandcal[cfg.band].valid;
+        }
+        uint32_t every = cal_every_min();
+        bool due = every && bandcal[cfg.band].valid && !cal_band_wait &&
+                   (uint32_t)(tk - cal_tick[cfg.band]) > pdMS_TO_TICKS(every * 60u * 1000u);
+        if (cal_req || due) {
             qso_t q = qso_get();
-            bool tx_here = q.active && q.tx_enabled && (slot & 1) == q.parity;
-            if (!tx_here) {
+            bool sending = q.active && q.tx_enabled;
+            bool tx_here = sending && (slot & 1) == q.parity;
+            bool start = pos > 200u && pos < 1500u;
+            if ((cal_req && !sending) || (start && !tx_here)) {
                 cal_req = false;
                 calibrate(slot);
             }

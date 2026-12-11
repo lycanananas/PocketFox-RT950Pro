@@ -41,6 +41,8 @@ extern const char *const cq_names[CQ_TYPES];
 
 /* Answering our CQ: several stations may call in one slot. */
 typedef enum { PICK_AUTO = 0, PICK_FAR, PICK_STRONG, PICK_FIRST, PICK_TYPES } pick_t;
+/* Automatic calibration (cfg.cal_auto). 0 and 1 kept from the old off/on setting: on was every 30 min. */
+typedef enum { CAL_OFF = 0, CAL_30, CAL_START, CAL_15, CAL_60, CAL_TYPES } cal_auto_t;
 extern const char *const pick_names[PICK_TYPES];
 
 typedef enum { PWR_LOW = 0, PWR_MED, PWR_HIGH, PWR_LEVELS } power_t;
@@ -60,7 +62,7 @@ typedef struct {
     uint16_t tx_hz;   /* audio frequency of our tone 0; 0 = auto (free) */
     uint8_t cq_type;
     uint8_t auto_seq;
-    uint8_t cal_auto;
+    uint8_t cal_auto;  /* cal_auto_t */
     uint8_t time_auto;
     uint8_t backlight; /* 0 off, 1 on */
     uint8_t uart_log;  /* decodes on the console */

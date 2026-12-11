@@ -121,8 +121,9 @@ while the radio runs and needs no backup.</p>
 <p>The Si4732 receiver is not exact: on the test radio it runs about 50 ppm fast (about 1.4 kHz at 28 MHz), and the
 error also changes by up to about ±140 Hz from one kHz to the next. FT8 tones are 6.25 Hz apart, so this has to be
 corrected. PocketFox does it while it runs: the BK4829 sends a short tone at low power (about 1 s), the Si4732
-receives it, and the firmware measures the offset and corrects both the RX and the TX frequency. It does this at
-boot, at every band change and every 30 minutes, at the frequency in use, because the error depends on the
+receives it, and the firmware measures the offset and corrects both the RX and the TX frequency. It does this
+first thing at boot, 10 s after a band change and every 30 minutes (menu: off, start, 15, 30 or 60 min; side key 1
+held: now), at the frequency in use, because the error depends on the
 frequency. Repeated measurements agree within ±0.2 Hz. It works anywhere from 18 to 30 MHz, also where the radio
 does not transmit FT8. The result is on the Status screen. Nothing is written to the radio's factory data.</p>
 <h3>Does it use the radio's GPS?</h3>

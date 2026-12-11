@@ -40,6 +40,7 @@ static si_mode_t mode = SI_OFF;
 static uint32_t tuned_hz;
 static bool usb = true;
 static int32_t corr_ppb;
+static int32_t khz_ppb; /* picks the kHz (see si_set_khz_ppb) */
 
 const char *si_strerror(si_err_t e)
 {
@@ -323,6 +324,7 @@ static si_err_t wait_stc(uint8_t status_cmd)
 }
 
 void si_set_corr_ppb(int32_t ppb) { corr_ppb = ppb; }
+void si_set_khz_ppb(int32_t ppb) { khz_ppb = ppb; }
 int32_t si_corr_ppb(void) { return corr_ppb; }
 
 si_err_t si_ssb_sideband(bool use_usb)
@@ -364,9 +366,10 @@ si_err_t si_tune(uint32_t hz)
         }
     } else if (mode == SI_SSB) {
         /* Zero-beat Z (Hz) after the correction; the chip hears kHz*1000 - BFO (sign measured for USB:
-         * +100 Hz BFO lowers the zero-beat by 100 Hz). */
+         * +100 Hz BFO lowers the zero-beat by 100 Hz). The kHz from the fixed khz_ppb: a new correction moves only
+         * the BFO (measured: 1 Hz per Hz), never to the next kHz with its own error. */
         int64_t z = (int64_t)hz - ((int64_t)hz * corr_ppb) / 1000000000;
-        int64_t khz = (z + 500) / 1000;
+        int64_t khz = ((int64_t)hz - ((int64_t)hz * khz_ppb) / 1000000000 + 500) / 1000;
         int32_t bfo = (int32_t)(khz * 1000 - z);
         if (khz < 149 || khz > 30000 || bfo < -16383 || bfo > 16383) {
             return SI_ERANGE;

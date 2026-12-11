@@ -50,6 +50,10 @@ si_err_t si_bfo(int16_t hz); /* raw SSB_BFO property */
  * Applied by every SSB tune: dial_cmd = dial * (1 - corr). */
 void si_set_corr_ppb(int32_t ppb);
 int32_t si_corr_ppb(void);
+/* The correction that picks the kHz of an SSB tune (the BFO takes the rest of si_set_corr_ppb). The chip's error
+ * changes by up to about 140 Hz from one kHz to the next, so a calibration must not move the tune to another kHz:
+ * set this once, to a fixed value. */
+void si_set_khz_ppb(int32_t ppb);
 
 typedef struct {
     uint8_t rssi; /* dBuV */

@@ -101,9 +101,10 @@ you need there. These keys work everywhere:</p>
   <tr><td><kbd>OK</kbd> held</td><td>Settings menu.</td></tr>
   <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
   <tr><td><kbd>#</kbd></td><td>Help for the current screen.</td></tr>
+  <tr><td>Side key 1 held</td><td>Calibrate now (when a QSO is sending: at the start of a slot it does not send in).</td></tr>
 </table>
 <p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
-anything else. The side keys and the number keys other than <kbd>0</kbd> do nothing in this firmware.</p>
+anything else. Side key 2 and the number keys other than <kbd>0</kbd> do nothing in this firmware.</p>
 <p>The LED is green while receiving and red while transmitting.</p>
 
 <h3>Receive screen</h3>
@@ -311,7 +312,7 @@ the title explains the selected item. The same settings are on the Workbench's <
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Calibration</td><td>auto, manual</td><td>Auto: at start-up, at band change, every 30 minutes.</td></tr>
+  <tr><td>Calibration</td><td>off, start, 15, 30, 60 min</td><td>Start: at start-up and 10 s after a band change. 15, 30, 60 min: that, and again every 15, 30 or 60 minutes. Off: only when you ask (side key 1 held). See <a href="#cal">Calibration and clock</a>.</td></tr>
   <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
   <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
@@ -351,8 +352,11 @@ the menu go through them in order of frequency.
 <h2 id="cal">8. Calibration and clock</h2>
 <p class="small muted">More on both calibrations, and why a factory data backup matters: <a href="index.html#faq">FAQ</a>.</p>
 <p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone
-(about one second, three times) and measures it with its own receiver. This happens at start-up, at a band change,
-every 30 minutes and when you press <kbd>OK</kbd> on the status screen. It works anywhere from 18 to 30 MHz.</p>
+(about one second, three times; about 7 seconds in all) and measures it with its own receiver. This happens first
+thing at start-up, 10 seconds after the last band change (so stepping through the bands does not calibrate on each
+one), every 30 minutes, and when you hold side key 1 or press <kbd>OK</kbd> on the status screen. Menu
+<b>Advanced, Calibration</b> sets how often: <i>off</i>, <i>start</i> (start-up and band change only), or that and
+every <i>15</i>, <i>30</i> (the default) or <i>60 min</i>. It works anywhere from 18 to 30 MHz.</p>
 <p>The clock is set by the GPS, from the Workbench (or the console), or by hand on the <a href="#clock">Clock
 screen</a>. After that, <b>Follow signals</b> keeps it within a fraction of a second by watching the timing of decoded
 stations. The firmware forgets the clock when the radio is turned off: set it again after each power-on, or leave

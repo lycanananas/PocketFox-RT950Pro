@@ -100,7 +100,7 @@ this computer. To install or update the firmware, go to <a href="install.html">I
       </div>
       <h3>Radio</h3>
       <div class="fields">
-        <label for="s-calauto">Calibration</label><span><input type="checkbox" id="s-calauto"> automatic (start-up, band change, every 30 min)</span>
+        <label for="s-calauto">Calibration</label><span><select id="s-calauto"><option value="0">off</option><option value="2">start</option><option value="3">15 min</option><option value="1">30 min</option><option value="4">60 min</option></select> automatic: at start-up, 10 s after a band change, then every 15/30/60 min</span>
         <span class="hint"></span>
         <label for="s-timeauto">Clock</label><span><input type="checkbox" id="s-timeauto"> keep in step from received signals</span>
         <span class="hint"></span>

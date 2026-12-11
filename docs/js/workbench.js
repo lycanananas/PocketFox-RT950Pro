@@ -112,7 +112,7 @@ $('save').onclick = async () => {
   if (grid) cmds.push('set grid ' + grid);
   cmds.push('set freq ' + freq, 'set power ' + $('s-power').value, 'set txhz ' + txhz, 'set cq ' + $('s-cq').value,
     'set pick ' + $('s-pick').value, 'set autocq ' + $('s-autocq').value, 'set tot ' + $('s-tot').value,
-    'set autoseq ' + b('s-autoseq'), 'set calauto ' + b('s-calauto'), 'set timeauto ' + b('s-timeauto'),
+    'set autoseq ' + b('s-autoseq'), 'set calauto ' + $('s-calauto').value, 'set timeauto ' + b('s-timeauto'),
     'set light ' + b('s-light'), 'set uart ' + b('s-uart'));
   // firmware before 0.9.1 has no battery setting: send it only when the radio reported one
   if (!$('s-bat').disabled) cmds.push('set bat ' + $('s-bat').value);

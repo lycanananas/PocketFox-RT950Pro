@@ -117,7 +117,7 @@ void settings_defaults(void)
     cfg.tx_hz = 0;
     cfg.cq_type = CQ_PLAIN;
     cfg.auto_seq = 1;
-    cfg.cal_auto = 1;
+    cfg.cal_auto = CAL_30;
     cfg.time_auto = 1;
     cfg.backlight = 1;
     cfg.uart_log = 1;

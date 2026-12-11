@@ -16,10 +16,21 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Memory tool (`pocketfox-memtool-<version>.btf`): sets the radio back to 96 KB before going back to the original
   firmware; it then says *Now you may install stock firmware back*. Install page: *Install the memory tool*;
   `tools/flash.py` takes it too. Manual, home page and README explain going back.
+- Side key 1 held: calibrate now.
+- Menu *Advanced, Calibration*: *off*, *start* (start-up and band change only), *15*, *30* (the default, as the old
+  *auto*) or *60 min*. Console `set calauto off|start|15|30|60`; a list in the Workbench.
 
 ### Changed
+- Calibration at start-up runs first thing, without waiting for the start of a slot. After a band change (band key
+  or leaving the menu) it waits 10 s after the last change, so stepping through the bands no longer calibrates too
+  early. A calibration that runs into the next slot skips decoding that slot too.
 - Manual: the Status screen line by line; the manual, the README and the FAQ explain why the signal level reads
   far too high.
+
+### Fixed
+- Calibration no longer swings by about 170 Hz from one run to the next on 10 m (less on other bands): a new
+  correction moved the receiver to the next kHz, which has an error of its own. Now it moves only the fine tuning.
+- A calibration right after start-up, before the first slot, measured nothing (no tone).
 
 ## 0.9.3 (2026-12-10)
 

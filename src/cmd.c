@@ -406,9 +406,11 @@ static void cmd_set(const args_t *a)
             }
             cfg.auto_seq = (uint8_t)(c);
         } else if (!strcmp(k, "calauto")) {
-            int c = choice(v, 2, "off on");
+            /* off, start (start-up and band change only), or that and every 15/30/60 min; 0-4 as stored */
+            int c = !strcmp(v, "15") ? CAL_15 : !strcmp(v, "30") ? CAL_30 : !strcmp(v, "60") ? CAL_60
+                                                                           : choice(v, CAL_TYPES, "off on start");
             if (c < 0) {
-                err("calauto 0|1 (off|on)");
+                err("calauto off|start|15|30|60 (stored: 0 off, 1 30, 2 start, 3 15, 4 60)");
                 return;
             }
             cfg.cal_auto = (uint8_t)(c);

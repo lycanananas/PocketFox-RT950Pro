@@ -109,7 +109,7 @@ static volatile uint32_t dec_req_base;
 static volatile int32_t dec_req_slot;
 static volatile int32_t dec_req_resid; /* ms: slot start error of the first chunk */
 static volatile bool dec_busy;
-static volatile int32_t skip_slot = INT32_MIN;
+static volatile int32_t skip_lo = INT32_MAX, skip_hi = INT32_MIN; /* slots not decoded: skip_lo..skip_hi */
 static volatile bool frozen;          /* debug dump: the ring is not written */
 static volatile uint32_t last_base;   /* ring block of the last decoded slot's block 0 */
 static volatile int32_t last_dec_slot = INT32_MIN;
@@ -154,9 +154,16 @@ rx_stat_t rx_stats(void)
     return s;
 }
 
-void rx_skip_slot(int32_t slot) { skip_slot = slot; }
+void rx_skip_slots(int32_t first, int32_t last)
+{
+    skip_lo = INT32_MAX; /* empty while the two change */
+    skip_hi = last;
+    skip_lo = first;
+}
 
-bool rx_slot_skipped(int32_t slot) { return skip_slot == slot; }
+void rx_skip_slot(int32_t slot) { rx_skip_slots(slot, slot); }
+
+bool rx_slot_skipped(int32_t slot) { return slot >= skip_lo && slot <= skip_hi; }
 
 /* ---- GUI history and busy map ---- */
 static volatile uint32_t wf_n;     /* blocks stored since start: block g sits at ring block g % RING */
@@ -587,7 +594,10 @@ static void audio_task(void *arg)
                 if (n < first) {
                     /* before the slot (start-up, clock change): rows for the waterfall only, not decoded */
                     pre++;
-                    if ((pre & 1u) == 0 && !meas_rows) {
+                    if ((pre & 1u) == 0 && meas_rows) {
+                        do_fft();
+                        measure_row(); /* a calibration right after start-up, before the first slot */
+                    } else if ((pre & 1u) == 0) {
                         uint32_t r = pre / 2u - 1u;
                         do_fft();
                         do_row(r & 1u);
@@ -618,7 +628,7 @@ static void audio_task(void *arg)
                         if (blk == DEC_BLOCKS - 1u) {
                             if (dec_busy) {
                                 st.late++;
-                            } else if (slot != skip_slot) {
+                            } else if (!rx_slot_skipped(slot)) {
                                 dec_req_base = base;
                                 dec_req_slot = slot;
                                 dec_req_resid = resid;
