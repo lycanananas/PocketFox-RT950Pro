@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "ft8tx.h"
+#include "radio_app.h"
 #include "bk4829.h"
 #include "txleak.h"
 #include "tables.h"
@@ -10,8 +11,6 @@
 #include <math.h>
 #include <stdbool.h>
 #include <string.h>
-
-extern volatile bool ft8tx_abort; /* radio.c: BACK / PTT */
 
 #define CHIP       1
 #define SYM_MS     160u
@@ -188,7 +187,7 @@ int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
                 break;
             }
             if (ft8tx_abort) {
-                rc = -50; /* halted (BACK / PTT / console / TX off) */
+                rc = -50; /* halted: radio_halt() (PTT, the TX key, console, watchdog) */
                 break;
             }
             uint16_t v = reg40(p, tone_at(p, j));

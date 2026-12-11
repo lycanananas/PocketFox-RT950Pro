@@ -13,6 +13,7 @@
 #include "qlog.h"
 #include "qso.h"
 #include "radio.h"
+#include "ft8radio.h"
 #include "rx.h"
 
 #include "FreeRTOS.h"
@@ -394,7 +395,7 @@ static void txbar(void)
     } else if (rs.state == RS_CAL) {
         row(r, " Calibrating frequency", C_BLACK, C_CY);
     } else if (q.active && q.tx_enabled) {
-        uint32_t w = radio_tx_wait_ms(q.parity);
+        uint32_t w = ft8radio_tx_wait_ms(q.parity);
         char when[12];
         if (w == 0) {
             snprintf(when, sizeof when, "now");

@@ -62,7 +62,7 @@ const float ft8tx_pulse[{len(pulse)}] = {{
 {rows(pulse)}
 }};
 """
-    (ROOT / "src" / "tables.c").write_text(text)
+    (ROOT / "src" / "apps" / "ft8" / "tables.c").write_text(text)
     print(f"src/apps/ft8/tables.c: {len(sin_q)} + {len(phi)} + {len(pulse)} values")
 
 

@@ -1,7 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* The radio task: owns the Si4732, both BK4829s and the RF path. Band changes, calibration and transmissions are
- * requests that it carries out at the right moment of the slot. */
+/* The radio task: owns the Si4732, both BK4829s and the RF path. Band changes, calibration and the tune signal are
+ * requests that it carries out at the right moment of the slot; FT8 transmissions are the FT8 app's
+ * (src/apps/ft8/ft8radio.h), run from this task. */
 #ifndef RADIO_H
 #define RADIO_H
 #include <stdbool.h>
@@ -35,12 +36,6 @@ void radio_cal_mode(int drive); /* -1: BK stage B1 without the PA (default); els
 void radio_tune(bool on);       /* steady carrier for an antenna tuner: on (30 s at most) / off now */
 int32_t radio_tune_left_ms(void); /* ms of tuning left, -1 when not tuning */
 void radio_halt(void);          /* stops a transmission at once (and the sequencer's TX enable) */
-/* When the next transmission in a slot of `parity` can start, in ms from now (0: in the current slot, late if need
- * be); for the TX bar's countdown. */
-uint32_t radio_tx_wait_ms(int parity);
-/* Decode task, after the sequencer has seen slot `decoded_slot`: if we are already sending in the next slot and
- * the sequencer now wants another message, swap the rest of it (as far as it can still be). */
-void radio_tx_recheck(int32_t decoded_slot);
 void radio_speaker_ready(void); /* the speaker may come on (after the boot splash) */
 bool radio_busy(void);          /* keyed or calibrating */
 /* (test) receive on BK4829 `chip` (-1: back to the Si4732) at hz with a bkrx profile and REG_48 AF gain (12 bits).

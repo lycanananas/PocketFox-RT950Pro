@@ -2,7 +2,8 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 /* The FT8 app's transmitter, run by the radio task (radio.c asks ft8radio_poll every 10 ms): when a message goes
  * out in the slot, its symbols and tone frequencies, the late start, and the swap when a late decode changes what
- * should be sent. Moved from radio.c (2026-12-11) so the radio itself knows nothing about FT8. */
+ * should be sent. Moved from radio.c (2026-12-11): the radio no longer decides when or what FT8 sends. It still
+ * uses the FT8 code for calibration and the tune signal (AGENTS.md, Source layout). */
 #include "ft8radio.h"
 #include "app.h"
 #include "console.h"
@@ -31,21 +32,12 @@
 #define TX_LAST_SYM 72u   /* the latest first symbol: at least the last sync block (7 symbols, ~1.1 s) goes out */
 #define TX_PREP_MS  (20u + TX_GLIDE_MS + 10u) /* relay settle, the glide, margin */
 /* Wait for the previous slot's decode (and the sequencer's answer to it) only as long as the whole message can still
- * start: later, start with what the sequencer has and let a late decode swap the rest (radio_tx_recheck). */
+ * start: later, start with what the sequencer has and let a late decode swap the rest (ft8radio_recheck). */
 #define TX_DEC_WAIT_MS (TX_SYM0_MS + TX_SLIP_MS - TX_PREP_MS)
 
 extern ftx_callsign_hash_interface_t rx_hash_if;
 
-#define lock radio_lock /* the moved code as it was */
-#define rs   radio_rs
-#define set_state   radio_set_state
-#define clear_state radio_clear_state
-#define speaker_set radio_speaker
-#define rx_path     radio_rx_path
-#define si_retune   radio_si_retune
-
-/* NULL: ready to send; else why not */
-/* The message's symbols; NULL if ready, else why not. Also called by the decode task (radio_tx_recheck). */
+/* The message's symbols; NULL if ready, else why not. Also called by the decode task (ft8radio_recheck). */
 static const char *tx_encode(const char *text, uint8_t *sym)
 {
     ftx_message_t msg;
@@ -114,7 +106,7 @@ static uint8_t swap_sym[FT8_SYMBOLS];
 static char swap_text[36];
 static volatile bool swap_posted;
 
-void radio_tx_recheck(int32_t decoded_slot)
+void ft8radio_recheck(int32_t decoded_slot)
 {
     radio_status_t s = radio_status();
     if (s.state != RS_TX || s.tx_slot != decoded_slot + 1 || swap_posted || !strcmp(s.tx_text, "TUNE")) {
@@ -128,14 +120,14 @@ void radio_tx_recheck(int32_t decoded_slot)
         return;
     }
     /* post it only to the transmission it was made for: transmit() clears any swap when it starts the next one */
-    xSemaphoreTake(lock, portMAX_DELAY);
-    bool same = rs.state == RS_TX && rs.tx_slot == s.tx_slot && !swap_posted;
+    xSemaphoreTake(radio_lock, portMAX_DELAY);
+    bool same = radio_rs.state == RS_TX && radio_rs.tx_slot == s.tx_slot && !swap_posted;
     if (same) {
         strcpy(swap_text, text);
         swap_posted = true;
         ft8tx_swap(swap_sym);
     }
-    xSemaphoreGive(lock);
+    xSemaphoreGive(radio_lock);
     if (same && cfg.uart_log) {
         console_printf("T swap asked: %s\r\n", text);
     }
@@ -148,28 +140,28 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     strncpy(text, text_in, sizeof text - 1u);
     text[sizeof text - 1u] = 0;
     ft8tx_t p;
-    /* state and slot together: radio_tx_recheck looks at both. A swap left from an earlier transmission is dropped,
-     * and BACK (ft8tx_abort) counts from here on: the UI sees RS_TX from this point. */
-    xSemaphoreTake(lock, portMAX_DELAY);
+    /* state and slot together: ft8radio_recheck looks at both. A swap left from an earlier transmission is dropped,
+     * and radio_halt() (ft8tx_abort) counts from here on: the UI sees RS_TX from this point. */
+    xSemaphoreTake(radio_lock, portMAX_DELAY);
     ft8tx_swap_clear();
     swap_posted = false;
     ft8tx_abort = false;
-    rs.tx_slot = slot;
-    strncpy(rs.tx_text, text, sizeof rs.tx_text - 1u);
-    rs.tx_ms = 0;
-    rs.tx_first = 0;
-    rs.state = RS_TX;
-    xSemaphoreGive(lock);
+    radio_rs.tx_slot = slot;
+    strncpy(radio_rs.tx_text, text, sizeof radio_rs.tx_text - 1u);
+    radio_rs.tx_ms = 0;
+    radio_rs.tx_first = 0;
+    radio_rs.state = RS_TX;
+    xSemaphoreGive(radio_lock);
     const char *why = tx_params(text, hz, &p, sym);
     if (why) {
-        set_state(RS_RX, why);
+        radio_set_state(RS_RX, why);
         qso_tx_done(slot, text, -100, 0, false);
         return;
     }
     rx_skip_slot(slot);
     int rc = -101;
     uint32_t first = 0;
-    speaker_set(false);
+    radio_speaker(false);
     if (path_set(PATH_HF) == PATH_OK) {
         vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
         uint64_t s0 = (uint64_t)slot * RX_SLOT_MS;
@@ -189,18 +181,19 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
             uint32_t held = 0;
             p.sym = sym;
             p.first = first;
-            /* BACK between qso_tx_for() and RS_TX turned TX off before ft8tx_abort counted: check it here too */
+            /* TX turned off (PTT, the TX key, console) between qso_tx_for() and RS_TX, before ft8tx_abort counted:
+             * check it here too */
             if (!ft8tx_abort && qso_get().tx_enabled) {
                 rc = ft8tx_run(&p, &held);
             } else {
                 rc = -102;
             }
-            xSemaphoreTake(lock, portMAX_DELAY);
-            rs.tx_ms = held;
-            rs.tx_rc = rc;
-            rs.tx_start_ms = start;
-            rs.tx_first = (uint8_t)first;
-            xSemaphoreGive(lock);
+            xSemaphoreTake(radio_lock, portMAX_DELAY);
+            radio_rs.tx_ms = held;
+            radio_rs.tx_rc = rc;
+            radio_rs.tx_start_ms = start;
+            radio_rs.tx_first = (uint8_t)first;
+            xSemaphoreGive(radio_lock);
             if (cfg.uart_log) {
                 console_printf("T slot+%ld ms, from symbol %lu, rc %d\r\n", (long)start, (unsigned long)first, rc);
             }
@@ -220,17 +213,17 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     }
     ft8tx_swap_clear();
     swap_posted = false;
-    rx_path();
-    si_retune();
+    radio_rx_path();
+    radio_si_retune();
     if (rc == 0 || rc == RADIO_TX_TOO_LATE) {
-        clear_state(RS_RX); /* too late for this slot, the next one will do */
+        radio_clear_state(RS_RX); /* too late for this slot, the next one will do */
     } else {
-        set_state(RS_RX, "TX cut or refused");
+        radio_set_state(RS_RX, "TX cut or refused");
     }
     qso_tx_done(slot, text, rc, (uint8_t)first, swapped);
 }
 
-uint32_t radio_tx_wait_ms(int parity)
+uint32_t ft8radio_tx_wait_ms(int parity)
 {
     uint64_t now = utc_ms();
     int32_t slot = (int32_t)(now / RX_SLOT_MS);
@@ -262,7 +255,7 @@ bool ft8radio_poll(int32_t slot, uint32_t pos)
             tx_checked = slot; /* too late: the next slot */
         } else {
             rx_stat_t s = rx_stats();
-            bool decoded = s.seq_slot >= slot - 1 || rx_slot_skipped(slot - 1) || rs.tx_slot == slot - 1 ||
+            bool decoded = s.seq_slot >= slot - 1 || rx_slot_skipped(slot - 1) || radio_rs.tx_slot == slot - 1 ||
                            pos > TX_DEC_WAIT_MS;
             char text[36];
             uint16_t hz;

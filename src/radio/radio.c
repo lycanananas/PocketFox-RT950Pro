@@ -2,15 +2,18 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "radio.h"
 #include "radio_app.h"
-#include "ft8radio.h"
 #include "app.h"
 #include "bk4829.h"
 #include "bkrx.h"
 #include "board.h"
 #include "console.h"
+#include "rfpath.h"
+/* The FT8 app, still used by the radio itself: ft8radio (its transmitter, asked every 10 ms), ft8tx (the keyed
+ * tone for calibration and the tune signal), rx (the tone measured on the waterfall, slots not decoded), qso (the
+ * sequencer off while tuning). AGENTS.md, Source layout. */
+#include "ft8radio.h"
 #include "ft8tx.h"
 #include "qso.h"
-#include "rfpath.h"
 #include "rx.h"
 #include "si4732.h"
 #include "txleak.h"

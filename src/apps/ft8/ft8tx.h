@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* FT8 symbols on the PA stage (TXLEAK image only): 8-GFSK, 6.25 baud, BT 2 (the FT8 pulse), through the BK4829's
+/* FT8 symbols on the PA stage: 8-GFSK, 6.25 baud, BT 2 (the FT8 pulse), through the BK4829's
  * tone generator held at a fixed phase and REG_40's mantissa (d = K * 2^E * (1 + m/256), measured 2026-12-09).
  * The caller gives the tone-0 mantissa and the mantissa step per tone, both x16. */
 #ifndef FT8TX_H
@@ -35,6 +35,7 @@ enum { FT8TX_SWAP_NONE = 0, FT8TX_SWAP_DONE, FT8TX_SWAP_LATE };
 int ft8tx_swap_result(void);
 void ft8tx_swap_clear(void);
 
+/* Also used by the radio itself (radio.c): to be moved to src/radio/ with the keying they share. */
 /* Calibration reference: tone m held; drive < 0: stage B1 without the PA (path si-am), else the PA stage at that
  * drive (path hf). Returns the tone offset in mHz, < 0 on error. */
 int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive);

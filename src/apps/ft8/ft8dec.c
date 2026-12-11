@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2018 Kārlis Goba
  * SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: MIT */
-/* FT8 candidate search and demodulation over a 4-bit waterfall (ft8rx.c): a modified copy of ft8_lib's
+/* FT8 candidate search and demodulation over a 4-bit waterfall (rx.c): a modified copy of ft8_lib's
  * ft8/decode.c (https://github.com/kgoba/ft8_lib). Changes: the waterfall is read through MAG4() (one nibble per
  * value, companded above a per-block floor) instead of uint8_t pointers; decoding with a-priori bits
  * (ft8dec_decode_ap, src/apps/ft8/ft8dec.h); subtraction of decoded signals (ft8dec_subtract).

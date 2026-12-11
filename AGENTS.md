@@ -32,6 +32,10 @@
 - `src/` folders by layer (README, Layout): platform, drivers, radio, apps/ft8, ui, console, core, memtool. New code
   goes where its layer is; a driver does not call the FT8 app, the radio does not depend on the UI. Each folder is in
   the include path (CMakeLists.txt `PF_INC`, `sim/build.sh`): include by file name.
+- Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune
+  signal (`ft8tx` keying, `rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
+  runs its transmitter (`ft8radio_poll`); `drivers/gps.c` and `drivers/keys.c` read the settings (`app.h`), and
+  `gps.c` saves the locator only when `radio_busy()` is false; `platform/eopb0.c` refuses while `radio_busy()`.
 
 ## Licence headers (SPDX)
 

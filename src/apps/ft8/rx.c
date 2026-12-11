@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "rx.h"
 #include "radio.h"
+#include "ft8radio.h"
 #include "app.h"
 #include "capture.h"
 #include "console.h"
@@ -993,7 +994,7 @@ static void decode_task(void *arg)
         xSemaphoreTake(lock, portMAX_DELAY);
         st.seq_slot = slot; /* the radio decides its next message only after this */
         xSemaphoreGive(lock);
-        radio_tx_recheck(slot);
+        ft8radio_recheck(slot);
         /* the console log last: a slow cable must not delay the sequencer (late replies, wrong swaps) */
         if (cfg.uart_log) {
             char hms[9];

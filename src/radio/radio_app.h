@@ -14,7 +14,7 @@
 
 extern SemaphoreHandle_t radio_lock; /* guards radio_rs */
 extern radio_status_t radio_rs;
-extern volatile bool ft8tx_abort; /* radio_halt(): stop the key now */
+extern volatile bool ft8tx_abort; /* radio_halt(): stop the key now (read by ft8tx_run, ft8radio.c) */
 
 void radio_set_state(radio_state_t s, const char *err); /* err NULL: keep the last error */
 void radio_clear_state(radio_state_t s);                /* after a success: the last error no longer applies */

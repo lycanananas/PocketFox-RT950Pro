@@ -12,5 +12,11 @@
 bool ft8radio_poll(int32_t slot, uint32_t pos);
 /* A QSO is sending (TX on); *here: in this slot. Calibration keeps out of our slots. */
 bool ft8radio_sending(int32_t slot, bool *here);
+/* When the next transmission in a slot of `parity` can start, in ms from now (0: in the current slot, late if need
+ * be); for the TX bar's countdown. */
+uint32_t ft8radio_tx_wait_ms(int parity);
+/* Decode task, after the sequencer has seen slot `decoded_slot`: if we are already sending in the next slot and
+ * the sequencer now wants another message, swap the rest of it (as far as it can still be). */
+void ft8radio_recheck(int32_t decoded_slot);
 
 #endif
