@@ -21,7 +21,7 @@ By **Adrian Grzeca, SQ5FOX** (Lycanananas), vibed with Claude.
 The screens come from the firmware's own drawing code, run on a PC (`sim/build.sh`).
 
 - **RX** from 1.8 to 30 MHz through the radio's Si4732 (USB); below 18 MHz receive only and untested. The audio is sampled continuously at 6400 Hz and
-  decoded on the radio's MCU, an AT32F403A at 240 MHz with 96 KB of RAM. The decoder is based on ft8_lib and works
+  decoded on the radio's MCU, an AT32F403A at 240 MHz with 224 KB of RAM. The decoder is based on ft8_lib and works
   over a 4-bit waterfall.
 - **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory HF power table (High is
   full power), FT8 inside the amateur bands only. The FT8 tones come from the chip's own tone generator,
@@ -77,10 +77,8 @@ This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample
 ## FAQ
 
 **Why is the sensitivity lower than on other FT8 receivers?**
-Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 96 KB of RAM.
-The chip has 224 KB of RAM, but the other 128 KB can only be switched on by
-rewriting the MCU's option bytes, and a mistake there could brick the radio, so this firmware does not do it; the
-gain is not worth the risk. A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
+Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 224 KB of RAM
+(PocketFox switches it on; the factory setting is 96 KB). A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
 memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
 that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own (see
 [Measured on the bench](#measured-on-the-bench)).
@@ -89,6 +87,7 @@ that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs
 FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it
 covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
 receive FT8 through them.
+They could, but PocketFox stays on HF: the BK4829 transmitter's spurious signals, measured on HF, are not risked on 2 m and 70 cm.
 
 **Why does the signal level read so high?**
 The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about −45 dBm (S9+25) on plain band noise, where a calibrated
@@ -133,12 +132,10 @@ pulse-per-second line to the processor, so the clock it sets is within a few ten
 does the rest. For the same reason it does not help the frequency calibration.
 
 **What may come later?**
-Ideas, not promises. The radio has two transceiver chips: one fixed on VHF, the other on either HF or UHF. The aim is for the
-firmware to use more of that hardware:
+Ideas, not promises. PocketFox stays on HF; the aim is to do more there:
 
 - CW and FM on the same HF bands as FT8;
-- SSB voice reception on the same bands;
-- maybe FT8, CW and FM on 2 m and 70 cm (no SSB there).
+- SSB voice reception on the same bands.
 
 **Can I go back to the original firmware?**
 Yes. The radio's bootloader and factory calibration are never changed. PocketFox runs only with 224 KB of RAM and
@@ -191,9 +188,11 @@ browser with Web Serial (Firefox 151+ or Chromium-based 89+).
 ## Safety
 
 The image is loaded by the radio's own bootloader, which stays untouched. Nothing in this firmware writes the radio's
-calibration data or the MCU option bytes. The SPI flash is only read. Settings are kept in the last 2 KB of the MCU's
-internal flash (0x080FF800) and the QSO log just below it (0x080F8000–0x080FF7FF); both survive firmware updates.
-The program stays below 0x080F0000.
+calibration data. The SPI flash is only read. The only MCU option byte it changes is the RAM size (EOPB0,
+96 KB or 224 KB): to 224 KB at the first start, back to 96 KB from the memory tool; read protection and the other
+option bytes stay as they are. Settings are kept in the last 2 KB of the MCU's internal flash (0x080FF800) and the
+QSO log just below it (0x080F8000–0x080FF7FF); both survive firmware updates. A counter of RAM size tries uses
+0x080EF800–0x080EFFFF. The program stays below 0x080EF800.
 
 You need an amateur radio licence to transmit. The firmware transmits FT8 only inside the 17 / 15 / 12 / 10 m amateur
 bands, with limits on key time (an FT8 message, or a tune signal of at most 30 s, then at least as long a pause).

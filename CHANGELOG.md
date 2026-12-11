@@ -26,6 +26,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Calibration at start-up runs first thing, without waiting for the start of a slot. After a band change (band key
   or leaving the menu) it waits 10 s after the last change, so stepping through the bands no longer calibrates too
   early. A calibration that runs into the next slot skips decoding that slot too.
+- README and home page: 224 KB of RAM in the FAQ, the RAM size option byte and the flash used in Safety; 2 m and
+  70 cm are no longer planned (PocketFox stays on HF).
 - Manual: the Status screen line by line; the manual, the README and the FAQ explain why the signal level reads
   far too high.
 

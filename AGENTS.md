@@ -35,7 +35,10 @@
 - Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune
   signal (`ft8tx` keying, `rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
   runs its transmitter (`ft8radio_poll`); `drivers/gps.c` and `drivers/keys.c` read the settings (`app.h`), and
-  `gps.c` saves the locator only when `radio_busy()` is false; `platform/eopb0.c` refuses while `radio_busy()`.
+  `gps.c` saves the locator only when `radio_busy()` is false; `platform/eopb0.c` refuses while `radio_busy()`;
+  `drivers/dac1.c` asks `txleak_pa_keyed()` (radio) before it drives the PA (DAC2), a safety check;
+  `platform/memsetup.c` draws the memory error screen and reads the keys (`lcd`, `keys`); the radio reads the
+  settings (`app.h`, in `core/` with `main.c`). `console.h` (log and panic output) may be included from any layer.
 
 ## Licence headers (SPDX)
 

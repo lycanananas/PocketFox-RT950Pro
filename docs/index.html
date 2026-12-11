@@ -86,16 +86,15 @@ screen.</p>
 
 <h2 id="faq">FAQ</h2>
 <h3>Why is the sensitivity lower than on other FT8 receivers?</h3>
-<p>Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 96 KB of RAM.
-The chip has 224 KB of RAM, but the other 128 KB can only be switched on by
-rewriting the MCU's option bytes, and a mistake there could brick the radio, so this firmware does not do it; the
-gain is not worth the risk. A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
+<p>Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 224 KB of RAM
+(PocketFox switches it on; the factory setting is 96 KB). A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
 memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
 that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own.</p>
 <h3>Why only HF, and not 2 m and 70 cm?</h3>
 <p>FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it
 covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
-receive FT8 through them.</p>
+receive FT8 through them.
+They could, but PocketFox stays on HF: the BK4829 transmitter's spurious signals, measured on HF, are not risked on 2 m and 70 cm.</p>
 <h3>Why does the signal level read so high?</h3>
 <p>The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about &minus;45 dBm (S9+25) on plain band noise, where a
 calibrated receiver would show S3 or less. It is useful to compare (antenna or none, band to band), not as a real
@@ -133,12 +132,10 @@ indoors it often finds no satellites). With a fix it sets the clock (date and ti
 pulse-per-second line to the processor, so the clock it sets is within a few tenths of a second; Follow signals
 does the rest. For the same reason it does not help the frequency calibration.</p>
 <h3>What may come later?</h3>
-<p>Ideas, not promises. The radio has two transceiver chips: one fixed on VHF, the other on either HF or UHF. The aim is for the
-firmware to use more of that hardware:</p>
+<p>Ideas, not promises. PocketFox stays on HF; the aim is to do more there:</p>
 <ul>
   <li>CW and FM on the same HF bands as FT8;</li>
-  <li>SSB voice reception on the same bands;</li>
-  <li>maybe FT8, CW and FM on 2 m and 70 cm (no SSB there).</li>
+  <li>SSB voice reception on the same bands.</li>
 </ul>
 <h3>Can I go back to the original firmware?</h3>
 <p>Yes. The radio's bootloader and factory calibration are never changed. PocketFox runs only with 224 KB of RAM and

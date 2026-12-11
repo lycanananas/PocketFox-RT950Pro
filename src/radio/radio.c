@@ -28,7 +28,7 @@
 #define SI_CORR_DEFAULT 51000 /* ppb: this radio's Si4732 before calibration */
 #define SI_VOLUME       56u
 
-/* Calibration: BK4829 chip 1 keyed (stage B1, no PA) on a 10 Hz step near dial + 1 kHz with FT8 tone mantissa 22,
+/* Calibration: BK4829 chip 1 keyed (PA stage at CAL_DRIVE, path hf) on a 10 Hz step near dial + 1 kHz with FT8 tone mantissa 22,
  * heard by the Si4732 as a tone near 1 kHz. */
 #define CAL_M          22u
 #define CAL_OFFSET_HZ  940u   /* carrier above the dial */
