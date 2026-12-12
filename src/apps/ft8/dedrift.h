@@ -8,11 +8,7 @@
 #include <stdint.h>
 
 typedef struct {
-    uint8_t **blk2;        /* fine (3.125 Hz) blocks, decoder order: [time sub][bin parity][bin] nibbles */
-    uint8_t **blk1;        /* coarse (6.25 Hz) blocks: [time sub][bin] nibbles */
-    const uint8_t *fl2;    /* floors per block (0.5 dB) */
-    const uint8_t *fl1;
-    const uint8_t *lvl_lo; /* the companding's thresholds (16) */
+    uint8_t **blk;         /* 3.125 Hz blocks, decoder order: [time sub][bin parity][bin], 6-bit values (ft8dec.h) */
     int nblk, nbins, tsub;
     int first;             /* the first block of the slot itself (the decoder's window starts earlier) */
 } dedrift_wf_t;

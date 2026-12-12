@@ -114,7 +114,8 @@ radio either way.
 ## What the extra RAM buys (first use)
 
 A second decoder waterfall with 3.125 Hz frequency steps (FT8 `freq_osr` 2, 4 bits, 92.6 KB in `.ram2`), switched
-at run time with `wfosr 1|2`. Live sensitivity on 10 m (HackRF signal + noise, 30 signals per point):
+at run time with `wfosr 1|2`. (Since 0.9.5 there is one 6-bit 3.125 Hz waterfall, partly in `.ram2`, and the 6.25 Hz
+plane is read from it: [waterfall-6bit.md](waterfall-6bit.md).) Live sensitivity on 10 m (HackRF signal + noise, 30 signals per point):
 3.125 Hz gave about +0.8 dB on the Si4732 (50 % decodes at -14.9 instead of -14.1 dB file SNR) and about
 +1.2 dB on the BK4829. Decoding then takes about 1300 ms per slot (the time budget), against about 700 ms.
 

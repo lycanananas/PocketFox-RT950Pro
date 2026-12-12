@@ -38,7 +38,6 @@
 #define NUM_BINS    (MAX_BIN - MIN_BIN)   /* 449 */
 #define TSUB        2u                    /* rows per symbol, 80 ms apart */
 #define ROW         (TSUB * NUM_BINS)     /* values per block */
-#define BLK_BYTES   (ROW / 2u)            /* 4 bits per value */
 #define BLOCKS      93u                   /* per slot: 14.88 s */
 #define ROWS        (BLOCKS * TSUB)
 #define RING        101u                  /* blocks: DEC_BLOCKS + 12 (1.92 s for the decoder, which needs up to
@@ -49,11 +48,11 @@
 #define DRIFT_PRE   4u /* blocks before the slot that dedrift moves too */
 _Static_assert(DEC_BLOCKS <= FT8DEC_MAXBLK, "ft8dec.c maps at most FT8DEC_MAXBLK blocks of a slot");
 _Static_assert(RX_WF_LINES == RING - 2u, "rx.h RX_WF_LINES: the lines rx_wf_line serves");
-_Static_assert(ROW == 898u, "ft8dec.c MAG4 assumes a 898-value block");
+_Static_assert(NUM_BINS <= FT8DEC_MAXBINS, "ft8dec.c: the search's row cache");
 _Static_assert(RX_HZ_MAX == (MAX_BIN - 1u) * 25u / 4u && RX_HZ_MIN == MIN_BIN * 25u / 4u, "rx.h: the band");
 _Static_assert(RX_WF_CH * 4u <= NUM_BINS, "GUI channels: 4 bins each");
 
-#define MIN_SCORE  6    /* host bench: -18 dB 30 -> 39 % against 10; affordable since 240 MHz */
+#define MIN_SCORE  7    /* 6-bit waterfall, host bench: as sensitive as 6 with 4 bits, 20 % fewer LDPC runs */
 #define DEC_BUDGET_MS rx_budget_ms /* stop trying candidates (best first) after this: the answer must fit the next slot */
 #define MAX_CANDS  100
 #define LDPC_ITERS 25
@@ -70,29 +69,44 @@ _Static_assert(RX_WF_CH * 4u <= NUM_BINS, "GUI channels: 4 bins each");
 static struct {
     int16_t hist[WIN];           /* the last WIN samples (the window; the FFT's other NFFT - WIN are zeros) */
     float buf[NFFT];             /* FFT, re/im interleaved */
-    uint8_t row[ROW];            /* the block being built, 8-bit (0.5 dB from -120 dB) */
-    uint8_t mag[RING * BLK_BYTES];
-    uint8_t floor_[RING];
+    uint8_t row[ROW];            /* the 6.25 Hz rows of the block being built (the larger of each pair), 8-bit */
+    uint8_t floor_[RING];        /* their median - 4 dB: the floor of the 6.25 Hz view (GUI, busy map, SNR) */
 } ws;
 
-/* 4-bit companding above the block floor (median - 4 dB): 2 dB steps over noise and weak signals, growing for strong
- * ones, up to 76 dB. Value q stands for ft8dec_level[q]. The old top of 59.5 dB clipped +40 dB SNR stations: their
- * tone and its neighbours all hit 15 and sync lost its contrast (bench: 56 % at +40 dB, 0 % at +50 dB; now 100 %). */
-static const uint8_t lvl_lo[16] = {0, 4, 8, 12, 16, 20, 24, 28, 34, 40, 48, 56, 68, 84, 106, 134};
-const uint8_t ft8dec_level[16] = {2, 6, 10, 14, 18, 22, 26, 31, 37, 44, 52, 62, 76, 95, 120, 152};
-const uint8_t *ft8dec_floor = ws.floor_;
+/* The waterfall: 3.125 Hz bins (both FFT bins of each 6.25 Hz pair: [time sub][freq sub][bin]), 6 bits a value
+ * (ft8dec.h), companded above the block's floor (median - 4 dB): 1 dB steps up to 40 dB, then 2 dB steps up to
+ * 87 dB. Host bench against the 4-bit companding (2 dB steps growing to 26 dB at the top): with the Si4732's wide
+ * skirts (a tone's neighbour only ~4 dB down) +12 dB stations after our TX 73 % -> 93 %, weak ones as before
+ * (agent-docs/waterfall-6bit.md). Value q is ft8dec_level[q]; quant6() is the inverse. The 6.25 Hz plane the search
+ * reads is the larger of each pair (ft8dec.c), not stored. */
+const uint8_t ft8dec_level[FT8DEC_NLEV] = {
+    1,   3,   5,   7,   9,   11,  13,  15,  17,  19,  21,  23,  25,  27,  29,  31,  33,  35,  37,  39,  41,  43,
+    45,  47,  49,  51,  53,  55,  57,  59,  61,  63,  65,  67,  69,  71,  73,  75,  77,  79,  82,  86,  90,  94,
+    98,  102, 106, 110, 114, 118, 122, 126, 130, 134, 138, 142, 146, 150, 154, 158, 162, 166, 170, 174};
+const uint8_t ft8dec_fill = 4; /* level 9: about the noise median (floor + 8) */
+#define WF_TX_LINE 18u         /* level 37: our own tones during a key (store_blank) */
+static inline unsigned quant6(int d)
+{
+    return d < 0 ? 0u : d < 80 ? (unsigned)d >> 1 : d < 172 ? 40u + ((unsigned)(d - 80) >> 2) : 63u;
+}
+const uint8_t *ft8dec_floor;
 
-/* (test, 224 KB only) freq_osr 2 for the decoder: 3.125 Hz steps. Rows of both planes (bins 2b and 2b+1 of the
- * FFT: [time sub][freq sub][bin]) in a second ring in the upper 128 KB; ws keeps the larger of each pair for the
- * GUI, the busy map and the SNR. */
-#define ROW2 (TSUB * 2u * NUM_BINS)
-#define BLK2 (ROW2 / 2u)
+/* The ring: RING blocks of BLK6 bytes, the first RING_HI in RAM2, the rest in RAM1 (each region followed by the
+ * byte ft8dec_get6 may read past a block). */
+#define ROW2    (TSUB * 2u * NUM_BINS)
+#define BLK6    FT8DEC_BYTES6(ROW2)
+#define RING_HI 68u /* RAM2: about what the 4-bit 3.125 Hz ring took; the rest where the 4-bit 6.25 Hz ring was */
+_Static_assert(ROW2 % 4u == 0u, "ft8dec.h: whole groups of 4 values per block");
 static struct {
-    uint8_t row[ROW2];
-    uint8_t mag[RING * BLK2];
+    uint8_t row[ROW2]; /* the block being built, 8-bit (0.5 dB from -120 dB) */
+    uint8_t mag[RING_HI * BLK6 + 4u];
     uint8_t floor_[RING];
 } ws2 __attribute__((section(".ram2")));
+static uint8_t mag_lo[(RING - RING_HI) * BLK6 + 4u];
+uint8_t *ft8dec_ring[RING];
 static volatile uint8_t fosr = 2; /* PocketFox runs only with 224 KB */
+
+static inline uint8_t *blk6(uint32_t phys) { return ft8dec_ring[phys]; }
 
 int rx_fosr(void) { return fosr; }
 
@@ -176,25 +190,12 @@ static void store_blank(uint32_t phys)
     uint32_t prev = (phys + RING - 1u) % RING;
     uint16_t k0 = tx_k0;
     ws.floor_[phys] = ws.floor_[prev];
-    uint8_t *m = ws.mag + phys * BLK_BYTES;
-    memset(m, 0x22, BLK_BYTES);
-    for (uint32_t t = 0; k0 != 0xFFFFu && t < TSUB; t++) {
-        for (uint32_t k = k0; k < k0 + 8u; k++) {
-            uint32_t i = t * NUM_BINS + k;
-            m[i / 2u] = (uint8_t)((m[i / 2u] & ((i & 1u) ? 0x0Fu : 0xF0u)) | (8u << ((i & 1u) * 4u)));
-        }
+    ws2.floor_[phys] = ws2.floor_[prev];
+    memset(ws2.row, ft8dec_fill, ROW2);
+    for (uint32_t r = 0; k0 != 0xFFFFu && r < TSUB * 2u; r++) {
+        memset(ws2.row + r * NUM_BINS + k0, WF_TX_LINE, 8u);
     }
-    if (fosr == 2) {
-        ws2.floor_[phys] = ws2.floor_[prev];
-        uint8_t *m2 = ws2.mag + phys * BLK2;
-        memset(m2, 0x22, BLK2);
-        for (uint32_t r = 0; k0 != 0xFFFFu && r < TSUB * 2u; r++) {
-            for (uint32_t k = k0; k < k0 + 8u; k++) {
-                uint32_t i = r * NUM_BINS + k;
-                m2[i / 2u] = (uint8_t)((m2[i / 2u] & ((i & 1u) ? 0x0Fu : 0xF0u)) | (8u << ((i & 1u) * 4u)));
-            }
-        }
-    }
+    ft8dec_pack6(blk6(phys), 0, (int)ROW2, ws2.row);
 }
 
 /* ---- messages ---- */
@@ -250,20 +251,28 @@ static uint8_t busy_lvl[2][RX_WF_CH]; /* last even / odd slot */
 
 uint32_t rx_wf_count(void) { return wf_n; }
 
-static unsigned chan_max(const uint8_t *m, uint32_t c)
+/* GUI levels 0..15: the 4-bit companding of earlier versions over the 6.25 Hz view's floor (the palette and the busy
+ * map's thresholds stay) */
+static const uint8_t gui_lo[16] = {0, 4, 8, 12, 16, 20, 24, 28, 34, 40, 48, 56, 68, 84, 106, 134};
+
+static unsigned chan_max(uint32_t phys, uint32_t c)
 {
+    const uint8_t *m = blk6(phys);
     unsigned q = 0;
     for (uint32_t t = 0; t < TSUB; t++) {
-        uint32_t i0 = t * NUM_BINS + c * 4u;
+        uint32_t i0 = t * 2u * NUM_BINS + c * 4u;
         for (uint32_t k = 0; k < 4u; k++) {
-            uint32_t i = i0 + k;
-            unsigned v = (m[i / 2u] >> ((i & 1u) * 4u)) & 15u;
-            if (v > q) {
-                q = v;
-            }
+            unsigned a = ft8dec_get6(m, (int)(i0 + k)), b = ft8dec_get6(m, (int)(i0 + NUM_BINS + k));
+            a = a > b ? a : b;
+            q = a > q ? a : q;
         }
     }
-    return q;
+    int d = (int)ws2.floor_[phys] + ft8dec_level[q] - (int)ws.floor_[phys];
+    unsigned g = 0;
+    while (g < 15u && d >= (int)gui_lo[g + 1u]) {
+        g++;
+    }
+    return g;
 }
 
 bool rx_wf_line(uint32_t n, uint8_t out[RX_WF_CH])
@@ -272,9 +281,8 @@ bool rx_wf_line(uint32_t n, uint8_t out[RX_WF_CH])
     if (n >= have || have - n > RING - 2u) {
         return false;
     }
-    const uint8_t *m = ws.mag + (n % RING) * BLK_BYTES;
     for (uint32_t c = 0; c < RX_WF_CH; c++) {
-        out[c] = (uint8_t)chan_max(m, c);
+        out[c] = (uint8_t)chan_max(n % RING, c);
     }
     return true;
 }
@@ -308,9 +316,8 @@ uint16_t rx_free_hz(int parity)
 
 static void gui_block(uint32_t phys)
 {
-    const uint8_t *m = ws.mag + phys * BLK_BYTES;
     for (uint32_t c = 0; c < RX_WF_CH; c++) {
-        if (chan_max(m, c) >= 6u && busy_cnt[c] < 255u) {
+        if (chan_max(phys, c) >= 6u && busy_cnt[c] < 255u) {
             busy_cnt[c]++;
         }
     }
@@ -425,22 +432,18 @@ static inline uint8_t to_u8(float p)
     return (uint8_t)(s < 0 ? 0 : s > 255 ? 255 : s);
 }
 
-/* One waterfall row (time sub t): the larger of each pair of 3.125 Hz bins, 0.5 dB units; with freq_osr 2 also
- * both bins of the pair into ws2.row. */
+/* One waterfall row (time sub t), 0.5 dB units: both 3.125 Hz bins of each pair into ws2.row, the larger into ws.row
+ * (its median is the 6.25 Hz view's floor). */
 static void do_row(uint32_t t)
 {
     uint8_t *r = ws.row + t * NUM_BINS;
-    bool two = fosr == 2;
     uint8_t *e = ws2.row + t * 2u * NUM_BINS, *o = e + NUM_BINS;
     for (uint32_t b = MIN_BIN; b < MAX_BIN; b++) {
         float p1 = mag2_k(ws.buf, 2 * b), p2 = mag2_k(ws.buf, 2 * b + 1);
-        float pm = p1 > p2 ? p1 : p2;
-        uint8_t v = to_u8(pm);
+        uint8_t v1 = to_u8(p1), v2 = to_u8(p2), v = v1 > v2 ? v1 : v2;
         *r++ = v;
-        if (two) {
-            *e++ = p1 > p2 ? v : to_u8(p1);
-            *o++ = p1 > p2 ? to_u8(p2) : v;
-        }
+        *e++ = v1;
+        *o++ = v2;
         float db = 0.5f * (float)v - 120.0f;
         if (db > peak_db) {
             peak_db = db;
@@ -448,56 +451,30 @@ static void do_row(uint32_t t)
     }
 }
 
-static unsigned quant4(int d)
+/* median - 8 (4 dB) of n 8-bit values */
+static int floor_of(const uint8_t *v, uint32_t n)
 {
-    unsigned q = 0;
-    while (q < 15u && d >= (int)lvl_lo[q + 1u]) {
-        q++;
+    static uint16_t h[256];
+    memset(h, 0, sizeof h);
+    for (uint32_t i = 0; i < n; i++) {
+        h[v[i]]++;
     }
-    return q;
+    uint32_t acc = 0, med = 0;
+    while (med < 255u && (acc += h[med]) <= n / 2u) {
+        med++;
+    }
+    return med < 8u ? 0 : (int)med - 8;
 }
 
 static void store_block(uint32_t phys)
 {
-    static uint16_t h[256];
-    memset(h, 0, sizeof h);
-    for (uint32_t i = 0; i < ROW; i++) {
-        h[ws.row[i]]++;
+    ws.floor_[phys] = (uint8_t)floor_of(ws.row, ROW);
+    int lo = floor_of(ws2.row, ROW2);
+    ws2.floor_[phys] = (uint8_t)lo;
+    for (uint32_t i = 0; i < ROW2; i++) {
+        ws2.row[i] = (uint8_t)quant6((int)ws2.row[i] - lo);
     }
-    uint32_t acc = 0, med = 0;
-    while (med < 255u && (acc += h[med]) <= ROW / 2u) {
-        med++;
-    }
-    int lo = (int)med - 8;
-    if (lo < 0) {
-        lo = 0;
-    }
-    ws.floor_[phys] = (uint8_t)lo;
-    uint8_t *m = ws.mag + phys * BLK_BYTES;
-    for (uint32_t i = 0; i < ROW; i += 2) {
-        *m++ = (uint8_t)(quant4((int)ws.row[i] - lo) | (quant4((int)ws.row[i + 1] - lo) << 4));
-    }
-    if (fosr == 2) {
-        /* the second ring: its own floor (median of both planes - 4 dB) */
-        memset(h, 0, sizeof h);
-        for (uint32_t i = 0; i < ROW2; i++) {
-            h[ws2.row[i]]++;
-        }
-        acc = 0;
-        med = 0;
-        while (med < 255u && (acc += h[med]) <= ROW2 / 2u) {
-            med++;
-        }
-        int lo2 = (int)med - 8;
-        if (lo2 < 0) {
-            lo2 = 0;
-        }
-        ws2.floor_[phys] = (uint8_t)lo2;
-        uint8_t *m2 = ws2.mag + phys * BLK2;
-        for (uint32_t i = 0; i < ROW2; i += 2) {
-            *m2++ = (uint8_t)(quant4((int)ws2.row[i] - lo2) | (quant4((int)ws2.row[i + 1] - lo2) << 4));
-        }
-    }
+    ft8dec_pack6(blk6(phys), 0, (int)ROW2, ws2.row);
 }
 
 /* ---- calibration tone measurement (in the audio task, from the rows' FFT) ---- */
@@ -902,13 +879,14 @@ static bool hash_lookup(ftx_callsign_hash_type_t type, uint32_t hash, char *call
 
 ftx_callsign_hash_interface_t rx_hash_if = {.lookup_hash = hash_lookup, .save_hash = hash_save};
 
-/* Value of logical block b, row t, bin k of the slot being decoded (0.5 dB units from -120 dB). */
+/* Value of logical block b, row t, 6.25 Hz bin k of the slot being decoded (0.5 dB units from -120 dB): the larger
+ * of the pair. */
 static int wf_val(uint32_t base, int b, int t, int k)
 {
     uint32_t phys = (base + (uint32_t)b) % RING;
-    uint32_t i = (uint32_t)t * NUM_BINS + (uint32_t)k;
-    unsigned q = (ws.mag[phys * BLK_BYTES + i / 2u] >> ((i & 1u) * 4u)) & 15u;
-    return ws.floor_[phys] + ft8dec_level[q];
+    int i = (int)((uint32_t)t * 2u * NUM_BINS + (uint32_t)k);
+    unsigned q0 = ft8dec_get6(blk6(phys), i), q1 = ft8dec_get6(blk6(phys), i + (int)NUM_BINS);
+    return ws2.floor_[phys] + ft8dec_level[q0 > q1 ? q0 : q1];
 }
 
 static int snr_of(uint32_t base, const ftx_candidate_t *c, const ftx_message_t *msg)
@@ -1052,20 +1030,20 @@ static void decode_task(void *arg)
         wf.num_bins = NUM_BINS;
         wf.time_osr = TSUB;
         wf.freq_osr = 1;
-        wf.mag = ws.mag;
+        wf.mag = ws2.mag; /* not read: the decoder reads ft8dec_ring */
         wf.block_stride = (int)ROW;
         wf.protocol = FTX_PROTOCOL_FT8;
-        /* freq_osr 2: search at 6.25 Hz (wf, ws), then each candidate to the best 3.125 Hz position and the decode in
-         * wf2 (ws2). Host bench: as sensitive as a full 3.125 Hz search (50 % at -18.6 dB against -18.0 at 6.25 Hz),
-         * no slower than 6.25 Hz alone (the full search took 2.3x) */
+        /* freq_osr 2: search at 6.25 Hz (wf, the view of the larger of each pair), then each candidate to the best
+         * 3.125 Hz position and the decode in wf2 (the same ring). Host bench: as sensitive as a full 3.125 Hz
+         * search (50 % at -18.6 dB against -18.0 at 6.25 Hz), no slower than 6.25 Hz alone (the full search took
+         * 2.3x) */
         bool two = fosr == 2;
         static ftx_waterfall_t wf2;
         wf2 = wf;
         wf2.freq_osr = 2;
-        wf2.mag = ws2.mag;
         wf2.block_stride = (int)ROW2;
         ftx_waterfall_t *wd = two ? &wf2 : &wf; /* the one decoded */
-        const uint8_t *fl_d = two ? ws2.floor_ : ws.floor_;
+        ft8dec_floor = ws2.floor_;
         /* a-priori: messages to us (our call known), and in a QSO from our partner (both calls known) */
         static ft8dec_ap_t ap[2];
         int nap = rx_dec_ap ? make_ap(ap) : 0;
@@ -1089,17 +1067,11 @@ static void decode_task(void *arg)
         dedrift_mode = cfg.drift == DRIFT_LINE ? 0 : cfg.drift == DRIFT_PIECE ? 1 : 2;
         if (two && cfg.drift != DRIFT_OFF) {
             TickType_t td = xTaskGetTickCount();
-            static uint8_t *p1[DEC_BLOCKS + DRIFT_PRE], *p2[DEC_BLOCKS + DRIFT_PRE];
-            static uint8_t f1[DEC_BLOCKS + DRIFT_PRE], f2[DEC_BLOCKS + DRIFT_PRE];
+            static uint8_t *p2[DEC_BLOCKS + DRIFT_PRE];
             for (uint32_t b = 0; b < DEC_BLOCKS + DRIFT_PRE; b++) {
-                uint32_t phys = (base + RING - DRIFT_PRE + b) % RING;
-                p1[b] = ws.mag + phys * BLK_BYTES;
-                p2[b] = ws2.mag + phys * BLK2;
-                f1[b] = ws.floor_[phys];
-                f2[b] = ws2.floor_[phys];
+                p2[b] = blk6((base + RING - DRIFT_PRE + b) % RING);
             }
-            dedrift_wf_t dw = {p2, p1, f2, f1, lvl_lo, (int)(DEC_BLOCKS + DRIFT_PRE), (int)NUM_BINS, (int)TSUB,
-                               (int)DRIFT_PRE};
+            dedrift_wf_t dw = {p2, (int)(DEC_BLOCKS + DRIFT_PRE), (int)NUM_BINS, (int)TSUB, (int)DRIFT_PRE};
             drift_moved = dedrift(&dw, drift);
             ms_drift = (uint32_t)((xTaskGetTickCount() - td) * portTICK_PERIOD_MS);
         }
@@ -1115,26 +1087,17 @@ static void decode_task(void *arg)
                 nd_sub = nd;
                 cy_t = clock_cycles();
                 for (int j = 0; pass == 2 && j < nd; j++) {
-                    ftx_candidate_t c1 = dc[j];
-                    c1.freq_sub = 0; /* 3.125 Hz bin 2f + s is in 6.25 Hz bin f */
-                    ft8dec_floor = ws.floor_;
-                    ft8dec_map(&wf);
-                    ft8dec_subtract(&wf, &c1, seen[j], 0, 2, 1);
-                    if (two) {
-                        ft8dec_floor = ws2.floor_;
-                        ft8dec_map(&wf2);
-                        ft8dec_subtract(&wf2, &dc[j], seen[j], 0, 2, 1);
-                    }
+                    /* +-1 6.25 Hz bin around each tone, both planes: the search's view sees it too */
+                    ft8dec_map(wd);
+                    ft8dec_subtract(wd, &dc[j], seen[j], 0, 2, 1);
                 }
                 cy_sub += clock_cycles() - cy_t;
                 TickType_t ts = xTaskGetTickCount();
-                ft8dec_floor = ws.floor_;
                 cy_t = clock_cycles();
                 n = ftx_find_candidates(&wf, MAX_CANDS, cands, rx_dec_min);
                 cy_find += clock_cycles() - cy_t;
                 cy_t = clock_cycles();
                 if (two) {
-                    ft8dec_floor = ws2.floor_;
                     ft8dec_map(&wf2);
                     for (int i = 0; i < n; i++) {
                         ft8dec_refine(&wf2, &cands[i]);
@@ -1144,7 +1107,6 @@ static void decode_task(void *arg)
                 ms_cand += (uint32_t)(xTaskGetTickCount() - ts);
                 memset(ok_bits, 0, sizeof ok_bits);
             }
-            ft8dec_floor = fl_d;
             ft8dec_map(wd);
             cy_t = clock_cycles();
             for (int i = 0; i < n && nd < MAXDEC; i++) {
@@ -1304,22 +1266,20 @@ int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n))
     return last_dec_slot;
 }
 
-/* Debug: the last decoded slot as stored (4-bit), without stopping the waterfall: DEC_BLOCKS floors, then DEC_BLOCKS
- * blocks of BLK_BYTES, sent straight from the ring. Sending a block (~40 ms at 115200) is quicker than storing one
- * (160 ms), so the dump stays ahead of the writer when it starts within ~1.5 s of the decode. Returns the first block
- * the writer may have reached before it was sent (DEC_BLOCKS: none). Decoded signals are already subtracted
- * (pass 2). */
-uint32_t rx_dump4(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot, bool fine)
+/* Debug: the last decoded slot as stored (6-bit, ft8dec.h), without stopping the waterfall: DEC_BLOCKS floors, then
+ * DEC_BLOCKS blocks of BLK6 bytes, sent straight from the ring. Sending a block (~120 ms at 115200) is quicker than
+ * storing one (160 ms), so the dump stays ahead of the writer when it starts within ~1.5 s of the decode. Returns
+ * the first block the writer may have reached before it was sent (DEC_BLOCKS: none). Decoded signals are already
+ * subtracted (pass 2). */
+uint32_t rx_dump6(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot)
 {
     uint32_t base = last_base, g0 = last_g0, bad = DEC_BLOCKS;
-    const uint8_t *fl = fine ? ws2.floor_ : ws.floor_, *mag = fine ? ws2.mag : ws.mag;
-    const uint32_t bytes = fine ? BLK2 : BLK_BYTES;
     *slot = last_dec_slot;
     for (uint32_t b = 0; b < DEC_BLOCKS; b++) {
-        put(&fl[(base + b) % RING], 1u);
+        put(&ws2.floor_[(base + b) % RING], 1u);
     }
     for (uint32_t b = 0; b < DEC_BLOCKS; b++) {
-        put(mag + ((base + b) % RING) * bytes, bytes);
+        put(blk6((base + b) % RING), BLK6);
         /* the writer stores over block b when wf_n gets to g0 + b + RING */
         if (bad == DEC_BLOCKS && wf_n + 1u >= g0 + b + RING) {
             bad = b;
@@ -1328,15 +1288,18 @@ uint32_t rx_dump4(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot, bool
     return bad;
 }
 
-void rx_dump4_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *bins, bool fine)
+void rx_dump6_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *values)
 {
     *blocks = DEC_BLOCKS;
-    *bytes = fine ? BLK2 : BLK_BYTES;
-    *bins = fine ? 2u * NUM_BINS : NUM_BINS;
+    *bytes = BLK6;
+    *values = ROW2;
 }
 
 void rx_start(void)
 {
+    for (uint32_t i = 0; i < RING; i++) {
+        ft8dec_ring[i] = i < RING_HI ? ws2.mag + i * BLK6 : mag_lo + (i - RING_HI) * BLK6;
+    }
     lock = xSemaphoreCreateMutex();
     peak_db = -120.0f;
     xTaskCreate(decode_task, "dec", 2048, NULL, PRIO_DECODE, &dec_task);

@@ -138,6 +138,8 @@ Two different losses:
   The neighbouring tone is only about 4 dB down. The waterfall's 4-bit levels are 8-16 dB apart above about
   30 dB, so peak and neighbour often store the same level. The radio puts every +12 dB peak at about 33 dB, which is
   level 12. The HackRF's samples do not clip (peak 79.5 of 127).
+  Since 0.9.5 the waterfall has 6 bits (1-2 dB steps): +12 dB stations after our CQ 79 % -> 91 % on the radio
+  ([waterfall-6bit.md](waterfall-6bit.md)).
 
 Receiver settings tried, Q slots, the same signals:
 

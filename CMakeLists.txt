@@ -72,7 +72,7 @@ set(APP_SRC
   src/apps/ft8/ft8dec_ldpc.c
   src/apps/ft8/dedrift.c
 )
-# ft8_lib's decode.c, modified to read rx.c's 4-bit ring waterfall (MIT, notice kept in the file)
+# ft8_lib's decode.c, modified to read rx.c's 6-bit ring waterfall (MIT, notice kept in the file)
 set(FT8DEC_SRC src/apps/ft8/ft8dec.c)
 
 

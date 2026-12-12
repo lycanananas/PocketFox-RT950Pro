@@ -22,7 +22,7 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
 
 - **RX** from 1.8 to 30 MHz through the radio's Si4732 (USB); below 18 MHz receive only and untested. The audio is sampled continuously at 6400 Hz and
   decoded on the radio's MCU, an AT32F403A at 240 MHz with 224 KB of RAM. The decoder is based on ft8_lib and works
-  over a 4-bit waterfall. The Si4732's frequency drifts after each of our own transmissions; the drift is measured from
+  over a 6-bit waterfall. The Si4732's frequency drifts after each of our own transmissions; the drift is measured from
   the sync patterns of all FT8 signals in the slot and taken out before decoding (menu *Advanced, Drift fix*).
 - **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory HF power table (High is
   full power), FT8 inside the amateur bands only. The FT8 tones come from the chip's own tone generator,
@@ -79,7 +79,7 @@ This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample
 
 **Why is the sensitivity lower than on other FT8 receivers?**
 Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 224 KB of RAM
-(PocketFox switches it on; the factory setting is 96 KB). A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
+(PocketFox switches it on; the factory setting is 96 KB). A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 6 bits, and the decoder has less
 memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
 that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own (see
 [Measured on the bench](#measured-on-the-bench)).
