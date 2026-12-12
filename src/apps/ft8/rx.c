@@ -1055,8 +1055,9 @@ static void decode_task(void *arg)
         static uint8_t tried_osd[MAX_CANDS];
         int n = 0, nd = 0, ntried = 0, nd_sub = 0, nskip = 0;
         uint32_t ms_cand = 0;
-        /* (test) cycles per stage: candidate search, the move to 3.125 Hz, subtraction, each pass's decodes */
-        uint32_t cy_find = 0, cy_refine = 0, cy_sub = 0, cy_pass[3] = {0, 0, 0}, cy_t;
+        /* (test) cycles per stage: candidate search, the move to 3.125 Hz, the residual drift, subtraction, each
+         * pass's decodes */
+        uint32_t cy_find = 0, cy_refine = 0, cy_resid = 0, cy_sub = 0, cy_pass[3] = {0, 0, 0}, cy_t;
         memset(&ft8dec_prof, 0, sizeof ft8dec_prof);
         ft8dec_clk = clock_cycles;
         /* a drift common to the whole slot (the Si4732 after our own TX: agent-docs/si4732-drift-after-tx.md) out of
@@ -1065,13 +1066,14 @@ static void decode_task(void *arg)
         int drift_moved = 0;
         uint32_t ms_drift = 0;
         dedrift_mode = cfg.drift == DRIFT_LINE ? 0 : cfg.drift == DRIFT_PIECE ? 1 : 2;
+        static uint8_t *p2[DEC_BLOCKS + DRIFT_PRE];
+        for (uint32_t b = 0; b < DEC_BLOCKS + DRIFT_PRE; b++) {
+            p2[b] = blk6((base + RING - DRIFT_PRE + b) % RING);
+        }
+        const dedrift_wf_t dw = {p2, (int)(DEC_BLOCKS + DRIFT_PRE), (int)NUM_BINS, (int)TSUB, (int)DRIFT_PRE};
+        int refined = 0; /* blocks moved by the residual from the decodes, before pass 2 */
         if (two && cfg.drift != DRIFT_OFF) {
             TickType_t td = xTaskGetTickCount();
-            static uint8_t *p2[DEC_BLOCKS + DRIFT_PRE];
-            for (uint32_t b = 0; b < DEC_BLOCKS + DRIFT_PRE; b++) {
-                p2[b] = blk6((base + RING - DRIFT_PRE + b) % RING);
-            }
-            dedrift_wf_t dw = {p2, (int)(DEC_BLOCKS + DRIFT_PRE), (int)NUM_BINS, (int)TSUB, (int)DRIFT_PRE};
             drift_moved = dedrift(&dw, drift);
             ms_drift = (uint32_t)((xTaskGetTickCount() - td) * portTICK_PERIOD_MS);
         }
@@ -1085,6 +1087,12 @@ static void decode_task(void *arg)
             }
             if (pass != 1) {
                 nd_sub = nd;
+                if (pass == 2 && two && cfg.drift != DRIFT_OFF) {
+                    /* what the Costas estimate left, from the decoded signals' own tones (they are still in) */
+                    cy_t = clock_cycles();
+                    refined = dedrift_refine(&dw, dc, (const uint8_t(*)[FTX_PAYLOAD_LENGTH_BYTES])seen, nd, NULL);
+                    cy_resid = clock_cycles() - cy_t;
+                }
                 cy_t = clock_cycles();
                 for (int j = 0; pass == 2 && j < nd; j++) {
                     /* +-1 6.25 Hz bin around each tone, both planes: the search's view sees it too */
@@ -1117,9 +1125,11 @@ static void decode_task(void *arg)
                     continue;
                 }
                 int fi = cands[i].freq_offset * 2 + cands[i].freq_sub, ti = cands[i].time_offset * 2 + cands[i].time_sub;
+                /* moved blocks: pass 0's failures see a new waterfall */
                 if (rx_dec_skip && (near_decoded(fi, ti, dc, nd) ||
-                                    (pass == 2 && tried_before(fi, ti, i < OSD_CANDS, tried_f, tried_t, tried_osd,
-                                                                 ntried, dc, nd_sub)))) {
+                                    (pass == 2 && !refined &&
+                                     tried_before(fi, ti, i < OSD_CANDS, tried_f, tried_t, tried_osd, ntried, dc,
+                                                  nd_sub)))) {
                     nskip++;
                     continue;
                 }
@@ -1234,8 +1244,9 @@ static void decode_task(void *arg)
                            (unsigned long)ms_drift, med);
 #define CMS(c) ((unsigned long)((c) / (SYSCLK_HZ / 1000u)))
             const ft8dec_prof_t *pf = &ft8dec_prof;
-            console_printf("P find %lu refine %lu sub %lu pass %lu/%lu/%lu | sync %lu extract %lu ldpc %lu/%u ok %u "
-                           "osd %lu/%u gated %u skip %d\r\n", CMS(cy_find), CMS(cy_refine), CMS(cy_sub), CMS(cy_pass[0]),
+            console_printf("P find %lu refine %lu resid %lu/%d sub %lu pass %lu/%lu/%lu | sync %lu extract %lu "
+                           "ldpc %lu/%u ok %u osd %lu/%u gated %u skip %d\r\n",
+                           CMS(cy_find), CMS(cy_refine), CMS(cy_resid), refined, CMS(cy_sub), CMS(cy_pass[0]),
                            CMS(cy_pass[1]), CMS(cy_pass[2]), CMS(pf->sync), CMS(pf->extract), CMS(pf->ldpc),
                            pf->n_ldpc, pf->n_ok, CMS(pf->osd), pf->n_osd, pf->n_gate, nskip);
 #undef CMS

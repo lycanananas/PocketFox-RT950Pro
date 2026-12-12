@@ -10,6 +10,7 @@ Measured facts about the RT-950 Pro hardware and this firmware, written down as 
 | 224 KB RAM (EOPB0) on the RT-950 Pro | [ram-224k.md](ram-224k.md) |
 | Decoder at 3.125 Hz: search coarse, decode fine | [decoder-3125hz.md](decoder-3125hz.md) |
 | Decoder waterfall: 6 bits instead of 4 | [waterfall-6bit.md](waterfall-6bit.md) |
+| Residual drift from the decoded signals | [drift-from-decodes.md](drift-from-decodes.md) |
 | Si4732 calibration: kHz steps and the BFO | [si4732-calibration.md](si4732-calibration.md) |
 | Si4732 chain: strong signals near the window vs the ADC's range | [si4732-dynamic-range.md](si4732-dynamic-range.md) |
 | Si4732 gain: AGC, AVC and volume | [si4732-agc.md](si4732-agc.md) |
