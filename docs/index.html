@@ -89,13 +89,17 @@ screen.</p>
 <p>Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 224 KB of RAM
 (PocketFox switches it on; the factory setting is 96 KB). A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 6 bits, and the decoder has less
 memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
-that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own.</p>
+that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own.
+On the bench (signals from a generator, SNR in 2500 Hz) the radio decodes half of the stations at about −16 dB and
+nearly all at −13 dB; the same decoder on a PC with clean audio gets half at about −18.7 dB.</p>
 <h3>Why does the slot right after my own transmission decode fewer stations?</h3>
 <p>Heat. Transmitting warms the radio, and the Si4732 receiver takes its frequency from a small clock crystal that
 moves with temperature. In the 20 seconds after one of our transmissions the receiver drifts by up to about 30 Hz
 (up to 2-3 Hz per second), which smears each FT8 tone into its neighbours, and it takes over a minute to settle.
-The decoder measures this drift from the stations in the slot and takes it out before decoding (menu <b>Advanced, Drift fix</b>). That brings most of them back, but not all yet: in bench tests about 60-70 % of the stations are
-decoded in the slot after our CQ, against about 90 % without a transmission before it. We are still working on it.</p>
+The decoder measures this drift from the stations in the slot and takes it out before decoding (menu <b>Advanced, Drift fix</b>). After the first decodes, what is left of the drift is measured again on those stations' own tones
+and taken out before a second search. In bench tests (a test signal of 10 stations a slot, from +12 to -12 dB)
+about 96 % of the stations are decoded in the slot after our CQ, against about 98 % without a transmission before
+it; the weakest ones still lose a little more there (85 % against 95 %).</p>
 <h3>Why only HF, and not 2 m and 70 cm?</h3>
 <p>FT8 is received with the Si4732, which covers HF only, up to 30 MHz. The radio's 2 m and 70 cm receivers and its
 transmitter are the BK4829 chips; they could do FT8 there, but PocketFox stays on HF: the BK4829 transmitter's

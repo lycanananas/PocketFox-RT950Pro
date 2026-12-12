@@ -110,7 +110,8 @@ Waterfall dumps taken on the radio (`wf6`, drift fix and subtraction off, 6 + 6 
 on the radio with the same settings (bit for bit). With the drift fix and subtraction the host decodes 59/60 of the Q
 slots and 47/60 of the S slots. In the S slots every +12 dB station lost is in one slot, where the Costas drift
 estimate picked a bend (1.90 Hz/s) that beat the straight line (2.49 Hz/s) by under 1 %; with the line, that slot
-decodes 9/10 instead of 3/10. What is left after our CQ is now mostly the drift estimate, not the waterfall.
+decodes 9/10 instead of 3/10. What is left after our CQ is now mostly the drift estimate, not the waterfall; the
+residual measured on the decoded stations takes most of it out ([drift-from-decodes.md](drift-from-decodes.md)).
 
 ## Tools
 

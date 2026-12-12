@@ -124,8 +124,9 @@ Set-up as above (variant C, 10 signals per slot, SNR mixed +12 / 0 / -12 dB, 3 /
 Two different losses:
 
 - **Weak stations** (-12 dB) after the CQ: what remains after the drift fix is about +-1 fine bin (3 Hz) over the
-  slot, and the dedrift moves blocks only in whole bins. The weak signals do not survive that; a finer correction
-  (below a bin) is the next step.
+  slot, and the dedrift moves blocks only in whole bins. The weak signals do not survive that. Fixed since
+  (2026-12-12) by measuring the residual on the decoded stations' tones and moving blocks by fractions of a bin:
+  [drift-from-decodes.md](drift-from-decodes.md), S slots 80 % -> 96 % on the radio, -12 dB 55 % -> 85 %.
 - **Strong stations** (+12 dB) that fail have the best sync scores in the slot, but LDPC ends with 4-5 errors: the
   tones tie. Waterfall dumps (`wf4 2`, drift fix off, no subtraction) show why. Around a +12 dB tone the radio's
   waterfall falls off only slowly. A synthetic signal on the host, at the same SNR, falls off much faster:
@@ -201,6 +202,6 @@ ms).
    (e.g. dial+2750 Hz); its oscillator is stable, so the pilot's audio frequency tracks the Si4732's drift. Then move
    the Si4732's BFO, or correct in the decoder. To check: leakage level without the PA, relay position,
    the pilot hiding a station.
-2. Drift search in the decoder: done for the whole slot at once (Costas arrays, above). Left: a correction finer
-   than one 3.125 Hz bin for the weak stations.
+2. Drift search in the decoder: done for the whole slot at once (Costas arrays, above), then refined below one
+   3.125 Hz bin from the decoded stations ([drift-from-decodes.md](drift-from-decodes.md)). Done.
 3. A heat model from our own TX duty: fragile.

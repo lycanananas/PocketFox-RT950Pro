@@ -39,7 +39,20 @@ candidate of the coarse search is moved to the best of the four 3.125 Hz positio
 Search about 200 ms in both; whole decode 480-980 ms with `wfosr 2`, 480-1090 ms with `wfosr 1`. No false
 decodes. Three slots per level are few: the gain shows at -15 dB and agrees with the host's 0.6 dB.
 
+## Sensitivity on the radio, current decoder (2026-12-12)
+
+6-bit waterfall, Costas drift fix and the residual from the decodes ([drift-from-decodes.md](drift-from-decodes.md)),
+Q slots (no transmission before), 10 stations a slot all at the same file SNR, 4 slots per level, levels shuffled;
+HackRF through 50 dB of attenuators on 28.074 MHz, counted from the console log:
+
+| File SNR | -13 | -14 | -15 | -16 | -17 | -18 | -19 |
+|---|---|---|---|---|---|---|---|
+| Decoded | 38/40 | 36/40 | 33/40 | 24/40 | 10/40 | 2/40 | 0/40 |
+| Reported SNR (mean) | -13.9 | -15.1 | -15.9 | -16.4 | -18.0 | -18.0 | |
+
+50 % at about -16.3 dB, no false decodes. The host bench with the same decoder gets 50 % at about -18.7 dB (`edge`
+corpus), so the radio is about 2.4 dB behind it; the Si4732's own frequency jitter (README) is most of that.
+
 ## Open questions
 
-- More slots per level on the radio for a proper 50 % point.
-- The radio is still about 3 dB behind the host bench (the Si4732's own tone wander, see the README).
+- The radio is still about 2.4 dB behind the host bench (the Si4732's own tone wander, see the README).
