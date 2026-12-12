@@ -1,9 +1,10 @@
 /* SPDX-FileCopyrightText: 2018 Kārlis Goba
  * SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: MIT */
-/* FT8 candidate search and demodulation over a 4-bit waterfall (rx.c): a modified copy of ft8_lib's
- * ft8/decode.c (https://github.com/kgoba/ft8_lib). Changes: the waterfall is read through MAG4() (one nibble per
- * value, companded above a per-block floor) instead of uint8_t pointers; decoding with a-priori bits
+/* FT8 candidate search and demodulation over a 6-bit waterfall (rx.c): a modified copy of ft8_lib's
+ * ft8/decode.c (https://github.com/kgoba/ft8_lib). Changes: the waterfall is read through MAG4() (6-bit values,
+ * companded above a per-block floor, the 6.25 Hz plane a view of the 3.125 Hz one) instead of uint8_t pointers;
+ * a faster FT8 candidate search; decoding with a-priori bits
  * (ft8dec_decode_ap, src/apps/ft8/ft8dec.h); subtraction of decoded signals (ft8dec_subtract).
  *
  * Original license:
@@ -41,20 +42,80 @@
 
 #include <stdbool.h>
 
-/* 4-bit waterfall in a ring of ft8dec_nring blocks: logical block b sits at physical block
- * (ft8dec_base + b) % ft8dec_nring. Value i is nibble i of that block (low nibble first), standing for
- * ft8dec_level[nibble] above the physical block's floor ft8dec_floor[]. */
-extern const uint8_t* ft8dec_floor;
-extern const uint8_t ft8dec_level[16];
-extern int ft8dec_base, ft8dec_nring;
+/* The waterfall (ft8dec.h): 6-bit values in a ring of ft8dec_nring blocks; logical block b is ft8dec_ring[(ft8dec_base
+ * + b) % ft8dec_nring]. A waterfall with freq_osr 2 reads the values themselves (index (time sub x 2 + plane) x
+ * num_bins + bin); one with freq_osr 1 is the 6.25 Hz view, the larger of each pair (index time sub x num_bins +
+ * bin). */
 static const ftx_waterfall_t* g_wf;
 /* Logical block -> its bytes and floor, set once per decode (ring_map). */
 /* FT8DEC_MAXBLK: ft8dec.h */
 static const uint8_t* blk_ptr[FT8DEC_MAXBLK];
 static uint8_t blk_floor[FT8DEC_MAXBLK];
-#define NIB(p, i) (((p)[(i) >> 1] >> (((i) & 1) << 2)) & 15)
-#define VAL(b, i) (blk_floor[b] + ft8dec_level[NIB(blk_ptr[b], (i))])
-#define LVL(b, i) (ft8dec_level[NIB(blk_ptr[b], (i))]) /* without the floor: for differences in one block */
+static int g_nb, g_osr = 2;
+
+/* level (no floor) of value i of logical block b in the mapped view */
+static inline int LVL(int b, int i)
+{
+    const uint8_t* p = blk_ptr[b];
+    if (g_osr == 2)
+        return ft8dec_level[ft8dec_get6(p, i)];
+    int t = i / g_nb, j = i + t * g_nb; /* t x 2 nb + bin */
+    unsigned a = ft8dec_get6(p, j), c = ft8dec_get6(p, j + g_nb);
+    return ft8dec_level[a > c ? a : c];
+}
+#define VAL(b, i) (blk_floor[b] + LVL((b), (i)))
+
+void ft8dec_unpack6(const uint8_t* p, int i0, int n, uint8_t* out, const uint8_t* map)
+{
+    int i = 0;
+    for (; i < n && ((i0 + i) & 3); ++i) /* to a group boundary */
+    {
+        unsigned v = ft8dec_get6(p, i0 + i);
+        out[i] = map ? map[v] : (uint8_t)v;
+    }
+    const uint8_t* q = p + 3 * ((i0 + i) >> 2);
+    for (; i + 3 < n; i += 4, q += 3)
+    {
+        uint32_t g = q[0] | ((uint32_t)q[1] << 8) | ((uint32_t)q[2] << 16);
+        unsigned a = g & 63u, b = (g >> 6) & 63u, c = (g >> 12) & 63u, d = g >> 18;
+        if (map)
+        {
+            out[i] = map[a];
+            out[i + 1] = map[b];
+            out[i + 2] = map[c];
+            out[i + 3] = map[d];
+        }
+        else
+        {
+            out[i] = (uint8_t)a;
+            out[i + 1] = (uint8_t)b;
+            out[i + 2] = (uint8_t)c;
+            out[i + 3] = (uint8_t)d;
+        }
+    }
+    for (; i < n; ++i)
+    {
+        unsigned v = ft8dec_get6(p, i0 + i);
+        out[i] = map ? map[v] : (uint8_t)v;
+    }
+}
+
+void ft8dec_pack6(uint8_t* p, int i0, int n, const uint8_t* in)
+{
+    int i = 0;
+    for (; i < n && ((i0 + i) & 3); ++i)
+        ft8dec_put6(p, i0 + i, in[i]);
+    uint8_t* q = p + 3 * ((i0 + i) >> 2);
+    for (; i + 3 < n; i += 4, q += 3)
+    {
+        uint32_t g = in[i] | ((uint32_t)in[i + 1] << 6) | ((uint32_t)in[i + 2] << 12) | ((uint32_t)in[i + 3] << 18);
+        q[0] = (uint8_t)g;
+        q[1] = (uint8_t)(g >> 8);
+        q[2] = (uint8_t)(g >> 16);
+    }
+    for (; i < n; ++i)
+        ft8dec_put6(p, i0 + i, in[i]);
+}
 
 static void ring_map(const ftx_waterfall_t* wf)
 {
@@ -63,18 +124,20 @@ static void ring_map(const ftx_waterfall_t* wf)
         int pb = b + ft8dec_base;
         if (pb >= ft8dec_nring)
             pb -= ft8dec_nring;
-        blk_ptr[b] = wf->mag + pb * (wf->block_stride / 2);
+        blk_ptr[b] = ft8dec_ring[pb];
         blk_floor[b] = ft8dec_floor[pb];
     }
     g_wf = wf;
+    g_nb = wf->num_bins;
+    g_osr = wf->freq_osr;
 }
 
 static inline int MAG4(int i)
 {
-    /* rx.c's block stride: 898 values (2 rows x 449 bins), or 1796 with freq_osr 2 */
-    unsigned st = g_wf->freq_osr == 2 ? 1796u : 898u;
-    int b = (int)((unsigned)i / st);
-    return VAL(b, i - b * (int)st); /* ft8_lib units: 0.5 dB from -120 dB */
+    /* values per block: time_osr x freq_osr x num_bins */
+    int st = g_wf->time_osr * g_osr * g_nb;
+    int b = i / st;
+    return VAL(b, i - b * st); /* ft8_lib units: 0.5 dB from -120 dB */
 }
 
 // #define LOG_LEVEL LOG_DEBUG
@@ -108,7 +171,9 @@ static int get_cand_mag(const ftx_waterfall_t* wf, const ftx_candidate_t* candid
     offset = (offset * wf->time_osr) + candidate->time_sub;
     offset = (offset * wf->freq_osr) + candidate->freq_sub;
     offset = (offset * wf->num_bins) + candidate->freq_offset;
-    g_wf = wf;
+    g_wf = wf; /* both views read the same ring: only the indexing changes */
+    g_nb = wf->num_bins;
+    g_osr = wf->freq_osr;
     return offset;
 }
 
@@ -225,100 +290,140 @@ static int ft4_sync_score(const ftx_waterfall_t* wf, const ftx_candidate_t* cand
     return score;
 }
 
-/* FT8 sync score, as ft8_sync_score() (same scores), ~3x faster: what is the same for every frequency of a
- * (time_sub, freq_sub, time_offset) is done once, as a list of terms "coef x level of nibble n0 + f" (the tone with
- * its weight, its neighbours with -1; the floors' differences are a constant), split by the parity of n0, so two
- * adjacent frequencies come from the same bytes. */
-#define SYNC_TERMS (FT8_NUM_SYNC * FT8_LENGTH_SYNC * 5)
+/* FT8 sync scores of the 6.25 Hz view for one start (time sub, time offset) and every frequency, as
+ * ft8_sync_score() would give them (the same integers), but fast: the rows the Costas arrays and their neighbours
+ * read are unpacked once into a cache of levels (3 arrays x 9 blocks; the next start reuses 8 of each 9), and a
+ * score is a sum of row bytes, +1 for each tone x its weight and -1 for each neighbour, over four frequencies at a
+ * time. */
+#define CROW_N 9 /* blocks per array: the 7 symbols and one either side */
+#define CROW_LEN (FT8DEC_MAXBINS + 8)
 typedef struct
 {
-    const uint8_t* q; /* byte of nibble n0 */
-    int c;
-} sync_term_t;
+    uint8_t row[3][CROW_N][CROW_LEN];
+    uint8_t tmp[2][FT8DEC_MAXBINS];
+    int16_t blk[3][CROW_N];
+} crow_t;
+uint8_t ft8dec_scratch[FT8DEC_SCRATCH] __attribute__((aligned(8)));
+_Static_assert(sizeof(crow_t) <= FT8DEC_SCRATCH, "FT8DEC_SCRATCH: the search's row cache");
+#define CR ((crow_t*)(void*)ft8dec_scratch)
+#define crow CR->row
+#define crow_blk CR->blk
+#define crow_tmp CR->tmp
 
-static int sync_prep(const ftx_waterfall_t* wf, const ftx_candidate_t* c, sync_term_t t[], int nt[2], int* k_out)
+static const uint8_t* coarse_row(int m, int b, int ts)
 {
-    int o = (c->time_sub * wf->freq_osr + c->freq_sub) * wf->num_bins;
-    int n[2] = {0, 0}, num = 0, k0 = 0;
-#define TERM(ptr, nib, coef)                                                \
-    do                                                                      \
-    {                                                                       \
-        int nn_ = (nib), par_ = nn_ & 1;                                    \
-        sync_term_t* e_ = &t[par_ ? SYNC_TERMS - 1 - n[1]++ : n[0]++];      \
-        e_->q = (ptr) + (nn_ >> 1);                                         \
-        e_->c = (coef);                                                     \
-    } while (0)
+    int k = b % CROW_N;
+    uint8_t* r = crow[m][k];
+    if (crow_blk[m][k] != b)
+    {
+        const uint8_t* p = blk_ptr[b];
+        int nb = g_nb, j0 = ts * 2 * nb;
+        ft8dec_unpack6(p, j0, nb, crow_tmp[0], NULL);
+        ft8dec_unpack6(p, j0 + nb, nb, crow_tmp[1], NULL);
+        for (int c = 0; c < nb; ++c)
+        {
+            unsigned x = crow_tmp[0][c], y = crow_tmp[1][c];
+            r[c] = ft8dec_level[x > y ? x : y];
+        }
+        crow_blk[m][k] = (int16_t)b;
+    }
+    return r;
+}
+
+#define SYNC_TERMS (FT8_NUM_SYNC * FT8_LENGTH_SYNC * 4)
+static int sync_rows(const ftx_waterfall_t* wf, int ts, int to, const uint8_t* pos[], const uint8_t* neg[], int n[2],
+                     int* k_out)
+{
+    int np = 0, nn = 0, num = 0, k0 = 0;
     for (int m = 0; m < FT8_NUM_SYNC; ++m)
     {
         for (int k = 0; k < FT8_LENGTH_SYNC; ++k)
         {
-            int b = c->time_offset + FT8_SYNC_OFFSET * m + k;
+            int b = to + FT8_SYNC_OFFSET * m + k;
             if (b < 0)
                 continue;
             if (b >= wf->num_blocks)
                 break;
-            int sm = kFT8_Costas_pattern[k], i = o + sm, w = 0;
+            int sm = kFT8_Costas_pattern[k], w = 0;
+            const uint8_t* r = coarse_row(m, b, ts) + sm;
             if (sm > 0)
             {
-                TERM(blk_ptr[b], i - 1, -1);
+                neg[nn++] = r - 1;
                 w++;
             }
             if (sm < 7)
             {
-                TERM(blk_ptr[b], i + 1, -1);
+                neg[nn++] = r + 1;
                 w++;
             }
             if (k > 0 && b > 0)
             {
-                TERM(blk_ptr[b - 1], i, -1);
+                neg[nn++] = coarse_row(m, b - 1, ts) + sm;
                 k0 += blk_floor[b] - blk_floor[b - 1];
                 w++;
             }
             if (k + 1 < FT8_LENGTH_SYNC && b + 1 < wf->num_blocks)
             {
-                TERM(blk_ptr[b + 1], i, -1);
+                neg[nn++] = coarse_row(m, b + 1, ts) + sm;
                 k0 += blk_floor[b] - blk_floor[b + 1];
                 w++;
             }
-            if (w)
-                TERM(blk_ptr[b], i, w);
+            for (int x = 0; x < w; ++x)
+                pos[np++] = r;
             num += w;
         }
     }
-#undef TERM
-    nt[0] = n[0];
-    nt[1] = n[1];
+    n[0] = np;
+    n[1] = nn;
     *k_out = k0;
     return num;
 }
 
-/* Scores of freq_offset f (even) and f + 1. */
-static inline void sync_pair(const sync_term_t t[], const int nt[2], int k0, int f, int* se, int* so)
+#if defined(__ARM_FEATURE_DSP) && __ARM_FEATURE_DSP
+#include <arm_acle.h>
+#endif
+
+/* sums of the rows' bytes f .. f + 3: out[j] = sum pos[x][f + j] - sum neg[x][f + j] */
+static inline void sync4(const uint8_t* const pos[], const uint8_t* const neg[], const int n[2], int f, int out[4])
 {
-    const uint8_t* lv = ft8dec_level;
-    int a = k0, b = k0, j = f >> 1;
-    for (int x = 0; x < nt[0]; ++x)
+#if defined(__ARM_FEATURE_DSP) && __ARM_FEATURE_DSP
+    uint32_t pe = 0, po = 0, ne = 0, no = 0; /* 16-bit lanes: bytes 0 and 2, 1 and 3 (at most 84 x 255) */
+    for (int x = 0; x < n[0]; ++x)
     {
-        int v = t[x].q[j], c = t[x].c;
-        a += c * lv[v & 15];
-        b += c * lv[v >> 4];
+        uint32_t v;
+        memcpy(&v, pos[x] + f, 4);
+        pe = __uxtab16(pe, v);
+        po = __uxtab16(po, __ror(v, 8));
     }
-    for (int x = SYNC_TERMS - nt[1]; x < SYNC_TERMS; ++x)
+    for (int x = 0; x < n[1]; ++x)
     {
-        const uint8_t* q = t[x].q + j;
-        int c = t[x].c;
-        a += c * lv[q[0] >> 4];
-        b += c * lv[q[1] & 15];
+        uint32_t v;
+        memcpy(&v, neg[x] + f, 4);
+        ne = __uxtab16(ne, v);
+        no = __uxtab16(no, __ror(v, 8));
     }
-    *se = a;
-    *so = b;
+    out[0] = (int)(pe & 0xFFFFu) - (int)(ne & 0xFFFFu);
+    out[1] = (int)(po & 0xFFFFu) - (int)(no & 0xFFFFu);
+    out[2] = (int)(pe >> 16) - (int)(ne >> 16);
+    out[3] = (int)(po >> 16) - (int)(no >> 16);
+#else
+    for (int j = 0; j < 4; ++j)
+    {
+        int a = 0;
+        for (int x = 0; x < n[0]; ++x)
+            a += pos[x][f + j];
+        for (int x = 0; x < n[1]; ++x)
+            a -= neg[x][f + j];
+        out[j] = a;
+    }
+#endif
 }
 
 int ftx_find_candidates(const ftx_waterfall_t* wf, int num_candidates, ftx_candidate_t heap[], int min_score)
 {
-    bool ft8 = wf->protocol != FTX_PROTOCOL_FT4;
-    sync_term_t terms[SYNC_TERMS];
-    int nt[2] = {0, 0}, k0 = 0, num = 0, s_odd = 0;
+    bool ft8 = wf->protocol != FTX_PROTOCOL_FT4 && wf->freq_osr == 1 && wf->num_bins <= FT8DEC_MAXBINS;
+    static const uint8_t *pos[SYNC_TERMS], *neg[SYNC_TERMS];
+    int nt[2] = {0, 0}, k0 = 0, num = 0, sc4[4] = {0, 0, 0, 0};
     int (*sync_fun)(const ftx_waterfall_t*, const ftx_candidate_t*) = (wf->protocol == FTX_PROTOCOL_FT4) ? ft4_sync_score : ft8_sync_score;
     int num_tones = (wf->protocol == FTX_PROTOCOL_FT4) ? 4 : 8;
 
@@ -331,23 +436,25 @@ int ftx_find_candidates(const ftx_waterfall_t* wf, int num_candidates, ftx_candi
     // sync symbols we included in the score, so the score is averaged.
     for (candidate.time_sub = 0; candidate.time_sub < wf->time_osr; ++candidate.time_sub)
     {
+        for (int m = 0; m < 3; ++m)
+            for (int k = 0; k < CROW_N; ++k)
+                crow_blk[m][k] = -1; /* rows of the other time sub, or of an older waterfall */
         for (candidate.freq_sub = 0; candidate.freq_sub < wf->freq_osr; ++candidate.freq_sub)
         {
             for (candidate.time_offset = -10; candidate.time_offset < 20; ++candidate.time_offset)
             {
                 if (ft8)
-                    num = sync_prep(wf, &candidate, terms, nt, &k0);
+                    num = sync_rows(wf, candidate.time_sub, candidate.time_offset, pos, neg, nt, &k0);
                 for (candidate.freq_offset = 0; (candidate.freq_offset + num_tones - 1) < wf->num_bins; ++candidate.freq_offset)
                 {
                     if (!ft8)
                         candidate.score = sync_fun(wf, &candidate);
-                    else if (candidate.freq_offset & 1)
-                        candidate.score = num > 0 ? s_odd / num : 0;
                     else
                     {
-                        int s_even;
-                        sync_pair(terms, nt, k0, candidate.freq_offset, &s_even, &s_odd);
-                        candidate.score = num > 0 ? s_even / num : 0;
+                        int j = candidate.freq_offset & 3;
+                        if (j == 0)
+                            sync4(pos, neg, nt, candidate.freq_offset, sc4);
+                        candidate.score = num > 0 ? (k0 + sc4[j]) / num : 0;
                     }
 
                     if (candidate.score < min_score)
@@ -507,8 +614,8 @@ static int tone_val(const ftx_waterfall_t* wf, const ftx_candidate_t* c, int sym
  * the idea may pay off with a finer waterfall (6 bit). Build with -DFT8DEC_TRACK=1 and set ft8dec_track.
  *
  * A signal half a tone (one 3.125 Hz bin) off the candidate's grid puts each tone
- * between two of the grid's, at about -4 dB in both; strong ones then fall on the same 4-bit level (the top steps are
- * ~10 dB) and the symbol is a tie. A residual drift of a bin over the slot does that to part of a message. So each
+ * between two of the grid's, at about -4 dB in both; strong ones then fell on the same 4-bit level (the top steps were
+ * ~10 dB) and the symbol was a tie. A residual drift of a bin over the slot does that to part of a message. So each
  * data symbol is read on the grid shifted by -1, 0 or +1 bin, whichever has the strongest tone over the symbols
  * around it (TRACK_W either side; the drift is slow). On a signal that sits on its grid that is 0. */
 #define TRACK_W 2
@@ -704,7 +811,7 @@ bool ftx_decode_candidate(const ftx_waterfall_t* wf, const ftx_candidate_t* cand
     if (status->ldpc_errors > 0 && ft8dec_side && wf->freq_osr == 2)
     {
         /* again with each tone read with its half-tone neighbours (ft8dec_side): a strong signal whose tone and the
-         * next one fell on the same 4-bit level */
+         * next one are close (the receiver's wide skirts) */
         int16_t l2[FTX_LDPC_N];
         uint8_t p2[FTX_LDPC_N];
         int e2;
@@ -725,8 +832,6 @@ bool ftx_decode_candidate(const ftx_waterfall_t* wf, const ftx_candidate_t* cand
     }
     return finish(wf, plain174, message, status);
 }
-
-#define FT8DEC_FILL 2u
 
 void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, const uint8_t payload[10], int row0, int rows,
                      int bins)
@@ -754,14 +859,12 @@ void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, con
                 {
                     continue;
                 }
-                for (int fs = 0; fs < wf->freq_osr; ++fs)
+                /* both planes, whatever the view: the ring itself (also the GUI waterfall and `wf`: they show the
+                 * slot after subtraction). Filled with the typical noise level, not the darkest one: a hole below
+                 * the noise would give its neighbours false sync. */
+                for (int fs = 0; fs < 2; ++fs)
                 {
-                int i = (sub * wf->freq_osr + fs) * wf->num_bins + bin;
-                /* The ring itself (rx.c's ws.mag, also the GUI waterfall and `dump`: they show the slot after
-                 * subtraction). Filled with the typical noise level (nibble 2, floor + 10 against a median of about
-                 * floor + 8), not the darkest one: a hole below the noise would give its neighbours false sync. */
-                uint8_t* p = (uint8_t*)blk_ptr[b] + (i >> 1);
-                *p = (i & 1) ? (uint8_t)((*p & 0x0Fu) | (FT8DEC_FILL << 4)) : (uint8_t)((*p & 0xF0u) | FT8DEC_FILL);
+                    ft8dec_put6((uint8_t*)blk_ptr[b], (sub * 2 + fs) * wf->num_bins + bin, ft8dec_fill);
                 }
             }
         }

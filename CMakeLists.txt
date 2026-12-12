@@ -7,7 +7,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
   set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(pocketfox_rt950pro VERSION 0.9.4 LANGUAGES C ASM)
+project(pocketfox_rt950pro VERSION 0.9.5 LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -72,7 +72,7 @@ set(APP_SRC
   src/apps/ft8/ft8dec_ldpc.c
   src/apps/ft8/dedrift.c
 )
-# ft8_lib's decode.c, modified to read rx.c's 4-bit ring waterfall (MIT, notice kept in the file)
+# ft8_lib's decode.c, modified to read rx.c's 6-bit ring waterfall (MIT, notice kept in the file)
 set(FT8DEC_SRC src/apps/ft8/ft8dec.c)
 
 

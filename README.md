@@ -22,8 +22,9 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
 
 - **RX** from 1.8 to 30 MHz through the radio's Si4732 (USB); below 18 MHz receive only and untested. The audio is sampled continuously at 6400 Hz and
   decoded on the radio's MCU, an AT32F403A at 240 MHz with 224 KB of RAM. The decoder is based on ft8_lib and works
-  over a 4-bit waterfall. The Si4732's frequency drifts after each of our own transmissions; the drift is measured from
-  the sync patterns of all FT8 signals in the slot and taken out before decoding (menu *Advanced, Drift fix*).
+  over a 6-bit waterfall. The Si4732's frequency drifts after each of our own transmissions; the drift is measured from
+  the sync patterns of all FT8 signals in the slot and taken out before decoding, then refined on the stations
+  already decoded (menu *Advanced, Drift fix*).
 - **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory HF power table (High is
   full power), FT8 inside the amateur bands only. The FT8 tones come from the chip's own tone generator,
   phase-continuous and shaped (GFSK) as the protocol defines.
@@ -65,8 +66,9 @@ independent reference decoder.
 
 | | |
 |---|---|
-| RX: half of the signals decoded, 10 signals per slot, file-defined SNR (2500 Hz noise bandwidth) | about −17 dB |
-| Same decoder on a PC, same signals, clean audio | about −18 dB |
+| RX: half of the signals decoded, 10 signals per slot, file-defined SNR (2500 Hz noise bandwidth) | about −16 dB |
+| RX: decoded at −13 / −14 / −15 / −16 / −17 / −18 dB | 95 / 90 / 82 / 60 / 25 / 5 % |
+| Same decoder on a PC, same signals, clean audio | about −18.7 dB |
 | Decode time per slot | under the 1.3 s limit, also on busy slots (240 MHz) |
 | Calibration repeatability | ±0.2 Hz |
 | Own TX, decoded by a reference decoder | DT 0.0 s, tones on the 6.25 Hz grid |
@@ -79,7 +81,7 @@ This costs about 2 dB against clean audio and is a hardware limit. A 1536-sample
 
 **Why is the sensitivity lower than on other FT8 receivers?**
 Two reasons. The first is the processor: the radio has an AT32F403A, a single core at 240 MHz with 224 KB of RAM
-(PocketFox switches it on; the factory setting is 96 KB). A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 4 bits, and the decoder has less
+(PocketFox switches it on; the factory setting is 96 KB). A PC has far more processing power and memory. To fit, the audio is sampled at 6400 Hz, the waterfall is kept at 6 bits, and the decoder has less
 memory and time per slot for weak signals. The second is the receiver itself: the Si4732 is a broadcast receiver chip
 that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs about 2 dB on its own (see
 [Measured on the bench](#measured-on-the-bench)).
@@ -89,8 +91,10 @@ Heat. Transmitting warms the radio, and the Si4732 receiver takes its frequency 
 moves with temperature. In the 20 seconds after one of our transmissions the receiver drifts by up to about 30 Hz
 (up to 2-3 Hz per second), which smears each FT8 tone into its neighbours, and it takes over a minute to settle.
 The decoder measures this drift from the stations in the slot and takes it out before decoding (menu *Advanced,
-Drift fix*). That brings most of them back, but not all yet: in bench tests about 60-70 % of the stations are
-decoded in the slot after our CQ, against about 90 % without a transmission before it. We are still working on it.
+Drift fix*). After the first decodes, what is left of the drift is measured again on those stations' own tones
+and taken out before a second search. In bench tests (a test signal of 10 stations a slot, from +12 to -12 dB)
+about 96 % of the stations are decoded in the slot after our CQ, against about 98 % without a transmission before
+it; the weakest ones still lose a little more there (85 % against 95 %).
 
 **Why only HF, and not 2 m and 70 cm?**
 FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it

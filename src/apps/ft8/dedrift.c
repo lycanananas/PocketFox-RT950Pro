@@ -1,7 +1,10 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "dedrift.h"
+#include "ft8dec.h"
 
+#include <ft8/constants.h>
+#include <ft8/encode.h>
 #include <stdbool.h>
 #include <string.h>
 
@@ -13,16 +16,24 @@
 #define Q_MIN      0.25f /* normalised correlation a segment needs to count */
 #define SPAN_MIN   2.0f  /* fine bins at either end of the slot: the estimate leans ~0.3 Hz/s without a drift */
 
-extern const uint8_t ft8dec_level[16];
-
-/* mode 0/1: mean level per fine bin over each segment; mode 2: the three arrays' sync rows (the same memory) */
-static union {
-    uint8_t prof[NSEG][MAXFINE];
-    int16_t srow[3][MAXFINE];
-} buf;
-#define prof buf.prof
-static int16_t det_ref[MAXFINE], det_s[MAXFINE];
-static uint8_t tmp[MAXFINE];
+/* Work memory, in the decoder's scratch area (ft8dec.h: free while no candidate search runs). */
+typedef struct {
+    /* mode 0/1: mean level per fine bin over each segment; mode 2: the three arrays' sync rows (the same memory) */
+    union {
+        uint8_t prof[NSEG][MAXFINE];
+        int16_t srow[3][MAXFINE];
+    } buf;
+    int16_t d_ref[MAXFINE], d_s[MAXFINE];
+    uint16_t acc16[MAXFINE];
+    uint8_t tmp[MAXFINE];
+} work_t;
+_Static_assert(sizeof(work_t) <= FT8DEC_SCRATCH, "ft8dec.h FT8DEC_SCRATCH: dedrift's work memory");
+#define WK      ((work_t *)(void *)ft8dec_scratch)
+#define prof    WK->buf.prof
+#define det_ref WK->d_ref
+#define det_s   WK->d_s
+#define tmp     WK->tmp
+#define tmp2    ((uint8_t *)WK->d_s) /* shift_block: the correlation is done by then */
 int dedrift_mode = 2; /* 2: from the Costas arrays (the default); (test) 0: segments, a line; 1: segments, piecewise */
 
 /* a profile minus its moving average: only the stations' shapes are left */
@@ -43,41 +54,17 @@ static void detrend(const uint8_t *p, int16_t *d, int nf)
     }
 }
 
-static inline unsigned nib(const uint8_t *p, int i) { return (i & 1) ? (p[i >> 1] >> 4) : (p[i >> 1] & 15u); }
-static inline void setnib(uint8_t *p, int i, unsigned v)
-{
-    p[i >> 1] = (i & 1) ? (uint8_t)((p[i >> 1] & 0x0Fu) | (v << 4)) : (uint8_t)((p[i >> 1] & 0xF0u) | v);
-}
-
-static unsigned quant4(int d, const uint8_t lvl_lo[16])
-{
-    unsigned q = 0;
-    while (q < 15u && d >= (int)lvl_lo[q + 1u]) {
-        q++;
-    }
-    return q;
-}
-
-/* fine bin k = 2b + p lives at nibble t*2*nb + p*nb + b of a block */
+/* fine bin k = 2b + p lives at value t*2*nb + p*nb + b of a block */
 static inline int fidx(int t, int k, int nb) { return t * 2 * nb + (k & 1) * nb + (k >> 1); }
 
-/* nibbles n0 .. n0 + n - 1 of p (n0 even) to levels or raw values, a byte at a time */
+/* values n0 .. n0 + n - 1 of p to levels or raw values */
 static void unpack_row(const uint8_t *p, int n0, int n, uint8_t *out, const uint8_t *map)
 {
-    const uint8_t *q = p + (n0 >> 1);
-    int i = 0;
-    for (; i + 1 < n; i += 2) {
-        uint8_t by = *q++;
-        out[i] = map ? map[by & 15u] : (uint8_t)(by & 15u);
-        out[i + 1] = map ? map[by >> 4] : (uint8_t)(by >> 4);
-    }
-    if (i < n) {
-        out[i] = map ? map[*q & 15u] : (uint8_t)(*q & 15u);
-    }
+    ft8dec_unpack6(p, n0, n, out, map);
 }
 
-/* moves block b by o fine bins (rounded): new[k] = old[k + o]; rebuilds its coarse plane. false: nothing moved.
- * A row t is 2 nb nibbles from nibble t*2*nb (even): plane 0 (fine bins 2c) then plane 1 (2c + 1). */
+/* moves block b by o fine bins (rounded): new[k] = old[k + o]. false: nothing moved.
+ * A row t is 2 nb values from value t*2*nb: plane 0 (fine bins 2c) then plane 1 (2c + 1). */
 static bool shift_block(const dedrift_wf_t *w, int b, float o)
 {
     const int nb = w->nbins, nf = 2 * nb;
@@ -90,33 +77,16 @@ static bool shift_block(const dedrift_wf_t *w, int b, float o)
     } else if (sh < -MAXLAG * 2) {
         sh = -MAXLAG * 2;
     }
-    uint8_t *m2 = w->blk2[b], *m1 = w->blk1[b];
-    /* the coarse plane's value of each fine value: the larger of a pair, on the coarse plane's floor */
-    uint8_t cq[16];
-    for (unsigned q = 0; q < 16u; q++) {
-        cq[q] = (uint8_t)quant4((int)w->fl2[b] + ft8dec_level[q] - (int)w->fl1[b], w->lvl_lo);
-    }
-    /* new fine bin 2c + p = old fine bin 2c + p + sh: plane (p + sh) & 1, nibble c + (p + sh) >> 1 (floor) */
+    uint8_t *m2 = w->blk[b];
+    /* new fine bin 2c + p = old fine bin 2c + p + sh: plane (p + sh) & 1, value c + (p + sh) >> 1 (floor) */
     const int sp[2] = {sh & 1, (1 + sh) & 1}, dc[2] = {sh >> 1, (1 + sh) >> 1};
     for (int t = 0; t < w->tsub; t++) {
         unpack_row(m2, t * nf, nf, tmp, NULL);
-        uint8_t *row = m2 + t * nb; /* byte t*nf/2 */
-        uint8_t prev = 0;
         for (int n = 0; n < nf; n++) {
             int p = n >= nb, c = n - p * nb, src = c + dc[p];
-            uint8_t v = (src >= 0 && src < nb) ? tmp[sp[p] * nb + src] : 2u; /* edges: about the median */
-            if (n & 1) {
-                row[n >> 1] = (uint8_t)(prev | (v << 4));
-            } else {
-                prev = v;
-            }
+            tmp2[n] = (src >= 0 && src < nb) ? tmp[sp[p] * nb + src] : ft8dec_fill; /* edges: about the median */
         }
-        /* the coarse plane: from the new row, now in place */
-        unpack_row(m2, t * nf, nf, tmp, NULL);
-        for (int c = 0; c < nb; c++) {
-            unsigned qq = tmp[c] > tmp[nb + c] ? tmp[c] : tmp[nb + c];
-            setnib(m1, t * nb + c, cq[qq]);
-        }
+        ft8dec_pack6(m2, t * nf, nf, tmp2);
     }
     return true;
 }
@@ -133,15 +103,15 @@ int dedrift(const dedrift_wf_t *w, float rate_out[2])
         return 0;
     }
     /* profiles: mean level per fine bin over each segment's blocks and time subs */
-    static uint16_t acc16[MAXFINE];
+    uint16_t *acc16 = WK->acc16;
     const int rows = SEG_BLOCKS * w->tsub;
     for (int s = 0; s < NSEG; s++) {
         memset(acc16, 0, (size_t)nf * sizeof acc16[0]);
         for (int b = b0 + s * SEG_BLOCKS; b < b0 + (s + 1) * SEG_BLOCKS; b++) {
-            const uint8_t *m = w->blk2[b];
+            const uint8_t *m = w->blk[b];
             for (int t = 0; t < w->tsub; t++) {
                 for (int k = 0; k < nf; k++) {
-                    acc16[k] += ft8dec_level[nib(m, fidx(t, k, nb))];
+                    acc16[k] += ft8dec_level[ft8dec_get6(m, fidx(t, k, nb))];
                 }
             }
         }
@@ -289,7 +259,7 @@ static void sync_row(const dedrift_wf_t *w, int s0, int k, int16_t *out, int nf)
         if (s < 0 || b >= w->nblk) {
             continue;
         }
-        unpack_row(w->blk2[b], t * 2 * nb, 2 * nb, lv, ft8dec_level);
+        unpack_row(w->blk[b], t * 2 * nb, 2 * nb, lv, ft8dec_level);
         /* fine bin f = 2c + p: plane p's c. The 8 tones of a group at f: f, f+2 .. f+14 (c .. c+7 of the same
          * plane); the expected one against their sum (x8) */
         const int cj = costas7[j];
@@ -324,7 +294,7 @@ static int64_t hyp_score(const int16_t *s0, const int16_t *s1, const int16_t *s2
 
 static int dedrift_costas(const dedrift_wf_t *w, float rate_out[2])
 {
-    int16_t (*srow)[MAXFINE] = buf.srow;
+    int16_t (*srow)[MAXFINE] = WK->buf.srow;
     const int nf = 2 * w->nbins;
     if (nf > MAXFINE) {
         return 0;
@@ -415,6 +385,169 @@ static int dedrift_costas(const dedrift_wf_t *w, float rate_out[2])
         if (shift_block(w, b, lin_k * x + quad_k * x * x)) {
             moved++;
         }
+    }
+    return moved;
+}
+
+/* ---- the residual, from the decoded signals ----
+ * Each decoded signal's tone sequence is known, so at every symbol the tone's peak can be read off the waterfall
+ * (fine bins around where the candidate puts it, a parabola through the top three). Taken off each signal's own
+ * mean (its place on the 3.125 Hz grid), averaged over the signals per block and smoothed a little, that is the
+ * drift the Costas estimate left (bench: the radio's S slots 157 -> 178 of 180 decodes, its Q slots 175 -> 180).
+ * Blocks then move by that much, fractions included. */
+#define RF_MAXB   96 /* blocks */
+#define RF_SMOOTH 1  /* half width of the smoothing, blocks (bench: 1 better than 0, 2, 4 or 7) */
+#define RF_PEAK   22 /* level a peak needs (median 10: about 6 dB above it) */
+#define RF_WMAX   40 /* weight cap: one strong station does not outvote the rest */
+#define RF_SIG    200 /* weight a signal needs in all (a few symbols are not enough) */
+#define RF_BLK    100 /* weight a smoothed block needs, otherwise its neighbour's value */
+
+typedef struct {
+    float num[RF_MAXB], den[RF_MAXB], r[RF_MAXB];
+    float sd[FT8_NN], sw[FT8_NN];
+} rf_work_t;
+_Static_assert(sizeof(rf_work_t) <= sizeof WK->d_ref, "dedrift_refine's work memory: free while blocks move");
+#define RF ((rf_work_t *)(void *)WK->d_ref) /* shift_frac uses tmp and d_s only */
+
+/* level of fine bin k, row t of block b (out of range: the fill) */
+static inline int lv_at(const dedrift_wf_t *w, int b, int t, int k)
+{
+    if (k < 0 || k >= 2 * w->nbins) {
+        return ft8dec_level[ft8dec_fill];
+    }
+    return ft8dec_level[ft8dec_get6(w->blk[b], fidx(t, k, w->nbins))];
+}
+
+/* level -> the code whose level is nearest, for every level a byte holds (built per call: the table may change) */
+static void make_inv(uint8_t *inv)
+{
+    int q = 0;
+    for (int v = 0; v < 256; v++) {
+        while (q + 1 < FT8DEC_NLEV && ft8dec_level[q + 1] - v <= v - ft8dec_level[q]) {
+            q++;
+        }
+        inv[v] = (uint8_t)q;
+    }
+}
+
+/* moves block b by o fine bins, fractions too: new[k] = old[k + o], levels between the two nearest bins */
+static bool shift_frac(const dedrift_wf_t *w, int b, float o, const uint8_t *inv)
+{
+    const int nb = w->nbins, nf = 2 * nb;
+    if (o < 0.25f && o > -0.25f) {
+        return false;
+    }
+    o = o > MAXLAG ? MAXLAG : o < -MAXLAG ? -MAXLAG : o;
+    const int i0 = (int)(o + MAXLAG) - MAXLAG; /* floor */
+    const int fr = (int)((o - (float)i0) * 256.0f + 0.5f), fl = ft8dec_level[ft8dec_fill];
+    uint8_t *m2 = w->blk[b], *lv = tmp, *q = tmp2;
+    for (int t = 0; t < w->tsub; t++) {
+        unpack_row(m2, t * nf, nf, lv, ft8dec_level); /* fine bin 2c + p at p * nb + c */
+        for (int n = 0; n < nf; n++) {
+            int p = n >= nb, k = 2 * (n - p * nb) + p + i0;
+            int a = k >= 0 && k < nf ? lv[(k & 1) * nb + (k >> 1)] : fl;
+            int z = k + 1 >= 0 && k + 1 < nf ? lv[((k + 1) & 1) * nb + ((k + 1) >> 1)] : fl;
+            q[n] = inv[(a * (256 - fr) + z * fr + 128) >> 8];
+        }
+        ft8dec_pack6(m2, t * nf, nf, q);
+    }
+    return true;
+}
+
+int dedrift_refine(const dedrift_wf_t *w, const ftx_candidate_t *c, const uint8_t (*payload)[FTX_PAYLOAD_LENGTH_BYTES],
+                   int n, float *res_out)
+{
+    rf_work_t *rw = RF;
+    if (res_out) {
+        *res_out = 0;
+    }
+    if (w->nblk > RF_MAXB || n <= 0) {
+        return 0;
+    }
+    memset(rw, 0, sizeof *rw);
+    for (int i = 0; i < n; i++) {
+        uint8_t tones[FT8_NN];
+        ft8_encode(payload[i], tones);
+        const int k0 = 2 * c[i].freq_offset + c[i].freq_sub, t = c[i].time_sub;
+        float m = 0, mw = 0;
+        for (int s = 0; s < FT8_NN; s++) {
+            rw->sw[s] = 0;
+            int b = c[i].time_offset + s + w->first, kk = k0 + 2 * tones[s];
+            if (b < 0 || b >= w->nblk) {
+                continue;
+            }
+            int L[7];
+            for (int d = -3; d <= 3; d++) {
+                L[d + 3] = lv_at(w, b, t, kk + d);
+            }
+            int p = 1; /* the peak within +-2, a parabola through it and its neighbours */
+            for (int d = 2; d <= 5; d++) {
+                if (L[d] > L[p]) {
+                    p = d;
+                }
+            }
+            if (L[p] < RF_PEAK) {
+                continue;
+            }
+            int cv = L[p - 1] - 2 * L[p] + L[p + 1];
+            float dl = cv < 0 ? 0.5f * (float)(L[p - 1] - L[p + 1]) / (float)cv : 0;
+            dl = dl > 0.5f ? 0.5f : dl < -0.5f ? -0.5f : dl;
+            int wt = L[p] - RF_PEAK + 4;
+            rw->sd[s] = (float)(p - 3) + dl;
+            rw->sw[s] = (float)(wt > RF_WMAX ? RF_WMAX : wt);
+            m += rw->sd[s] * rw->sw[s];
+            mw += rw->sw[s];
+        }
+        if (mw < RF_SIG) {
+            continue;
+        }
+        m /= mw;
+        for (int s = 0; s < FT8_NN; s++) {
+            if (rw->sw[s] > 0) {
+                int b = c[i].time_offset + s + w->first;
+                rw->num[b] += (rw->sd[s] - m) * rw->sw[s];
+                rw->den[b] += rw->sw[s];
+            }
+        }
+    }
+    /* smoothed per block; where too little was seen, the nearest block before it that was (the first one's at the
+     * start) */
+    int first_ok = -1;
+    for (int b = 0; b < w->nblk; b++) {
+        float a = 0, d = 0;
+        for (int j = b - RF_SMOOTH; j <= b + RF_SMOOTH; j++) {
+            if (j >= 0 && j < w->nblk) {
+                a += rw->num[j];
+                d += rw->den[j];
+            }
+        }
+        bool ok = d >= RF_BLK;
+        rw->r[b] = ok ? a / d : 0;
+        if (ok && first_ok < 0) {
+            first_ok = b;
+            for (int j = 0; j < b; j++) {
+                rw->r[j] = rw->r[b];
+            }
+        } else if (!ok && first_ok >= 0) {
+            rw->r[b] = rw->r[b - 1];
+        }
+    }
+    if (first_ok < 0) {
+        return 0;
+    }
+    uint8_t *inv = (uint8_t *)WK->acc16;
+    make_inv(inv);
+    float big = 0;
+    int moved = 0;
+    for (int b = 0; b < w->nblk; b++) {
+        float a = rw->r[b] < 0 ? -rw->r[b] : rw->r[b];
+        big = a > big ? a : big;
+        if (shift_frac(w, b, rw->r[b], inv)) {
+            moved++;
+        }
+    }
+    if (res_out) {
+        *res_out = big;
     }
     return moved;
 }

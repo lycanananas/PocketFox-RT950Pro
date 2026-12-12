@@ -6,6 +6,20 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
+## 0.9.5 (2026-12-12)
+
+### Changed
+- The decoder's waterfall has 6 bits per value instead of 4 (1 dB steps up to 40 dB over the noise, then 2 dB steps
+  up to 87 dB). In the slot after our own transmission more stations decode: measured on the radio with a test
+  signal of 10 stations a slot, +12 dB ones 79 % -> 91 %, -12 dB ones 44 % -> 52 %; slots without a transmission
+  before them as before. The receiver's wide skirts put a tone's neighbour only a few dB down, and the old coarse
+  top levels gave both the same value. It needs no more RAM, and the candidate search is faster.
+- After the first decodes of a slot, the drift that is left is measured on the decoded stations' own tones and
+  taken out (in fractions of 3.125 Hz) before the second search. Measured on the radio with a test signal of 10
+  stations a slot (320 slots each way): in the slot after our own transmission 80 % -> 96 % of the stations decode
+  (-12 dB ones 55 % -> 85 %), in other slots 95 % -> 98 %; no false decodes. It takes about 35 ms a slot.
+- Console `wf4 [2]` (test) is now `wf6`: the stored 6-bit waterfall (`DUMP6 ...`).
+
 ## 0.9.4 (2026-12-11)
 
 ### Added

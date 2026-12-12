@@ -824,24 +824,22 @@ static void cmd_wf(const args_t *a)
     ok();
 }
 
-/* wf4: the last decoded slot as stored, 4-bit, while the waterfall runs: "DUMP4 <blocks> <bytes> <bins> <levels>",
- * then <blocks> floors (0.5 dB from -120 dB) and <blocks> x <bytes> (TSUB rows of <bins> nibbles, low nibble first;
- * nibble q = floor + level q), then "SLOT <slot> BAD <first block perhaps overwritten before it was sent;
- * <blocks> if none>". */
-extern const uint8_t ft8dec_level[16];
-
-static void cmd_wf4(const args_t *a)
+/* wf6: the last decoded slot as stored, 6-bit, while the waterfall runs: "DUMP6 <blocks> <bytes> <values> <levels>",
+ * then <blocks> floors (0.5 dB from -120 dB) and <blocks> x <bytes> (TSUB rows of the even 3.125 Hz bins, then the
+ * odd ones; 4 values of 6 bits in 3 bytes, little-endian; value q = floor + level q), then "SLOT <slot> BAD <first
+ * block perhaps overwritten before it was sent; <blocks> if none>". */
+static void cmd_wf6(const args_t *a)
 {
-    bool fine = arg(a, 1)[0] == '2';
-    uint32_t blocks, bytes, bins;
-    rx_dump4_dims(&blocks, &bytes, &bins, fine);
-    OUT("DUMP4 %lu %lu %lu", (unsigned long)blocks, (unsigned long)bytes, (unsigned long)bins);
-    for (int q = 0; q < 16; q++) {
+    (void)a;
+    uint32_t blocks, bytes, values;
+    rx_dump6_dims(&blocks, &bytes, &values);
+    OUT("DUMP6 %lu %lu %lu", (unsigned long)blocks, (unsigned long)bytes, (unsigned long)values);
+    for (int q = 0; q < FT8DEC_NLEV; q++) {
         OUT("%c%u", q ? ',' : ' ', ft8dec_level[q]);
     }
     OUT("\r\n");
     int32_t s;
-    uint32_t bad = rx_dump4(dump_put, &s, fine);
+    uint32_t bad = rx_dump6(dump_put, &s);
     OUT("\r\nSLOT %ld BAD %lu\r\n", (long)s, (unsigned long)bad);
     ok();
 }
@@ -1052,7 +1050,7 @@ static const cmd_t cmds[] = {
     {"key", cmd_key, "<name> [long | knob steps]  press a key (ok back up down left right 0-9 * # abc vm ptt knob)"},
     {"stat", cmd_stat, "receiver, TX, memory, task stacks"},
     {"busy", cmd_busy, "[parity]  (test) busy audio channels"},
-    {"wf4", cmd_wf4, "[2]  (test) the last slot's 4-bit waterfall (2: the 3.125 Hz plane), without stopping it: DUMP4 ..., floors, data, SLOT"},
+    {"wf6", cmd_wf6, "(test) the last slot's waterfall as stored (6-bit), without stopping it: DUMP6 ..., floors, data, SLOT"},
     {"wf", cmd_wf, "(test) binary dump of the last slot's waterfall: DUMP <bytes> <blocks>x<row>, data, SLOT"},
     {"tone", cmd_tone, "<lo Hz> <hi Hz> <rows>  (test) strongest tone, mean and spread"},
     {"budget", cmd_budget, "[ms]  (test) the decoder's time per slot (1300)"},

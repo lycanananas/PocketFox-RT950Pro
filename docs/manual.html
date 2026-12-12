@@ -326,7 +326,9 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Drift fix</td><td>Costas, line, piecewise, off</td><td>How the decoder takes the receiver's drift out of
     each slot before decoding (the Si4732 drifts after we transmit). Costas (the default): every FT8 message carries
     the same sync pattern at its start, middle and end; the drift is the one that lines up these patterns best for
-    all stations in the slot together. Line and piecewise: older methods, kept for tests. Off: no correction.</td></tr>
+    all stations in the slot together. After the first decodes, what is left is measured on those stations' own
+    tones and taken out before a second search. Line and piecewise: older methods, kept for tests. Off: no
+    correction.</td></tr>
   <tr><td>Calibration</td><td>off, start, 15, 30, 60 min</td><td>Start: at start-up and 10 s after a band change. 15, 30, 60 min: that, and again every 15, 30 or 60 minutes. Off: only when you ask (side key 1 held). See <a href="#cal">Calibration and clock</a>.</td></tr>
   <tr><td>RX gain</td><td>chip's AGC, per slot</td><td>Chip's AGC (the default): the receiver chip's own automatic gain, as in earlier versions; it is held while you transmit. Per slot (a test): the gain stays the same through each 15-second slot and is set between slots from the noise of the last one; it loses weak stations next to strong ones.</td></tr>
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
