@@ -6,7 +6,7 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
-## 0.9.5 (unreleased)
+## 0.9.5 (2026-12-12)
 
 ### Changed
 - The decoder's waterfall has 6 bits per value instead of 4 (1 dB steps up to 40 dB over the noise, then 2 dB steps
