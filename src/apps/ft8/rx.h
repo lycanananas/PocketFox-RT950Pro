@@ -1,8 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 /* Continuous FT8 receive: the receive audio (ADC PA2, 6400 Hz) streamed without gaps; every 15 s slot of UTC
- * goes into a ring of 4-bit waterfall blocks and is decoded by its own task while the next slot is coming in.
- * Also keeps the GUI's waterfall history (25 Hz channels, 4 bits, one line per 160 ms) and a busy map. */
+ * goes into a ring of 6-bit waterfall blocks (3.125 Hz) and is decoded by its own task while the next slot is
+ * coming in. Also keeps the GUI's waterfall history (25 Hz channels, 4 bits, one line per 160 ms) and a busy map. */
 #ifndef RX_H
 #define RX_H
 #include <stdbool.h>
@@ -93,9 +93,9 @@ extern float rx_meas_pk_db; /* (test) mean peak power over the window's mean pow
  * it runs the ring is not written (that slot is lost). */
 int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n));
 void rx_dump_dims(uint32_t *blocks, uint32_t *row); /* the dump's size: blocks x row bytes */
-/* 4-bit, no freeze; first bad block. fine: the 3.125 Hz plane (per row: even fine bins, then odd) */
-uint32_t rx_dump4(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot, bool fine);
-void rx_dump4_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *bins, bool fine);
+/* as stored (6-bit, src/apps/ft8/ft8dec.h), no freeze; returns the first bad block */
+uint32_t rx_dump6(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot);
+void rx_dump6_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *values); /* values per block (bytes: 6 bits each) */
 
 /* decoder knobs for tests (console `dectune`) */
 extern int rx_dec_min, rx_dec_osd, rx_dec_sub, rx_dec_ap, rx_dec_skip;
