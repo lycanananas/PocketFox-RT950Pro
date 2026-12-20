@@ -47,7 +47,8 @@ static uint8_t *pool_hi, *pool_lo;
 static uint32_t rows_hi;
 static int32_t dec_period;
 
-static struct {
+/* the work memory: the FT8 decoder's (rx_scratch), free while WSPR has the audio; built anew in each period */
+typedef struct {
     float hist[2 * WIN];  /* the last WIN complex outputs, by nout % WIN */
     float buf[2 * NFFT];  /* FFT, re/im */
     float lin[256];       /* stored value -> power over the row median */
@@ -56,7 +57,9 @@ static struct {
     int8_t dr[NBIN];
     int8_t offs[NDRIFT][WSPR_SYMBOLS];
     int16_t dv[NBIN];
-} w __attribute__((section(".ram2")));
+} work_t;
+_Static_assert(sizeof(work_t) <= RX_SCRATCH, "WSPR work memory");
+#define w (*(work_t *)rx_scratch())
 
 static SemaphoreHandle_t lock;
 static wspr_msg_t msgs[WSPR_MSGS] __attribute__((section(".ram2")));
@@ -281,6 +284,12 @@ static void decode_job(void)
     for (int v = 0; v < 256; v++) {
         w.lin[v] = powf(10.0f, (float)(v - V0) / 20.0f);
     }
+    for (int d = 0; d < NDRIFT; d++) {
+        float hz = (float)(d - NDRIFT / 2);
+        for (int k = 0; k < WSPR_SYMBOLS; k++) {
+            w.offs[d][k] = (int8_t)lrintf(hz / BIN_HZ * ((float)k - 80.5f) / (float)WSPR_SYMBOLS);
+        }
+    }
     /* coarse search: every base bin, start and drift */
     for (int f = 0; f < (int)NBIN; f++) {
         w.score[f] = -1;
@@ -382,12 +391,6 @@ void wspr_rx_start(void)
     }
     if (!lock) {
         lock = xSemaphoreCreateMutex();
-    }
-    for (int d = 0; d < NDRIFT; d++) {
-        float hz = (float)(d - NDRIFT / 2);
-        for (int k = 0; k < WSPR_SYMBOLS; k++) {
-            w.offs[d][k] = (int8_t)lrintf(hz / BIN_HZ * ((float)k - 80.5f) / (float)WSPR_SYMBOLS);
-        }
     }
     uint32_t hn, ln;
     rx_pool(&pool_hi, &hn, &pool_lo, &ln);

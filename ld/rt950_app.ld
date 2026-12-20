@@ -110,6 +110,9 @@ SECTIONS
     _ram2_free = .; /* the rest of RAM2 goes to the FreeRTOS heap (src/platform/mem.c) */
   } > RAM2
   _eram2 = ORIGIN(RAM2) + LENGTH(RAM2);
+  /* the task stacks (about 22 KB, src/core/main.c and the xTaskCreate calls) come from that heap: a start without
+   * them hangs before the console, so the build fails instead */
+  ASSERT(_eram2 - _ram2_free >= 23K, "RAM2: under 23 KB left for the FreeRTOS heap (the task stacks)")
 
   .ARM.attributes 0 : { *(.ARM.attributes) }
 }

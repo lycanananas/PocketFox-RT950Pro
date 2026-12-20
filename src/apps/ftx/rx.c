@@ -758,6 +758,9 @@ void rx_set_sink(rx_sink_t f, uint32_t divider)
 
 bool rx_sink_active(void) { return cur_mode == 2 || want_mode == 2; }
 
+_Static_assert(RX_SCRATCH <= FTXDEC_SCRATCH, "rx_scratch");
+void *rx_scratch(void) { return ftxdec_scratch; }
+
 void rx_pool(uint8_t **hi, uint32_t *hi_n, uint8_t **lo, uint32_t *lo_n)
 {
     *hi = ws2.mag;
