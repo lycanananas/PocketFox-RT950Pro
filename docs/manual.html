@@ -30,9 +30,10 @@
   <a href="#cal">8. Calibration and clock</a><br>
   <a href="#log">9. QSO log</a><br>
   <a href="#tune">10. Tune signal</a><br>
-  <a href="#safety">11. Transmitting safely</a><br>
-  <a href="#trouble">12. Troubleshooting</a><br>
-  <a href="#console">13. Cable console</a><br>
+  <a href="#hfrx">11. HF receiver</a><br>
+  <a href="#safety">12. Transmitting safely</a><br>
+  <a href="#trouble">13. Troubleshooting</a><br>
+  <a href="#console">14. Cable console</a><br>
   <a href="index.html#faq">FAQ</a>
 </div>
 
@@ -430,7 +431,33 @@ after 30 seconds; any key stops it sooner (except the side keys). From the conso
 the carrier lasted.</p>
 </div></div>
 
-<h2 id="safety">11. Transmitting safely</h2>
+<h2 id="hfrx">11. HF receiver</h2>
+<div class="side"><img class="screen" src="img/screens/hfrx.png" alt="HF receiver"><div>
+<p>The Home tile <b>HF receiver</b> (key <kbd>6</kbd>) turns the radio into a plain receiver: AM, USB or LSB from
+150 kHz to 30 MHz (long wave, medium wave, the short-wave broadcast bands, the amateur bands and CB). Opening it
+asks first, because FT8 stops while it runs: no decoding, no transmitting, no calibration. The FT8 tile switches
+back (it asks too). The radio never transmits from the HF receiver.</p>
+<p>The big number is the frequency in kHz (USB and LSB: the dial, where the carrier would be; AM: the station's
+carrier). Under it the mode, the tuning step and the band; then the signal level (as on the receive screen) with
+a bar, and the audio as a waterfall. The radio's volume knob sets the loudness; the <b>Speaker</b> setting applies
+here too.</p>
+</div></div>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td>Knob, <kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Tune by one step (the first step lands on the step's grid).</td></tr>
+  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: AM 1, 5, 9, 10 kHz; USB and LSB 10, 50, 100, 500 Hz, 1, 5 kHz.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Mode: AM, USB, LSB.</td></tr>
+  <tr><td><kbd>A/B/C</kbd>, <kbd>*</kbd></td><td>The next or the previous band (it sets the mode used there: LSB below
+    10 MHz, USB above, AM for broadcast and CB).</td></tr>
+  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type a frequency in kHz, then <kbd>OK</kbd> (<kbd>BACK</kbd> cancels).</td></tr>
+  <tr><td><kbd>BACK</kbd></td><td>Home; the receiver keeps running (its tile shows the frequency).</td></tr>
+</table>
+<p>USB and LSB tune smoothly (only the receiver's beat oscillator moves, with no break in the sound). The frequency
+is right to within about 250 Hz: the receiver is corrected with the FT8 calibration, coarsely, not at every
+frequency. The frequency is not kept over a restart, and the radio starts with FT8. From the console:
+<code>hfrx on</code>, <code>hfrx 7100000 lsb</code>, <code>hfrx off</code>.</p>
+
+<h2 id="safety">12. Transmitting safely</h2>
 <ul>
   <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
   <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds; each is followed by at least
@@ -440,7 +467,7 @@ the carrier lasted.</p>
   size (224 KB); the memory tool sets it back.</li>
 </ul>
 
-<h2 id="trouble">12. Troubleshooting</h2>
+<h2 id="trouble">13. Troubleshooting</h2>
 <p>Questions about why the radio works the way it does (sensitivity, bands, calibration) are answered in the
 <a href="index.html#faq">FAQ</a>.</p>
 <table>
@@ -460,7 +487,7 @@ the carrier lasted.</p>
     port; on Linux your user needs access to the serial port (group <code>dialout</code> or <code>uucp</code>).</td></tr>
 </table>
 
-<h2 id="console">13. Cable console</h2>
+<h2 id="console">14. Cable console</h2>
 <p>The programming cable carries a text console (115200 baud, 8N1). The Workbench's <b>Console</b> tab uses it;
 any serial terminal works too (see the <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#5-settings-and-the-console">command-line tools</a>). Type
 <code>help</code> for the list. The useful ones:</p>

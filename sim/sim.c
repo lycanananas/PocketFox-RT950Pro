@@ -8,6 +8,7 @@
 #include "../src/ui/ui.c"
 #include "../src/radio/bandplan.c"
 #include "../src/core/apps.c"
+#include "../src/radio/hfrx.c"
 
 #include <stdio.h>
 
@@ -121,6 +122,13 @@ bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 /* ---- radio ---- */
 static radio_status_t rs_now = {.state = RS_RX, .cal_hz = {-121, -122, -122}, .rssi = 18};
 radio_status_t radio_status(void) { return rs_now; }
+static hfrx_t hf_sim = {14195000, HFRX_USB, 2};
+static bool hf_sim_on;
+void radio_hfrx(bool on) { hf_sim_on = on; }
+bool radio_hfrx_on(void) { return hf_sim_on; }
+void radio_hfrx_set(const hfrx_t *h) { hf_sim = *h; }
+hfrx_t radio_hfrx_get(void) { return hf_sim; }
+int radio_hfrx_err(void) { return 0; }
 void radio_set_band(int b) { cfg.band = (uint8_t)b; }
 bool radio_set_custom(int i, uint32_t hz, bool use)
 {
@@ -366,9 +374,27 @@ int main(int argc, char **argv)
     key(K_RIGHT);
     key(K_MENU); /* FT4: not in this version */
     shot("home-later");
-    home_ask = APP_FT4; /* how switching will ask, once a second app exists */
+    home_ask = APP_HFRX; /* switching asks */
     shot("home-switch");
     home_ask = -1;
+    /* the HF receiver: FT8 stops while it runs */
+    toast_text[0] = 0;
+    home_sel = 5;
+    ui_run_app(APP_HFRX);
+    rs_now.rssi = 38;
+    rs_now.rx_snr = 14;
+    go(SC_HFRX);
+    shot("hfrx");
+    key(K_1);
+    key(K_5);
+    key(K_4);
+    shot("hfrx-entry");
+    key(K_BACK);
+    go(SC_HOME);
+    shot("home-hfrx");
+    ui_run_app(APP_FT8);
+    rs_now.rssi = 18;
+    rs_now.rx_snr = 0;
     home_sel = 0;
     toast_text[0] = 0;
 

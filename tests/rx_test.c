@@ -68,6 +68,7 @@ static const uint64_t utc0 = (uint64_t)SLOT0 * 15000u - 1000u;
 uint64_t utc_at_tick(uint32_t tick) { return utc0 + tick; }
 uint32_t utc_tick_of(uint64_t ms) { return (uint32_t)(ms - utc0); }
 int32_t utc_adjust_auto(int32_t ms) { return ms; }
+uint64_t utc_ms(void) { return utc0; } /* rx_pause, not called here */
 void utc_hms(uint64_t ms, char out[9])
 {
     uint32_t s = (uint32_t)(ms / 1000u % 86400u);

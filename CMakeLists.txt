@@ -66,6 +66,7 @@ set(APP_SRC
   src/drivers/ssbpatch.c
   src/radio/txleak.c
   src/radio/bandplan.c
+  src/radio/hfrx.c
   src/radio/sivfo.c
   src/core/apps.c
   src/drivers/dac1.c

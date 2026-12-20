@@ -244,6 +244,16 @@ void rx_skip_slot(int32_t slot) { rx_skip_slots(slot, slot); }
 
 bool rx_slot_skipped(int32_t slot) { return slot >= skip_lo && slot <= skip_hi; }
 
+void rx_pause(bool on)
+{
+    if (on) {
+        rx_skip_slots(INT32_MIN, INT32_MAX);
+    } else {
+        int32_t now = (int32_t)(utc_ms() / RX_SLOT_MS);
+        rx_skip_slots(now, now); /* the slot under way began with other audio */
+    }
+}
+
 /* ---- GUI history and busy map ---- */
 static volatile uint32_t wf_n;     /* blocks stored since start: block g sits at ring block g % RING */
 static uint8_t busy_cnt[RX_WF_CH];    /* blocks with signal, this slot */
