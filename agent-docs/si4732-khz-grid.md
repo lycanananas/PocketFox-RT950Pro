@@ -83,8 +83,32 @@ near 18.12 MHz, 40 m near 7.25 MHz, 80 m). The grid step q is about 270 Hz at 14
   about q, 585 Hz at 28 MHz, 270 Hz at 14 MHz).
 - No correction table is used: a wrong one would be worse than none.
 
+## A fixed grid and measured corrections (test, 2026-12-20)
+
+Like other Si4732 receivers' firmware, the smooth tuning now puts the chip's kHz on a fixed grid (every 28 kHz, BFO
+up to ±16 kHz, 2 kHz of hysteresis), so a frequency always uses the same kHz. Each grid point's error can then be
+measured once and taken off the BFO. Console `sigrid <lo> <hi>` (test) measures 17-10 m grid points with the
+calibration key (BK4829 PA at drive 0x40, 940 Hz above the zero-beat, median of three keys, the relay switched once
+for the whole range); the table lives in RAM until a restart.
+
+Check (`si_grid` HIL test, 28.000-28.196 MHz): one HackRF carrier heard through the kHz on either side of each grid
+boundary; the difference is the jump a tuning knob hears there.
+
+| Boundary (kHz) | 28000 | 28028 | 28056 | 28084 | 28112 | 28140 | 28168 |
+|---|---|---|---|---|---|---|---|
+| Jump without the table (Hz) | 84.7 | 95.1 | 84.9 | -491.6 | 87.1 | 93.2 | 86.7 |
+| Jump with the table (Hz) | 3.8 | 6.7 | 8.1 | -48.8 | 59.8 | 8.0 | 8.1 |
+
+The two boundaries left come from one grid point (28112 kHz): the key measures +330 Hz there (three runs: 326,
+329, 330), the HackRF about +380 Hz. The key itself is on frequency (the HackRF saw every key within ±0.5 Hz of
+the others, 28.0-28.2 MHz), but what the Si4732 hears of it depends on the drive: at 0x20 the grid point 28084
+measured +198 Hz instead of -100 Hz, and stage B1 without the PA shifted every point. The Si4732 hearing our own
+transmitter (by leakage, a strong signal next to its own synthesiser) is not exact to a few Hz at every kHz.
+
 ## Open questions
 
 - The exact formula (the grid's phase for each D, where D changes): longer sweeps (100+ kHz per D region) would
   pin the phase; the same table may then hold for every Si4732.
-- Or measure the new kHz after a move: the BK4829 tone the calibration already uses (18-30 MHz, where q is largest).
+- Why the key measures some grid points about 50 Hz off (pulling of the Si4732 by our own PA, or a spur); a weaker
+  or farther key, or several offsets per point, may avoid it.
+- Keeping the table: a flash page would be needed (not decided).

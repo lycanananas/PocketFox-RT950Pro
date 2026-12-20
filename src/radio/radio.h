@@ -52,5 +52,12 @@ bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms);
 /* (test) Smooth SSB tuning of the Si4732 to dial hz plus rit (sivfo.h), in the radio task (radio_call). *full: the
  * kHz moved. The next band change tunes the usual way and starts it again. Returns a si_err_t. */
 int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bfo);
+/* (test) The Si4732's error at grid point khz (sivfo.h), Hz heard too low (SIVFO_UNKNOWN: not measured); khz < 0:
+ * forget all. In the radio task (radio_call). Returns 0, -1 not a grid point. */
+int radio_si_grid(int32_t khz, int32_t *err_hz);
+/* (test) Measure the grid points lo..hi kHz with calibration keys (BK4829 into the antenna, path hf switched once;
+ * 17-10 m amateur bands only), print each as "grid <kHz> <+Hz>" or "grid <kHz> failed <n>" (-2 Si, -3 outside the
+ * bands we key, -4 no tone, -6 implausible). In the radio task. Returns how many, or -2 busy, -5 relay. */
+int radio_si_grid_learn(int32_t lo_khz, int32_t hi_khz);
 
 #endif

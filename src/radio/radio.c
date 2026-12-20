@@ -4,6 +4,7 @@
 #include "radio_app.h"
 #include "agc.h"
 #include "app.h"
+#include "bandplan.h"
 #include "bk4829.h"
 #include "bkrx.h"
 #include "board.h"
@@ -51,6 +52,9 @@ static bool cal_band_wait;         /* calibrate at cal_band_at: the band changed
 static TickType_t cal_band_at;
 static uint32_t cal_tick[NBAND_SEL];
 static sivfo_t si_vfo; /* (test) smooth SSB tuning, radio_si_vfo */
+/* (test) the measured error of each grid point (sivfo.h), until a restart. RAM2 is not cleared at start: si_grid_ok. */
+static int16_t si_grid[SIVFO_GRID_N] __attribute__((section(".ram2")));
+static bool si_grid_ok;
 static volatile radio_fn_t call_fn;
 static void *volatile call_arg;
 static TaskHandle_t call_waiter, radio_task_h;
@@ -262,8 +266,8 @@ int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bf
     si_vfo.rit = rit;
     *full = sivfo_set(&si_vfo, z);
     *khz = si_vfo.khz;
-    *bfo = si_vfo.bfo;
-    si_err_t e = si_ssb_set(si_vfo.khz, si_vfo.bfo, *full);
+    *bfo = sivfo_bfo_cmd(&si_vfo, si_grid_ok ? si_grid : NULL);
+    si_err_t e = si_ssb_set(si_vfo.khz, *bfo, *full);
     if (e != SI_OK) {
         si_vfo.khz = 0;
     }
@@ -280,8 +284,14 @@ bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms)
     call_arg = arg;
     call_fn = fn;
     xTaskNotifyGive(radio_task_h);
-    if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(timeout_ms))) {
-        return false;
+    /* the caller's other notifications (the console's UART) also wake it: done only when call_fn is cleared */
+    TickType_t t0 = xTaskGetTickCount(), lim = pdMS_TO_TICKS(timeout_ms);
+    while (call_fn) {
+        TickType_t used = xTaskGetTickCount() - t0;
+        if (used >= lim) {
+            return false;
+        }
+        ulTaskNotifyTake(pdTRUE, lim - used);
     }
     return true;
 }
@@ -484,6 +494,35 @@ static int cmp_i32(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
+/* One calibration key: BK4829 chip 1 at fref with FT8 tone CAL_M (cal_drive), the Si4732 measures the tone.
+ * Returns the tone heard minus the one expected (mHz; + = the Si's zero-beat is below), or INT32_MIN when the key
+ * failed (logged) or no tone was found. *held_ms: how long it was keyed. The caller sets the path and waits out the
+ * pause after the previous key. */
+static int32_t cal_key_err_mhz(uint32_t fref, const char *what, int rep, uint32_t *held_ms)
+{
+    int32_t tone_mhz = (int32_t)(FT8TX_TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
+    TickType_t t_on = xTaskGetTickCount();
+    int32_t tm = ft8tx_cal_start(fref, CAL_M, cal_drive);
+    if (tm < 0) {
+        ft8tx_cal_stop();
+        if (cfg.uart_log) {
+            console_printf("C key failed %ld: %s\r\n", (long)tm,
+                           tm <= -100 ? txleak_strerror((txleak_err_t)(-100 - tm)) : "already keyed");
+        }
+        *held_ms = 0;
+        return INT32_MIN;
+    }
+    vTaskDelay(pdMS_TO_TICKS(CAL_SETTLE_MS));
+    uint32_t f = rx_measure_tone(CAL_OFFSET_HZ - 300u, CAL_OFFSET_HZ + 400u, CAL_ROWS);
+    ft8tx_cal_stop();
+    *held_ms = (uint32_t)((xTaskGetTickCount() - t_on) * portTICK_PERIOD_MS);
+    if (cfg.uart_log) {
+        console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", what, rep, (unsigned long)f, (int)(rx_meas_std * 100.0f));
+    }
+    /* expected: CAL_OFFSET_HZ + tone; heard higher = the Si's zero-beat is below the dial */
+    return f ? (int32_t)f - (int32_t)(CAL_OFFSET_HZ * 1000u) - tone_mhz : INT32_MIN;
+}
+
 static void calibrate(int32_t slot)
 {
     int b = cfg.band;
@@ -503,7 +542,6 @@ static void calibrate(int32_t slot)
     rx_skip_slots(slot, slot + ((utc_ms() % RX_SLOT_MS) + CAL_LONG_MS >= RX_SLOT_MS ? 1 : 0));
     int32_t err_mhz[CAL_REPS];
     int good = 0;
-    int32_t tone_mhz = (int32_t)(FT8TX_TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
     radio_speaker(false);
     if (cal_drive >= 0 && path_set(PATH_HF) != PATH_OK) {
         radio_set_state(RS_RX, "calibration: relay");
@@ -518,26 +556,12 @@ static void calibrate(int32_t slot)
             /* txleak's pause after a key: TXLEAK_PAUSE_MS, or as long as the key was held if longer */
             vTaskDelay(pdMS_TO_TICKS((held_ms > TXLEAK_PAUSE_MS ? held_ms : TXLEAK_PAUSE_MS) + 100u));
         }
-        TickType_t t_on = xTaskGetTickCount();
-        int32_t tm = ft8tx_cal_start(fref, CAL_M, cal_drive);
-        if (tm < 0) {
-            ft8tx_cal_stop();
-            if (cfg.uart_log) {
-                console_printf("C key failed %ld: %s\r\n", (long)tm,
-                               tm <= -100 ? txleak_strerror((txleak_err_t)(-100 - tm)) : "already keyed");
-            }
-            break;
+        int32_t e = cal_key_err_mhz(fref, band_name(b), k, &held_ms);
+        if (e == INT32_MIN && !held_ms) {
+            break; /* the key failed */
         }
-        vTaskDelay(pdMS_TO_TICKS(CAL_SETTLE_MS));
-        uint32_t f = rx_measure_tone(CAL_OFFSET_HZ - 300u, CAL_OFFSET_HZ + 400u, CAL_ROWS);
-        ft8tx_cal_stop();
-        held_ms = (uint32_t)((xTaskGetTickCount() - t_on) * portTICK_PERIOD_MS);
-        if (cfg.uart_log) {
-            console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", band_name(b), k, (unsigned long)f, (int)(rx_meas_std * 100.0f));
-        }
-        if (f) {
-            /* expected: CAL_OFFSET_HZ + tone; heard higher = the Si's zero-beat is below the dial */
-            err_mhz[good++] = (int32_t)f - (int32_t)(CAL_OFFSET_HZ * 1000u) - tone_mhz;
+        if (e != INT32_MIN) {
+            err_mhz[good++] = e;
         }
     }
     if (cal_drive >= 0) {
@@ -568,6 +592,114 @@ static void calibrate(int32_t slot)
     cal_tick[b] = xTaskGetTickCount();
 }
 
+
+static void si_grid_clear(void)
+{
+    for (int i = 0; i < SIVFO_GRID_N; i++) {
+        si_grid[i] = SIVFO_UNKNOWN;
+    }
+    si_grid_ok = true;
+}
+
+int radio_si_grid(int32_t khz, int32_t *err_hz)
+{
+    if (!si_grid_ok) {
+        si_grid_clear();
+    }
+    if (khz < 0) {
+        si_grid_clear();
+        return 0;
+    }
+    int i = sivfo_grid_index(khz);
+    if (i < 0) {
+        return -1;
+    }
+    *err_hz = si_grid[i];
+    return 0;
+}
+
+/* One grid point, path hf already set: the Si4732 on grid point khz (BFO 0), a calibration key 940 Hz above. */
+static int si_grid_point(int32_t khz, int32_t *err_hz)
+{
+    int i = sivfo_grid_index(khz);
+    if (i < 0) {
+        return -1;
+    }
+    /* the dial whose zero-beat, with today's correction, is the grid point exactly (BFO 0) */
+    uint32_t hz = (uint32_t)((int64_t)khz * 1000 * 1000000000 / (1000000000 - si_corr_ppb()));
+    uint32_t fref = (hz + CAL_OFFSET_HZ + 5u) / 10u * 10u; /* the key takes 10 Hz steps */
+    int32_t off_mhz = ((int32_t)fref - (int32_t)(hz + CAL_OFFSET_HZ)) * 1000; /* expected that much higher */
+    if (fref < QRG_TX_MIN_HZ || fref + 100u > QRG_MAX_HZ ||
+        !bandplan_tx_ok(fref, fref + 100u, (region_t)settings_region())) {
+        return -3; /* the key would be outside the amateur bands we key (never CB) */
+    }
+    while (txleak_pause_left_ms() > 0u) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    si_vfo.khz = 0;
+    if (si_ssb_set(khz, 0, true) != SI_OK) {
+        return -2;
+    }
+    int32_t ev[CAL_REPS];
+    int good = 0;
+    for (int k = 0; k < CAL_REPS; k++) { /* the median of three keys, as a calibration */
+        while (txleak_pause_left_ms() > 0u) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        uint32_t held_ms;
+        int32_t e1 = cal_key_err_mhz(fref, "grid", (int)khz, &held_ms);
+        if (e1 != INT32_MIN) {
+            ev[good++] = e1;
+        }
+    }
+    if (good < 2) {
+        return -4;
+    }
+    qsort(ev, (size_t)good, sizeof ev[0], cmp_i32);
+    int32_t e = (good == 3 ? ev[1] : (ev[0] + ev[1]) / 2) - off_mhz;
+    int32_t c = (e + (e >= 0 ? 500 : -500)) / 1000;
+    if (c < -SIVFO_CORR_MAX || c > SIVFO_CORR_MAX) {
+        return -6;
+    }
+    si_grid[i] = (int16_t)c;
+    *err_hz = c;
+    return 0;
+}
+
+int radio_si_grid_learn(int32_t lo_khz, int32_t hi_khz)
+{
+    if (!si_grid_ok) {
+        si_grid_clear();
+    }
+    if (rx_bk || bk_test || radio_busy() || si_mode() != SI_SSB) {
+        return -2;
+    }
+    radio_set_state(RS_CAL, NULL);
+    radio_speaker(false);
+    if (cal_drive >= 0 && path_set(PATH_HF) != PATH_OK) { /* once for the whole range: the relay's limit */
+        radio_set_state(RS_RX, "calibration: relay");
+        return -5;
+    }
+    vTaskDelay(pdMS_TO_TICKS(20));
+    int n = 0;
+    for (int32_t k = (lo_khz + SIVFO_GRID_KHZ - 1) / SIVFO_GRID_KHZ * SIVFO_GRID_KHZ; k <= hi_khz; k += SIVFO_GRID_KHZ) {
+        rx_skip_slots(utc_slot(), utc_slot() + 1);
+        int32_t c = 0;
+        int r = si_grid_point(k, &c);
+        if (r == 0) {
+            n++;
+            console_printf("grid %ld %+ld Hz\r\n", (long)k, (long)c);
+        } else {
+            console_printf("grid %ld failed %d\r\n", (long)k, r);
+        }
+    }
+    if (cal_drive >= 0) {
+        radio_rx_path();
+    }
+    radio_rx_retune();
+    radio_clear_state(RS_RX);
+    return n;
+}
 
 /* Minutes between automatic calibrations of the band in use; 0: none. cfg.cal_auto: CAL_OFF, CAL_30 (the
  * default), CAL_START (at start and band change only), CAL_15, CAL_60. */

@@ -20,6 +20,7 @@
 #include "rfpath.h"
 #include "rx.h"
 #include "si4732.h"
+#include "sivfo.h"
 #include "agc.h"
 #include "dedrift.h"
 #include "ft8dec.h"
@@ -956,6 +957,52 @@ static void cmd_siv(const args_t *a)
     ok();
 }
 
+typedef struct {
+    int32_t khz, hi, err;
+    bool measure;
+    int r;
+} sigrid_req_t;
+
+static void sigrid_call(void *arg)
+{
+    sigrid_req_t *q = arg;
+    q->r = q->measure ? radio_si_grid_learn(q->khz, q->hi) : radio_si_grid(q->khz, &q->err);
+}
+
+/* sigrid [clear | <lo kHz> <hi kHz>]: (test) the Si4732's error at each grid point: list / forget / measure */
+static void cmd_sigrid(const args_t *a)
+{
+    static sigrid_req_t q; /* static: a late call (after a timeout) must not write a dead stack frame */
+    if (!strcmp(arg(a, 1), "clear")) {
+        q = (sigrid_req_t){.khz = -1};
+        radio_call(sigrid_call, &q, 2000);
+        ok();
+        return;
+    }
+    if (a->argc > 2) {
+        q = (sigrid_req_t){.khz = atol(arg(a, 1)), .hi = atol(arg(a, 2)), .measure = true};
+        int32_t n = (q.hi - q.khz) / SIVFO_GRID_KHZ + 2;
+        if (!radio_call(sigrid_call, &q, (uint32_t)(n > 0 ? n : 1) * 9000u) || q.r < 0) {
+            err("radio busy, relay, or no answer");
+            return;
+        }
+        OUT("grid %d measured\r\n", q.r);
+        ok();
+        return;
+    }
+    for (int32_t k = 18000 / SIVFO_GRID_KHZ * SIVFO_GRID_KHZ; k <= 30000; k += SIVFO_GRID_KHZ) {
+        q = (sigrid_req_t){.khz = k};
+        if (!radio_call(sigrid_call, &q, 2000)) {
+            err("radio busy, or no answer");
+            return;
+        }
+        if (q.r == 0 && q.err != SIVFO_UNKNOWN) {
+            OUT("grid %ld %+ld Hz\r\n", (long)k, (long)q.err);
+        }
+    }
+    ok();
+}
+
 static void cmd_agc(const args_t *a)
 {
     static agc_req_t r; /* static: a late call (after a timeout) must not write a dead stack frame */
@@ -1108,7 +1155,8 @@ static const cmd_t cmds[] = {
     {"sfread", cmd_sfread, "<addr> <len>  read the SPI flash (factory data backup; read only)"},
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"siprop", cmd_siprop, "<prop> <value>  (test) set a Si4732 property (hex)"},
-    {"siv", cmd_siv, "<Hz> [rit Hz]  (test) smooth SSB tuning of the Si4732: BFO only, the kHz moves at +-16 kHz"},
+    {"siv", cmd_siv, "<Hz> [rit Hz]  (test) smooth SSB tuning of the Si4732: BFO only, the kHz moves (28 kHz grid) at +-16 kHz"},
+    {"sigrid", cmd_sigrid, "[clear | <lo kHz> <hi kHz>]  (test) Si4732 error per grid point (28 kHz): list, forget, measure with a calibration key (17-10 m)"},
     {"agc", cmd_agc, "[<index> [<volume>] | run]  receiver gain: state; (test) hold it, or the control on again"},
     {"halt", cmd_halt, "TX off now"},
     {"log", cmd_log, "[adif | del <no.> | clear yes]  QSO log; adif: for download"},
