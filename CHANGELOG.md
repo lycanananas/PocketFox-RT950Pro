@@ -34,6 +34,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - The menu is now Settings, in groups: Custom freqs, FT8 (Tune signal moved here), General (Region, Clock, GPS and
   the former Display group) and Advanced.
 - The status screen's calibration list shows the Custom frequency in use (or Custom 1).
+- HF receiver (Home tile 6): the Si4732 as a plain receiver, AM / USB / LSB from 150 kHz to 30 MHz, with long and
+  medium wave, the short-wave broadcast bands, the amateur bands and CB as bands (A/B/C), tuning steps, the
+  frequency typed in kHz, the signal level and the audio waterfall. FT8 stops while it runs (no decoding, TX or
+  calibration) and starts again when you switch back; switching asks first. Console `hfrx on|off`,
+  `hfrx <Hz> [am|usb|lsb] [step Hz]`. Receive only.
+- The top line shows a Custom frequency as "Cust1 27.265" (the name did not fit).
 
 ## 0.9.5 (2026-12-12)
 

@@ -29,6 +29,8 @@
 #include "bandplan.h"
 #include "capture.h"
 #include "ui.h"
+#include "apps.h"
+#include "hfrx.h"
 #include "at32f403a_407.h"
 
 #include "FreeRTOS.h"
@@ -123,6 +125,44 @@ static void cmd_temp(const args_t *a)
     int a10 = d10 < 0 ? -d10 : d10;
     OUT("temp %d mV, about %d C (chips differ by up to 20 C), %c%d.%d C since %lu s ago\r\n", mv, c,
         d10 < 0 ? '-' : '+', a10 / 10, a10 % 10, (unsigned long)(now_s - first_s));
+    ok();
+}
+
+/* hfrx [on|off] | hfrx <Hz> [am|usb|lsb] [step Hz]: the HF receiver (src/radio/hfrx.h) */
+static void cmd_hfrx(const args_t *a)
+{
+    hfrx_t s = radio_hfrx_get();
+    if (a->argc > 1 && (!strcmp(a->argv[1], "on") || !strcmp(a->argv[1], "off"))) {
+        ui_run_app(!strcmp(a->argv[1], "on") ? APP_HFRX : APP_FT8);
+    } else if (a->argc > 1) {
+        unsigned long hz = strtoul(a->argv[1], NULL, 10);
+        if (hz < HFRX_MIN_HZ || hz > HFRX_MAX_HZ) {
+            err("hfrx [on|off] | hfrx <150000-30000000 Hz> [am|usb|lsb] [step Hz]");
+            return;
+        }
+        for (int m = 0; a->argc > 2 && m < HFRX_MODES; m++) {
+            if (!strcasecmp(a->argv[2], hfrx_mode_name(m))) {
+                hfrx_set_mode(&s, m);
+            }
+        }
+        s.hz = (uint32_t)hz;
+        if (a->argc > 4 && !strcmp(a->argv[3], "step")) {
+            int n;
+            const uint32_t *t = hfrx_steps(s.mode, &n);
+            for (int i = 0; i < n; i++) {
+                if (t[i] == strtoul(a->argv[4], NULL, 10)) {
+                    s.step = (uint8_t)i;
+                }
+            }
+        }
+        radio_hfrx_set(&s);
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    radio_status_t rs = radio_status();
+    int b = hfrx_band_of(s.hz);
+    OUT("hfrx %s %lu %s step %lu band %s rssi %u snr %u err %d\r\n", radio_hfrx_on() ? "on" : "off",
+        (unsigned long)s.hz, hfrx_mode_name(s.mode), (unsigned long)hfrx_step_hz(&s), b >= 0 ? hfrx_bands[b].name : "-",
+        rs.rssi, rs.rx_snr, radio_hfrx_err());
     ok();
 }
 
@@ -1161,6 +1201,7 @@ typedef struct {
 static const cmd_t cmds[] = {
     {"help", cmd_help, "this list"},
     {"info", cmd_info, "firmware, clock, band, radio state"},
+    {"hfrx", cmd_hfrx, "[on|off] | <Hz> [am|usb|lsb] [step Hz]  HF receiver: run it (FT8 stops), tune it, show it"},
     {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},

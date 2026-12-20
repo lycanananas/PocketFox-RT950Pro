@@ -8,6 +8,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "hfrx.h"
+
 #define RADIO_TX_TOO_LATE (-103) /* qso_tx_done rc: the slot had passed by the key; not sent, TX stays on */
 
 typedef enum { RS_INIT = 0, RS_RX, RS_TX, RS_CAL, RS_ERROR } radio_state_t;
@@ -48,6 +50,14 @@ const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12);
 /* (test) the BK4829 pilot that keeps the Si4732's BFO on frequency between our transmissions; ref_hz: also
  * measure a tone there after each key (0: no). */
 void radio_pilot(bool on, uint16_t ref_hz);
+
+/* HF receiver (hfrx.h). On: FT8 stops (no decoding, TX, calibration; the sequencer's TX off) and the Si4732
+ * receives what radio_hfrx_set asks (AM, USB, LSB); off: back to FT8 on its band. */
+void radio_hfrx(bool on);
+bool radio_hfrx_on(void);
+void radio_hfrx_set(const hfrx_t *s);
+hfrx_t radio_hfrx_get(void);
+int radio_hfrx_err(void); /* the last tune's si_err_t, 0 OK */
 
 /* For the console: run something that needs the radio's bus in the radio task. */
 typedef void (*radio_fn_t)(void *arg);

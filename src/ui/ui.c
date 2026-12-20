@@ -45,7 +45,7 @@
 #define C_CY     RGB(0, 210, 230)
 
 typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD,
-               SC_HOME } screen_t;
+               SC_HOME, SC_HFRX } screen_t;
 
 static const uint16_t pal[16] = {
     RGB(0, 0, 0),      RGB(0, 0, 40),     RGB(0, 0, 80),     RGB(0, 20, 120),  RGB(0, 50, 160),  RGB(0, 90, 190),
@@ -150,8 +150,19 @@ static void header(void)
     strcat(clk, "Z");
     uint32_t dial = band_dial(cfg.band);
     char t[COLS + 1];
-    snprintf(t, sizeof t, "%s %2lu.%03lu", band_name(cfg.band), (unsigned long)(dial / 1000000u),
-             (unsigned long)(dial / 1000u % 1000u));
+    if (apps_running() == APP_HFRX) {
+        hfrx_t h = radio_hfrx_get();
+        char k[12];
+        hfrx_format_khz(h.hz, k, sizeof k);
+        snprintf(t, sizeof t, "%s %s", k, hfrx_mode_name(h.mode));
+    } else if (band_custom(cfg.band)) {
+        /* 13 columns: "Custom 1" does not fit with the frequency */
+        snprintf(t, sizeof t, "Cust%d %2lu.%03lu", cfg.band - BAND_QRG + 1, (unsigned long)(dial / 1000000u),
+                 (unsigned long)(dial / 1000u % 1000u));
+    } else {
+        snprintf(t, sizeof t, "%s %2lu.%03lu", band_name(cfg.band), (unsigned long)(dial / 1000000u),
+                 (unsigned long)(dial / 1000u % 1000u));
+    }
     /* one text row, then the TX tag and the clock over it in their colours: drawn as segments */
     static char last[64];
     static uint16_t last_clk_col;
@@ -416,6 +427,13 @@ static void txbar(void)
             row_key(r, b, C_BLACK, C_YELLOW, 1, 3);
         } else {
             row(r, b, C_BLACK, C_YELLOW);
+        }
+    } else if (apps_running() == APP_HFRX) {
+        if (rs.err && radio_hfrx_err()) {
+            snprintf(b, sizeof b, " %s", rs.err);
+            row(r, b, C_LRED, C_DGRAY);
+        } else {
+            row(r, " Receive only, FT8 stopped", C_GRAY, C_DGRAY);
         }
     } else if (q.active && !q.done) {
         snprintf(b, sizeof b, " TX off (%s, msg %u)", q.cq ? "CQ" : q.dx, q.step);
@@ -1931,6 +1949,9 @@ static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
     }
 }
 
+/* the running app's frequency (its tile's green strip) */
+static uint32_t run_hz(void) { return apps_running() == APP_HFRX ? radio_hfrx_get().hz : band_dial(cfg.band); }
+
 static void home_tile(int cell)
 {
     uint16_t x = (uint16_t)(cell % 3 * HOME_TW + 3), y = (uint16_t)(HOME_Y0 + cell / 3 * HOME_TH + 3);
@@ -1968,7 +1989,7 @@ static void home_tile(int cell)
     if (a == apps_running()) {
         /* running: a green strip with what it does (FT8: the dial) */
         char t[12];
-        uint32_t dial = band_dial(cfg.band);
+        uint32_t dial = run_hz();
         snprintf(t, sizeof t, "%2lu.%03lu", (unsigned long)(dial / 1000000u), (unsigned long)(dial / 1000u % 1000u));
         bool tx = radio_status().state == RS_TX;
         lcd_fill((uint16_t)(x + 2), (uint16_t)(y + h - 20), (uint16_t)(w - 4), 18, tx ? C_TXDARK : RGB(0, 110, 0));
@@ -1985,7 +2006,7 @@ static void screen_home(void)
     static uint32_t drawn_dial;
     static bool drawn_tx;
     bool tx = radio_status().state == RS_TX;
-    uint32_t dial = band_dial(cfg.band);
+    uint32_t dial = run_hz();
     bool all = scr_drawn != SC_HOME || drawn_ask != home_ask || drawn_run != apps_running();
     if (home_ask >= 0) {
         if (all) {
@@ -2044,6 +2065,135 @@ static void screen_home(void)
     drawn_tx = tx;
 }
 
+/* ---- HF receiver (src/radio/hfrx.h): the Si4732 alone, AM / USB / LSB; FT8 stops while it runs ---- */
+static char hf_entry[6]; /* kHz typed, "" when not typing */
+static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"OK", "Mode"}};
+static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"BACK", "Home"}};
+static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"BACK", "Cancel"}};
+static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}};
+
+void ui_run_app(int id)
+{
+    apps_switch(id);
+    radio_hfrx(apps_running() == APP_HFRX);
+}
+
+static void screen_hfrx(void)
+{
+    hfrx_t h = radio_hfrx_get();
+    radio_status_t rs = radio_status();
+    bool all = scr_drawn != SC_HFRX;
+    if (toast_on()) {
+        row(1, toast_text, C_CY, C_DARK);
+    } else {
+        row(1, " HF receiver", C_YELLOW, C_DARK);
+    }
+    /* the frequency, big (rows 2-3) */
+    static char drawn_f[16];
+    char f[16];
+    if (hf_entry[0]) {
+        snprintf(f, sizeof f, "%5s_", hf_entry);
+    } else {
+        hfrx_format_khz(h.hz, f, sizeof f);
+    }
+    if (all || strcmp(f, drawn_f) || !rc[2].valid) {
+        row_gfx(2);
+        row_gfx(3);
+        lcd_fill(0, 2 * CH, LCD_W, 2 * CH, C_BLACK);
+        char p[16];
+        snprintf(p, sizeof p, "%9s", f);
+        lcd_text(4, 2 * CH, p, hf_entry[0] ? C_YELLOW : C_WHITE, C_BLACK, 2);
+        lcd_text(4 + 9 * 2 * CW + 4, 3 * CH, "kHz", C_GRAY, C_BLACK, 1);
+        snprintf(drawn_f, sizeof drawn_f, "%s", f);
+        rc[2].valid = rc[3].valid = true;
+    }
+    int b = hfrx_band_of(h.hz);
+    char st[12];
+    uint32_t sh = hfrx_step_hz(&h);
+    if (sh >= 1000u) {
+        snprintf(st, sizeof st, "%lu kHz", (unsigned long)(sh / 1000u));
+    } else {
+        snprintf(st, sizeof st, "%lu Hz", (unsigned long)sh);
+    }
+    rowf(4, C_WHITE, C_BLACK, " %-3s  Step %-7s %s", hfrx_mode_name(h.mode), st, b >= 0 ? hfrx_bands[b].name : "");
+    /* the signal: text and a bar (0-80 dBuV) */
+    char sig[12], t[40];
+    sig_text(sig, sizeof sig, rs.rssi);
+    snprintf(t, sizeof t, " %s  SNR %u dB", sig, rs.rx_snr);
+    row_seg(5, t, C_GRAY, C_BLACK, 1, (int)strlen(sig), sig_colour(rs.rssi));
+    static int drawn_bar = -1;
+    int w = rs.rssi > 80u ? 232 : rs.rssi * 232 / 80;
+    if (all || w != drawn_bar || !rc[6].valid) {
+        lcd_fill(0, 6 * CH, LCD_W, CH, C_BLACK);
+        lcd_fill(4, (uint16_t)(6 * CH + 4), (uint16_t)w, 8, sig_colour(rs.rssi));
+        lcd_fill((uint16_t)(4 + w), (uint16_t)(6 * CH + 4), (uint16_t)(232 - w), 8, C_DGRAY);
+        drawn_bar = w;
+        rc[6].valid = true;
+    }
+    /* the audio: 200-3000 Hz, about 11 s */
+    waterfall(7 * CH, 72, 2, 1, -1, all);
+    for (int r = 7; r < 16; r++) {
+        rc[r].valid = true;
+    }
+    axis(16, -1, -1);
+    if (hf_entry[0]) {
+        CHIPS(ch_hf_entry1, ch_hf_entry2);
+    } else {
+        CHIPS(ch_hf1, ch_hf2);
+    }
+}
+
+static void hfrx_key(const key_ev_t *e)
+{
+    hfrx_t h = radio_hfrx_get();
+    size_t n = strlen(hf_entry);
+    if (e->key <= K_9) { /* K_0 is 0 */
+        if (n < sizeof hf_entry - 1 && (n || e->key != K_0)) {
+            hf_entry[n] = (char)('0' + (e->key - K_0));
+            hf_entry[n + 1] = 0;
+        }
+        return;
+    }
+    if (n) {
+        if (e->key == K_MENU) {
+            unsigned long khz = strtoul(hf_entry, NULL, 10);
+            if (khz * 1000u < HFRX_MIN_HZ || khz * 1000u > HFRX_MAX_HZ) {
+                toast("150-30000 kHz");
+            } else {
+                h.hz = (uint32_t)khz * 1000u;
+                radio_hfrx_set(&h);
+            }
+            hf_entry[0] = 0;
+        } else if (e->key == K_BACK) {
+            hf_entry[0] = 0;
+        }
+        return;
+    }
+    int d = e->key == K_KNOB ? e->value : e->key == K_UP ? 1 : e->key == K_DOWN ? -1 : 0;
+    if (d) {
+        h.hz = hfrx_tune(&h, d);
+    } else if (e->key == K_LEFT || e->key == K_RIGHT) {
+        int ns;
+        hfrx_steps(h.mode, &ns);
+        int st = h.step + (e->key == K_RIGHT ? 1 : -1);
+        h.step = (uint8_t)(st < 0 ? 0 : st >= ns ? ns - 1 : st);
+    } else if (e->key == K_MENU) {
+        hfrx_set_mode(&h, (h.mode + 1) % HFRX_MODES);
+    } else if (e->key == K_ABC || e->key == K_STAR) {
+        int b = hfrx_band_next(h.hz, e->key == K_ABC ? 1 : -1);
+        hfrx_goto_band(&h, b);
+        char t[COLS + 1];
+        snprintf(t, sizeof t, " %s %s", hfrx_bands[b].name, hfrx_mode_name(h.mode));
+        toast(t + 1);
+    } else if (e->key == K_BACK) {
+        go(SC_HOME);
+        return;
+    } else {
+        return;
+    }
+    radio_hfrx_set(&h);
+}
+
 /* Open the app on a Home tile. */
 static void home_open(int a)
 {
@@ -2059,6 +2209,11 @@ static void home_open(int a)
     }
     if (a == APP_FT8) {
         go(SC_RX);
+    } else if (a == APP_HFRX) {
+        if (apps_running() != APP_HFRX) {
+            ui_run_app(APP_HFRX); /* nothing ran (cannot happen today: FT8 runs from the start) */
+        }
+        go(SC_HFRX);
     } else if (a == APP_SETTINGS) {
         menu_goto(ML_MAIN, 0);
         go(SC_MENU);
@@ -2076,7 +2231,7 @@ static void home_key(const key_ev_t *e, int d)
         if (e->key == K_MENU) {
             int a = home_ask;
             home_ask = -1;
-            apps_switch(a); /* the old app stops here once a second one exists */
+            ui_run_app(a); /* the old app stops */
             home_open(a);
         } else if (e->key == K_BACK) {
             home_ask = -1;
@@ -2221,7 +2376,9 @@ static void on_key(const key_ev_t *e)
      * tune signal, a transmission on the air and a message waiting for its slot (TX off), from any screen. It never
      * starts anything. */
     if (e->key == K_SIDE1 && e->kind == KE_LONG) {
-        if (band_dial(cfg.band) < QRG_TX_MIN_HZ) {
+        if (apps_running() == APP_HFRX) {
+            toast("No calibration: FT8 stopped");
+        } else if (band_dial(cfg.band) < QRG_TX_MIN_HZ) {
             toast("No calibration below 18 MHz");
         } else {
             if (rs.state != RS_CAL) {
@@ -2231,7 +2388,7 @@ static void on_key(const key_ev_t *e)
         }
         return;
     }
-    if (e->key == K_SIDE2 && e->kind == KE_PRESS) {
+    if (e->key == K_SIDE2 && e->kind == KE_PRESS && apps_running() != APP_HFRX) {
         slot_toggle();
         return;
     }
@@ -2296,7 +2453,7 @@ static void on_key(const key_ev_t *e)
     if (e->key == K_HASH) {
         if (scr == SC_HELP) {
             go(help_from);
-        } else if (scr != SC_ABOUT && scr != SC_HOME && clk_edit < 0) {
+        } else if (scr != SC_ABOUT && scr != SC_HOME && scr != SC_HFRX && clk_edit < 0) {
             help_from = scr;
             go(SC_HELP);
         }
@@ -2483,6 +2640,9 @@ static void on_key(const key_ev_t *e)
     case SC_HOME:
         home_key(e, d);
         break;
+    case SC_HFRX:
+        hfrx_key(e);
+        break;
     }
     /* V/M: status, from the screens that are not editing */
     if (e->key == K_VM && scr != SC_MENU && scr != SC_STATUS && scr != SC_CLOCK && scr != SC_HOME) {
@@ -2534,6 +2694,9 @@ static void draw(void)
     case SC_HOME:
         screen_home();
         break;
+    case SC_HFRX:
+        screen_hfrx();
+        break;
     }
     txbar();
     scr_drawn = scr;
@@ -2574,7 +2737,7 @@ static void ui_task(void *arg)
 const char *ui_screen_name(void)
 {
     static const char *const n[] = {"rx",     "waterfall", "qso",   "detail", "menu", "status",
-                                    "help",   "about",     "clock", "log",    "log-qso", "home"};
+                                    "help",   "about",     "clock", "log",    "log-qso", "home", "hfrx"};
     return (unsigned)scr < sizeof n / sizeof n[0] ? n[scr] : "?";
 }
 

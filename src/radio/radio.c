@@ -9,6 +9,7 @@
 #include "bkrx.h"
 #include "board.h"
 #include "console.h"
+#include "hfrx.h"
 #include "rfpath.h"
 /* The FT8 app, still used by the radio itself: ft8radio (its transmitter, asked every 10 ms), ft8tx (the keyed
  * tone for calibration and the tune signal), rx (the tone measured on the waterfall, slots not decoded), qso (the
@@ -67,6 +68,12 @@ static int cal_drive = CAL_DRIVE; /* -1: B1 without PA (path si-am); else PA dri
 static bool rx_bk;                  /* BK4829 chip 1 receives now (cfg.rx, 18-30 MHz) */
 static uint8_t rx_applied = 0xFFu;  /* cfg.rx last applied */
 static bool bk_test;                /* (test) console bkrx: nothing else runs until it is stopped */
+static void pilot_reset(void);
+/* HF receiver (hfrx.h): asked for (hf_want), in force (hf_on); hf_set the tuning asked for, hf_new: not applied */
+static volatile bool hf_want, hf_new;
+static bool hf_on;
+static hfrx_t hf_set, hf_now;
+static si_err_t hf_err;
 
 /* The BK4829 receives when chosen and the dial is in its range (18 MHz and up: the HF path's transmit range). */
 static bool rx_wants_bk(void) { return cfg.rx == RX_BK4829 && band_dial(cfg.band) >= QRG_TX_MIN_HZ; }
@@ -280,6 +287,111 @@ int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bf
         si_vfo.khz = 0;
     }
     return (int)e;
+}
+
+void radio_hfrx(bool on)
+{
+    if (on && !hf_want) {
+        qso_halt(); /* FT8 stops: no TX enable left behind */
+        hf_new = true;
+    }
+    hf_want = on;
+}
+
+bool radio_hfrx_on(void) { return hf_want; }
+
+void radio_hfrx_set(const hfrx_t *s)
+{
+    taskENTER_CRITICAL();
+    hf_set = *s;
+    hf_new = true;
+    taskEXIT_CRITICAL();
+}
+
+hfrx_t radio_hfrx_get(void)
+{
+    taskENTER_CRITICAL();
+    hfrx_t s = hf_set;
+    taskEXIT_CRITICAL();
+    return s;
+}
+
+int radio_hfrx_err(void) { return (int)hf_err; }
+
+/* The HF receiver in force: FT8 does not decode (rx_pause), transmit or calibrate; the Si4732 runs the chip's AGC. */
+static void hf_enter(void)
+{
+    rx_pause(true);
+    if (bkrx_active()) {
+        bkrx_stop(); /* path si-am */
+    }
+    rx_bk = false;
+    radio_rx_path();
+    cal_req = false;
+    cal_band_wait = false;
+    hf_now.mode = 0xFFu; /* nothing tuned yet */
+    hf_on = true;
+}
+
+/* Tune the Si4732 to hf_set: a mode change powers the chip up again (SSB loads the patch, about 1 s). SSB tunes
+ * smoothly (sivfo: only the BFO, the kHz on a fixed grid), corrected by the crystal's error from calibration. */
+static void hf_apply(void)
+{
+    taskENTER_CRITICAL();
+    hfrx_t s = hf_set;
+    hf_new = false;
+    taskEXIT_CRITICAL();
+    si_mode_t want = s.mode == HFRX_AM ? SI_AM : SI_SSB;
+    si_err_t e = SI_OK;
+    bool up = si_mode() != want;
+    if (up) {
+        radio_speaker(false); /* the power-up clicks */
+        e = si_power_up(want);
+        if (e == SI_OK) {
+            e = si_agc_set(false, 0);
+        }
+        if (e == SI_OK) {
+            e = si_volume(SI_VOLUME);
+        }
+    }
+    if (e == SI_OK && want == SI_AM) {
+        e = si_tune(s.hz);
+    } else if (e == SI_OK) {
+        bool usb = s.mode == HFRX_USB;
+        if (up || s.mode != hf_now.mode) {
+            si_ssb_sideband(usb); /* the next tune is a full one */
+            si_vfo.khz = 0;
+        }
+        int32_t z = (int32_t)((int64_t)s.hz - (int64_t)s.hz * si_corr_ppb() / 1000000000);
+        bool full = sivfo_set(&si_vfo, z) || up;
+        /* USB and LSB alike: the chip's zero-beat is kHz * 1000 - BFO (measured with a carrier, 2026-12-20) */
+        e = si_ssb_set(si_vfo.khz, si_vfo.bfo, full);
+        if (e != SI_OK) {
+            si_vfo.khz = 0;
+        }
+    }
+    hf_err = e;
+    hf_now = s;
+    if (e != SI_OK) {
+        radio_set_state(RS_RX, si_strerror(e));
+        hf_now.mode = 0xFFu;
+    }
+}
+
+/* Back to FT8: the Si4732 in USB on the band's dial, decoding again from the next slot. */
+static void hf_leave(void)
+{
+    hf_on = false;
+    if (si_mode() != SI_SSB) {
+        si_err_t e = si_power_up(SI_SSB);
+        if (e != SI_OK) {
+            radio_set_state(RS_RX, si_strerror(e));
+        }
+    }
+    si_ssb_sideband(true);
+    pilot_reset();
+    radio_rx_retune();
+    rx_pause(false);
 }
 
 bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms)
@@ -746,6 +858,30 @@ static void radio_task(void *arg)
         if (bk_test) {
             continue; /* (test) receiving on a BK4829: nothing else until it is stopped */
         }
+        if (hf_want != hf_on) {
+            if (hf_want) {
+                hf_enter();
+            } else {
+                hf_leave();
+            }
+        }
+        if (hf_on) {
+            /* the HF receiver: no FT8, no band changes, calibration or tuning carrier */
+            if (hf_new) {
+                hf_apply();
+            }
+            if ((TickType_t)(xTaskGetTickCount() - rsq_tick) >= pdMS_TO_TICKS(250)) {
+                rsq_tick = xTaskGetTickCount();
+                si_rsq_t q;
+                if (si_rsq(&q) == SI_OK) {
+                    radio_rs.rssi = q.rssi;
+                    radio_rs.rx_snr = q.snr;
+                }
+            }
+            tune_req = false;
+            cal_req = false;
+            continue;
+        }
         if (radio_rs.state == RS_RX && !tune_on && rx_applied != cfg.rx) {
             radio_rx_retune(); /* the receiver changed (menu, console) */
         }
@@ -825,5 +961,6 @@ void radio_start(void)
     radio_lock = xSemaphoreCreateMutex();
     radio_rs.state = RS_INIT;
     radio_rs.tx_slot = INT32_MIN;
+    hf_set = hfrx_default();
     xTaskCreate(radio_task, "radio", 640, NULL, PRIO_RADIO, &radio_task_h);
 }
