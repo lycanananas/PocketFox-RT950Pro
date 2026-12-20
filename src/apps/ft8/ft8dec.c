@@ -505,7 +505,7 @@ void ft8dec_refine(const ftx_waterfall_t* wf2, ftx_candidate_t* c)
 {
     /* coarse bin f covers FFT bins 2f and 2f+1; one either side too, in case the pair's max hid the better half */
     ftx_candidate_t t = *c, best = *c;
-    int f2 = 2 * c->freq_offset, top = -1 << 30;
+    int f2 = 2 * c->freq_offset, top = -(1 << 30);
     for (int fine = f2 - 1; fine <= f2 + 2; ++fine)
     {
         t.freq_offset = fine >> 1; /* fine >= -1: -1 >> 1 is -1, skipped below */
