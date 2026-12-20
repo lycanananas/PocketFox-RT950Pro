@@ -1,0 +1,49 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* Host test of src/core/apps.c (tests/run.sh). */
+#include "apps.h"
+#include <stdio.h>
+
+static int fails;
+#define CHECK(c)                                                                                                   \
+    do {                                                                                                           \
+        if (!(c)) {                                                                                                \
+            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c);                                                    \
+            fails++;                                                                                               \
+        }                                                                                                          \
+    } while (0)
+
+int main(void)
+{
+    /* every app once on the grid */
+    int seen[APP_COUNT] = {0};
+    for (int i = 0; i < HOME_CELLS; i++) {
+        if (home_grid[i] >= 0) {
+            seen[home_grid[i]]++;
+        }
+    }
+    for (int a = 0; a < APP_COUNT; a++) {
+        CHECK(seen[a] == 1);
+    }
+    /* nothing runs: the first mode app starts */
+    CHECK(apps_running() == -1);
+    CHECK(apps_open(APP_FT8) == APPS_OPEN && apps_running() == APP_FT8);
+    /* tools open without stopping it */
+    CHECK(apps_open(APP_SETTINGS) == APPS_OPEN && apps_running() == APP_FT8);
+    CHECK(apps_open(APP_ABOUT) == APPS_OPEN && apps_running() == APP_FT8);
+    /* the running one: back to it */
+    CHECK(apps_open(APP_FT8) == APPS_OPEN);
+    /* not built yet */
+    CHECK(apps_open(APP_FT4) == APPS_NOT_READY && apps_running() == APP_FT8);
+    CHECK(apps_open(-1) == APPS_NOT_READY && apps_open(APP_COUNT) == APPS_NOT_READY);
+    /* a tool is never "running" */
+    apps_set_running(APP_SETTINGS);
+    CHECK(apps_running() == -1);
+    apps_set_running(APP_FT8);
+    CHECK(apps_running() == APP_FT8);
+    /* switching to an app that is not ready changes nothing */
+    apps_switch(APP_CW);
+    CHECK(apps_running() == APP_FT8);
+    printf("apps: %s\n", fails ? "FAILED" : "ok");
+    return fails != 0;
+}

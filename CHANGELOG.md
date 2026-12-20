@@ -15,6 +15,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - New setting Region (menu, under Locator; console `set region 1|2|3`, `get` shows `region=`): the IARU region whose
   band edges apply. Saved settings from older versions start with region 1.
 - ADIF export leaves out BAND for a frequency outside the amateur bands (it said `11m`).
+- The radio starts on a Home screen with app tiles (3 x 3): FT8, and FT4, CW, FM, Si RX for later versions
+  ("Coming later"), Settings and About. Knob or arrows choose, OK or the digit 1-9 opens. FT8 runs from the start
+  and keeps running on Home and in Settings (its tile shows the frequency, red while transmitting). BACK on the
+  receive screen clears the selection, then goes to Home; leaving Settings goes to Home.
 - Host tests (`tests/run.sh`, also in CI).
 
 ## 0.9.5 (2026-12-12)

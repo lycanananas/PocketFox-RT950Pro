@@ -7,6 +7,7 @@
  * The radio, decoder, QSO sequencer and clock are stand-ins below; the drawing code is the firmware's own. */
 #include "../src/ui/ui.c"
 #include "../src/radio/bandplan.c"
+#include "../src/core/apps.c"
 
 #include <stdio.h>
 
@@ -328,6 +329,18 @@ int main(int argc, char **argv)
     sim_ms = 9400; /* 9.4 s into the slot */
     band_scene();
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
+    apps_set_running(APP_FT8);
+    go(SC_HOME);
+    shot("home");
+    key(K_RIGHT);
+    key(K_MENU); /* FT4: not in this version */
+    shot("home-later");
+    home_ask = APP_FT4; /* how switching will ask, once a second app exists */
+    shot("home-switch");
+    home_ask = -1;
+    home_sel = 0;
+    toast_text[0] = 0;
+
     go(SC_RX);
     shot("rx");
 

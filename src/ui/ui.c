@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 /* GUI: 240 x 320, 8x16 text = 30 x 20 cells. Rows are cached and drawn only when
  * they change; the waterfall is drawn when a new line arrives. */
+#include "apps.h"
 #include "battery.h"
 #include "bandplan.h"
 #include "ui.h"
@@ -43,7 +44,8 @@
 #define C_DECWIN RGB(70, 40, 0)
 #define C_CY     RGB(0, 210, 230)
 
-typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD } screen_t;
+typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD,
+               SC_HOME } screen_t;
 
 static const uint16_t pal[16] = {
     RGB(0, 0, 0),      RGB(0, 0, 40),     RGB(0, 0, 80),     RGB(0, 20, 120),  RGB(0, 50, 160),  RGB(0, 90, 190),
@@ -51,7 +53,7 @@ static const uint16_t pal[16] = {
     RGB(255, 190, 0),  RGB(255, 130, 0),  RGB(255, 60, 0),   RGB(255, 255, 255),
 };
 
-static screen_t scr = SC_RX, scr_drawn = (screen_t)-1;
+static screen_t scr = SC_HOME, scr_drawn = (screen_t)-1;
 
 /* ---- row cache ---- */
 static struct {
@@ -1724,7 +1726,7 @@ typedef struct {
 static const help_t help_rx[] = {
     {"UP DN", "select (knob too)"}, {"OK", "reply to the selected"}, {"RIGHT", "message details"},
     {"LEFT", "QSO screen"},         {"*", "call CQ"},                {"0", "filter: all / CQ"},
-    {"A/B/C", "next band"},         {"BACK", "unselect"},             {"1 / 3", "TX freq: pick / auto"},
+    {"A/B/C", "next band"},         {"BACK", "unselect, Home"},          {"1 / 3", "TX freq: pick / auto"},
 };
 static const help_t help_wf[] = {
     {"knob", "move the cursor"}, {"UP DN", "move it faster"}, {"OK", "TX freq at the cursor"},
@@ -1869,6 +1871,208 @@ static void screen_about(void)
     row(19, "", C_WHITE, C_DARK);
 }
 
+/* ---- Home: the app tiles (src/core/apps.h), 3 x 3 ---- */
+#define HOME_Y0  20  /* the grid: rows 1-16 */
+#define HOME_TW  80
+#define HOME_TH  83
+static int home_sel;           /* cell 0-8 */
+static int home_ask = -1;      /* app_id_t asked about ("Switch to X?"), or -1 */
+static screen_t about_from = SC_MENU;
+static const chip_t ch_home1[] = {{"knob", "Choose"}, {"OK", "Open"}};
+static const chip_t ch_home2[] = {{"1-9", "Open that tile"}};
+static const chip_t ch_ask[] = {{"OK", "Switch"}, {"BACK", "Stay"}};
+
+/* Settings: three sliders; About: an "i" in a frame. 40 x 30 at (x, y). */
+static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
+{
+    if (app == APP_SETTINGS) {
+        static const uint8_t knob[3] = {8, 26, 16};
+        for (int i = 0; i < 3; i++) {
+            uint16_t ly = (uint16_t)(y + 4 + i * 11);
+            lcd_fill(x, (uint16_t)(ly + 2), 40, 2, fg);
+            lcd_fill((uint16_t)(x + knob[i]), ly, 6, 6, fg);
+        }
+    } else {
+        lcd_fill((uint16_t)(x + 5), y, 30, 30, fg);
+        lcd_fill((uint16_t)(x + 7), (uint16_t)(y + 2), 26, 26, bg);
+        lcd_text((uint16_t)(x + 12), (uint16_t)(y - 1), "i", fg, bg, 2);
+    }
+}
+
+static void home_tile(int cell)
+{
+    uint16_t x = (uint16_t)(cell % 3 * HOME_TW + 3), y = (uint16_t)(HOME_Y0 + cell / 3 * HOME_TH + 3);
+    uint16_t w = HOME_TW - 6, h = HOME_TH - 6;
+    int a = home_grid[cell];
+    bool on = cell == home_sel;
+    lcd_fill((uint16_t)(x - 3), (uint16_t)(y - 3), HOME_TW, HOME_TH, C_BLACK);
+    if (a < 0) {
+        if (on) {
+            lcd_fill(x, y, w, h, C_DGRAY);
+        }
+        return;
+    }
+    const app_info_t *ai = &app_info[a];
+    uint16_t bg = on ? C_SEL : C_DGRAY;
+    lcd_fill(x, y, w, h, on ? C_CY : bg);
+    lcd_fill((uint16_t)(x + 2), (uint16_t)(y + 2), (uint16_t)(w - 4), (uint16_t)(h - 4), bg);
+    uint16_t fg = ai->ready ? C_WHITE : C_GRAY;
+    uint16_t cx = (uint16_t)(x + w / 2u);
+    if (ai->mode) {
+        /* big letters; "Si RX": a small "Si" over a big "RX" */
+        const char *sp = strchr(ai->label, ' ');
+        if (sp) {
+            char l1[8];
+            snprintf(l1, sizeof l1, "%.*s", (int)(sp - ai->label), ai->label);
+            lcd_text((uint16_t)(cx - strlen(l1) * CW / 2u), (uint16_t)(y + 2), l1, fg, bg, 1);
+            lcd_text((uint16_t)(cx - strlen(sp + 1) * CW), (uint16_t)(y + 18), sp + 1, fg, bg, 2);
+        } else {
+            lcd_text((uint16_t)(cx - strlen(ai->label) * CW), (uint16_t)(y + 12), ai->label, fg, bg, 2);
+        }
+    } else {
+        home_icon((uint16_t)(cx - 20), (uint16_t)(y + 10), a, fg, bg);
+        lcd_text((uint16_t)(cx - strlen(ai->label) * CW / 2u), (uint16_t)(y + 46), ai->label, fg, bg, 1);
+    }
+    if (a == apps_running()) {
+        /* running: a green strip with what it does (FT8: the dial) */
+        char t[12];
+        uint32_t dial = band_dial(cfg.band);
+        snprintf(t, sizeof t, "%2lu.%03lu", (unsigned long)(dial / 1000000u), (unsigned long)(dial / 1000u % 1000u));
+        bool tx = radio_status().state == RS_TX;
+        lcd_fill((uint16_t)(x + 2), (uint16_t)(y + h - 20), (uint16_t)(w - 4), 18, tx ? C_TXDARK : RGB(0, 110, 0));
+        lcd_text((uint16_t)(cx - strlen(t) * CW / 2u), (uint16_t)(y + h - 19), t, C_WHITE,
+                 tx ? C_TXDARK : RGB(0, 110, 0), 1);
+    } else if (ai->mode && !ai->ready) {
+        lcd_text((uint16_t)(cx - 5u * CW / 2u), (uint16_t)(y + h - 19), "later", C_GRAY, bg, 1);
+    }
+}
+
+static void screen_home(void)
+{
+    static int drawn_sel = -1, drawn_ask = -2, drawn_run = -2;
+    static uint32_t drawn_dial;
+    static bool drawn_tx;
+    bool tx = radio_status().state == RS_TX;
+    uint32_t dial = band_dial(cfg.band);
+    bool all = scr_drawn != SC_HOME || drawn_ask != home_ask || drawn_run != apps_running();
+    if (home_ask >= 0) {
+        if (all) {
+            for (int r = 1; r < 17; r++) {
+                row_gfx(r);
+            }
+            lcd_fill(0, CH, LCD_W, 16 * CH, C_BLACK);
+            lcd_fill(10, 6 * CH, LCD_W - 20, 5 * CH, C_CY);
+            lcd_fill(12, 6 * CH + 2, LCD_W - 24, 5 * CH - 4, C_DARK);
+            char t[COLS + 1];
+            snprintf(t, sizeof t, "Switch to %s?", app_info[home_ask].label);
+            center(7 * CH, t, C_WHITE, C_DARK, 1);
+            snprintf(t, sizeof t, "%s will stop.", apps_running() >= 0 ? app_info[apps_running()].label : "");
+            center(9 * CH, t, C_YELLOW, C_DARK, 1);
+        }
+        chips2(ch_ask, 2, ch_home2, 0);
+    } else {
+        if (all) {
+            for (int r = 1; r < 17; r++) {
+                row_gfx(r);
+            }
+            lcd_fill(0, CH, LCD_W, HOME_Y0 - CH, C_BLACK);
+            for (int c = 0; c < HOME_CELLS; c++) {
+                home_tile(c);
+            }
+        } else {
+            if (drawn_sel != home_sel) {
+                home_tile(drawn_sel);
+                home_tile(home_sel);
+            }
+            if (apps_running() >= 0 && (dial != drawn_dial || tx != drawn_tx)) {
+                for (int c = 0; c < HOME_CELLS; c++) {
+                    if (home_grid[c] == apps_running()) {
+                        home_tile(c);
+                    }
+                }
+            }
+        }
+        chip_row(18, ch_home1, 2);
+        static bool drawn_toast;
+        if (toast_on()) {
+            row(19, toast_text, C_CY, C_DARK); /* the grid covers row 1, where other screens show it */
+            drawn_toast = true;
+        } else {
+            if (drawn_toast) {
+                row_gfx(19);
+                drawn_toast = false;
+            }
+            chip_row(19, ch_home2, 1);
+        }
+    }
+    drawn_sel = home_sel;
+    drawn_ask = home_ask;
+    drawn_run = apps_running();
+    drawn_dial = dial;
+    drawn_tx = tx;
+}
+
+/* Open the app on a Home tile. */
+static void home_open(int a)
+{
+    switch (apps_open(a)) {
+    case APPS_NOT_READY:
+        toast(a >= 0 ? "Coming later" : "Empty");
+        return;
+    case APPS_ASK:
+        home_ask = a;
+        return;
+    case APPS_OPEN:
+        break;
+    }
+    if (a == APP_FT8) {
+        go(SC_RX);
+    } else if (a == APP_SETTINGS) {
+        menu_goto(ML_MAIN, 0);
+        go(SC_MENU);
+    } else if (a == APP_ABOUT) {
+        about_from = SC_HOME;
+        go(SC_ABOUT);
+    }
+}
+
+static void home_key(const key_ev_t *e, int d)
+{
+    if (home_ask >= 0) {
+        if (e->key == K_MENU) {
+            int a = home_ask;
+            home_ask = -1;
+            apps_switch(a); /* the old app stops here once a second one exists */
+            home_open(a);
+        } else if (e->key == K_BACK) {
+            home_ask = -1;
+        }
+        return;
+    }
+    if (e->key == K_KNOB || e->key == K_LEFT || e->key == K_RIGHT) {
+        int s = e->key == K_KNOB ? (d > 0 ? 1 : -1) : e->key == K_RIGHT ? 1 : -1;
+        int c = home_sel;
+        do {
+            c = (c + HOME_CELLS + s) % HOME_CELLS;
+        } while (home_grid[c] < 0);
+        home_sel = c;
+    } else if (e->key == K_UP || e->key == K_DOWN) {
+        int c = (home_sel + HOME_CELLS + (e->key == K_DOWN ? 3 : -3)) % HOME_CELLS;
+        while (home_grid[c] < 0) {
+            c = (c + HOME_CELLS - 1) % HOME_CELLS;
+        }
+        home_sel = c;
+    } else if (e->key == K_MENU) {
+        home_open(home_grid[home_sel]);
+    } else if (e->key >= K_1 && e->key <= K_9) {
+        int c = e->key - K_1;
+        if (home_grid[c] >= 0) {
+            home_sel = c;
+        }
+        home_open(home_grid[c]);
+    }
+}
+
 /* ---- keys ---- */
 static void go(screen_t s)
 {
@@ -1901,7 +2105,7 @@ static void leave_menu(void)
         }
         menu_dirty = false;
     }
-    go(SC_RX);
+    go(SC_HOME); /* Settings, opened from Home or from an app, go back to Home */
 }
 
 /* On a receive-only band (below 18 MHz, or a custom frequency outside the amateur bands) say so instead of
@@ -2066,7 +2270,7 @@ static void on_key(const key_ev_t *e)
     if (e->key == K_HASH) {
         if (scr == SC_HELP) {
             go(help_from);
-        } else if (scr != SC_ABOUT && clk_edit < 0) {
+        } else if (scr != SC_ABOUT && scr != SC_HOME && clk_edit < 0) {
             help_from = scr;
             go(SC_HELP);
         }
@@ -2101,8 +2305,12 @@ static void on_key(const key_ev_t *e)
                      (unsigned long)(dial / 1000u % 1000u));
             toast(t);
         } else if (e->key == K_BACK) {
-            sel = -1;
-            sel_seq = UINT32_MAX;
+            if (sel >= 0) {
+                sel = -1;
+                sel_seq = UINT32_MAX;
+            } else {
+                go(SC_HOME); /* FT8 keeps running */
+            }
         } else if (e->key == K_1) {
             wf_open(SC_RX);
         } else if (e->key == K_3) {
@@ -2190,6 +2398,7 @@ static void on_key(const key_ev_t *e)
                 clk_edit = -1;
                 go(SC_CLOCK);
             } else if (menu_sel == MI_ABOUT) {
+                about_from = SC_MENU;
                 go(SC_ABOUT);
             } else if (menu_sel == MI_LOG) {
                 log_open();
@@ -2239,12 +2448,15 @@ static void on_key(const key_ev_t *e)
         break;
     case SC_ABOUT:
         if (e->key == K_BACK || e->key == K_MENU) {
-            go(SC_MENU);
+            go(about_from);
         }
+        break;
+    case SC_HOME:
+        home_key(e, d);
         break;
     }
     /* V/M: status, from the screens that are not editing */
-    if (e->key == K_VM && scr != SC_MENU && scr != SC_STATUS && scr != SC_CLOCK) {
+    if (e->key == K_VM && scr != SC_MENU && scr != SC_STATUS && scr != SC_CLOCK && scr != SC_HOME) {
         go(SC_STATUS);
     }
 }
@@ -2290,6 +2502,9 @@ static void draw(void)
     case SC_LOGD:
         screen_logd();
         break;
+    case SC_HOME:
+        screen_home();
+        break;
     }
     txbar();
     scr_drawn = scr;
@@ -2307,6 +2522,7 @@ static void ui_task(void *arg)
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
     row_invalidate_all();
     radio_speaker_ready();
+    apps_set_running(APP_FT8); /* the radio runs FT8 from the start; the screen starts at Home */
     for (;;) {
         gps_poll();
         if (band_save >= 0 && cfg.band == band_save) {
