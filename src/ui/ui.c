@@ -1885,19 +1885,10 @@ static const chip_t ch_home1[] = {{"knob", "Choose"}, {"OK", "Open"}};
 static const chip_t ch_home2[] = {{"1-9", "Open that tile"}};
 static const chip_t ch_ask[] = {{"OK", "Switch"}, {"BACK", "Stay"}};
 
-/* Listen: a loudspeaker; Settings: three sliders; Log: a page of lines; About: an "i" in a frame. 40 x 30 at (x, y). */
+/* Settings: three sliders; Log: a page of lines; About: an "i" in a frame. 40 x 30 at (x, y). */
 static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
 {
-    if (app == APP_LISTEN) {
-        lcd_fill((uint16_t)(x + 4), (uint16_t)(y + 10), 8, 10, fg);
-        for (int i = 0; i < 9; i++) { /* the cone */
-            lcd_fill((uint16_t)(x + 12 + i), (uint16_t)(y + 10 - i), 1, (uint16_t)(10 + 2 * i), fg);
-        }
-        for (int i = 0; i < 3; i++) { /* the sound */
-            uint16_t hh = (uint16_t)(8 + i * 8);
-            lcd_fill((uint16_t)(x + 25 + i * 5), (uint16_t)(y + 15 - hh / 2u), 2, hh, fg);
-        }
-    } else if (app == APP_LOG) {
+    if (app == APP_LOG) {
         lcd_fill((uint16_t)(x + 8), y, 24, 30, fg);
         lcd_fill((uint16_t)(x + 10), (uint16_t)(y + 2), 20, 26, bg);
         for (int i = 0; i < 4; i++) {
@@ -1936,13 +1927,20 @@ static void home_tile(int cell)
     lcd_fill((uint16_t)(x + 2), (uint16_t)(y + 2), (uint16_t)(w - 4), (uint16_t)(h - 4), bg);
     uint16_t fg = ai->ready ? C_WHITE : C_GRAY;
     uint16_t cx = (uint16_t)(x + w / 2u);
-    if (ai->mode && strlen(ai->label) <= 4u) {
-        lcd_text((uint16_t)(cx - strlen(ai->label) * CW), (uint16_t)(y + 12), ai->label, fg, bg, 2); /* big letters */
+    if (ai->mode) {
+        /* big letters; "HF receiver": a big "HF" over a small "receiver" */
+        const char *sp = strchr(ai->label, ' ');
+        if (sp) {
+            char l1[8];
+            snprintf(l1, sizeof l1, "%.*s", (int)(sp - ai->label), ai->label);
+            lcd_text((uint16_t)(cx - strlen(l1) * CW), (uint16_t)(y + 6), l1, fg, bg, 2);
+            lcd_text((uint16_t)(cx - strlen(sp + 1) * CW / 2u), (uint16_t)(y + 38), sp + 1, fg, bg, 1);
+        } else {
+            lcd_text((uint16_t)(cx - strlen(ai->label) * CW), (uint16_t)(y + 12), ai->label, fg, bg, 2);
+        }
     } else {
-        /* an icon and its name; a mode app's sit higher, above the strip at the bottom */
-        uint16_t up = ai->mode ? 6u : 0u;
-        home_icon((uint16_t)(cx - 20), (uint16_t)(y + 10 - up), a, fg, bg);
-        lcd_text((uint16_t)(cx - strlen(ai->label) * CW / 2u), (uint16_t)(y + 46 - up * 4 / 3), ai->label, fg, bg, 1);
+        home_icon((uint16_t)(cx - 20), (uint16_t)(y + 10), a, fg, bg);
+        lcd_text((uint16_t)(cx - strlen(ai->label) * CW / 2u), (uint16_t)(y + 46), ai->label, fg, bg, 1);
     }
     if (a == apps_running()) {
         /* running: a green strip with what it does (FT8: the dial) */
