@@ -30,6 +30,8 @@ cap_info_t capture_info(void);
  * capture_stream_next() waits for the next full half and returns it (NULL on timeout); *lost counts halves the
  * reader was too slow for. */
 int capture_stream_start(uint32_t rate_hz, uint8_t channel, uint32_t half_n);
+/* The same at an exact rate TMR_HZ / divider (FT4: 22500, 10666.67 Hz); divider 0: rate_hz. */
+int capture_stream_start_div(uint32_t divider, uint32_t rate_hz, uint8_t channel, uint32_t half_n);
 const uint16_t *capture_stream_next(uint32_t timeout_ms, uint32_t *lost);
 void capture_stream_stop(void);
 /* Index of the chunk (half buffer) last returned by capture_stream_next, from 1; and the tick at which the

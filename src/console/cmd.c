@@ -856,7 +856,12 @@ static void cmd_log(const args_t *a)
         if (r.grid[0]) {
             ADIF("GRIDSQUARE", r.grid);
         }
-        ADIF("MODE", "FT8");
+        if (r.flags & QLOG_F_FT4) {
+            ADIF("MODE", "MFSK"); /* ADIF: FT4 is a submode */
+            ADIF("SUBMODE", "FT4");
+        } else {
+            ADIF("MODE", "FT8");
+        }
         if (bandplan_name(r.dial)) {
             ADIF("BAND", bandplan_name(r.dial));
         }

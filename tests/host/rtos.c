@@ -7,6 +7,7 @@
  * decode runs at a frozen clock, start to end, exactly as if the MCU were infinitely fast: the result depends on
  * the input only, never on the PC's load. */
 #include "rtos.h"
+#include "capture.h"
 #include "FreeRTOS.h"
 #include "semphr.h"
 #include "task.h"
@@ -165,13 +166,21 @@ void host_stream_wait(void)
     pthread_mutex_unlock(&mx);
 }
 
+static uint32_t div_; /* TMR_HZ / rate, 0: rate in whole Hz */
+
 int capture_stream_start(uint32_t rate_hz, uint8_t channel, uint32_t half_n)
+{
+    return capture_stream_start_div(0, rate_hz, channel, half_n);
+}
+
+int capture_stream_start_div(uint32_t divider, uint32_t rate_hz, uint8_t channel, uint32_t half_n)
 {
     (void)channel;
     pthread_mutex_lock(&mx);
     self->feeder = 1;
     half = half_n;
     rate = rate_hz;
+    div_ = divider;
     idx = 0;
     t0 = host_ms;
     pthread_mutex_unlock(&mx);
@@ -195,7 +204,8 @@ const uint16_t *capture_stream_next(uint32_t timeout_ms, uint32_t *lost)
     const uint16_t *b = src + src_pos;
     src_pos += half;
     idx++;
-    host_ms = t0 + idx * (half * 1000u / rate); /* the end of this chunk */
+    /* the end of this chunk (240 MHz timer ticks with a divider) */
+    host_ms = t0 + (uint32_t)(div_ ? (uint64_t)idx * half * div_ / 240000u : (uint64_t)idx * half * 1000u / rate);
     pthread_mutex_unlock(&mx);
     return b;
 }

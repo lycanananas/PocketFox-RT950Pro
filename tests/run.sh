@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Host tests (no radio): build and run each tests/<name>_test.c against src/*/<name>.c with gcc, with the address
 # and undefined-behaviour sanitizers.
+# A test of another unit names it in " * run.sh: unit <file>".
 # A test that needs more names it in a line " * run.sh: deps <files>" (FT8LIB: ft8_lib, ../ref or .deps): those
 # build with warnings off (others' code), the test and its unit with -Werror. Such tests see tests/host first
 # (FreeRTOS, clock and ADC stand-ins) and every src/ folder.
@@ -21,7 +22,8 @@ SAN=${SAN--fsanitize=address,undefined -fno-sanitize-recover=undefined}
 STRICT="-std=gnu11 -O1 -Wall -Wextra -Wshadow -Werror -Wno-stringop-truncation $SAN"
 for t in tests/*_test.c; do
     n=$(basename "$t" _test.c)
-    src=$(ls src/*/"$n.c" src/*/*/"$n.c" 2>/dev/null | head -1)
+    src=$(sed -n 's|^ \* run.sh: unit \(.*\)$|\1|p' "$t")
+    [ -n "$src" ] || src=$(ls src/*/"$n.c" src/*/*/"$n.c" 2>/dev/null | head -1)
     deps=$(sed -n 's|^ \* run.sh: deps \(.*\)$|\1|p' "$t" | sed "s|FT8LIB|$FT8LIB|g")
     if [ -z "$deps" ]; then
         gcc $STRICT -I"$(dirname "$src")" "$t" "$src" -o "build-sim/tests/$n"

@@ -206,6 +206,10 @@ rx_stat_t rx_stats(void)
 }
 uint16_t rx_free_hz(int parity) { return parity ? 1675 : 1325; }
 uint32_t rx_wf_count(void) { return 4000; }
+uint32_t rx_slot_ms(void) { return 15000u; }
+bool rx_ft4(void) { return false; }
+void rx_set_ft4(bool on) { (void)on; }
+void band_set_ft4(bool on) { (void)on; }
 const char *const gps_mode_names[GPS_MODES] = {"off", "time", "time+locator"};
 gps_status_t gps_status(void) { return (gps_status_t){.on = true, .heard = true, .fix = true, .sats = 9, .grid = "JO90ab"}; }
 void gps_poll(void) {}

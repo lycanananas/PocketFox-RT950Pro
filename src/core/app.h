@@ -32,6 +32,7 @@ typedef struct {
 } band_t;
 extern const band_t bands[NBANDS];
 uint32_t band_dial(int b);    /* dial of a preset, or of a Custom frequency (0: that one is not set) */
+void band_set_ft4(bool on);   /* the presets' FT4 frequencies (the FT4 app) instead of FT8's */
 const char *band_name(int b); /* "10m", ..., "Custom 1" ... "Custom 4" */
 /* The band d steps up or down: the presets in frequency order (160 m ... 10 m), then the Custom frequencies that
  * are set (Custom 1 always is). */

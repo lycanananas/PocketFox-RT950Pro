@@ -19,18 +19,26 @@
 #include "FreeRTOS.h"
 #include "task.h"
 
+#include <ft8/constants.h>
 #include <ft8/encode.h>
 #include <ft8/message.h>
 #include <string.h>
 
 #define TX_GLIDE_MS 103   /* ft8tx_run: from the key to symbol 0 */
 #define TX_SYM0_MS  500u  /* symbol 0 after the slot start (the FT8 convention) */
-#define TX_SYM_MS   160u
-/* Late in the slot: the whole message may start up to TX_SLIP_MS late (the other station sees DT up to +0.5 s and
- * still has its time to decode); later than that it starts on the symbol that is due by the clock, the ones before it
- * left out (like a message that started on time but was not heard at first). The last symbol always ends on time. */
-#define TX_SLIP_MS  500u
-#define TX_LAST_SYM 72u   /* the latest first symbol: at least the last sync block (7 symbols, ~1.1 s) goes out */
+/* Late in the slot: the whole message may start up to TX_SLIP_MS late (the other station sees DT up to +0.5 s, FT4
+ * +0.3 s, and still has its time to decode); later than that it starts on the symbol that is due by the clock, the
+ * ones before it left out (like a message that started on time but was not heard at first). The last symbol always
+ * ends on time. TX_LAST_SYM: the latest first symbol: FT8 at least the last sync block (7 symbols, ~1.1 s) goes out,
+ * FT4 the last two of its four. */
+typedef struct {
+    uint32_t sym_ms, slip_ms, last_sym, nsym;
+} txmode_t;
+static const txmode_t tx8 = {160u, 500u, 72u, FT8_SYMBOLS}, tx4 = {48u, 300u, 66u, FT4_SYMBOLS};
+static const txmode_t *txm(void) { return rx_ft4() ? &tx4 : &tx8; }
+#define TX_SYM_MS   (txm()->sym_ms)
+#define TX_SLIP_MS  (txm()->slip_ms)
+#define TX_LAST_SYM (txm()->last_sym)
 #define TX_PREP_MS  (20u + TX_GLIDE_MS + 10u) /* relay settle, the glide, margin */
 /* Wait for the previous slot's decode (and the sequencer's answer to it) only as long as the whole message can still
  * start: later, start with what the sequencer has and let a late decode swap the rest (ft8radio_recheck). */
@@ -55,7 +63,11 @@ static const char *tx_encode(const char *text, uint8_t *sym)
     if (ftx_message_decode(&msg, &rx_hash_if, back, &offs) != FTX_MESSAGE_RC_OK || strcmp(back, text) != 0) {
         return "TX: message not encodable";
     }
-    ft8_encode(msg.payload, sym);
+    if (rx_ft4()) {
+        ft4_encode(msg.payload, sym);
+    } else {
+        ft8_encode(msg.payload, sym);
+    }
     return NULL;
 }
 
@@ -65,20 +77,25 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     if (why) {
         return why;
     }
-    /* carrier on a 10 Hz step: tone 0 = carrier + 55.5..65.5 Hz */
+    /* carrier on a 10 Hz step: tone 0 = carrier + 55.5..65.5 Hz. FT4's tones (3 x 20.83 Hz) need more than the
+     * mantissa's 256 steps at exponent 2: exponent 3 (twice the deviation per step), tone 0 = carrier + 112..121 Hz */
+    bool ft4 = rx_ft4();
+    float b = ft4 ? 2.0f * FT8TX_TONE_B : FT8TX_TONE_B;
+    uint32_t lo = ft4 ? 112u : 56u;
     uint32_t want = band_dial(cfg.band) + hz; /* tone 0, Hz */
-    uint32_t c = (want - 56u) / 10u * 10u;
-    float off = (float)(want - c);             /* 56..65 Hz */
-    float m0 = (off / FT8TX_TONE_B - 1.0f) * 256.0f;
-    float step = 6.25f / FT8TX_TONE_B * 256.0f;
+    uint32_t c = (want - lo) / 10u * 10u;
+    float off = (float)(want - c);             /* lo .. lo + 9 Hz */
+    float m0 = (off / b - 1.0f) * 256.0f;
+    float step = (ft4 ? 20.8333f : 6.25f) / b * 256.0f;
     p->hz = c;
     p->drive = power_drive(cfg.power, c);
-    p->exp = 2;
+    p->exp = ft4 ? 3 : 2;
+    p->ft4 = ft4;
     p->m0_x16 = (uint32_t)(m0 * 16.0f + 0.5f);
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
     p->sym = sym;
     p->first = 0;
-    return bandplan_tx_ok(c, c + 120u, (region_t)settings_region()) ? NULL : "TX refused: RX-only band";
+    return bandplan_tx_ok(c, c + (ft4 ? 200u : 120u), (region_t)settings_region()) ? NULL : "TX refused: RX-only band";
 }
 
 /* The first symbol a message can start with if it is keyed at `pos` ms into the slot (+ TX_PREP_MS), and when
@@ -103,7 +120,7 @@ static uint32_t tx_first_sym(uint32_t pos, uint32_t *at_ms)
  * should be sending: the decode task re-encodes it here and the rest of the message is swapped (ft8tx_swap). In a QSO
  * only the end differs (report, R, RR73, 73, CRC: from about symbol 26, 4.7 s), so this works for most of the
  * message. */
-static uint8_t swap_sym[FT8_SYMBOLS];
+static uint8_t swap_sym[FTX_SYMBOLS_MAX];
 static char swap_text[36];
 static volatile bool swap_posted;
 
@@ -136,7 +153,7 @@ void ft8radio_recheck(int32_t decoded_slot)
 
 static void transmit(int32_t slot, const char *text_in, uint16_t hz)
 {
-    static uint8_t sym[FT8_SYMBOLS];
+    static uint8_t sym[FTX_SYMBOLS_MAX];
     char text[36];
     strncpy(text, text_in, sizeof text - 1u);
     text[sizeof text - 1u] = 0;

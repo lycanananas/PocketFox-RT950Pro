@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* FT8 symbols on the PA stage: 8-GFSK, 6.25 baud, BT 2 (the FT8 pulse), through the BK4829's
+/* FT8 symbols on the PA stage: 8-GFSK, 6.25 baud, BT 2 (the FT8 pulse); FT4: 4-GFSK, 20.83 baud, BT 1; through the BK4829's
  * tone generator held at a fixed phase and REG_40's mantissa (d = K * 2^E * (1 + m/256), measured 2026-12-09).
  * The caller gives the tone-0 mantissa and the mantissa step per tone, both x16. */
 #ifndef FT8TX_H
@@ -12,6 +12,8 @@
 #define FT8TX_TONE_B 55.33f
 
 #define FT8_SYMBOLS 79
+#define FT4_SYMBOLS 105
+#define FTX_SYMBOLS_MAX FT4_SYMBOLS
 
 typedef struct {
     uint32_t hz;      /* carrier (REG_38/39) */
@@ -19,14 +21,15 @@ typedef struct {
     uint8_t exp;      /* REG_40[10:8] */
     uint32_t m0_x16;  /* tone 0's mantissa x16 */
     uint32_t step_x16;/* mantissa per tone x16 */
-    const uint8_t *sym; /* the whole message, FT8_SYMBOLS */
+    const uint8_t *sym; /* the whole message, FT8_SYMBOLS (FT4_SYMBOLS) */
+    uint8_t ft4;        /* FT4: 105 symbols of 48 ms, BT 1 */
     uint32_t first;     /* start with this symbol (a late start); the ones before are not sent */
 } ft8tx_t;
 
 /* 0 sent; <0 refused or cut (see the message printed). Blocks for the whole message. */
 int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms);
 
-/* From another task, during ft8tx_run: carry on with another message (FT8_SYMBOLS symbols, kept by the caller until
+/* From another task, during ft8tx_run: carry on with another message (as many symbols, kept by the caller until
  * the run ends). At the next symbol boundary the symbols still to come are replaced, if every symbol already sent
  * (or about to be: the pulse reaches 2 symbols ahead) is the same in both; otherwise the old message goes on. */
 void ft8tx_swap(const uint8_t *sym);

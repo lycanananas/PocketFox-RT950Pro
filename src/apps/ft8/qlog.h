@@ -9,6 +9,7 @@
 
 #define QLOG_F_TIME  0x01u /* t_on / t_off are real UTC (the date was set) */
 #define QLOG_F_RCVD  0x02u /* rst_rcvd is valid */
+#define QLOG_F_FT4   0x04u /* an FT4 QSO (else FT8) */
 
 typedef struct {
     uint32_t seq;      /* running QSO number, from 1; 0xFFFFFFFF in an empty record */

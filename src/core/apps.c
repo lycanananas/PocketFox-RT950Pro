@@ -11,7 +11,7 @@ const signed char home_grid[HOME_CELLS] = {
 
 const app_info_t app_info[APP_COUNT] = {
     [APP_FT8] = {"FT8", true, true},
-    [APP_FT4] = {"FT4", true, false},
+    [APP_FT4] = {"FT4", true, true},
     [APP_WSPR] = {"WSPR", true, false},
     [APP_CW] = {"CW", true, true},
     [APP_FM] = {"FM", true, false},

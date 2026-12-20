@@ -77,6 +77,13 @@ bandcal_t bandcal[NBAND_SEL];
 
 bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
 
+/* FT4's frequencies of the presets (160 m and 60 m have none: FT8's) */
+static const uint32_t ft4_dial[NBANDS] = {18104000u, 21140000u, 24919000u, 28180000u, 1840000u,
+                                          3575000u,  5357000u,  7047500u,  10140000u, 14080000u};
+static bool dial_ft4;
+
+void band_set_ft4(bool on) { dial_ft4 = on; }
+
 uint32_t band_dial(int b)
 {
     if (b == BAND_QRG) {
@@ -85,7 +92,8 @@ uint32_t band_dial(int b)
     if (band_custom(b)) {
         return cfg.custom_hz[b - BAND_QRG - 1];
     }
-    return bands[b >= 0 && b < NBANDS ? b : NBANDS - 1].dial;
+    int i = b >= 0 && b < NBANDS ? b : NBANDS - 1;
+    return dial_ft4 ? ft4_dial[i] : bands[i].dial;
 }
 
 const char *band_name(int b)

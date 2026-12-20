@@ -32,6 +32,8 @@ uint32_t band_dial(int b) { return 28074000u + (uint32_t)b; }
 static int halts;
 void radio_halt(void) { halts++; }
 uint16_t rx_free_hz(int parity) { return parity ? 1700u : 1200u; }
+uint32_t rx_slot_ms(void) { return 15000u; }
+bool rx_ft4(void) { return false; }
 static rx_msg_t mine[64];
 static int nmine;
 void rx_msg_add(const rx_msg_t *m)

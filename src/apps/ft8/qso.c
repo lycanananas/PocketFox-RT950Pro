@@ -247,7 +247,8 @@ static void qso_end(bool completed)
         memset(r, 0, sizeof *r);
         r->t_on = q.t_on;
         r->t_off = utc_s_or_0();
-        r->flags = (uint8_t)((q.t_on && r->t_off ? QLOG_F_TIME : 0u) | (q.have_rcvd ? QLOG_F_RCVD : 0u));
+        r->flags = (uint8_t)((q.t_on && r->t_off ? QLOG_F_TIME : 0u) | (q.have_rcvd ? QLOG_F_RCVD : 0u) |
+                             (rx_ft4() ? QLOG_F_FT4 : 0u));
         if (!(r->flags & QLOG_F_TIME)) {
             r->t_on = r->t_off = 0;
         }

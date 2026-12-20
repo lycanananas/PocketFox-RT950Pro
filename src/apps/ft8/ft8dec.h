@@ -90,7 +90,7 @@ extern int ft8dec_nsync_min;  /* skip candidates with this many or fewer of 21 C
  * (freq_osr 2, the same blocks and bins), by sync score. */
 void ft8dec_map(const ftx_waterfall_t* wf); /* the ring the next calls read (ftx_find_candidates maps its own) */
 void ft8dec_refine(const ftx_waterfall_t* wf2, ftx_candidate_t* c);
-#define FT8DEC_MAXBLK 96 /* blocks of one slot the decoder maps (rx.c DEC_BLOCKS must fit) */
+#define FT8DEC_MAXBLK 144 /* blocks of one slot the decoder maps (rx.c dec_blocks must fit: FT4 136) */
 /* (test) time per stage, in ft8dec_clk() units (the target: DWT cycles); ft8dec_clk 0: not measured */
 typedef struct { uint32_t sync, extract, ldpc, osd; uint16_t n_gate, n_ldpc, n_osd, n_ok; } ft8dec_prof_t;
 extern ft8dec_prof_t ft8dec_prof;
