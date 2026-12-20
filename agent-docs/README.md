@@ -15,3 +15,4 @@ Measured facts about the RT-950 Pro hardware and this firmware, written down as 
 | Si4732 chain: strong signals near the window vs the ADC's range | [si4732-dynamic-range.md](si4732-dynamic-range.md) |
 | Si4732 gain: AGC, AVC and volume | [si4732-agc.md](si4732-agc.md) |
 | Si4732 drift after our own transmission | [si4732-drift-after-tx.md](si4732-drift-after-tx.md) |
+| Si4732: the frequency error of each tuned kHz (a grid) | [si4732-khz-grid.md](si4732-khz-grid.md) |

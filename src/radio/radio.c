@@ -17,6 +17,7 @@
 #include "qso.h"
 #include "rx.h"
 #include "si4732.h"
+#include "sivfo.h"
 #include "txleak.h"
 
 #include "FreeRTOS.h"
@@ -49,6 +50,7 @@ static volatile bool cal_req;      /* calibrate as soon as possible (side key 1,
 static bool cal_band_wait;         /* calibrate at cal_band_at: the band changed */
 static TickType_t cal_band_at;
 static uint32_t cal_tick[NBAND_SEL];
+static sivfo_t si_vfo; /* (test) smooth SSB tuning, radio_si_vfo */
 static volatile radio_fn_t call_fn;
 static void *volatile call_arg;
 static TaskHandle_t call_waiter, radio_task_h;
@@ -254,6 +256,20 @@ void radio_halt(void)
 
 bool radio_busy(void) { return radio_rs.state == RS_TX || radio_rs.state == RS_CAL; }
 
+int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bfo)
+{
+    int32_t z = (int32_t)((int64_t)hz - (int64_t)hz * si_corr_ppb() / 1000000000);
+    si_vfo.rit = rit;
+    *full = sivfo_set(&si_vfo, z);
+    *khz = si_vfo.khz;
+    *bfo = si_vfo.bfo;
+    si_err_t e = si_ssb_set(si_vfo.khz, si_vfo.bfo, *full);
+    if (e != SI_OK) {
+        si_vfo.khz = 0;
+    }
+    return (int)e;
+}
+
 bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms)
 {
     if (call_fn) {
@@ -294,6 +310,7 @@ void radio_rx_retune(void)
         }
     }
     si_set_corr_ppb(c->valid ? c->ppb : SI_CORR_DEFAULT);
+    si_vfo.khz = 0; /* a plain tune: the smooth tuning starts again */
     si_tune(band_dial(cfg.band));
     agc_apply(); /* a tune may restart the chip's AGC; sets the volume */
 }

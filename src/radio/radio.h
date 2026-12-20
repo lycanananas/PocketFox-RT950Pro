@@ -49,5 +49,8 @@ void radio_pilot(bool on, uint16_t ref_hz);
 /* For the console: run something that needs the radio's bus in the radio task. */
 typedef void (*radio_fn_t)(void *arg);
 bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms);
+/* (test) Smooth SSB tuning of the Si4732 to dial hz plus rit (sivfo.h), in the radio task (radio_call). *full: the
+ * kHz moved. The next band change tunes the usual way and starts it again. Returns a si_err_t. */
+int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bfo);
 
 #endif

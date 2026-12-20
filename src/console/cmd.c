@@ -925,6 +925,37 @@ static void cmd_siprop(const args_t *a)
     ok();
 }
 
+typedef struct {
+    uint32_t hz;
+    int32_t rit, khz, bfo;
+    bool full;
+    int e;
+} siv_req_t;
+
+static void siv_call(void *arg)
+{
+    siv_req_t *r = arg;
+    r->e = radio_si_vfo(r->hz, r->rit, &r->full, &r->khz, &r->bfo);
+}
+
+/* siv <Hz> [rit Hz]: (test) smooth SSB tuning of the Si4732 */
+static void cmd_siv(const args_t *a)
+{
+    static siv_req_t r; /* static: a late call (after a timeout) must not write a dead stack frame */
+    if (a->argc < 2) {
+        err("siv <Hz> [rit Hz]");
+        return;
+    }
+    r.hz = (uint32_t)strtoul(arg(a, 1), NULL, 10);
+    r.rit = a->argc > 2 ? (int32_t)atol(arg(a, 2)) : 0;
+    if (!radio_call(siv_call, &r, 2000) || r.e != SI_OK) {
+        err("si4732");
+        return;
+    }
+    OUT("siv %lu khz %ld bfo %ld %s\r\n", (unsigned long)r.hz, (long)r.khz, (long)r.bfo, r.full ? "tune" : "bfo");
+    ok();
+}
+
 static void cmd_agc(const args_t *a)
 {
     static agc_req_t r; /* static: a late call (after a timeout) must not write a dead stack frame */
@@ -1077,6 +1108,7 @@ static const cmd_t cmds[] = {
     {"sfread", cmd_sfread, "<addr> <len>  read the SPI flash (factory data backup; read only)"},
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"siprop", cmd_siprop, "<prop> <value>  (test) set a Si4732 property (hex)"},
+    {"siv", cmd_siv, "<Hz> [rit Hz]  (test) smooth SSB tuning of the Si4732: BFO only, the kHz moves at +-10 kHz"},
     {"agc", cmd_agc, "[<index> [<volume>] | run]  receiver gain: state; (test) hold it, or the control on again"},
     {"halt", cmd_halt, "TX off now"},
     {"log", cmd_log, "[adif | del <no.> | clear yes]  QSO log; adif: for download"},

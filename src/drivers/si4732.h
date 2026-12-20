@@ -45,6 +45,9 @@ si_err_t si_tune(uint32_t hz);
 uint32_t si_tuned_hz(void);
 si_err_t si_ssb_sideband(bool usb);
 si_err_t si_bfo(int16_t hz); /* raw SSB_BFO property */
+/* SSB: the chip's kHz and BFO as given, no correction (the radio's smooth tuning, sivfo.h). full: the kHz changed,
+ * a tune (a short audio break); else only the BFO (no break). The BFO trim is added as for si_tune. */
+si_err_t si_ssb_set(int32_t khz, int32_t bfo, bool full);
 /* A trim added to every SSB tune's BFO, applied now without a tune (BFO only). +1 Hz moves the audio up 1 Hz. */
 si_err_t si_bfo_trim(int16_t hz);
 int16_t si_bfo_trim_get(void);

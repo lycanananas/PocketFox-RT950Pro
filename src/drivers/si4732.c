@@ -347,6 +347,30 @@ si_err_t si_bfo(int16_t hz)
     return si_set_prop(PROP_SSB_BFO, (uint16_t)hz);
 }
 
+si_err_t si_ssb_set(int32_t khz, int32_t bfo, bool full)
+{
+    if (mode != SI_SSB) {
+        return SI_ESTATE;
+    }
+    if (khz < 149 || khz > 30000 || bfo < -16383 || bfo > 16383) {
+        return SI_ERANGE;
+    }
+    si_err_t e = SI_OK;
+    if (full) {
+        uint8_t c[6] = {CMD_AM_TUNE, usb ? 0x80u : 0x40u, (uint8_t)(khz >> 8), (uint8_t)khz, 0, 0};
+        e = si_command(c, 6, 0, 0, 50);
+        if (e == SI_OK) {
+            e = wait_stc(CMD_AM_TUNE_STAT);
+        }
+    }
+    if (e == SI_OK) {
+        bfo_base = (int16_t)bfo;
+        tuned_hz = (uint32_t)(khz * 1000 - bfo); /* what the chip hears (a sideband change retunes here) */
+        e = si_set_prop(PROP_SSB_BFO, (uint16_t)(int16_t)(bfo + bfo_trim));
+    }
+    return e;
+}
+
 si_err_t si_bfo_trim(int16_t hz)
 {
     bfo_trim = hz;
