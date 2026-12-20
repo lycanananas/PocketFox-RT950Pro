@@ -33,7 +33,7 @@ static const uint32_t steps_ssb[] = {10, 50, 100, 500, 1000, 5000};
 
 const char *hfrx_mode_name(int mode)
 {
-    static const char *const n[HFRX_MODES] = {"AM", "USB", "LSB"};
+    static const char *const n[HFRX_MODES] = {"AM", "USB", "LSB", "CW"};
     return mode >= 0 && mode < HFRX_MODES ? n[mode] : "?";
 }
 

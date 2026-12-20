@@ -26,6 +26,8 @@
 #define TXLEAK_F_MAX    30010000u
 #define TXPA_LONG_MAX_MS 15000u /* PA stage: an FT8 message (12.64 s), approved 2026-12-09 */
 #define TXPA_TUNE_MAX_MS 30000u /* PA stage: a steady carrier for tuning an antenna tuner, asked for 2026-12-10 */
+#define TXPA_CW_MAX_MS  600000u /* PA stage: one CW transmission (the user: no CW TX limits, MCU temperature watched;
+                                 * this only stops a stuck key) */
 #define TXPA_DRIVE_MAX  0xFAu /* PA drive (DAC2, 8 bits) ceiling: the factory HF High level (user: full power, 2026-12-10) */
 
 typedef enum { TXLEAK_B0 = 0, TXLEAK_B1 = 1, TXLEAK_B1M = 2 } txleak_stage_t;
@@ -64,6 +66,10 @@ txleak_err_t txleak_start_pa(uint32_t hz, uint8_t drive, uint32_t max_ms, uint16
 bool txleak_pa_config(int ldo, int lo, int ms);
 void txleak_pa_get(uint16_t *ldo, uint8_t *lo, uint8_t *ms);
 bool txleak_pa_keyed(void);
+/* PA stage keyed: DAC2 to `drive` (0: key up, the chip still keyed) along a raised cosine over rise_us (CW
+ * elements: about 5 ms, in 250 us steps). From and to the ramp floor, as the key's own ramp. False: not keyed at
+ * the PA stage, or drive above TXPA_DRIVE_MAX. */
+bool txleak_pa_level(uint8_t drive, uint32_t rise_us);
 bool txleak_ham_band(uint32_t hz);
 bool txleak_keyed(void);
 uint32_t txleak_keyed_ms(void); /* how long the current key has lasted, 0 if not keyed */

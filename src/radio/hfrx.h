@@ -11,10 +11,13 @@
 #define HFRX_MIN_HZ 150000u   /* the chip's AM / SSB range: 149-30000 kHz */
 #define HFRX_MAX_HZ 30000000u
 
-typedef enum { HFRX_AM = 0, HFRX_USB, HFRX_LSB, HFRX_MODES } hfrx_mode_t;
+/* CW: received as USB HFRX_CW_PITCH Hz below the frequency shown, so a station on it is heard at the pitch; our CW
+ * transmits on it. */
+typedef enum { HFRX_AM = 0, HFRX_USB, HFRX_LSB, HFRX_CW, HFRX_MODES } hfrx_mode_t;
+#define HFRX_CW_PITCH 700
 
 typedef struct {
-    uint32_t hz;  /* AM: the carrier; USB / LSB: the dial (zero-beat) */
+    uint32_t hz;  /* AM, CW: the carrier; USB / LSB: the dial (zero-beat) */
     uint8_t mode; /* hfrx_mode_t */
     uint8_t step; /* index into hfrx_steps(mode) */
 } hfrx_t;
@@ -29,7 +32,7 @@ typedef struct {
 extern const hfrx_band_t hfrx_bands[];
 extern const int hfrx_nbands;
 
-const char *hfrx_mode_name(int mode);              /* "AM", "USB", "LSB" */
+const char *hfrx_mode_name(int mode);              /* "AM", "USB", "LSB", "CW" */
 /* the steps of a mode, Hz, smallest first */
 const uint32_t *hfrx_steps(int mode, int *n);
 uint32_t hfrx_step_hz(const hfrx_t *s);

@@ -457,6 +457,18 @@ is right to within about 250 Hz: the receiver is corrected with the FT8 calibrat
 frequency. The frequency is not kept over a restart, and the radio starts with FT8. From the console:
 <code>hfrx on</code>, <code>hfrx 7100000 lsb</code>, <code>hfrx off</code>.</p>
 
+<h3 id="cw">CW</h3>
+<div class="side"><img class="screen" src="img/screens/cw.png" alt="CW"><div>
+<p>The Home tile <b>CW</b> (key <kbd>4</kbd>) is the HF receiver in CW mode with a simple keyer. The frequency
+shown is where you transmit; a station there is heard as a 700 Hz tone (the receiver listens in USB 700 Hz below).
+Keys <kbd>1</kbd>-<kbd>4</kbd> send a message: <i>CQ CQ DE</i> your call twice <i>K</i>, your call, <i>TU 5NN</i>,
+<i>TU 73 SK</i>; <kbd>PTT</kbd> stops one being sent. <kbd>0</kbd> then digits types a frequency in kHz. The
+speed is 20 WPM (console <code>cw wpm</code>, <code>cw weight</code>). The radio sends CW only inside the 17, 15,
+12 and 10 m amateur bands, at the <b>TX power</b> setting, and stays off the air afterwards at least as long as it
+sent. There is no sidetone, no paddle input and no CW decoder yet. From the console: <code>cw send &lt;text&gt;</code>
+(prosigns as <code>&lt;AR&gt;</code>, <code>&lt;SK&gt;</code>).</p>
+</div></div>
+
 <h2 id="safety">12. Transmitting safely</h2>
 <ul>
   <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>

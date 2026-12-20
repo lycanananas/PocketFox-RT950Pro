@@ -40,6 +40,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   calibration) and starts again when you switch back; switching asks first. Console `hfrx on|off`,
   `hfrx <Hz> [am|usb|lsb] [step Hz]`. Receive only.
 - The top line shows a Custom frequency as "Cust1 27.265" (the name did not fit).
+- CW (Home tile 4, a first version): the HF receiver in CW mode (a station on the frequency shown is heard at
+  700 Hz) and a keyer: keys 1-4 send CQ, your call, TU 5NN, TU 73 SK; PTT stops. 17-10 m amateur bands only, at the
+  TX power setting; raised-cosine keying (5 ms edges). Console `cw send <text>`, `cw wpm`, `cw weight`, and
+  `hfrx <Hz> cw`. No sidetone, paddle or decoder yet.
 
 ## 0.9.5 (2026-12-12)
 

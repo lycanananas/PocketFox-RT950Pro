@@ -137,7 +137,7 @@ static void cmd_hfrx(const args_t *a)
     } else if (a->argc > 1) {
         unsigned long hz = strtoul(a->argv[1], NULL, 10);
         if (hz < HFRX_MIN_HZ || hz > HFRX_MAX_HZ) {
-            err("hfrx [on|off] | hfrx <150000-30000000 Hz> [am|usb|lsb] [step Hz]");
+            err("hfrx [on|off] | hfrx <150000-30000000 Hz> [am|usb|lsb|cw] [step Hz]");
             return;
         }
         for (int m = 0; a->argc > 2 && m < HFRX_MODES; m++) {
@@ -163,6 +163,35 @@ static void cmd_hfrx(const args_t *a)
     OUT("hfrx %s %lu %s step %lu band %s rssi %u snr %u err %d\r\n", radio_hfrx_on() ? "on" : "off",
         (unsigned long)s.hz, hfrx_mode_name(s.mode), (unsigned long)hfrx_step_hz(&s), b >= 0 ? hfrx_bands[b].name : "-",
         rs.rssi, rs.rx_snr, radio_hfrx_err());
+    ok();
+}
+
+/* cw send <text> | cw wpm <5-40> | cw weight <30-70> | cw: the test keyer (HF receiver in CW mode) */
+static void cmd_cw(const args_t *a)
+{
+    if (a->argc > 2 && !strcmp(a->argv[1], "send")) {
+        char t[64] = "";
+        for (int i = 2; i < a->argc; i++) {
+            size_t n = strlen(t);
+            snprintf(t + n, sizeof t - n, "%s%s", i > 2 ? " " : "", a->argv[i]);
+        }
+        if (!radio_cw_send(t)) {
+            err(radio_hfrx_on() ? "cw: still sending" : "cw: run the HF receiver (hfrx on, mode cw)");
+            return;
+        }
+    } else if (a->argc > 2 && !strcmp(a->argv[1], "wpm")) {
+        radio_cw_speed(atoi(a->argv[2]), 0);
+    } else if (a->argc > 2 && !strcmp(a->argv[1], "weight")) {
+        radio_cw_speed(0, atoi(a->argv[2]));
+    } else if (a->argc > 1) {
+        err("cw send <text> | cw wpm <5-40> | cw weight <30-70>");
+        return;
+    }
+    int wpm, weight;
+    bool busy;
+    const char *e;
+    radio_cw_get(&wpm, &weight, &busy, &e);
+    OUT("cw wpm %d weight %d %s last %s\r\n", wpm, weight, busy ? "sending" : "idle", e ? e : "ok");
     ok();
 }
 
@@ -1201,7 +1230,8 @@ typedef struct {
 static const cmd_t cmds[] = {
     {"help", cmd_help, "this list"},
     {"info", cmd_info, "firmware, clock, band, radio state"},
-    {"hfrx", cmd_hfrx, "[on|off] | <Hz> [am|usb|lsb] [step Hz]  HF receiver: run it (FT8 stops), tune it, show it"},
+    {"cw", cmd_cw, "send <text> | wpm <n> | weight <n>  (test) CW keyer on the HF receiver's frequency (mode cw)"},
+    {"hfrx", cmd_hfrx, "[on|off] | <Hz> [am|usb|lsb|cw] [step Hz]  HF receiver: run it (FT8 stops), tune it, show it"},
     {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},
