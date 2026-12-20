@@ -19,6 +19,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   ("Coming later"), Settings and About. Knob or arrows choose, OK or the digit 1-9 opens. FT8 runs from the start
   and keeps running on Home and in Settings (its tile shows the frequency, red while transmitting). BACK on the
   receive screen clears the selection, then goes to Home; leaving Settings goes to Home.
+- Console `temp`: the MCU's temperature sensor (mV, about C, and the change since the first reading).
 - Host tests (`tests/run.sh`, also in CI).
 
 ## 0.9.5 (2026-12-12)

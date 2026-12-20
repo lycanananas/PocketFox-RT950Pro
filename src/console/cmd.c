@@ -26,6 +26,7 @@
 #include "ssbpatch.h"
 #include "txleak.h"
 #include "bandplan.h"
+#include "capture.h"
 #include "at32f403a_407.h"
 
 #include "FreeRTOS.h"
@@ -97,6 +98,30 @@ static const char *state_name(radio_state_t s)
 }
 
 static void cmd_help(const args_t *a);
+
+/* temp: the MCU's temperature sensor; the change since the first reading is what counts (src/drivers/capture.h) */
+static void cmd_temp(const args_t *a)
+{
+    (void)a;
+    static int first_mv = -1;
+    static uint32_t first_s;
+    int mv = capture_temp_mv();
+    if (mv < 0) {
+        err("temperature sensor not ready");
+        return;
+    }
+    uint32_t now_s = xTaskGetTickCount() / configTICK_RATE_HZ;
+    if (first_mv < 0) {
+        first_mv = mv;
+        first_s = now_s;
+    }
+    int c = 25 + (1280 - mv) * 10 / 43;     /* C from the typical V25 1.28 V, 4.26 mV per C (it falls as it warms) */
+    int d10 = (first_mv - mv) * 1000 / 426; /* 0.1 C since the first reading */
+    int a10 = d10 < 0 ? -d10 : d10;
+    OUT("temp %d mV, about %d C (chips differ by up to 20 C), %c%d.%d C since %lu s ago\r\n", mv, c,
+        d10 < 0 ? '-' : '+', a10 / 10, a10 % 10, (unsigned long)(now_s - first_s));
+    ok();
+}
 
 static void cmd_info(const args_t *a)
 {
@@ -1036,6 +1061,7 @@ typedef struct {
 static const cmd_t cmds[] = {
     {"help", cmd_help, "this list"},
     {"info", cmd_info, "firmware, clock, band, radio state"},
+    {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},
     {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps cqslot agc rx drift"},

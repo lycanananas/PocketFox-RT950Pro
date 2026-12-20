@@ -37,4 +37,9 @@ void capture_stream_stop(void);
 uint32_t capture_stream_index(void);
 uint32_t capture_stream_t0(void);
 
+/* The MCU's own temperature sensor (ADC1 channel 16) as mV, the mean of 16 preempt conversions: they run between
+ * the audio samples' ordinary ones and do not touch the capture setup. -1 before capture_init. The sensor's offset
+ * varies from chip to chip (V25 1.19-1.37 V, -4.26 mV per degree C): compare with the same radio's cold reading. */
+int capture_temp_mv(void);
+
 #endif
