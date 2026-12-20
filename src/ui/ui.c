@@ -15,7 +15,7 @@
 #include "qlog.h"
 #include "qso.h"
 #include "radio.h"
-#include "ft8radio.h"
+#include "ftxradio.h"
 #include "rx.h"
 
 #include "FreeRTOS.h"
@@ -397,9 +397,10 @@ static void txbar(void)
         snprintf(b, sizeof b, " TUNE %lds  any key stops", (long)((tune_left + 999) / 1000));
         row(r, b, C_WHITE, C_RED);
     } else if (rs.state == RS_TX) {
-        int32_t left = 13 - (int32_t)(utc_ms() % RX_SLOT_MS) / 1000;
+        /* the message ends 13.1 s (FT4 5.5 s) into the slot */
+        int32_t left = ((rx_ft4() ? 5540 : 13140) - (int32_t)(utc_ms() % RX_SLOT_MS) + 999) / 1000;
         char cnt[8];
-        snprintf(cnt, sizeof cnt, " %lds", (long)(left < 0 ? 0 : left));
+        snprintf(cnt, sizeof cnt, " %ds", (int)(left < 0 ? 0 : left > 99 ? 99 : left));
         /* a long message (compound calls) gives way to the countdown */
         if (hint) {
             snprintf(b, sizeof b, " PTT  stops TX ;%s left", cnt);
@@ -411,7 +412,7 @@ static void txbar(void)
     } else if (rs.state == RS_CAL) {
         row(r, " Calibrating frequency", C_BLACK, C_CY);
     } else if (q.active && q.tx_enabled) {
-        uint32_t w = ft8radio_tx_wait_ms(q.parity);
+        uint32_t w = ftxradio_tx_wait_ms(q.parity);
         char when[12];
         if (w == 0) {
             snprintf(when, sizeof when, "now");
@@ -1642,8 +1643,9 @@ static void screen_logd(void)
     } else {
         row(10, " Received -", C_WHITE, C_BLACK);
     }
-    rowf(11, C_GRAY, C_BLACK, " Me       %s %.4s", q.my_call, q.my_grid);
-    for (int r = 12; r < 17; r++) {
+    rowf(11, C_WHITE, C_BLACK, " Mode     %s", qlog_mode_name(q.mode));
+    rowf(12, C_GRAY, C_BLACK, " Me       %s %.4s", q.my_call, q.my_grid);
+    for (int r = 13; r < 17; r++) {
         row(r, "", C_WHITE, C_BLACK);
     }
     row(2, "", C_WHITE, C_BLACK);
@@ -2082,7 +2084,18 @@ static bool hf_app(void) { return apps_running() == APP_HFRX || apps_running() =
 
 void ui_run_app(int id)
 {
+    int was = apps_running();
     apps_switch(id);
+    int now = apps_running();
+    if ((now == APP_FT4) != (was == APP_FT4) && (now == APP_FT4 || now == APP_FT8)) {
+        /* FT8 <-> FT4: the receiver's mode, the presets' frequencies, the radio there */
+        band_set_ft4(now == APP_FT4);
+        rx_set_ft4(now == APP_FT4);
+        radio_set_band(cfg.band);
+    } else if (now != APP_FT4 && was == APP_FT4) {
+        band_set_ft4(false);
+        rx_set_ft4(false);
+    }
     if (apps_running() == APP_CW) {
         hfrx_t h = radio_hfrx_get();
         if (h.mode != HFRX_CW) {
@@ -2263,7 +2276,7 @@ static void home_open(int a)
     case APPS_OPEN:
         break;
     }
-    if (a == APP_FT8) {
+    if (a == APP_FT8 || a == APP_FT4) {
         go(SC_RX);
     } else if (a == APP_HFRX || a == APP_CW) {
         if (apps_running() != a) {

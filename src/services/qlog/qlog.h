@@ -1,7 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* QSO log in the MCU's internal flash (bank 2, 0x080F8000-0x080FF7FF): a ring of 64-byte records, the oldest
- * sector erased when the ring is full. Read back over the console ("log", "log adif"; tools/getlog.py). */
+/* The QSO log service: QSOs in the MCU's internal flash (bank 2, 0x080F8000-0x080FF7FF), a ring of 64-byte records,
+ * the oldest sector erased when the ring is full. Mode apps write it (qlog_add: FT8 and FT4 today), the Log app and
+ * the console read and delete ("log", "log adif"; tools/getlog.py). It knows no mode's rules, only the record. */
 #ifndef QLOG_H
 #define QLOG_H
 #include <stdbool.h>
@@ -19,13 +20,20 @@ typedef struct {
     int8_t rst_sent, rst_rcvd;
     uint8_t flags;
     uint8_t band;
-    uint8_t rsv[2];
+    uint8_t mode;      /* qlog_mode_t; records before 0.9.6 hold 0: FT8 */
+    uint8_t rsv;
     char call[12];
     char grid[8];
     char my_call[12];
     char my_grid[4];   /* not terminated */
     uint32_t crc;      /* CRC-32 of the bytes before it */
 } qlog_rec_t;
+
+/* The mode of a QSO (ADIF MODE / SUBMODE: qlog_adif_mode) */
+typedef enum { QLOG_FT8 = 0, QLOG_FT4, QLOG_MODES } qlog_mode_t;
+/* ADIF MODE and SUBMODE (NULL: none) of a record's mode; FT8 for an unknown one */
+const char *qlog_adif_mode(uint8_t mode, const char **submode);
+const char *qlog_mode_name(uint8_t mode); /* "FT8", "FT4" */
 
 void qlog_init(void);
 bool qlog_add(qlog_rec_t *r);                /* sets seq and crc; false on a flash error */

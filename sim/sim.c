@@ -117,6 +117,7 @@ bool qlog_get(uint32_t i, qlog_rec_t *r)
 }
 bool qlog_clear(void) { return true; }
 bool qlog_delete(uint32_t seq) { (void)seq; return true; }
+const char *qlog_mode_name(uint8_t mode) { return mode == QLOG_FT4 ? "FT4" : "FT8"; }
 bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 
 /* ---- radio ---- */
@@ -158,7 +159,7 @@ void radio_calibrate(void) {}
 static int32_t tune_ms = -1;
 void radio_tune(bool on) { tune_ms = on ? 30000 : -1; }
 int32_t radio_tune_left_ms(void) { return tune_ms; }
-uint32_t ft8radio_tx_wait_ms(int parity)
+uint32_t ftxradio_tx_wait_ms(int parity)
 {
     uint64_t now = utc_ms();
     int32_t slot = (int32_t)(now / RX_SLOT_MS);
@@ -206,6 +207,10 @@ rx_stat_t rx_stats(void)
 }
 uint16_t rx_free_hz(int parity) { return parity ? 1675 : 1325; }
 uint32_t rx_wf_count(void) { return 4000; }
+uint32_t rx_slot_ms(void) { return 15000u; }
+bool rx_ft4(void) { return false; }
+void rx_set_ft4(bool on) { (void)on; }
+void band_set_ft4(bool on) { (void)on; }
 const char *const gps_mode_names[GPS_MODES] = {"off", "time", "time+locator"};
 gps_status_t gps_status(void) { return (gps_status_t){.on = true, .heard = true, .fix = true, .sats = 9, .grid = "JO90ab"}; }
 void gps_poll(void) {}

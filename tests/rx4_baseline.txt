@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+# tests/rx4_test.c: messages the receiver decoded (scene, tab, text); written by UPDATE=1
+mixed	CQ SP9ABC FN42
+mixed	SP9ABC DL1ABC -12
+mixed	CQ DX G4ABC FN31
+mixed	TNX 73 GL
+mixed	DL1ABC SP9ABC R-07
+mixed	G4ABC OZ1ABC RR73
+mixed	OZ1ABC DL1ABC 73
+drift	SP9ABC DL1ABC -12
+drift	CQ G4ABC FN31
+drift	CQ SP9ABC FN42
+drift	DL1ABC SP9ABC R-07
+drift	G4ABC OZ1ABC RR73
+fast drift	CQ SP8ABC FN42
+fast drift	SP8ABC DL8ABC -12
+fast drift	CQ G8ABC FN31
+fast drift	CQ F8ABC JO62
+strong neighbour	CQ SP9ABC FN42
+strong neighbour	SP9ABC DL1ABC -12
+strong neighbour	CQ G4ABC FN31
+strong neighbour	CQ F5ABC JO62
+crowded	CQ SP2ABH FN42
+crowded	CQ SP2ABK FN42
+crowded	CQ SP2ABA FN42
+crowded	CQ SP2ABF FN42
+crowded	CQ SP2ABO FN42
+crowded	CQ SP2ABE FN42
+crowded	CQ SP2ABD FN42
+crowded	CQ SP2ABG FN42
+crowded	CQ SP2ABQ FN42
+crowded	CQ SP2ABC FN42
+crowded	CQ SP2ABS FN42
+crowded	CQ SP2ABT FN42
+crowded	CQ SP2ABL FN42
+crowded	CQ SP2ABM FN42
+crowded	CQ SP2ABP FN42
+crowded	CQ SP2ABI FN42
+crowded	CQ SP2ABB FN42
+crowded	CQ SP2ABJ FN42
+crowded	CQ SP2ABN FN42
+crowded	CQ SP2ABR FN42
+weak -15 #2	CQ OE0ABC JO30
+weak -15 #2	CQ OE3ABC JO33
+weak -15 #2	CQ OE9ABC JO39
+weak -15 #2	CQ OE2ABC JO32
+weak -15 #3	CQ HA7ABC JO47
+weak -15 #3	CQ HA5ABC JO45
+weak -16 #3	CQ OH3ABC JO23

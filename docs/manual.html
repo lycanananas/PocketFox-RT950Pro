@@ -379,6 +379,14 @@ the menu go through them in order of frequency.
     measurements.</li>
 </ul>
 
+<h3 id="ft4">FT4</h3>
+<p>The Home tile <b>FT4</b> (key <kbd>2</kbd>) runs the same app in FT4: slots of 7.5 s instead of 15, messages of 5 s.
+Everything else works as in FT8: the screens, keys, calling CQ and answering, the QSO log. The presets are then the
+FT4 frequencies: 17 m 18.104, 15 m 21.140, 12 m 24.919, 10 m 28.180 MHz (receive only: 80 m 3.575, 40 m 7.0475,
+30 m 10.140, 20 m 14.080; 160 m and 60 m stay on the FT8 frequency). Switching between FT8 and FT4 asks first and
+starts the waterfall empty. FT4 needs stronger signals than FT8: it decodes down to about -14 dB (FT8 about -19).
+FT4 QSOs are exported in ADIF as <code>MODE MFSK</code>, <code>SUBMODE FT4</code>.</p>
+
 <h2 id="cal">8. Calibration and clock</h2>
 <p class="small muted">More on both calibrations, and why a factory data backup matters: <a href="index.html#faq">FAQ</a>.</p>
 <p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone

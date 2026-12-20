@@ -1,10 +1,10 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 /* FT8's LDPC (174, 91) decoder in integers: layered sum-product with the check-node function
- * phi(x) = -ln(tanh(x / 2)) from a table. LLRs and messages are int16 in 1/32 nat (FT8DEC_LQ). It replaces ft8_lib's float
+ * phi(x) = -ln(tanh(x / 2)) from a table. LLRs and messages are int16 in 1/32 nat (FTXDEC_LQ). It replaces ft8_lib's float
  * bp_decode (which keeps 4.4 KB of float messages on the stack; here 1.5 KB), using its code tables
  * (kFTX_LDPC_Nm / Mn / Num_rows). */
-#include "ft8dec.h"
+#include "ftxdec.h"
 #include "tables.h"
 
 #include <ft8/constants.h>
@@ -14,7 +14,7 @@
 
 static int16_t sat16(int32_t v) { return (int16_t)(v > LLR_MAX ? LLR_MAX : v < -LLR_MAX ? -LLR_MAX : v); }
 
-static int phi(int32_t a) { return a >= FT8DEC_PHI_N ? 0 : ft8dec_phi[a]; }
+static int phi(int32_t a) { return a >= FTXDEC_PHI_N ? 0 : ftxdec_phi[a]; }
 
 static int parity_errors(const uint8_t plain[])
 {
@@ -36,9 +36,9 @@ static int parity_errors(const uint8_t plain[])
 #define EARLY_ITERS  10
 #define EARLY_FLAT   5
 #define EARLY_CHECKS 15
-int ft8dec_ldpc_early = 1;
+int ftxdec_ldpc_early = 1;
 
-void ft8dec_ldpc(const int16_t llr[], int max_iters, uint8_t plain[], int* errors_out)
+void ftxdec_ldpc(const int16_t llr[], int max_iters, uint8_t plain[], int* errors_out)
 {
     int last_errors = FTX_LDPC_M, flat = 0;
     int16_t post[FTX_LDPC_N];   /* posterior LLR of every bit */
@@ -79,7 +79,7 @@ void ft8dec_ldpc(const int16_t llr[], int max_iters, uint8_t plain[], int* error
         if (iter > 0)
         {
             flat = errors < last_errors ? 0 : flat + 1;
-            if (ft8dec_ldpc_early && flat >= EARLY_FLAT && iter >= EARLY_ITERS && errors > EARLY_CHECKS)
+            if (ftxdec_ldpc_early && flat >= EARLY_FLAT && iter >= EARLY_ITERS && errors > EARLY_CHECKS)
             {
                 break;
             }
@@ -132,7 +132,7 @@ static int gen_bit(int col, int j) /* generator matrix: row j (message bit), col
     return (kFTX_LDPC_generator[col - FTX_LDPC_K][j >> 3] >> (7 - (j & 7))) & 1;
 }
 
-int ft8dec_osd(const int16_t llr[], uint8_t plain[])
+int ftxdec_osd(const int16_t llr[], uint8_t plain[])
 {
     uint32_t a[FTX_LDPC_K][OSD_W];
     uint8_t perm[FTX_LDPC_N];

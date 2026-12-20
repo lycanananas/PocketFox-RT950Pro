@@ -121,12 +121,18 @@ int capture_run(uint32_t n, uint32_t rate_hz, uint8_t channel)
     return setup(n, rate_hz, channel, false);
 }
 
-static int setup(uint32_t n, uint32_t rate_hz, uint8_t channel, bool loop)
+/* pr: the timer period in TMR_HZ ticks, 0: from rate_hz */
+static int setup_pr(uint32_t n, uint32_t rate_hz, uint32_t pr, uint8_t channel, bool loop)
 {
+    if (pr) {
+        rate_hz = (TMR_HZ + pr / 2u) / pr;
+    }
     if (n == 0 || n > CAP_MAX || rate_hz < 4000u || rate_hz > 240000u || (channel != 2 && channel != 3)) {
         return -1;
     }
-    uint32_t pr = (TMR_HZ + rate_hz / 2u) / rate_hz;
+    if (!pr) {
+        pr = (TMR_HZ + rate_hz / 2u) / rate_hz;
+    }
     if (pr < 2u || pr > 65536u) {
         return -1;
     }
@@ -204,7 +210,17 @@ uint32_t capture_stream_t0(void)
     return stream_t1 - (stream_half * 1000u + info.rate_hz / 2u) / info.rate_hz;
 }
 
+static int setup(uint32_t n, uint32_t rate_hz, uint8_t channel, bool loop)
+{
+    return setup_pr(n, rate_hz, 0, channel, loop);
+}
+
 int capture_stream_start(uint32_t rate_hz, uint8_t channel, uint32_t half_n)
+{
+    return capture_stream_start_div(0, rate_hz, channel, half_n);
+}
+
+int capture_stream_start_div(uint32_t divider, uint32_t rate_hz, uint8_t channel, uint32_t half_n)
 {
     if (streaming || half_n == 0 || 2u * half_n > CAP_MAX) {
         return -1;
@@ -212,7 +228,7 @@ int capture_stream_start(uint32_t rate_hz, uint8_t channel, uint32_t half_n)
     stream_half = half_n;
     produced = consumed = 0;
     streaming = true;
-    int r = setup(2u * half_n, rate_hz, channel, true);
+    int r = setup_pr(2u * half_n, rate_hz, divider, channel, true);
     if (r != 0) {
         streaming = false;
     }

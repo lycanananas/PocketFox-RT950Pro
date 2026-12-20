@@ -12,11 +12,11 @@
 #include "cwkey.h"
 #include "hfrx.h"
 #include "rfpath.h"
-/* The FT8 app, still used by the radio itself: ft8radio (its transmitter, asked every 10 ms), ft8tx (the keyed
+/* The FT8 app, still used by the radio itself: ftxradio (its transmitter, asked every 10 ms), ftxtx (the keyed
  * tone for calibration and the tune signal), rx (the tone measured on the waterfall, slots not decoded), qso (the
  * sequencer off while tuning). AGENTS.md, Source layout. */
-#include "ft8radio.h"
-#include "ft8tx.h"
+#include "ftxradio.h"
+#include "ftxtx.h"
 #include "qso.h"
 #include "rx.h"
 #include "si4732.h"
@@ -61,7 +61,7 @@ static bool si_grid_ok;
 static volatile radio_fn_t call_fn;
 static void *volatile call_arg;
 static TaskHandle_t call_waiter, radio_task_h;
-volatile bool ft8tx_abort;
+volatile bool ftxtx_abort;
 /* Calibration reference. The PA stage at a low drive (path hf; the Si4732 hears it by leakage) is what we transmit
  * with, so RX lands exactly on our own TX (3 readings within 0.2 Hz). Stage B1 without the PA (path si-am) was off
  * from the PA's frequency by a different 250-500 Hz at every power-up (measured 2026-12-09). */
@@ -161,7 +161,7 @@ void radio_tune(bool on)
     if (on) {
         tune_req = true;
     } else {
-        ft8tx_abort = true;
+        ftxtx_abort = true;
     }
 }
 
@@ -181,7 +181,7 @@ static void tune(void)
     }
     qso_halt(); /* the sequencer stays off while tuning */
     rx_skip_slot(utc_slot());
-    ft8tx_abort = false;
+    ftxtx_abort = false;
     radio_speaker(false);
     radio_tx_begin((uint16_t)(1500u - 56u));
     if (path_set(PATH_HF) != PATH_OK) {
@@ -196,9 +196,9 @@ static void tune(void)
     radio_rs.tx_slot = utc_slot();
     xSemaphoreGive(radio_lock);
     TickType_t t0 = xTaskGetTickCount();
-    int32_t tm = ft8tx_tune_start(hz, power_drive(cfg.power, hz));
+    int32_t tm = ftxtx_tune_start(hz, power_drive(cfg.power, hz));
     if (tm < 0) {
-        ft8tx_cal_stop();
+        ftxtx_cal_stop();
         radio_rx_path();
         radio_tx_end();
         radio_set_state(RS_RX, "Tune: refused");
@@ -209,15 +209,15 @@ static void tune(void)
     }
     tune_on = true;
     uint32_t held = 0;
-    while (!ft8tx_abort && txleak_keyed() && held < TXPA_TUNE_MAX_MS) {
+    while (!ftxtx_abort && txleak_keyed() && held < TXPA_TUNE_MAX_MS) {
         vTaskDelay(pdMS_TO_TICKS(50));
         held = (uint32_t)((xTaskGetTickCount() - t0) * portTICK_PERIOD_MS);
         tune_left_ms = held < TXPA_TUNE_MAX_MS ? TXPA_TUNE_MAX_MS - held : 0;
         rx_skip_slot(utc_slot());
     }
-    ft8tx_cal_stop();
+    ftxtx_cal_stop();
     tune_on = false;
-    ft8tx_abort = false;
+    ftxtx_abort = false;
     xSemaphoreTake(radio_lock, portMAX_DELAY);
     radio_rs.tx_ms = held;
     xSemaphoreGive(radio_lock);
@@ -272,7 +272,7 @@ const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12)
 
 void radio_halt(void)
 {
-    ft8tx_abort = true;
+    ftxtx_abort = true;
 }
 
 bool radio_busy(void) { return radio_rs.state == RS_TX || radio_rs.state == RS_CAL; }
@@ -429,7 +429,7 @@ static void cw_put(void *ctx, bool on, uint32_t ms)
     if (k->stop) {
         return;
     }
-    if (ft8tx_abort || !txleak_keyed()) {
+    if (ftxtx_abort || !txleak_keyed()) {
         k->stop = true;
         return;
     }
@@ -456,7 +456,7 @@ static void cw_send(void)
         radio_set_state(RS_RX, cw_err);
         return;
     }
-    ft8tx_abort = false;
+    ftxtx_abort = false;
     radio_speaker(false);
     radio_tx_begin(HFRX_CW_PITCH);
     if (path_set(PATH_HF) != PATH_OK) {
@@ -485,7 +485,7 @@ static void cw_send(void)
     } else {
         cw_err = txleak_strerror(e);
     }
-    ft8tx_abort = false;
+    ftxtx_abort = false;
     xSemaphoreTake(radio_lock, portMAX_DELAY);
     radio_rs.tx_ms = held;
     xSemaphoreGive(radio_lock);
@@ -684,7 +684,7 @@ static void pilot_step(int32_t slot, uint32_t pos)
         return;
     }
     bool tx_here;
-    if (ft8radio_sending(slot, &tx_here) && tx_here) {
+    if (ftxradio_sending(slot, &tx_here) && tx_here) {
         return;
     }
     uint32_t dial = band_dial(cfg.band);
@@ -745,11 +745,11 @@ static int cmp_i32(const void *a, const void *b)
  * pause after the previous key. */
 static int32_t cal_key_err_mhz(uint32_t fref, const char *what, int rep, uint32_t *held_ms)
 {
-    int32_t tone_mhz = (int32_t)(FT8TX_TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
+    int32_t tone_mhz = (int32_t)(FTXTX_TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
     TickType_t t_on = xTaskGetTickCount();
-    int32_t tm = ft8tx_cal_start(fref, CAL_M, cal_drive);
+    int32_t tm = ftxtx_cal_start(fref, CAL_M, cal_drive);
     if (tm < 0) {
-        ft8tx_cal_stop();
+        ftxtx_cal_stop();
         if (cfg.uart_log) {
             console_printf("C key failed %ld: %s\r\n", (long)tm,
                            tm <= -100 ? txleak_strerror((txleak_err_t)(-100 - tm)) : "already keyed");
@@ -759,7 +759,7 @@ static int32_t cal_key_err_mhz(uint32_t fref, const char *what, int rep, uint32_
     }
     vTaskDelay(pdMS_TO_TICKS(CAL_SETTLE_MS));
     uint32_t f = rx_measure_tone(CAL_OFFSET_HZ - 300u, CAL_OFFSET_HZ + 400u, CAL_ROWS);
-    ft8tx_cal_stop();
+    ftxtx_cal_stop();
     *held_ms = (uint32_t)((xTaskGetTickCount() - t_on) * portTICK_PERIOD_MS);
     if (cfg.uart_log) {
         console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", what, rep, (unsigned long)f, (int)(rx_meas_std * 100.0f));
@@ -1049,7 +1049,7 @@ static void radio_task(void *arg)
         if (!rx_bk) {
             agc_poll(); /* the Si4732's gain */
         }
-        if (ft8radio_poll(slot, pos)) {
+        if (ftxradio_poll(slot, pos)) {
             continue; /* the FT8 app transmitted */
         }
         /* calibration. Asked for, or after a band change: now, unless we transmit (then at the start of a slot
@@ -1072,7 +1072,7 @@ static void radio_task(void *arg)
                    (uint32_t)(tk - cal_tick[cfg.band]) > pdMS_TO_TICKS(every * 60u * 1000u);
         if (cal_req || due) {
             bool tx_here;
-            bool sending = ft8radio_sending(slot, &tx_here);
+            bool sending = ftxradio_sending(slot, &tx_here);
             bool start = pos > 200u && pos < 1500u;
             if ((cal_req && !sending) || (start && !tx_here)) {
                 cal_req = false;

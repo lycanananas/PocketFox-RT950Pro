@@ -23,7 +23,7 @@
 #include "sivfo.h"
 #include "agc.h"
 #include "dedrift.h"
-#include "ft8dec.h"
+#include "ftxdec.h"
 #include "ssbpatch.h"
 #include "txleak.h"
 #include "bandplan.h"
@@ -125,6 +125,20 @@ static void cmd_temp(const args_t *a)
     int a10 = d10 < 0 ? -d10 : d10;
     OUT("temp %d mV, about %d C (chips differ by up to 20 C), %c%d.%d C since %lu s ago\r\n", mv, c,
         d10 < 0 ? '-' : '+', a10 / 10, a10 % 10, (unsigned long)(now_s - first_s));
+    ok();
+}
+
+/* mode [ft8|ft4]: the digital mode app that runs (as on Home) */
+static void cmd_mode(const args_t *a)
+{
+    if (a->argc > 1 && (!strcasecmp(a->argv[1], "ft8") || !strcasecmp(a->argv[1], "ft4"))) {
+        ui_run_app(!strcasecmp(a->argv[1], "ft4") ? APP_FT4 : APP_FT8);
+        vTaskDelay(pdMS_TO_TICKS(100)); /* the receiver takes the mode at its next chunk */
+    } else if (a->argc > 1) {
+        err("mode [ft8|ft4]");
+        return;
+    }
+    OUT("mode %s, slot %lu ms\r\n", rx_ft4() ? "ft4" : "ft8", (unsigned long)rx_slot_ms());
     ok();
 }
 
@@ -333,17 +347,17 @@ static void cmd_dectune(const args_t *a)
         rx_dec_ap = atoi(arg(a, 4));
     }
     if (a->argc >= 7) {
-        ft8dec_nsync_min = atoi(arg(a, 5));
-        ft8dec_ldpc_early = atoi(arg(a, 6));
+        ftxdec_nsync_min = atoi(arg(a, 5));
+        ftxdec_ldpc_early = atoi(arg(a, 6));
     }
     if (a->argc >= 8) {
         rx_dec_skip = atoi(arg(a, 7));
     }
     if (a->argc >= 9) {
-        ft8dec_side = atoi(arg(a, 8));
+        ftxdec_side = atoi(arg(a, 8));
     }
     OUT("min %d osd %d sub %d ap %d nsync %d early %d skip %d side %d\r\n", rx_dec_min, rx_dec_osd, rx_dec_sub,
-        rx_dec_ap, ft8dec_nsync_min, ft8dec_ldpc_early, rx_dec_skip, ft8dec_side);
+        rx_dec_ap, ftxdec_nsync_min, ftxdec_ldpc_early, rx_dec_skip, ftxdec_side);
     ok();
 }
 
@@ -856,7 +870,11 @@ static void cmd_log(const args_t *a)
         if (r.grid[0]) {
             ADIF("GRIDSQUARE", r.grid);
         }
-        ADIF("MODE", "FT8");
+        const char *sub;
+        ADIF("MODE", qlog_adif_mode(r.mode, &sub));
+        if (sub) {
+            ADIF("SUBMODE", sub);
+        }
         if (bandplan_name(r.dial)) {
             ADIF("BAND", bandplan_name(r.dial));
         }
@@ -956,8 +974,8 @@ static void cmd_wf6(const args_t *a)
     uint32_t blocks, bytes, values;
     rx_dump6_dims(&blocks, &bytes, &values);
     OUT("DUMP6 %lu %lu %lu", (unsigned long)blocks, (unsigned long)bytes, (unsigned long)values);
-    for (int q = 0; q < FT8DEC_NLEV; q++) {
-        OUT("%c%u", q ? ',' : ' ', ft8dec_level[q]);
+    for (int q = 0; q < FTXDEC_NLEV; q++) {
+        OUT("%c%u", q ? ',' : ' ', ftxdec_level[q]);
     }
     OUT("\r\n");
     int32_t s;
@@ -1231,6 +1249,7 @@ static const cmd_t cmds[] = {
     {"help", cmd_help, "this list"},
     {"info", cmd_info, "firmware, clock, band, radio state"},
     {"cw", cmd_cw, "send <text> | wpm <n> | weight <n>  (test) CW keyer on the HF receiver's frequency (mode cw)"},
+    {"mode", cmd_mode, "[ft8|ft4]  the digital mode that runs"},
     {"hfrx", cmd_hfrx, "[on|off] | <Hz> [am|usb|lsb|cw] [step Hz]  HF receiver: run it (FT8 stops), tune it, show it"},
     {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},

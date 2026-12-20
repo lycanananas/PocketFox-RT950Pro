@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define RX_SLOT_MS  15000u
+#define RX_SLOT_MS  rx_slot_ms() /* 15 s FT8, 7.5 s FT4 */
 #define RX_MSGS     48u   /* decoded messages kept */
 #define RX_WF_CH    112u  /* GUI channels: 25 Hz from 200 Hz */
 #define RX_WF_LINES 99u   /* GUI history lines (160 ms each) rx_wf_line serves: the decoder ring (RING) - 2 */
@@ -49,6 +49,11 @@ typedef struct {
 } rx_stat_t;
 
 void rx_start(void); /* the audio and decode tasks */
+/* The mode: FT8 (default) or FT4. Takes effect at the audio task's next chunk: the waterfall and the GUI history
+ * start empty, the slot length changes (rx_slot_ms). */
+void rx_set_ft4(bool on);
+bool rx_ft4(void);
+uint32_t rx_slot_ms(void);
 int rx_fosr(void);       /* (test) decoder frequency oversampling: 1 (6.25 Hz) or 2 (3.125 Hz) */
 bool rx_set_fosr(int f); /* 2 needs 224 KB of SRAM */
 
@@ -95,7 +100,7 @@ extern float rx_meas_pk_db; /* (test) mean peak power over the window's mean pow
  * it runs the ring is not written (that slot is lost). */
 int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n));
 void rx_dump_dims(uint32_t *blocks, uint32_t *row); /* the dump's size: blocks x row bytes */
-/* as stored (6-bit, src/apps/ft8/ft8dec.h), no freeze; returns the first bad block */
+/* as stored (6-bit, src/apps/ftx/ftxdec.h), no freeze; returns the first bad block */
 uint32_t rx_dump6(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot);
 void rx_dump6_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *values); /* values per block (bytes: 6 bits each) */
 

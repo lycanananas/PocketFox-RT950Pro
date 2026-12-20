@@ -12,7 +12,7 @@ address and undefined-behaviour sanitizers. CI runs it on every push. It needs f
 | `apps` | the Home grid: every app in one cell, the order |
 | `bandplan` | band limits, TX allowed only inside the amateur bands of the region, never CB |
 | `sivfo` | the Si4732 smooth tuning: chip kHz on a fixed grid, the BFO window, retunes per MHz |
-| `ft8msg` | message encoding: the 79 tones of 22 messages against WSJT-X's (five pinned where PocketFox sends other bits that decode to the same text) |
+| `ftxmsg` | message encoding: the 79 tones of 22 messages against WSJT-X's (five pinned where PocketFox sends other bits that decode to the same text) |
 | `rx` | the FT8 receiver, `rx.c` as it is, on made-up slots (below) |
 | `qso` | the QSO sequencer and the QSO log on an emulated flash (below) |
 

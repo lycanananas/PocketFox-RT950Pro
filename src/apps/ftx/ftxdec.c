@@ -5,7 +5,7 @@
  * ft8/decode.c (https://github.com/kgoba/ft8_lib). Changes: the waterfall is read through MAG4() (6-bit values,
  * companded above a per-block floor, the 6.25 Hz plane a view of the 3.125 Hz one) instead of uint8_t pointers;
  * a faster FT8 candidate search; decoding with a-priori bits
- * (ft8dec_decode_ap, src/apps/ft8/ft8dec.h); subtraction of decoded signals (ft8dec_subtract).
+ * (ftxdec_decode_ap, src/apps/ftx/ftxdec.h); subtraction of decoded signals (ftxdec_subtract).
  *
  * Original license:
  *
@@ -36,21 +36,21 @@
 #include <ft8/crc.h>
 #include <ft8/ldpc.h>
 #include <ft8/encode.h>
-#include "ft8dec.h"
+#include "ftxdec.h"
 
-#define LDPC ft8dec_ldpc /* integers (src/apps/ft8/ft8dec_ldpc.c) */
+#define LDPC ftxdec_ldpc /* integers (src/apps/ftx/ftxdec_ldpc.c) */
 
 #include <stdbool.h>
 
-/* The waterfall (ft8dec.h): 6-bit values in a ring of ft8dec_nring blocks; logical block b is ft8dec_ring[(ft8dec_base
- * + b) % ft8dec_nring]. A waterfall with freq_osr 2 reads the values themselves (index (time sub x 2 + plane) x
+/* The waterfall (ftxdec.h): 6-bit values in a ring of ftxdec_nring blocks; logical block b is ftxdec_ring[(ftxdec_base
+ * + b) % ftxdec_nring]. A waterfall with freq_osr 2 reads the values themselves (index (time sub x 2 + plane) x
  * num_bins + bin); one with freq_osr 1 is the 6.25 Hz view, the larger of each pair (index time sub x num_bins +
  * bin). */
 static const ftx_waterfall_t* g_wf;
 /* Logical block -> its bytes and floor, set once per decode (ring_map). */
-/* FT8DEC_MAXBLK: ft8dec.h */
-static const uint8_t* blk_ptr[FT8DEC_MAXBLK];
-static uint8_t blk_floor[FT8DEC_MAXBLK];
+/* FTXDEC_MAXBLK: ftxdec.h */
+static const uint8_t* blk_ptr[FTXDEC_MAXBLK] __attribute__((section(".ram2"))); /* set by ring_map */
+static uint8_t blk_floor[FTXDEC_MAXBLK] __attribute__((section(".ram2")));
 static int g_nb, g_osr = 2;
 
 /* level (no floor) of value i of logical block b in the mapped view */
@@ -58,19 +58,19 @@ static inline int LVL(int b, int i)
 {
     const uint8_t* p = blk_ptr[b];
     if (g_osr == 2)
-        return ft8dec_level[ft8dec_get6(p, i)];
+        return ftxdec_level[ftxdec_get6(p, i)];
     int t = i / g_nb, j = i + t * g_nb; /* t x 2 nb + bin */
-    unsigned a = ft8dec_get6(p, j), c = ft8dec_get6(p, j + g_nb);
-    return ft8dec_level[a > c ? a : c];
+    unsigned a = ftxdec_get6(p, j), c = ftxdec_get6(p, j + g_nb);
+    return ftxdec_level[a > c ? a : c];
 }
 #define VAL(b, i) (blk_floor[b] + LVL((b), (i)))
 
-void ft8dec_unpack6(const uint8_t* p, int i0, int n, uint8_t* out, const uint8_t* map)
+void ftxdec_unpack6(const uint8_t* p, int i0, int n, uint8_t* out, const uint8_t* map)
 {
     int i = 0;
     for (; i < n && ((i0 + i) & 3); ++i) /* to a group boundary */
     {
-        unsigned v = ft8dec_get6(p, i0 + i);
+        unsigned v = ftxdec_get6(p, i0 + i);
         out[i] = map ? map[v] : (uint8_t)v;
     }
     const uint8_t* q = p + 3 * ((i0 + i) >> 2);
@@ -95,16 +95,16 @@ void ft8dec_unpack6(const uint8_t* p, int i0, int n, uint8_t* out, const uint8_t
     }
     for (; i < n; ++i)
     {
-        unsigned v = ft8dec_get6(p, i0 + i);
+        unsigned v = ftxdec_get6(p, i0 + i);
         out[i] = map ? map[v] : (uint8_t)v;
     }
 }
 
-void ft8dec_pack6(uint8_t* p, int i0, int n, const uint8_t* in)
+void ftxdec_pack6(uint8_t* p, int i0, int n, const uint8_t* in)
 {
     int i = 0;
     for (; i < n && ((i0 + i) & 3); ++i)
-        ft8dec_put6(p, i0 + i, in[i]);
+        ftxdec_put6(p, i0 + i, in[i]);
     uint8_t* q = p + 3 * ((i0 + i) >> 2);
     for (; i + 3 < n; i += 4, q += 3)
     {
@@ -114,18 +114,18 @@ void ft8dec_pack6(uint8_t* p, int i0, int n, const uint8_t* in)
         q[2] = (uint8_t)(g >> 16);
     }
     for (; i < n; ++i)
-        ft8dec_put6(p, i0 + i, in[i]);
+        ftxdec_put6(p, i0 + i, in[i]);
 }
 
 static void ring_map(const ftx_waterfall_t* wf)
 {
-    for (int b = 0; b < wf->num_blocks && b < FT8DEC_MAXBLK; b++)
+    for (int b = 0; b < wf->num_blocks && b < FTXDEC_MAXBLK; b++)
     {
-        int pb = b + ft8dec_base;
-        if (pb >= ft8dec_nring)
-            pb -= ft8dec_nring;
-        blk_ptr[b] = ft8dec_ring[pb];
-        blk_floor[b] = ft8dec_floor[pb];
+        int pb = b + ftxdec_base;
+        if (pb >= ftxdec_nring)
+            pb -= ftxdec_nring;
+        blk_ptr[b] = ftxdec_ring[pb];
+        blk_floor[b] = ftxdec_floor[pb];
     }
     g_wf = wf;
     g_nb = wf->num_bins;
@@ -296,16 +296,16 @@ static int ft4_sync_score(const ftx_waterfall_t* wf, const ftx_candidate_t* cand
  * score is a sum of row bytes, +1 for each tone x its weight and -1 for each neighbour, over four frequencies at a
  * time. */
 #define CROW_N 9 /* blocks per array: the 7 symbols and one either side */
-#define CROW_LEN (FT8DEC_MAXBINS + 8)
+#define CROW_LEN (FTXDEC_MAXBINS + 8)
 typedef struct
 {
     uint8_t row[3][CROW_N][CROW_LEN];
-    uint8_t tmp[2][FT8DEC_MAXBINS];
+    uint8_t tmp[2][FTXDEC_MAXBINS];
     int16_t blk[3][CROW_N];
 } crow_t;
-uint8_t ft8dec_scratch[FT8DEC_SCRATCH] __attribute__((aligned(8)));
-_Static_assert(sizeof(crow_t) <= FT8DEC_SCRATCH, "FT8DEC_SCRATCH: the search's row cache");
-#define CR ((crow_t*)(void*)ft8dec_scratch)
+uint8_t ftxdec_scratch[FTXDEC_SCRATCH] __attribute__((aligned(8)));
+_Static_assert(sizeof(crow_t) <= FTXDEC_SCRATCH, "FTXDEC_SCRATCH: the search's row cache");
+#define CR ((crow_t*)(void*)ftxdec_scratch)
 #define crow CR->row
 #define crow_blk CR->blk
 #define crow_tmp CR->tmp
@@ -318,12 +318,12 @@ static const uint8_t* coarse_row(int m, int b, int ts)
     {
         const uint8_t* p = blk_ptr[b];
         int nb = g_nb, j0 = ts * 2 * nb;
-        ft8dec_unpack6(p, j0, nb, crow_tmp[0], NULL);
-        ft8dec_unpack6(p, j0 + nb, nb, crow_tmp[1], NULL);
+        ftxdec_unpack6(p, j0, nb, crow_tmp[0], NULL);
+        ftxdec_unpack6(p, j0 + nb, nb, crow_tmp[1], NULL);
         for (int c = 0; c < nb; ++c)
         {
             unsigned x = crow_tmp[0][c], y = crow_tmp[1][c];
-            r[c] = ft8dec_level[x > y ? x : y];
+            r[c] = ftxdec_level[x > y ? x : y];
         }
         crow_blk[m][k] = (int16_t)b;
     }
@@ -421,7 +421,7 @@ static inline void sync4(const uint8_t* const pos[], const uint8_t* const neg[],
 
 int ftx_find_candidates(const ftx_waterfall_t* wf, int num_candidates, ftx_candidate_t heap[], int min_score)
 {
-    bool ft8 = wf->protocol != FTX_PROTOCOL_FT4 && wf->freq_osr == 1 && wf->num_bins <= FT8DEC_MAXBINS;
+    bool ft8 = wf->protocol != FTX_PROTOCOL_FT4 && wf->freq_osr == 1 && wf->num_bins <= FTXDEC_MAXBINS;
     static const uint8_t *pos[SYNC_TERMS], *neg[SYNC_TERMS];
     int nt[2] = {0, 0}, k0 = 0, num = 0, sc4[4] = {0, 0, 0, 0};
     int (*sync_fun)(const ftx_waterfall_t*, const ftx_candidate_t*) = (wf->protocol == FTX_PROTOCOL_FT4) ? ft4_sync_score : ft8_sync_score;
@@ -441,7 +441,9 @@ int ftx_find_candidates(const ftx_waterfall_t* wf, int num_candidates, ftx_candi
                 crow_blk[m][k] = -1; /* rows of the other time sub, or of an older waterfall */
         for (candidate.freq_sub = 0; candidate.freq_sub < wf->freq_osr; ++candidate.freq_sub)
         {
-            for (candidate.time_offset = -10; candidate.time_offset < 20; ++candidate.time_offset)
+            /* FT8: -1.6 .. +3.2 s of 160 ms symbols; FT4: -0.48 .. +1.44 s of 48 ms (slot start + 0.5 s is block 10) */
+            int t_hi = wf->protocol == FTX_PROTOCOL_FT4 ? 30 : 20;
+            for (candidate.time_offset = -10; candidate.time_offset < t_hi; ++candidate.time_offset)
             {
                 if (ft8)
                     num = sync_rows(wf, candidate.time_sub, candidate.time_offset, pos, neg, nt, &k0);
@@ -499,9 +501,9 @@ int ftx_find_candidates(const ftx_waterfall_t* wf, int num_candidates, ftx_candi
     return heap_size;
 }
 
-void ft8dec_map(const ftx_waterfall_t* wf) { ring_map(wf); }
+void ftxdec_map(const ftx_waterfall_t* wf) { ring_map(wf); }
 
-void ft8dec_refine(const ftx_waterfall_t* wf2, ftx_candidate_t* c)
+void ftxdec_refine(const ftx_waterfall_t* wf2, ftx_candidate_t* c)
 {
     /* coarse bin f covers FFT bins 2f and 2f+1; one either side too, in case the pair's max hid the better half */
     ftx_candidate_t t = *c, best = *c;
@@ -510,9 +512,10 @@ void ft8dec_refine(const ftx_waterfall_t* wf2, ftx_candidate_t* c)
     {
         t.freq_offset = fine >> 1; /* fine >= -1: -1 >> 1 is -1, skipped below */
         t.freq_sub = fine & 1;
-        if (fine < 0 || t.freq_offset + 7 >= wf2->num_bins)
+        bool ft4 = wf2->protocol == FTX_PROTOCOL_FT4;
+        if (fine < 0 || t.freq_offset + (ft4 ? 3 : 7) >= wf2->num_bins)
             continue;
-        int s = ft8_sync_score(wf2, &t);
+        int s = ft4 ? ft4_sync_score(wf2, &t) : ft8_sync_score(wf2, &t);
         if (s > top)
         {
             top = s;
@@ -592,8 +595,8 @@ static uint32_t isqrt64(uint64_t v)
 
 /* The 174 bit LLRs of a candidate, in integers: for each of the 58 data symbols, the best tone with the bit set
  * minus the best without (0.5 dB units, Gray coded), then scaled to a variance of 24 (as ft8_lib) in 1/32 nat
- * units (FT8DEC_LQ). FT8 only. */
-int ft8dec_side = 2; /* after a failed LDPC: again with each tone = its bin x side + the bins half a tone off (0: no) */
+ * units (FTXDEC_LQ). FT8 only. */
+int ftxdec_side = 2; /* after a failed LDPC: again with each tone = its bin x side + the bins half a tone off (0: no) */
 static int tone_val(const ftx_waterfall_t* wf, const ftx_candidate_t* c, int sym, int tone, int a)
 {
     int n = 2 * (c->freq_offset + tone) + c->freq_sub + a, plane = n & 1, bin = n >> 1;
@@ -605,13 +608,13 @@ static int tone_val(const ftx_waterfall_t* wf, const ftx_candidate_t* c, int sym
     return MAG4(((block * wf->time_osr + c->time_sub) * wf->freq_osr + plane) * wf->num_bins + bin);
 }
 
-#ifndef FT8DEC_TRACK
-#define FT8DEC_TRACK 0
+#ifndef FTXDEC_TRACK
+#define FTXDEC_TRACK 0
 #endif
-#if FT8DEC_TRACK
-/* Tone tracking (freq_osr 2), not built (FT8DEC_TRACK 0). Tried on 2026-12-11: on radio dumps after TX it decoded
- * fewer messages than plain extraction (136 -> ~129); the half-tone retry (ft8dec_side) helps instead. Kept because
- * the idea may pay off with a finer waterfall (6 bit). Build with -DFT8DEC_TRACK=1 and set ft8dec_track.
+#if FTXDEC_TRACK
+/* Tone tracking (freq_osr 2), not built (FTXDEC_TRACK 0). Tried on 2026-12-11: on radio dumps after TX it decoded
+ * fewer messages than plain extraction (136 -> ~129); the half-tone retry (ftxdec_side) helps instead. Kept because
+ * the idea may pay off with a finer waterfall (6 bit). Build with -DFTXDEC_TRACK=1 and set ftxdec_track.
  *
  * A signal half a tone (one 3.125 Hz bin) off the candidate's grid puts each tone
  * between two of the grid's, at about -4 dB in both; strong ones then fell on the same 4-bit level (the top steps were
@@ -619,7 +622,7 @@ static int tone_val(const ftx_waterfall_t* wf, const ftx_candidate_t* c, int sym
  * data symbol is read on the grid shifted by -1, 0 or +1 bin, whichever has the strongest tone over the symbols
  * around it (TRACK_W either side; the drift is slow). On a signal that sits on its grid that is 0. */
 #define TRACK_W 2
-int ft8dec_track = 0;
+int ftxdec_track = 0;
 
 static void track(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int8_t shift[FT8_ND])
 {
@@ -657,19 +660,57 @@ static void track(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int8_t
 
 #endif
 
+/* FT4: 87 data symbols (5-33, 38-66, 71-99) of 4 tones, 2 bits each (Gray coded) */
+static void extract4(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int16_t* log174, int side,
+                     int64_t* sum, int64_t* sum2)
+{
+    int mag = get_cand_mag(wf, cand);
+    for (int k = 0; k < FT4_ND; ++k)
+    {
+        int sym_idx = k + 5 + 4 * (k / 29);
+        int block = cand->time_offset + sym_idx;
+        int16_t* l = log174 + 2 * k;
+        if ((block < 0) || (block >= wf->num_blocks))
+        {
+            l[0] = l[1] = 0;
+            continue;
+        }
+        int w = mag + sym_idx * wf->block_stride;
+        int s2[4];
+        for (int j = 0; j < 4; ++j)
+        {
+            int t = kFT4_Gray_map[j];
+            if (side && wf->freq_osr == 2)
+                s2[j] = (side * tone_val(wf, cand, sym_idx, t, 0) + tone_val(wf, cand, sym_idx, t, -1) +
+                         tone_val(wf, cand, sym_idx, t, 1)) / (side + 2);
+            else
+                s2[j] = MAG4(w + t);
+        }
+        l[0] = (int16_t)(imax2(s2[2], s2[3]) - imax2(s2[0], s2[1]));
+        l[1] = (int16_t)(imax2(s2[1], s2[3]) - imax2(s2[0], s2[2]));
+        for (int i = 0; i < 2; ++i)
+        {
+            *sum += l[i];
+            *sum2 += (int32_t)l[i] * l[i];
+        }
+    }
+}
+
 static void extract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int16_t* log174, int side)
 {
     int mag = get_cand_mag(wf, cand);
     int64_t sum = 0, sum2 = 0;
-#if FT8DEC_TRACK
+    if (wf->protocol == FTX_PROTOCOL_FT4)
+        extract4(wf, cand, log174, side, &sum, &sum2);
+#if FTXDEC_TRACK
     int8_t shift[FT8_ND];
-    bool trk = ft8dec_track && wf->freq_osr == 2;
+    bool trk = ftxdec_track && wf->freq_osr == 2;
     if (trk)
     {
         track(wf, cand, shift);
     }
 #endif
-    for (int k = 0; k < FT8_ND; ++k)
+    for (int k = 0; wf->protocol != FTX_PROTOCOL_FT4 && k < FT8_ND; ++k)
     {
         int sym_idx = k + ((k < 29) ? 7 : 14); /* the data symbols, around the Costas arrays */
         int bit_idx = 3 * k;
@@ -692,7 +733,7 @@ static void extract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int1
             }
             else
             {
-#if FT8DEC_TRACK
+#if FTXDEC_TRACK
                 s2[j] = trk ? tone_val(wf, cand, sym_idx, kFT8_Gray_map[j], shift[k]) : MAG4(w + kFT8_Gray_map[j]);
 #else
                 s2[j] = MAG4(w + kFT8_Gray_map[j]);
@@ -719,7 +760,7 @@ static void extract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int1
         return;
     }
     /* f = 4096 LQ sqrt(24 N^2 / vn) */
-    uint64_t num = (uint64_t)24u * FT8DEC_LQ * FT8DEC_LQ * FTX_LDPC_N * FTX_LDPC_N;
+    uint64_t num = (uint64_t)24u * FTXDEC_LQ * FTXDEC_LQ * FTX_LDPC_N * FTX_LDPC_N;
     uint32_t f = isqrt64((num << 24) / (uint64_t)vn);
     for (int i = 0; i < FTX_LDPC_N; ++i)
     {
@@ -728,14 +769,51 @@ static void extract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int1
     }
 }
 
-int ft8dec_osd_max, ft8dec_last_osd;
-ft8dec_prof_t ft8dec_prof;
-uint32_t (*ft8dec_clk)(void);
-#define CLK() (ft8dec_clk ? ft8dec_clk() : 0u)
+int ftxdec_osd_max, ftxdec_last_osd;
+ftxdec_prof_t ftxdec_prof;
+uint32_t (*ftxdec_clk)(void);
+#define CLK() (ftxdec_clk ? ftxdec_clk() : 0u)
 
 /* WSJT-X's hard sync check (ft8b.f90): in how many of the 21 Costas symbols the strongest of the 8 tones is the
- * expected one; at or below ft8dec_nsync_min the candidate is not decoded at all (0: no check) */
-int ft8dec_nsync_min = 6; /* as WSJT-X; host bench: half the decode time, no loss */
+ * expected one; at or below ftxdec_nsync_min the candidate is not decoded at all (0: no check) */
+int ftxdec_nsync_min = 6; /* as WSJT-X; host bench: half the decode time, no loss */
+static int hard_sync(const ftx_waterfall_t* wf, const ftx_candidate_t* cand);
+static int hard_sync4(const ftx_waterfall_t* wf, const ftx_candidate_t* cand)
+{
+    int mag = get_cand_mag(wf, cand), n = 0;
+    for (int m = 0; m < FT4_NUM_SYNC; ++m)
+    {
+        for (int k = 0; k < FT4_LENGTH_SYNC; ++k)
+        {
+            int sym = 1 + FT4_SYNC_OFFSET * m + k, block = cand->time_offset + sym;
+            if (block < 0 || block >= wf->num_blocks)
+                continue;
+            int w = mag + sym * wf->block_stride, best = 0, bv = -1;
+            for (int j = 0; j < 4; ++j)
+            {
+                int v = MAG4(w + j);
+                if (v > bv)
+                {
+                    bv = v;
+                    best = j;
+                }
+            }
+            n += best == kFT4_Costas_pattern[m][k];
+        }
+    }
+    return n;
+}
+
+/* the gate scaled to the sync symbols: FT8 6 of 21, FT4 4 of 16 */
+static bool sync_gate(const ftx_waterfall_t* wf, const ftx_candidate_t* cand)
+{
+    if (!ftxdec_nsync_min)
+        return true;
+    if (wf->protocol == FTX_PROTOCOL_FT4)
+        return hard_sync4(wf, cand) > ftxdec_nsync_min * 16 / 21;
+    return hard_sync(wf, cand) > ftxdec_nsync_min;
+}
+
 static int hard_sync(const ftx_waterfall_t* wf, const ftx_candidate_t* cand)
 {
     int mag = get_cand_mag(wf, cand), n = 0;
@@ -764,20 +842,20 @@ static int hard_sync(const ftx_waterfall_t* wf, const ftx_candidate_t* cand)
     return n;
 }
 
-/* After a failed LDPC: OSD, accepted below ft8dec_osd_max (a check against false decodes) and with a good CRC. */
+/* After a failed LDPC: OSD, accepted below ftxdec_osd_max (a check against false decodes) and with a good CRC. */
 static bool osd_try(const ftx_waterfall_t* wf, const int16_t log174[], uint8_t plain174[], ftx_message_t* message,
                     ftx_decode_status_t* status)
 {
-    if (!ft8dec_osd_max)
+    if (!ftxdec_osd_max)
     {
         return false;
     }
     uint32_t c0 = CLK();
-    int d = ft8dec_osd(log174, plain174);
-    ft8dec_prof.osd += CLK() - c0;
-    ft8dec_prof.n_osd++;
-    ft8dec_last_osd = d;
-    if (d < 0 || d > ft8dec_osd_max)
+    int d = ftxdec_osd(log174, plain174);
+    ftxdec_prof.osd += CLK() - c0;
+    ftxdec_prof.n_osd++;
+    ftxdec_last_osd = d;
+    if (d < 0 || d > ftxdec_osd_max)
     {
         return false;
     }
@@ -786,12 +864,12 @@ static bool osd_try(const ftx_waterfall_t* wf, const int16_t log174[], uint8_t p
 
 bool ftx_decode_candidate(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int max_iterations, ftx_message_t* message, ftx_decode_status_t* status)
 {
-    int16_t log174[FTX_LDPC_N]; // message bits encoded as likelihood (FT8DEC_LQ units)
+    int16_t log174[FTX_LDPC_N]; // message bits encoded as likelihood (FTXDEC_LQ units)
     uint32_t c0 = CLK();
-    if (ft8dec_nsync_min && hard_sync(wf, cand) <= ft8dec_nsync_min)
+    if (!sync_gate(wf, cand))
     {
-        ft8dec_prof.sync += CLK() - c0;
-        ft8dec_prof.n_gate++;
+        ftxdec_prof.sync += CLK() - c0;
+        ftxdec_prof.n_gate++;
         status->ldpc_errors = FTX_LDPC_M;
         return false;
     }
@@ -802,24 +880,24 @@ bool ftx_decode_candidate(const ftx_waterfall_t* wf, const ftx_candidate_t* cand
     uint8_t plain174[FTX_LDPC_N]; // message bits (0/1)
     LDPC(log174, max_iterations, plain174, &status->ldpc_errors);
     uint32_t c3 = CLK();
-    ft8dec_prof.sync += c1 - c0;
-    ft8dec_prof.extract += c2 - c1;
-    ft8dec_prof.ldpc += c3 - c2;
-    ft8dec_prof.n_ldpc++;
-    ft8dec_prof.n_ok += status->ldpc_errors == 0;
+    ftxdec_prof.sync += c1 - c0;
+    ftxdec_prof.extract += c2 - c1;
+    ftxdec_prof.ldpc += c3 - c2;
+    ftxdec_prof.n_ldpc++;
+    ftxdec_prof.n_ok += status->ldpc_errors == 0;
 
-    if (status->ldpc_errors > 0 && ft8dec_side && wf->freq_osr == 2)
+    if (status->ldpc_errors > 0 && ftxdec_side && wf->freq_osr == 2)
     {
-        /* again with each tone read with its half-tone neighbours (ft8dec_side): a strong signal whose tone and the
+        /* again with each tone read with its half-tone neighbours (ftxdec_side): a strong signal whose tone and the
          * next one are close (the receiver's wide skirts) */
         int16_t l2[FTX_LDPC_N];
         uint8_t p2[FTX_LDPC_N];
         int e2;
-        extract(wf, cand, l2, ft8dec_side);
+        extract(wf, cand, l2, ftxdec_side);
         uint32_t c4 = CLK();
         LDPC(l2, max_iterations, p2, &e2);
-        ft8dec_prof.ldpc += CLK() - c4;
-        ft8dec_prof.n_ldpc++;
+        ftxdec_prof.ldpc += CLK() - c4;
+        ftxdec_prof.n_ldpc++;
         if (e2 == 0 && finish(wf, p2, message, status))
         {
             status->ldpc_errors = 0;
@@ -833,12 +911,21 @@ bool ftx_decode_candidate(const ftx_waterfall_t* wf, const ftx_candidate_t* cand
     return finish(wf, plain174, message, status);
 }
 
-void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, const uint8_t payload[10], int row0, int rows,
+void ftxdec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, const uint8_t payload[10], int row0, int rows,
                      int bins)
 {
-    uint8_t tones[FT8_NN];
-    ft8_encode(payload, tones);
-    for (int k = 0; k < FT8_NN; ++k)
+    uint8_t tones[FT4_NN];
+    bool ft4 = wf->protocol == FTX_PROTOCOL_FT4;
+    int nn = ft4 ? FT4_NN : FT8_NN;
+    if (ft4)
+    {
+        uint8_t a77[10]; /* ft4_encode scrambles the payload itself */
+        memcpy(a77, payload, sizeof a77);
+        ft4_encode(a77, tones);
+    }
+    else
+        ft8_encode(payload, tones);
+    for (int k = 0; k < nn; ++k)
     {
         for (int dr = row0; dr < row0 + rows; ++dr)
         {
@@ -848,7 +935,7 @@ void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, con
                 continue;
             }
             int b = r / wf->time_osr, sub = r % wf->time_osr;
-            if (b >= wf->num_blocks || b >= FT8DEC_MAXBLK)
+            if (b >= wf->num_blocks || b >= FTXDEC_MAXBLK)
             {
                 continue;
             }
@@ -864,7 +951,7 @@ void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, con
                  * the noise would give its neighbours false sync. */
                 for (int fs = 0; fs < 2; ++fs)
                 {
-                    ft8dec_put6((uint8_t*)blk_ptr[b], (sub * 2 + fs) * wf->num_bins + bin, ft8dec_fill);
+                    ftxdec_put6((uint8_t*)blk_ptr[b], (sub * 2 + fs) * wf->num_bins + bin, ftxdec_fill);
                 }
             }
         }
@@ -873,22 +960,22 @@ void ft8dec_subtract(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, con
 
 static inline int ap_bit(const uint8_t* v, int i) { return (v[i >> 3] >> (7 - (i & 7))) & 1; }
 
-int ft8dec_last_hard;
+int ftxdec_last_hard;
 
-bool ft8dec_decode_ap(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int max_iterations, const ft8dec_ap_t* ap,
+bool ftxdec_decode_ap(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, int max_iterations, const ftxdec_ap_t* ap,
                       int max_hard, ftx_message_t* message, ftx_decode_status_t* status)
 {
     int16_t log174[FTX_LDPC_N];
     uint32_t c0 = CLK();
-    if (ft8dec_nsync_min && hard_sync(wf, cand) <= ft8dec_nsync_min)
+    if (!sync_gate(wf, cand))
     {
-        ft8dec_prof.sync += CLK() - c0;
-        ft8dec_prof.n_gate++;
+        ftxdec_prof.sync += CLK() - c0;
+        ftxdec_prof.n_gate++;
         status->ldpc_errors = FTX_LDPC_M;
         return false;
     }
     extract(wf, cand, log174, 0);
-    ft8dec_prof.extract += CLK() - c0;
+    ftxdec_prof.extract += CLK() - c0;
     /* the received hard decisions, before the known bits are forced */
     uint8_t hard[(FTX_LDPC_N + 7) / 8] = {0};
     int mx = 0;
@@ -907,28 +994,29 @@ bool ft8dec_decode_ap(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, in
     {
         if (ap_bit(ap->mask, i))
         {
-            log174[i] = (int16_t)(ap_bit(ap->bits, i) ? mx : -mx);
+            int v = ap_bit(ap->bits, i) ^ (wf->protocol == FTX_PROTOCOL_FT4 && i < 80 ? ap_bit(kFT4_XOR_sequence, i) : 0);
+            log174[i] = (int16_t)(v ? mx : -mx);
         }
     }
     uint8_t plain174[FTX_LDPC_N];
     uint32_t c2 = CLK();
     LDPC(log174, max_iterations, plain174, &status->ldpc_errors);
-    ft8dec_prof.ldpc += CLK() - c2;
-    ft8dec_prof.n_ldpc++;
+    ftxdec_prof.ldpc += CLK() - c2;
+    ftxdec_prof.n_ldpc++;
     if (status->ldpc_errors > 0)
     {
         /* the same distance gate as without known bits: false a-priori OSD decodes on noise come out at 3300-5700
          * (host bench), above OSD_MAX_D */
-        if (!ft8dec_osd_max)
+        if (!ftxdec_osd_max)
         {
             return false;
         }
         uint32_t c4 = CLK();
-        int d = ft8dec_osd(log174, plain174);
-        ft8dec_prof.osd += CLK() - c4;
-        ft8dec_prof.n_osd++;
-        ft8dec_last_osd = d;
-        if (d < 0 || d > ft8dec_osd_max)
+        int d = ftxdec_osd(log174, plain174);
+        ftxdec_prof.osd += CLK() - c4;
+        ftxdec_prof.n_osd++;
+        ftxdec_last_osd = d;
+        if (d < 0 || d > ftxdec_osd_max)
         {
             return false;
         }
@@ -943,7 +1031,7 @@ bool ft8dec_decode_ap(const ftx_waterfall_t* wf, const ftx_candidate_t* cand, in
             ++nh;
         }
     }
-    ft8dec_last_hard = nh;
+    ftxdec_last_hard = nh;
     if (nh > max_hard)
     {
         return false;

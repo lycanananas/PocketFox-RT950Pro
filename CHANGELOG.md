@@ -44,6 +44,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   700 Hz) and a keyer: keys 1-4 send CQ, your call, TU 5NN, TU 73 SK; PTT stops. 17-10 m amateur bands only, at the
   TX power setting; raised-cosine keying (5 ms edges). Console `cw send <text>`, `cw wpm`, `cw weight`, and
   `hfrx <Hz> cw`. No sidetone, paddle or decoder yet.
+- FT4 (Home tile 2): the FT8 app with 7.5 s slots, on the FT4 frequencies (17 m 18.104, 15 m 21.140, 12 m 24.919,
+  10 m 28.180 MHz; receive only 80 m 3.575, 40 m 7.0475, 30 m 10.140, 20 m 14.080). The same screens, QSOs, a-priori
+  decoding and the drift correction after our own transmission (from FT4's four sync arrays, then from the decoded
+  signals). Decodes down to about -14 dB (FT8 about -19). Switching between FT8 and FT4 asks first; the waterfall
+  starts empty. FT4 QSOs go in the same log (the QSO details show the mode), exported in ADIF as MODE MFSK, SUBMODE
+  FT4. Console `mode [ft8|ft4]`.
 
 ## 0.9.5 (2026-12-12)
 

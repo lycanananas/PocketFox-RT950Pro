@@ -6,7 +6,7 @@
 
 After our own transmission the Si4732's oscillator drifts (see
 [si4732-drift-after-tx.md](si4732-drift-after-tx.md)). The decoder first estimates that drift from the Costas
-arrays of the whole slot (`dedrift()` in `src/apps/ft8/dedrift.c`) and moves the waterfall's blocks back by whole
+arrays of the whole slot (`dedrift()` in `src/apps/ftx/dedrift.c`) and moves the waterfall's blocks back by whole
 3.125 Hz bins. On 6-bit waterfalls recorded on the radio ([waterfall-6bit.md](waterfall-6bit.md)) the host replica
 still lost 23 of 180 decodes in such slots ("S" slots: our CQ in the slot before), and 5 of 180 in slots without a
 transmission before them ("Q"). The lost ones were mostly -12 dB stations. In one slot the estimate picked a bend

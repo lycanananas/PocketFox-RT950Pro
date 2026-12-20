@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-#include "ft8tx.h"
+#include "ftxtx.h"
 #include "radio_app.h"
 #include "bk4829.h"
 #include "txleak.h"
@@ -13,9 +13,9 @@
 #include <string.h>
 
 #define CHIP       1
-#define SYM_MS     160u
 #define UPD_MS     2u
-#define UPD_PER    (SYM_MS / UPD_MS) /* 80 updates per symbol */
+#define UPD_PER    (160u / UPD_MS) /* FT8: 80 updates per symbol */
+#define UPD_PER4   (48u / UPD_MS)  /* FT4: 24 */
 #define BT         2.0f
 #define PHASE_WORD 0x19u /* 2.4215 Hz: a quarter turn (90 degrees) in 103 ms */
 #define PHASE_MS   103u
@@ -28,11 +28,16 @@ static const struct { uint8_t r; uint16_t v; } bypass[] = {
     {0x29, 0xA000}, {0x7E, 0x3006}, {0x2B, 0x0007}, {0x47, 0x6043}, {0x7D, 0xE97F},
 };
 
-/* FT8's frequency pulse (3 symbols long), sampled every UPD_MS: [-1.5 T, 1.5 T): ft8tx_pulse (src/apps/ft8/tables.c). */
-_Static_assert(3 * UPD_PER == sizeof ft8tx_pulse / sizeof ft8tx_pulse[0], "tools/gen_tables.py: UPD_PER");
+/* FT8's frequency pulse (3 symbols long), sampled every UPD_MS: [-1.5 T, 1.5 T): ftxtx_pulse (src/apps/ftx/tables.c). */
+_Static_assert(3 * UPD_PER == sizeof ftxtx_pulse / sizeof ftxtx_pulse[0], "tools/gen_tables.py: UPD_PER");
 _Static_assert(BT == 2.0f, "tools/gen_tables.py: BT");
+_Static_assert(3 * UPD_PER4 == sizeof ftxtx_pulse4 / sizeof ftxtx_pulse4[0], "tools/gen_tables.py: UPD_PER4");
 
-static uint16_t reg40(const ft8tx_t *p, float tone)
+/* the message being sent: symbols, updates per symbol, the pulse */
+static uint32_t nsym = FT8_SYMBOLS, per = UPD_PER;
+static const float *pulse = ftxtx_pulse;
+
+static uint16_t reg40(const ftxtx_t *p, float tone)
 {
     float m = ((float)p->m0_x16 + (float)p->step_x16 * tone) / 16.0f;
     int mi = (int)(m + 0.5f);
@@ -44,21 +49,21 @@ static uint16_t reg40(const ft8tx_t *p, float tone)
     return (uint16_t)(0x3000u | ((uint32_t)(p->exp & 7u) << 8) | (uint32_t)mi); /* bit 12: deviation on */
 }
 
-static uint8_t cur[FT8_SYMBOLS];             /* the message being sent (symbols may be swapped) */
-static const uint8_t *volatile swap_req;     /* ft8tx_swap */
+static uint8_t cur[FTX_SYMBOLS_MAX];         /* the message being sent (symbols may be swapped) */
+static const uint8_t *volatile swap_req;     /* ftxtx_swap */
 static volatile int swap_res;
 
-void ft8tx_swap(const uint8_t *sym)
+void ftxtx_swap(const uint8_t *sym)
 {
     swap_req = sym;
 }
 
-int ft8tx_swap_result(void) { return swap_res; }
+int ftxtx_swap_result(void) { return swap_res; }
 
-void ft8tx_swap_clear(void)
+void ftxtx_swap_clear(void)
 {
     swap_req = NULL;
-    swap_res = FT8TX_SWAP_NONE;
+    swap_res = FTXTX_SWAP_NONE;
 }
 
 /* At the boundary before symbol s: take the asked-for message if nothing sent so far differs. */
@@ -70,35 +75,35 @@ static void swap_check(uint32_t s)
     }
     swap_req = NULL;
     uint32_t d = 0;
-    while (d < FT8_SYMBOLS && n[d] == cur[d]) {
+    while (d < nsym && n[d] == cur[d]) {
         d++;
     }
-    if (d == FT8_SYMBOLS) {
-        swap_res = FT8TX_SWAP_DONE; /* the same message */
+    if (d == nsym) {
+        swap_res = FTXTX_SWAP_DONE; /* the same message */
     } else if (d >= s + 2u) {
-        memcpy(cur + d, n + d, FT8_SYMBOLS - d);
-        swap_res = FT8TX_SWAP_DONE;
+        memcpy(cur + d, n + d, nsym - d);
+        swap_res = FTXTX_SWAP_DONE;
     } else {
-        swap_res = FT8TX_SWAP_LATE;
+        swap_res = FTXTX_SWAP_LATE;
     }
 }
 
 /* The smoothed tone (0..7, fractional) at update j of the message: the first and last symbols extended. */
-static float tone_at(const ft8tx_t *p, uint32_t j)
+static float tone_at(const ftxtx_t *p, uint32_t j)
 {
-    int32_t s = (int32_t)(j / UPD_PER);
-    uint32_t r = j % UPD_PER;
+    int32_t s = (int32_t)(j / per);
+    uint32_t r = j % per;
     float f = 0;
     for (int32_t d = -1; d <= 1; d++) {
         int32_t k = s + d;
         if (k < (int32_t)p->first) {
             k = (int32_t)p->first;
-        } else if (k >= (int32_t)FT8_SYMBOLS) {
-            k = (int32_t)FT8_SYMBOLS - 1;
+        } else if (k >= (int32_t)nsym) {
+            k = (int32_t)nsym - 1;
         }
         /* this symbol's pulse, centred on symbol k: index from -1.5 T */
-        int32_t i = (int32_t)r + (1 - d) * (int32_t)UPD_PER;
-        f += (float)cur[k] * ft8tx_pulse[i];
+        int32_t i = (int32_t)r + (1 - d) * (int32_t)per;
+        f += (float)cur[k] * pulse[i];
     }
     return f;
 }
@@ -107,7 +112,7 @@ static uint16_t cal_old[sizeof saved_regs];
 static bool cal_on;
 
 /* Calibration reference: FT8 tone `m` (REG_40 mantissa at exp 2; 22 = 60.08 Hz above hz) held, keyed exactly as
- * ft8tx_run keys a message but in stage B1 without the PA (path si-am). Returns the tone's offset in mHz, < 0 on error. */
+ * ftxtx_run keys a message but in stage B1 without the PA (path si-am). Returns the tone's offset in mHz, < 0 on error. */
 static int32_t key_tone(uint32_t hz, uint8_t m, int drive, uint32_t max_ms)
 {
     if (cal_on) {
@@ -125,7 +130,7 @@ static int32_t key_tone(uint32_t hz, uint8_t m, int drive, uint32_t max_ms)
     txleak_err_t e = drive >= 0 ? txleak_start_pa(hz, (uint8_t)drive, max_ms, TONE_ON, PHASE_WORD)
                                 : txleak_start_tone(CHIP, hz, TONE_ON, PHASE_WORD);
     if (e != TXLEAK_OK) {
-        ft8tx_cal_stop();
+        ftxtx_cal_stop();
         return -100 - (int32_t)e; /* -100 - txleak_err_t */
     }
     vTaskDelayUntil(&t_key, pdMS_TO_TICKS(PHASE_MS));
@@ -133,11 +138,11 @@ static int32_t key_tone(uint32_t hz, uint8_t m, int drive, uint32_t max_ms)
     return (int32_t)(13.8f * 4.0f * (1.0f + (float)m / 256.0f) * 1000.0f + 0.5f);
 }
 
-int32_t ft8tx_cal_start(uint32_t hz, uint8_t m, int drive) { return key_tone(hz, m, drive, TXLEAK_MAX_MS); }
+int32_t ftxtx_cal_start(uint32_t hz, uint8_t m, int drive) { return key_tone(hz, m, drive, TXLEAK_MAX_MS); }
 
-int32_t ft8tx_tune_start(uint32_t hz, uint8_t drive) { return key_tone(hz, 0, drive, TXPA_TUNE_MAX_MS); }
+int32_t ftxtx_tune_start(uint32_t hz, uint8_t drive) { return key_tone(hz, 0, drive, TXPA_TUNE_MAX_MS); }
 
-void ft8tx_cal_stop(void)
+void ftxtx_cal_stop(void)
 {
     txleak_stop();
     if (cal_on) {
@@ -149,13 +154,16 @@ void ft8tx_cal_stop(void)
     }
 }
 
-int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
+int ftxtx_run(const ftxtx_t *p, uint32_t *keyed_ms)
 {
     *keyed_ms = 0;
-    if (p->first >= FT8_SYMBOLS || p->exp > 6) {
+    nsym = p->ft4 ? FT4_SYMBOLS : FT8_SYMBOLS;
+    per = p->ft4 ? UPD_PER4 : UPD_PER;
+    pulse = p->ft4 ? ftxtx_pulse4 : ftxtx_pulse;
+    if (p->first >= nsym || p->exp > 6) {
         return -1;
     }
-    memcpy(cur, p->sym, FT8_SYMBOLS);
+    memcpy(cur, p->sym, nsym);
     uint16_t old[sizeof saved_regs];
     for (size_t i = 0; i < sizeof saved_regs; i++) {
         old[i] = bk_read(CHIP, saved_regs[i]);
@@ -178,15 +186,15 @@ int ft8tx_run(const ft8tx_t *p, uint32_t *keyed_ms)
         bk_write(CHIP, 0x71, 0);
         TickType_t wake = xTaskGetTickCount();
         uint16_t last = 0;
-        for (uint32_t j = p->first * UPD_PER; j < FT8_SYMBOLS * UPD_PER; j++) {
-            if (j % UPD_PER == 0) {
-                swap_check(j / UPD_PER);
+        for (uint32_t j = p->first * per; j < nsym * per; j++) {
+            if (j % per == 0) {
+                swap_check(j / per);
             }
             if (!txleak_keyed()) {
                 rc = -1; /* cut by the guard (key time, power) */
                 break;
             }
-            if (ft8tx_abort) {
+            if (ftxtx_abort) {
                 rc = -50; /* halted: radio_halt() (PTT, the TX key, console, watchdog) */
                 break;
             }

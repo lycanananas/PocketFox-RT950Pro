@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* What the radio offers an app that transmits from the radio task (src/apps/ft8/ft8radio.c): the shared status
+/* What the radio offers an app that transmits from the radio task (src/apps/ftx/ftxradio.c): the shared status
  * and its lock, the state, the speaker, the receive path. For apps only; the UI and the console use radio.h. */
 #ifndef RADIO_APP_H
 #define RADIO_APP_H
@@ -14,7 +14,7 @@
 
 extern SemaphoreHandle_t radio_lock; /* guards radio_rs */
 extern radio_status_t radio_rs;
-extern volatile bool ft8tx_abort; /* radio_halt(): stop the key now (read by ft8tx_run, ft8radio.c) */
+extern volatile bool ftxtx_abort; /* radio_halt(): stop the key now (read by ftxtx_run, ftxradio.c) */
 
 void radio_set_state(radio_state_t s, const char *err); /* err NULL: keep the last error */
 void radio_clear_state(radio_state_t s);                /* after a success: the last error no longer applies */

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-"""Write src/apps/ft8/tables.c: constant tables kept in flash instead of being computed into RAM at start-up.
+"""Write src/apps/ftx/tables.c: constant tables kept in flash instead of being computed into RAM at start-up.
 
     tools/gen_tables.py
 
 - dsp_sin_q: sin(2 pi k / 2048) for k = 0..512, the FFT's quarter-wave table (rx.c, NFFT 2048).
-- ft8dec_phi: phi(x) = -ln(tanh(x / 2)) in 1/32 units (x = i / 32; i = 0 stands for 1/64), up to the first 0: the
-  check-node function of the fixed-point LDPC decoder (src/apps/ft8/ft8dec_ldpc.c).
-- ft8tx_pulse: FT8's GFSK frequency pulse (BT 2), 3 symbols long, sampled every 2 ms at the middle of each step
-  (ft8tx.c, UPD_PER 80).
+- ftxdec_phi: phi(x) = -ln(tanh(x / 2)) in 1/32 units (x = i / 32; i = 0 stands for 1/64), up to the first 0: the
+  check-node function of the fixed-point LDPC decoder (src/apps/ftx/ftxdec_ldpc.c).
+- ftxtx_pulse: FT8's GFSK frequency pulse (BT 2), 3 symbols long, sampled every 2 ms at the middle of each step
+  (ftxtx.c, UPD_PER 80).
+- ftxtx_pulse4: FT4's (BT 1), 3 symbols of 48 ms, every 2 ms (ftxtx.c, 24 updates per symbol).
 """
 import math
 from pathlib import Path
@@ -18,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NFFT = 2048
 UPD_PER = 80
 BT = 2.0
+UPD_PER4 = 24
+BT4 = 1.0
 
 
 def rows(vals, per=6):
@@ -33,11 +36,16 @@ def rows_int(vals, per=16):
 
 def main():
     sin_q = [math.sin(2 * math.pi * k / NFFT) for k in range(NFFT // 4 + 1)]
-    k = math.pi * math.sqrt(2 / math.log(2)) * BT
-    pulse = []
-    for i in range(3 * UPD_PER):
-        t = (i + 0.5) / UPD_PER - 1.5
-        pulse.append(0.5 * (math.erf(k * (t + 0.5)) - math.erf(k * (t - 0.5))))
+    def gfsk(bt, per):
+        k = math.pi * math.sqrt(2 / math.log(2)) * bt
+        out = []
+        for i in range(3 * per):
+            t = (i + 0.5) / per - 1.5
+            out.append(0.5 * (math.erf(k * (t + 0.5)) - math.erf(k * (t - 0.5))))
+        return out
+
+    pulse = gfsk(BT, UPD_PER)
+    pulse4 = gfsk(BT4, UPD_PER4)
     phi = []
     while True:
         x = (len(phi) or 0.5) / 32
@@ -54,16 +62,20 @@ const float dsp_sin_q[{len(sin_q)}] = {{
 {rows(sin_q)}
 }};
 
-const uint8_t ft8dec_phi[{len(phi)}] = {{
+const uint8_t ftxdec_phi[{len(phi)}] = {{
 {rows_int(phi)}
 }};
 
-const float ft8tx_pulse[{len(pulse)}] = {{
+const float ftxtx_pulse[{len(pulse)}] = {{
 {rows(pulse)}
 }};
+
+const float ftxtx_pulse4[{len(pulse4)}] = {{
+{rows(pulse4)}
+}};
 """
-    (ROOT / "src" / "apps" / "ft8" / "tables.c").write_text(text)
-    print(f"src/apps/ft8/tables.c: {len(sin_q)} + {len(phi)} + {len(pulse)} values")
+    (ROOT / "src" / "apps" / "ftx" / "tables.c").write_text(text)
+    print(f"src/apps/ftx/tables.c: {len(sin_q)} + {len(phi)} + {len(pulse)} + {len(pulse4)} values")
 
 
 if __name__ == "__main__":

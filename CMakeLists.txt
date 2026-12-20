@@ -28,18 +28,18 @@ foreach(d ${AT32_DIR} ${FREERTOS_DIR} ${FT8LIB_DIR})
 endforeach()
 
 # src/ folders, each an include directory (#include "radio.h" works from anywhere)
-set(PF_INC src/apps/ft8 src/console src/core src/drivers src/memtool src/platform src/radio src/ui)
+set(PF_INC src/apps/ftx src/services/console src/services/qlog src/core src/drivers src/memtool src/platform src/radio src/ui)
 
 set(APP_SRC
   src/platform/startup.c
   src/platform/fault.c
   src/platform/board.c
   src/platform/clock.c
-  src/console/console.c
+  src/services/console/console.c
   src/core/main.c
   src/core/app.c
   src/drivers/gps.c
-  src/console/cmd.c
+  src/services/console/cmd.c
   src/drivers/rfpath.c
   src/drivers/bk4829.c
   src/radio/agc.c
@@ -53,14 +53,14 @@ set(APP_SRC
   src/platform/syscalls.c
   src/drivers/lcd.c
   src/drivers/font8x16.c
-  src/apps/ft8/rx.c
+  src/apps/ftx/rx.c
   src/radio/radio.c
-  src/apps/ft8/qso.c
+  src/apps/ftx/qso.c
   src/drivers/keys.c
   src/ui/ui.c
   src/ui/logo.c
-  src/apps/ft8/qlog.c
-  src/apps/ft8/ft8msg.c
+  src/services/qlog/qlog.c
+  src/apps/ftx/ftxmsg.c
   src/drivers/battery.c
   src/drivers/spiflash.c
   src/drivers/ssbpatch.c
@@ -71,14 +71,14 @@ set(APP_SRC
   src/radio/sivfo.c
   src/core/apps.c
   src/drivers/dac1.c
-  src/apps/ft8/ft8tx.c
-  src/apps/ft8/ft8radio.c
-  src/apps/ft8/tables.c
-  src/apps/ft8/ft8dec_ldpc.c
-  src/apps/ft8/dedrift.c
+  src/apps/ftx/ftxtx.c
+  src/apps/ftx/ftxradio.c
+  src/apps/ftx/tables.c
+  src/apps/ftx/ftxdec_ldpc.c
+  src/apps/ftx/dedrift.c
 )
 # ft8_lib's decode.c, modified to read rx.c's 6-bit ring waterfall (MIT, notice kept in the file)
-set(FT8DEC_SRC src/apps/ft8/ft8dec.c)
+set(FTXDEC_SRC src/apps/ftx/ftxdec.c)
 
 
 set(AT32_SRC
@@ -119,7 +119,7 @@ add_custom_target(fw_version ALL
           -DOUT=${CMAKE_BINARY_DIR}/gen/version.h
           -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
   BYPRODUCTS ${CMAKE_BINARY_DIR}/gen/version.h)
-add_executable(${PROJECT_NAME}.elf ${APP_SRC} ${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC})
+add_executable(${PROJECT_NAME}.elf ${APP_SRC} ${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FTXDEC_SRC})
 add_dependencies(${PROJECT_NAME}.elf fw_version)
 
 target_include_directories(${PROJECT_NAME}.elf PRIVATE
@@ -143,10 +143,10 @@ target_compile_definitions(${PROJECT_NAME}.elf PRIVATE
 
 # Our code: strict warnings. Vendor code: as it comes.
 set_source_files_properties(${APP_SRC} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter")
-set_source_files_properties(${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FTXDEC_SRC} PROPERTIES COMPILE_OPTIONS "-w")
 # The decoder's hot loops (sync search, LDPC, OSD): speed over size.
-set_source_files_properties(${FT8DEC_SRC} PROPERTIES COMPILE_OPTIONS "-w;-O2")
-set_source_files_properties(src/apps/ft8/ft8dec_ldpc.c src/apps/ft8/dedrift.c src/apps/ft8/rx.c src/drivers/dsp.c
+set_source_files_properties(${FTXDEC_SRC} PROPERTIES COMPILE_OPTIONS "-w;-O2")
+set_source_files_properties(src/apps/ftx/ftxdec_ldpc.c src/apps/ftx/dedrift.c src/apps/ftx/rx.c src/drivers/dsp.c
   PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter;-O2")
 
 target_link_options(${PROJECT_NAME}.elf PRIVATE
@@ -172,7 +172,7 @@ set(MEMTOOL_SRC
   src/platform/fault.c
   src/platform/board.c
   src/platform/clock.c
-  src/console/console.c
+  src/services/console/console.c
   src/platform/syscalls.c
   src/drivers/lcd.c
   src/drivers/font8x16.c

@@ -5,7 +5,7 @@
  * refused (defaults), out-of-range values mended, and a save of unchanged settings not erasing the page. The
  * Custom frequencies 1-4: names, the order the band steps through, a Custom one that is not set never chosen.
  *
- * run.sh: deps src/drivers/dsp.c src/radio/bandplan.c src/apps/ft8/qlog.c tests/host/flash.c tests/host/rtos.c
+ * run.sh: deps src/drivers/dsp.c src/radio/bandplan.c src/services/qlog/qlog.c tests/host/flash.c tests/host/rtos.c
  */
 #include "app.h"
 #include "bandplan.h"
