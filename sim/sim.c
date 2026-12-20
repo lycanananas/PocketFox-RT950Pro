@@ -18,18 +18,31 @@ uint32_t sim_ms;
 /* ---- settings, bands, clock ---- */
 settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
                   .cal_auto = 1, .time_auto = 1, .backlight = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
-                  .tot_min = 6, .qrg_hz = 27265000};
+                  .tot_min = 6, .qrg_hz = 27265000,
+                  .custom_hz = {28180000, 0, 0}};
 const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000},
                               {"160m", 1840000},  {"80m", 3573000},   {"60m", 5357000},   {"40m", 7074000},
                               {"30m", 10136000},  {"20m", 14074000}};
+bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
+uint32_t band_dial(int b)
+{
+    return b == BAND_QRG ? cfg.qrg_hz : band_custom(b) ? cfg.custom_hz[b - BAND_QRG - 1] : bands[b].dial;
+}
 int band_step(int b, int d)
 {
-    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, BAND_QRG};
+    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, BAND_QRG, BAND_QRG + 1, BAND_QRG + 2,
+                                             BAND_QRG + 3};
     int i = 0;
     while (i < NBAND_SEL - 1 && order[i] != b) {
         i++;
     }
-    return order[((i + d) % NBAND_SEL + NBAND_SEL) % NBAND_SEL];
+    for (int k = 0; k < NBAND_SEL; k++) {
+        i = ((i + (d < 0 ? -1 : 1)) % NBAND_SEL + NBAND_SEL) % NBAND_SEL;
+        if (band_dial(order[i])) {
+            return order[i];
+        }
+    }
+    return b;
 }
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
 const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
@@ -37,9 +50,12 @@ const char *const power_names[PWR_LEVELS] = {"Low", "Lowest"};
 bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {48000, 12, 1, 43200}, {55375, -122, 1, 45120}};
 static const uint64_t T0 = 1796990096000ull; /* 12:34:56 UTC */
 
-uint32_t band_dial(int b) { return b == BAND_QRG ? cfg.qrg_hz : bands[b].dial; }
-const char *band_name(int b) { return b == BAND_QRG ? "Custom" : bands[b].name; }
-bool band_tx_ok(int b) { return b != BAND_QRG || (cfg.qrg_hz >= 28000000 && cfg.qrg_hz < 29700000); }
+const char *band_name(int b)
+{
+    static const char *const custom[NCUSTOM] = {"Custom 1", "Custom 2", "Custom 3", "Custom 4"};
+    return band_custom(b) ? custom[b - BAND_QRG] : bands[b].name;
+}
+bool band_tx_ok(int b) { return !band_custom(b) || (band_dial(b) >= 28000000 && band_dial(b) < 29700000); }
 bool dial_tx_ok(uint32_t d) { return d >= 28000000u && d < 29700000u; }
 int settings_region(void) { return cfg.region < REGIONS ? cfg.region : REGION_1; }
 bool settings_save(void) { return true; }
@@ -106,7 +122,22 @@ bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 static radio_status_t rs_now = {.state = RS_RX, .cal_hz = {-121, -122, -122}, .rssi = 18};
 radio_status_t radio_status(void) { return rs_now; }
 void radio_set_band(int b) { cfg.band = (uint8_t)b; }
-void radio_set_qrg(uint32_t hz) { cfg.qrg_hz = hz; cfg.band = BAND_QRG; }
+bool radio_set_custom(int i, uint32_t hz, bool use)
+{
+    if (!hz && (i == 0 || cfg.band == BAND_QRG + i)) {
+        return false;
+    }
+    if (i == 0) {
+        cfg.qrg_hz = hz;
+    } else {
+        cfg.custom_hz[i - 1] = hz;
+    }
+    if (use && hz) {
+        cfg.band = (uint8_t)(BAND_QRG + i);
+    }
+    return true;
+}
+void radio_set_qrg(uint32_t hz) { radio_set_custom(0, hz, true); }
 void radio_calibrate(void) {}
 static int32_t tune_ms = -1;
 void radio_tune(bool on) { tune_ms = on ? 30000 : -1; }
@@ -371,13 +402,15 @@ int main(int argc, char **argv)
     shot("menu");
     menu_goto(ML_FT8, 0);
     shot("menu-ft8");
-    menu_goto(ML_DISP, 0);
-    shot("menu-display");
+    menu_goto(ML_GEN, 0);
+    shot("menu-general");
+    menu_goto(ML_CUSTOM, 1);
+    shot("menu-custom");
     menu_goto(ML_ADV, 0);
     shot("menu-advanced");
 
     /* tuning an antenna tuner, from the menu */
-    menu_goto(ML_MAIN, list_index(menu_main, (int)sizeof menu_main, MI_TUNE));
+    menu_goto(ML_FT8, list_index(menu_ft8, (int)sizeof menu_ft8, MI_TUNE));
     tune_ms = 21400;
     shot("tune");
     tune_ms = -1;

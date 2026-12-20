@@ -36,6 +36,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <ctype.h>
 #include <string.h>
 #include <strings.h>
 
@@ -202,29 +203,47 @@ static void cmd_key(const args_t *a)
     ok();
 }
 
-/* band [160m..10m|custom|0-10] | band custom <kHz> */
+/* A band's name as typed: case and spaces ignored ("custom2" is Custom 2). */
+static bool name_is(const char *typed, const char *name)
+{
+    while (*typed || *name) {
+        if (*name == ' ') {
+            name++;
+            continue;
+        }
+        if (tolower((unsigned char)*typed) != tolower((unsigned char)*name)) {
+            return false;
+        }
+        typed++;
+        name++;
+    }
+    return true;
+}
+
+/* band [160m..10m|custom1-4|0-13] | band custom [1-4] <kHz> */
 static void cmd_band(const args_t *a)
 {
     if (a->argc > 2 && (!strcasecmp(a->argv[1], "custom") || !strcasecmp(a->argv[1], "qrg"))) {
-        uint32_t khz = (uint32_t)strtoul(a->argv[2], NULL, 10);
-        if (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
-            err("band custom <1800-30000 kHz> (TX from 18000)");
+        int i = a->argc > 3 ? atoi(a->argv[2]) - 1 : 0;
+        uint32_t khz = (uint32_t)strtoul(a->argv[a->argc > 3 ? 3 : 2], NULL, 10);
+        if (i < 0 || i >= NCUSTOM || khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
+            err("band custom [1-4] <1800-30000 kHz> (TX from 18000)");
             return;
         }
-        radio_set_qrg(khz * 1000u);
+        radio_set_custom(i, khz * 1000u, true);
         vTaskDelay(pdMS_TO_TICKS(100));
     } else if (a->argc > 1) {
         int b = -1;
         for (int i = 0; i < NBAND_SEL; i++) {
-            if (!strcasecmp(a->argv[1], band_name(i))) {
+            if (name_is(a->argv[1], band_name(i)) || (i == BAND_QRG && !strcasecmp(a->argv[1], "custom"))) {
                 b = i;
             }
         }
-        if (b < 0) {
+        if (b < 0 && a->argv[1][0] >= '0' && a->argv[1][0] <= '9') {
             b = atoi(a->argv[1]);
         }
-        if (b < 0 || b >= NBAND_SEL) {
-            err("band <160m|80m|60m|40m|30m|20m|17m|15m|12m|10m|custom|0-10> | band custom <kHz>");
+        if (b < 0 || b >= NBAND_SEL || !band_dial(b)) {
+            err("band <160m|80m|60m|40m|30m|20m|17m|15m|12m|10m|custom1-4|0-13> | band custom [1-4] <kHz>");
             return;
         }
         radio_set_band(b);
@@ -509,16 +528,14 @@ static void cmd_set(const args_t *a)
                 return;
             }
             cfg.uart_log = (uint8_t)(c);
-        } else if (!strcmp(k, "freq")) {
+        } else if (!strcmp(k, "freq") || !strncmp(k, "custom", 6)) {
+            /* freq = custom1 (kept from before Custom 2-4) */
+            int i = k[0] == 'f' ? 0 : atoi(k + 6) - 1;
             uint32_t khz = (uint32_t)strtoul(v, NULL, 10);
-            if (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u) {
-                err("freq 1800-30000 (kHz, the Custom band; TX 18000 up)");
+            if (i < 0 || i >= NCUSTOM || (khz && (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u)) ||
+                !radio_set_custom(i, khz * 1000u, false)) {
+                err("custom1-4 1800-30000 (kHz; TX 18000 up); custom2-4 0: not set (not the one in use); freq = custom1");
                 return;
-            }
-            if (cfg.band == BAND_QRG) {
-                radio_set_qrg(khz * 1000u);
-            } else {
-                cfg.qrg_hz = khz * 1000u;
             }
         } else if (!strcmp(k, "pick")) {
             int c = choice(v, PICK_TYPES, "best farthest strongest first");
@@ -576,7 +593,7 @@ static void cmd_set(const args_t *a)
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|pick|autocq|tot|gps|cqslot|agc|rx|drift|region> <value>");
+            err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region> <value>");
             return;
         }
     }
@@ -599,6 +616,9 @@ static void cmd_get(const args_t *a)
     OUT("fw=%s %s\r\ncall=%s\r\ngrid=%s\r\nband=%u\r\nfreq=%lu\r\npower=%u\r\ntxhz=%u\r\ncq=%u\r\n", FW_NAME,
         FW_VERSION, cfg.call, cfg.grid, cfg.band, (unsigned long)(cfg.qrg_hz / 1000u), cfg.power, cfg.tx_hz,
         cfg.cq_type);
+    for (int i = 1; i < NCUSTOM; i++) {
+        OUT("custom%d=%lu\r\n", i + 1, (unsigned long)(cfg.custom_hz[i - 1] / 1000u));
+    }
     OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
         cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
     OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\ncqslot=%u\r\nagc=%u\r\nrx=%u\r\ndrift=%u\r\nregion=%d\r\nlog=%lu\r\n"
@@ -1144,9 +1164,9 @@ static const cmd_t cmds[] = {
     {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps cqslot agc rx drift region"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
-    {"band", cmd_band, "[160m..10m|custom|0-10] | custom <kHz>  change band (TX 17-10 m)"},
+    {"band", cmd_band, "[160m..10m|custom1-4|0-13] | custom [1-4] <kHz>  change band (TX 17-10 m)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"msgs", cmd_msgs, "[n]  the last n received / sent messages"},
     {"qso", cmd_qso, "[cq | reply <msg no.> | tx on|off | pick <1-6> | clear | hz <Hz>]  QSO control"},

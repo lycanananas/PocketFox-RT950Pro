@@ -19,8 +19,9 @@
 
 #define NBANDS 10            /* preset FT8 frequencies: 0-3 the TX bands 17-10 m, 4-9 receive only 160-20 m */
 #define NBANDS_V3 4          /* settings before v4: band 4 was Custom */
-#define BAND_QRG NBANDS      /* the user's own dial frequency (cfg.qrg_hz) */
-#define NBAND_SEL (NBANDS + 1)
+#define NCUSTOM 4            /* the user's own dial frequencies: Custom 1-4 */
+#define BAND_QRG NBANDS      /* Custom 1 (cfg.qrg_hz); Custom 2-4 follow (cfg.custom_hz) */
+#define NBAND_SEL (NBANDS + NCUSTOM)
 #define QRG_MIN_HZ 1800000u     /* receive from 1.8 MHz (the Si4732 tunes from 149 kHz) */
 #define QRG_TX_MIN_HZ 18000000u /* below: receive only, nothing keys (calibration neither; txleak refuses too) */
 #define QRG_MAX_HZ 30000000u
@@ -30,9 +31,14 @@ typedef struct {
     uint32_t dial; /* Hz, USB */
 } band_t;
 extern const band_t bands[NBANDS];
-uint32_t band_dial(int b);    /* dial of a preset, or of the QRG */
-const char *band_name(int b); /* "10m", ..., "Custom" */
-int band_step(int b, int d);  /* the band d steps up or down in frequency order (160 m ... 10 m, Custom) */
+uint32_t band_dial(int b);    /* dial of a preset, or of a Custom frequency (0: that one is not set) */
+const char *band_name(int b); /* "10m", ..., "Custom 1" ... "Custom 4" */
+/* The band d steps up or down: the presets in frequency order (160 m ... 10 m), then the Custom frequencies that
+ * are set (Custom 1 always is). */
+int band_step(int b, int d);
+bool band_custom(int b);      /* b is one of Custom 1-4 */
+/* Custom frequency i (0-3): set it (QRG_MIN_HZ..QRG_MAX_HZ; 0 clears Custom 2-4, never Custom 1). False: refused. */
+bool custom_set(int i, uint32_t hz);
 bool band_tx_ok(int b);       /* the dial is in a ham band we may transmit in */
 bool dial_tx_ok(uint32_t dial); /* the same for any dial frequency */
 int settings_region(void);     /* cfg.region checked: a region_t (bandplan.h) */
@@ -88,6 +94,7 @@ typedef struct {
     uint8_t drift;     /* drift_fix_t (v5) */
     uint8_t region;    /* region_t, the band plan (was reserved 0: old settings get region 1) */
     uint8_t rsv[2];
+    uint32_t custom_hz[NCUSTOM - 1]; /* Custom 2-4 dial frequencies, Hz; 0 not set (v6) */
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;

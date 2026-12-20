@@ -1,8 +1,9 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 /* The settings page (src/core/app.c) on an emulated MCU flash (tests/host): every older layout (v1-v4) read with
- * its values kept and the new fields at their defaults, the current one (v5) read back as saved, damaged pages
- * refused (defaults), out-of-range values mended, and a save of unchanged settings not erasing the page.
+ * its values kept and the new fields at their defaults, the current one (v6) read back as saved, damaged pages
+ * refused (defaults), out-of-range values mended, and a save of unchanged settings not erasing the page. The
+ * Custom frequencies 1-4: names, the order the band steps through, a Custom one that is not set never chosen.
  *
  * run.sh: deps src/drivers/dsp.c src/radio/bandplan.c src/apps/ft8/qlog.c tests/host/flash.c tests/host/rtos.c
  */
@@ -38,7 +39,7 @@ static int fails;
 /* An old page: the v5 struct's first `size` bytes (the layouts only grew), magic, and the CRC right after them. */
 static void put_page(const settings_t *s, uint32_t magic, uint32_t size)
 {
-    uint8_t page[64];
+    uint8_t page[96];
     memset(page, 0xFF, sizeof page);
     memcpy(page, s, size);
     memcpy(page, &magic, 4);
@@ -76,6 +77,8 @@ static settings_t sample(void)
     s.rx = RX_BK4829;
     s.drift = DRIFT_LINE;
     s.region = REGION_2;
+    s.custom_hz[0] = 24930000u;
+    s.custom_hz[2] = 3573000u;
     return s;
 }
 
@@ -94,7 +97,8 @@ static void expect(const settings_t *s, size_t upto, const char *what)
 #define F(x) {#x, offsetof(settings_t, x), (long)cfg.x, (long)s->x, (long)def.x}
         F(band),   F(power),     F(tx_hz),   F(cq_type), F(auto_seq), F(cal_auto), F(time_auto), F(backlight),
         F(uart_log), F(cq_pick), F(auto_cq), F(tot_min), F(bat_volts), F(spk_off), F(sig_s),     F(qrg_hz),
-        F(gps),    F(cq_slot),   F(agc),     F(rx),      F(drift),    F(region),
+        F(gps),    F(cq_slot),   F(agc),     F(rx),      F(drift),    F(region),   F(custom_hz[0]), F(custom_hz[1]),
+        F(custom_hz[2]),
 #undef F
     };
     for (size_t i = 0; i < sizeof f / sizeof f[0]; i++) {
@@ -113,10 +117,15 @@ int main(void)
     /* empty flash: defaults, false */
     CHECK(!settings_load() && cfg.band == 3 && cfg.power == PWR_LOW && cfg.region == REGION_1, "empty: not defaults");
 
-    /* v5 (current): everything */
-    put_page(&s, 0x46543805u, offsetof(settings_t, crc));
+    /* v6 (current): everything */
+    put_page(&s, 0x46543806u, offsetof(settings_t, crc));
+    CHECK(settings_load(), "v6 not read");
+    expect(&s, sizeof s, "v6");
+
+    /* v5: up to region; Custom 2-4 not set */
+    put_page(&s, 0x46543805u, offsetof(settings_t, custom_hz));
     CHECK(settings_load(), "v5 not read");
-    expect(&s, sizeof s, "v5");
+    expect(&s, offsetof(settings_t, custom_hz), "v5");
 
     /* v4: up to drift; drift, region at defaults */
     put_page(&s, 0x46543804u, offsetof(settings_t, drift));
@@ -140,15 +149,18 @@ int main(void)
     CHECK(settings_load(), "v1 not read");
     expect(&s, offsetof(settings_t, cq_pick), "v1");
 
-    /* damaged: a bit off in v5's CRC, a band out of range, an unknown magic */
-    put_page(&s, 0x46543805u, offsetof(settings_t, crc));
+    /* damaged: a bit off in the CRC, a band out of range, an unknown magic; v5 with a band v5 did not have */
+    put_page(&s, 0x46543806u, offsetof(settings_t, crc));
     ((volatile uint8_t *)(uintptr_t)PAGE)[13] ^= 1;
-    CHECK(!settings_load() && cfg.band == 3, "a damaged v5 page read");
+    CHECK(!settings_load() && cfg.band == 3, "a damaged v6 page read");
     settings_t bad = s;
     bad.band = NBAND_SEL;
-    put_page(&bad, 0x46543805u, offsetof(settings_t, crc));
+    put_page(&bad, 0x46543806u, offsetof(settings_t, crc));
     CHECK(!settings_load(), "band %u accepted", NBAND_SEL);
-    put_page(&s, 0x46543806u, offsetof(settings_t, crc));
+    bad.band = BAND_QRG + 1;
+    put_page(&bad, 0x46543805u, offsetof(settings_t, custom_hz));
+    CHECK(!settings_load(), "v5 with Custom 2 read");
+    put_page(&s, 0x46543807u, offsetof(settings_t, crc));
     CHECK(!settings_load(), "an unknown version read");
 
     /* out of range in a valid page: mended */
@@ -158,10 +170,31 @@ int main(void)
     odd.rx = 9;
     odd.drift = 9;
     odd.region = 9;
-    put_page(&odd, 0x46543805u, offsetof(settings_t, crc));
+    odd.custom_hz[1] = 999u;    /* out of range: not set */
+    odd.band = BAND_QRG + 2;    /* Custom 3: that one */
+    put_page(&odd, 0x46543806u, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.agc == AGC_CHIP && cfg.cq_slot == 0 && cfg.rx == RX_SI4732 &&
-              cfg.drift == DRIFT_COSTAS && cfg.region == REGION_1,
-          "not mended: agc %u slot %u rx %u drift %u region %u", cfg.agc, cfg.cq_slot, cfg.rx, cfg.drift, cfg.region);
+              cfg.drift == DRIFT_COSTAS && cfg.region == REGION_1 && cfg.custom_hz[1] == 0 && cfg.band == BAND_QRG,
+          "not mended: agc %u slot %u rx %u drift %u region %u custom3 %u band %u", cfg.agc, cfg.cq_slot, cfg.rx,
+          cfg.drift, cfg.region, cfg.custom_hz[1], cfg.band);
+
+    /* Custom 1-4 */
+    cfg = s; /* Custom 1 28.1, 2 24.93, 3 not set, 4 3.573 MHz */
+    CHECK(!strcmp(band_name(BAND_QRG), "Custom 1") && !strcmp(band_name(BAND_QRG + 3), "Custom 4") &&
+              band_dial(BAND_QRG + 1) == 24930000u && band_dial(BAND_QRG + 2) == 0,
+          "custom names or dials");
+    int b = 3, seen[NBAND_SEL] = {0}, steps = 0;
+    do {
+        b = band_step(b, 1);
+        seen[b]++;
+        steps++;
+    } while (b != 3 && steps < 40);
+    CHECK(steps == NBAND_SEL - 1 && !seen[BAND_QRG + 2] && seen[BAND_QRG + 3] == 1 && band_step(BAND_QRG + 3, 1) == 4 &&
+              band_step(4, -1) == BAND_QRG + 3 && band_step(BAND_QRG + 1, 1) == BAND_QRG + 3,
+          "band_step: %d steps round, Custom 3 seen %d", steps, seen[BAND_QRG + 2]);
+    CHECK(!custom_set(0, 0) && !custom_set(4, 28000000u) && !custom_set(1, 1000000u) && custom_set(1, 0) &&
+              cfg.custom_hz[0] == 0 && custom_set(2, 21074000u) && band_dial(BAND_QRG + 2) == 21074000u,
+          "custom_set");
 
     /* save and read back; a second save of the same settings leaves the page alone */
     memset((void *)(uintptr_t)PAGE, 0xFF, 2048);

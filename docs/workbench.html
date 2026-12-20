@@ -54,17 +54,24 @@ this computer. To install or update the firmware, go to <a href="install.html">I
       <span class="hint">Sent in every message. The radio won't transmit without it.</span>
       <label for="s-grid">Locator</label><input type="text" id="s-grid" maxlength="4" placeholder="e.g. JO90">
       <span class="hint">4 characters (Maidenhead). Sent in CQ and used for distances.</span>
-      <label for="s-band">Band</label>
+      <label for="s-band">Frequency</label>
       <select id="s-band"><option value="160m">160 m (1.840 MHz, receive only)</option>
         <option value="80m">80 m (3.573 MHz, receive only)</option><option value="60m">60 m (5.357 MHz, receive only)</option>
         <option value="40m">40 m (7.074 MHz, receive only)</option><option value="30m">30 m (10.136 MHz, receive only)</option>
         <option value="20m">20 m (14.074 MHz, receive only)</option>
         <option value="17m">17 m (18.100 MHz)</option><option value="15m">15 m (21.074 MHz)</option>
         <option value="12m">12 m (24.915 MHz)</option><option value="10m">10 m (28.074 MHz)</option>
-        <option value="custom">Custom frequency</option></select>
+        <option value="custom1">Custom 1</option><option value="custom2" class="c4">Custom 2</option>
+        <option value="custom3" class="c4">Custom 3</option><option value="custom4" class="c4">Custom 4</option></select>
       <span class="hint">12 m and 10 m work best. Below 18 MHz the radio only receives.</span>
-      <label for="s-freq" class="qrg">Custom frequency</label><span class="qrg"><input type="number" id="s-freq" min="1800" max="30000" step="1"> kHz</span>
-      <span class="hint qrg" id="freqhint">1 800 - 30 000 kHz.</span>
+      <label for="s-freq">Custom 1</label><span><input type="number" id="s-freq" min="1800" max="30000" step="1"> kHz</span>
+      <span class="hint" id="freqhint">1 800 - 30 000 kHz.</span>
+      <label for="s-custom2" class="c4">Custom 2</label><span class="c4"><input type="number" id="s-custom2" min="0" max="30000" step="1"> kHz</span>
+      <span class="hint c4">Custom 2-4: 0 means not used.</span>
+      <label for="s-custom3" class="c4">Custom 3</label><span class="c4"><input type="number" id="s-custom3" min="0" max="30000" step="1"> kHz</span>
+      <span class="hint c4"></span>
+      <label for="s-custom4" class="c4">Custom 4</label><span class="c4"><input type="number" id="s-custom4" min="0" max="30000" step="1"> kHz</span>
+      <span class="hint c4"></span>
       <label for="s-power">TX power</label>
       <select id="s-power"><option value="0">Low</option><option value="1">Medium</option><option value="2">High (full)</option></select>
       <span class="hint">Levels come from the radio&#39;s own factory power table. High is full power.</span>

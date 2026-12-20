@@ -26,6 +26,14 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   (agent-docs/si4732-khz-grid.md).
 - Console commands that take long (`sigrid`) no longer return early when a character arrives on the console.
 - Host tests (`tests/run.sh`, also in CI).
+- Four Custom frequencies instead of one (Custom 1-4, 1800-30000 kHz; Custom 2-4 may be "not used"). The menu item
+  Frequency (was Band) goes through the presets and the Custom ones set, as do A/B/C; Settings, Custom freqs edits
+  them. Console: `band custom1`..`custom4`, `band custom [1-4] <kHz>`, `set custom1-4 <kHz|0>` (`set freq` is
+  Custom 1), `get` shows `custom2=`..`custom4=`. The Workbench has the four. Saved settings from older versions keep
+  their Custom frequency as Custom 1.
+- The menu is now Settings, in groups: Custom freqs, FT8 (Tune signal moved here), General (Region, Clock, GPS and
+  the former Display group) and Advanced.
+- The status screen's calibration list shows the Custom frequency in use (or Custom 1).
 
 ## 0.9.5 (2026-12-12)
 

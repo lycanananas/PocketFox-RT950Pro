@@ -584,18 +584,20 @@ static void list_move(int d)
 typedef enum {
     MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_LOG, MI_ABOUT,
     MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_SIG, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
-    MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_COUNT
+    MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4,
+    MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
-    "Callsign", "Locator", "Band", "Frequency", "TX power", "FT8", "Display", "Advanced", "Clock", "QSO log", "About",
+    "Callsign", "Locator", "Frequency", "Custom freqs", "TX power", "FT8", "General", "Advanced", "Clock", "QSO log",
+    "About",
     "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker", "Signal",
     "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot", "RX gain",
-    "Receiver", "Drift fix", "Region"};
+    "Receiver", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
-    " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Preset FT8 frequency or Custom",
-    " Custom dial frequency, kHz",     " Transmit power",              " TX freq, CQ, replies, timeout",
-    " Signal, battery, light, sound",  " Receiver, calibration, gain", " Set the time by hand (UTC)",
+    " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " FT8 preset or Custom 1-4",
+    " Your own dial frequencies",      " Transmit power",              " TX freq, CQ, replies, timeout",
+    " Region, clock, GPS, display",    " Receiver, calibration, gain", " Set the time by hand (UTC)",
     " Download: web page or getlog",   " Version, license, credits",
     " Our offset above the dial, Hz", " What your CQ call says",      " Who to answer when many call",
     " What to do when a QSO ends",     " TX stops after this idle time", " Send the next message itself",
@@ -604,7 +606,8 @@ static const char *const menu_hints[MI_COUNT] = {
     " Decodes on the cable console",   " Steady carrier, 30 s at most", " Settings save on menu exit",
     " Clock (and locator) from GPS",   " Your CQ's slot; side key 2",   " Chip's AGC, or fixed per slot",
     " Which chip receives (HF)", " Si4732 drift out, in decoder",
-    " Band plan: where TX is legal"};
+    " Band plan: where TX is legal",   " Dial, kHz",                   " Dial, kHz; 0: not used",
+    " Dial, kHz; 0: not used",         " Dial, kHz; 0: not used"};
 /* More about the selected item, at the bottom of the screen when the list leaves room (30 columns). */
 static const char *const rx_help[] = {
     " Si4732 (SSB): one sideband,",
@@ -615,12 +618,13 @@ static const char *const rx_help[] = {
     " BK4829 works 18-30 MHz only.",
 };
 #define RX_HELP_ROWS (int)(sizeof rx_help / sizeof rx_help[0])
-/* Menu levels: the essentials, then three groups. */
-typedef enum { ML_MAIN = 0, ML_FT8, ML_DISP, ML_ADV, ML_COUNT } menu_level_t;
-static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_REGION, MI_BAND,  MI_QRG, MI_POWER, MI_TUNE,
-                                    MI_FT8,  MI_DISP, MI_ADV,    MI_CLOCK, MI_GPS, MI_LOG,   MI_ABOUT};
-static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT};
-static const uint8_t menu_disp[] = {MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
+/* Menu levels: the essentials, then the groups (one level deep). */
+typedef enum { ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_GEN, ML_ADV, ML_COUNT } menu_level_t;
+static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8,
+                                    MI_DISP, MI_ADV,  MI_LOG,  MI_ABOUT};
+static const uint8_t menu_custom[] = {MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4};
+static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT, MI_TUNE};
+static const uint8_t menu_gen[] = {MI_REGION, MI_CLOCK, MI_GPS, MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
 static const uint8_t menu_adv[] = {MI_RX, MI_DRIFT, MI_CAL, MI_AGC, MI_UART, MI_SAVE};
 static const struct {
     const uint8_t *items;
@@ -628,26 +632,28 @@ static const struct {
     uint8_t opener; /* the item in the main menu that opens it */
     const char *title;
 } menus[ML_COUNT] = {
-    {menu_main, sizeof menu_main, MI_CALL, " Menu"},
-    {menu_ft8, sizeof menu_ft8, MI_FT8, " Menu > FT8"},
-    {menu_disp, sizeof menu_disp, MI_DISP, " Menu > Display"},
-    {menu_adv, sizeof menu_adv, MI_ADV, " Menu > Advanced"},
+    {menu_main, sizeof menu_main, MI_CALL, " Settings"},
+    {menu_custom, sizeof menu_custom, MI_QRG, " Settings > Custom freqs"},
+    {menu_ft8, sizeof menu_ft8, MI_FT8, " Settings > FT8"},
+    {menu_gen, sizeof menu_gen, MI_DISP, " Settings > General"},
+    {menu_adv, sizeof menu_adv, MI_ADV, " Settings > Advanced"},
 };
 #define MENU_ROWS 14 /* rows 3..16 */
 static int menu_top;
-static char qrg_buf[6]; /* QRG in kHz while it is edited */
+static char qrg_buf[6]; /* a Custom frequency in kHz while it is edited */
 static int menu_lvl;      /* menu_level_t */
 static int menu_pos;      /* position in the current list */
 static int menu_sel;      /* the item there (menu_item_t) */
 static bool menu_dirty;
-/* Band and frequency chosen in the menu take effect when the menu is left (leave_menu), not while scrolling:
- * every change retunes the receiver and may start a calibration (relay, a short key). */
+/* The frequency chosen in the menu takes effect when the menu is left (leave_menu), not while scrolling: every
+ * change retunes the receiver and may start a calibration (relay, a short key). A Custom frequency edited takes
+ * effect at once (and is the one chosen). */
 static int menu_band = -1;      /* -1: unchanged */
-static uint32_t menu_qrg;       /* 0: unchanged */
 static int band_save = -1;      /* save the settings once the radio has taken this band */
 static int shown_band(void) { return menu_band >= 0 ? menu_band : cfg.band; }
-static uint32_t shown_qrg(void) { return menu_qrg ? menu_qrg : cfg.qrg_hz; }
-static uint32_t shown_dial(void) { return shown_band() == BAND_QRG ? shown_qrg() : band_dial(shown_band()); }
+static uint32_t shown_dial(void) { return band_dial(shown_band()); }
+static void toast(const char *t);
+static int custom_of(int item) { return item >= MI_CUST1 && item <= MI_CUST4 ? item - MI_CUST1 : -1; }
 static int edit_pos = -1; /* text edit cursor (callsign / grid), -1 not editing */
 static const char call_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
 static const char grid_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -685,13 +691,20 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s %lu.%03lu", band_name(shown_band()), (unsigned long)(shown_dial() / 1000000u),
                  (unsigned long)(shown_dial() / 1000u % 1000u));
         break;
-    case MI_QRG:
-        if (edit_pos >= 0 && menu_sel == MI_QRG) {
+    case MI_CUST1:
+    case MI_CUST2:
+    case MI_CUST3:
+    case MI_CUST4: {
+        uint32_t hz = band_dial(BAND_QRG + custom_of(i));
+        if (edit_pos >= 0 && menu_sel == i) {
             snprintf(b, n, "%s kHz", qrg_buf);
+        } else if (hz) {
+            snprintf(b, n, "%lu kHz%s", (unsigned long)(hz / 1000u), !dial_tx_ok(hz) ? " (RX)" : "");
         } else {
-            snprintf(b, n, "%lu kHz%s", (unsigned long)(shown_qrg() / 1000u), !dial_tx_ok(shown_qrg()) ? " (RX)" : "");
+            snprintf(b, n, "not used");
         }
         break;
+    }
     case MI_ABOUT: {
         /* the full build version, so a dev build is never mistaken for a release; "-dirty" shortened to "*" to fit
          * the 16-character value column ("v0.9.1-def306d*") */
@@ -762,6 +775,7 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", cfg.drift == DRIFT_LINE ? "line" : cfg.drift == DRIFT_PIECE ? "piecewise"
                              : cfg.drift == DRIFT_OFF ? "off" : "Costas");
         break;
+    case MI_QRG:
     case MI_FT8:
     case MI_DISP:
     case MI_ADV:
@@ -912,7 +926,7 @@ static const char digit_chars[] = "0123456789";
 
 static char *edit_buf(int i, size_t *cap, const char **set)
 {
-    if (i == MI_QRG) {
+    if (custom_of(i) >= 0) {
         *cap = 5;
         *set = digit_chars;
         return qrg_buf;
@@ -966,16 +980,24 @@ static void edit_key(const key_ev_t *e)
         s[w] = 0;
         edit_pos = -1;
         menu_dirty = true;
-        if (menu_sel == MI_QRG) {
+        int c = custom_of(menu_sel);
+        if (c >= 0) {
             unsigned long khz = strtoul(qrg_buf, NULL, 10);
-            if (khz < QRG_MIN_HZ / 1000u) {
-                khz = QRG_MIN_HZ / 1000u;
+            if (khz == 0 && c > 0) {
+                /* not used any more: never the one in use (or chosen) */
+                if (shown_band() == BAND_QRG + c || !radio_set_custom(c, 0, false)) {
+                    toast("In use: choose another first");
+                }
+            } else {
+                if (khz < QRG_MIN_HZ / 1000u) {
+                    khz = QRG_MIN_HZ / 1000u;
+                }
+                if (khz > QRG_MAX_HZ / 1000u) {
+                    khz = QRG_MAX_HZ / 1000u;
+                }
+                radio_set_custom(c, (uint32_t)khz * 1000u, false);
+                menu_band = BAND_QRG + c; /* the frequency just typed: the one chosen, from leaving the menu */
             }
-            if (khz > QRG_MAX_HZ / 1000u) {
-                khz = QRG_MAX_HZ / 1000u;
-            }
-            menu_qrg = (uint32_t)khz * 1000u; /* the Custom band, from leaving the menu */
-            menu_band = BAND_QRG;
         }
     }
 }
@@ -1052,10 +1074,10 @@ static void screen_rx(void)
         row(1, t, C_YELLOW, C_BLACK);
     } else if (band_dial(cfg.band) < QRG_TX_MIN_HZ && (utc_ms() / 4000u) % 2u) {
         row(1, "RX only below 18 MHz", C_LRED, C_BLACK);
-    } else if (cfg.band == BAND_QRG && !band_tx_ok(BAND_QRG) && (utc_ms() / 4000u) % 2u) {
-        row(1, cfg.qrg_hz < QRG_TESTED_HZ ? "<24 MHz untested, RX only" : "RX only: not an amateur band", C_ORANGE,
+    } else if (band_custom(cfg.band) && !band_tx_ok(cfg.band) && (utc_ms() / 4000u) % 2u) {
+        row(1, band_dial(cfg.band) < QRG_TESTED_HZ ? "<24 MHz untested, RX only" : "RX only: not an amateur band", C_ORANGE,
             C_BLACK);
-    } else if (cfg.band == BAND_QRG && cfg.qrg_hz < QRG_TESTED_HZ && (utc_ms() / 4000u) % 2u) {
+    } else if (band_custom(cfg.band) && band_dial(cfg.band) < QRG_TESTED_HZ && (utc_ms() / 4000u) % 2u) {
         row(1, "<24 MHz untested (HW 12/10 m)", C_ORANGE, C_BLACK);
     } else {
         char sig[12], t[64];
@@ -1214,16 +1236,16 @@ static void screen_detail(void)
 static void screen_menu(void)
 {
     row(1, menus[menu_lvl].title, C_YELLOW, C_DARK);
-    if ((menu_sel == MI_BAND && shown_dial() < QRG_TX_MIN_HZ) ||
-        (menu_sel == MI_QRG &&
-         (edit_pos < 0 ? shown_qrg() < QRG_TX_MIN_HZ : strtoul(qrg_buf, NULL, 10) < QRG_TX_MIN_HZ / 1000u))) {
+    int c = custom_of(menu_sel);
+    uint32_t chz = c >= 0 ? (edit_pos >= 0 ? (uint32_t)strtoul(qrg_buf, NULL, 10) * 1000u : band_dial(BAND_QRG + c)) : 0;
+    if ((menu_sel == MI_BAND && shown_dial() < QRG_TX_MIN_HZ) || (chz && chz < QRG_TX_MIN_HZ)) {
         row(2, " RX only below 18 MHz", C_LRED, C_BLACK);
-    } else if (menu_sel == MI_QRG && edit_pos < 0 && shown_qrg() < QRG_TESTED_HZ) {
+    } else if (chz && edit_pos < 0 && chz < QRG_TESTED_HZ) {
         row(2, " Below 24 MHz: untested", C_ORANGE, C_BLACK);
-    } else if (menu_sel == MI_QRG && edit_pos < 0 && !dial_tx_ok(shown_qrg())) {
+    } else if (chz && edit_pos < 0 && !dial_tx_ok(chz)) {
         row(2, " RX only: TX in ham bands only", C_ORANGE, C_BLACK);
-    } else if (menu_sel == MI_QRG) {
-        row(2, " 1.8-30 MHz, TX 18-30 MHz", C_GRAY, C_BLACK);
+    } else if (c >= 0 && edit_pos >= 0) {
+        row(2, c ? " 1.8-30 MHz; 0: not used" : " 1.8-30 MHz, TX 18-30 MHz", C_GRAY, C_BLACK);
     } else {
         row(2, menu_hints[menu_sel], C_GRAY, C_BLACK);
     }
@@ -1676,17 +1698,18 @@ static void screen_status(void)
 {
     row(1, " Status", C_YELLOW, C_DARK);
     row(2, " Frequency calibration", C_WHITE, C_BLACK);
-    static const uint8_t cal_rows[] = {0, 1, 2, 3, BAND_QRG}; /* the bands that calibrate (from 18 MHz) */
+    /* the bands that calibrate (from 18 MHz): 17-10 m, and the Custom frequency in use (or Custom 1) */
+    const uint8_t cal_rows[] = {0, 1, 2, 3, (uint8_t)(band_custom(cfg.band) ? cfg.band : BAND_QRG)};
     for (int k = 0; k < (int)sizeof cal_rows; k++) {
         int b = cal_rows[k];
         uint32_t dial = band_dial(b);
         if (bandcal[b].valid) {
             uint32_t s = bandcal[b].when_s;
-            rowf(3 + k, C_WHITE, C_BLACK, "  %-3s %2lu.%03lu %+5dHz %02lu:%02lu", band_name(b),
+            rowf(3 + k, C_WHITE, C_BLACK, " %-8s %2lu.%03lu %+5dHz %02lu:%02lu", band_name(b),
                  (unsigned long)(dial / 1000000u), (unsigned long)(dial / 1000u % 1000u), bandcal[b].hz,
                  (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u));
         } else {
-            rowf(3 + k, C_GRAY, C_BLACK, "  %-3s %2lu.%03lu   --", band_name(b), (unsigned long)(dial / 1000000u),
+            rowf(3 + k, C_GRAY, C_BLACK, " %-8s %2lu.%03lu   --", band_name(b), (unsigned long)(dial / 1000000u),
                  (unsigned long)(dial / 1000u % 1000u));
         }
     }
@@ -2095,19 +2118,11 @@ static void leave_menu(void)
 {
     /* the band and frequency chosen in the menu: now (one retune, one calibration) */
     int b = shown_band();
-    if (b == BAND_QRG && menu_qrg && menu_qrg != cfg.qrg_hz) {
-        radio_set_qrg(menu_qrg);
-    } else {
-        if (menu_qrg) {
-            cfg.qrg_hz = menu_qrg; /* kept for the Custom band, not in use now */
-        }
-        if (b != cfg.band) {
-            radio_set_band(b);
-        }
+    if (b != cfg.band) {
+        radio_set_band(b);
     }
     bool band_changes = b != cfg.band;
     menu_band = -1;
-    menu_qrg = 0;
     if (menu_dirty) {
         if (band_changes) {
             band_save = b; /* the radio sets cfg.band (after a transmission if one is on): save then */
@@ -2395,13 +2410,16 @@ static void on_key(const key_ev_t *e)
         } else if (e->key == K_MENU) {
             if (menu_sel == MI_CALL || menu_sel == MI_GRID) {
                 edit_pos = 0;
-            } else if (menu_sel == MI_QRG) {
-                snprintf(qrg_buf, sizeof qrg_buf, "%05lu", (unsigned long)(shown_qrg() / 1000u % 100000u));
+            } else if (custom_of(menu_sel) >= 0) {
+                snprintf(qrg_buf, sizeof qrg_buf, "%05lu",
+                         (unsigned long)(band_dial(BAND_QRG + custom_of(menu_sel)) / 1000u % 100000u));
                 edit_pos = 0;
+            } else if (menu_sel == MI_QRG) {
+                menu_goto(ML_CUSTOM, 0);
             } else if (menu_sel == MI_FT8) {
                 menu_goto(ML_FT8, 0);
             } else if (menu_sel == MI_DISP) {
-                menu_goto(ML_DISP, 0);
+                menu_goto(ML_GEN, 0);
             } else if (menu_sel == MI_ADV) {
                 menu_goto(ML_ADV, 0);
             } else if (menu_sel == MI_CLOCK) {

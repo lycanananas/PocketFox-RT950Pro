@@ -40,7 +40,7 @@
 <ul>
   <li>An RT-950 Pro and its USB programming cable.</li>
   <li>An antenna for 10 m or 12 m, where the radio works best. FT8 is also transmitted on 17 m and 15 m (which may
-    work worse), and the radio receives from 1.8 to 30 MHz (160 m to 10 m, or the Custom band; below 18 MHz receive only and
+    work worse), and the radio receives from 1.8 to 30 MHz (160 m to 10 m, or a Custom frequency; below 18 MHz receive only and
     untested).</li>
   <li>A computer with a Web Serial browser for <a href="install.html">Install</a> and the
     <a href="workbench.html">Workbench</a>: Firefox 151 or newer, or a
@@ -84,8 +84,8 @@ factory calibration are never changed. To use PocketFox again, install it as abo
     <kbd>OK</kbd> on the item, change each character with <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob, move with
     <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>, finish with <kbd>OK</kbd>. <kbd>BACK</kbd> leaves the menu and saves. (Or set
     them in the Workbench.)</li>
-  <li>Set the clock: turn on <b>Menu, GPS</b> (outdoors, with a view of the sky), or connect the Workbench once
-    after power-on (it sets the clock automatically), or set it by hand in <b>Menu, Clock</b>. FT8 needs the clock right to within about a second. Without it nothing decodes, and the status line shows
+  <li>Set the clock: turn on <b>Settings, General, GPS</b> (outdoors, with a view of the sky), or connect the Workbench once
+    after power-on (it sets the clock automatically), or set it by hand in <b>Settings, General, Clock</b>. FT8 needs the clock right to within about a second. Without it nothing decodes, and the status line shows
     <i>time not set</i>.</li>
   <li>The radio calibrates its frequency by itself (a short, very weak tone; the LED blinks red), then decodes.</li>
 </ol>
@@ -144,7 +144,7 @@ sender's callsign and locator, distance and bearing. <kbd>OK</kbd> replies to th
 
 <h3>Waterfall screen</h3>
 <div class="side"><img class="screen" src="img/screens/waterfall.png" alt="Waterfall screen"><div>
-<p>Key <kbd>1</kbd> on the receive or QSO screen, or Menu, <b>Display</b>, <b>Waterfall</b>. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
+<p>Key <kbd>1</kbd> on the receive or QSO screen, or Settings, <b>General</b>, <b>Waterfall</b>. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
 free spot, the red one is where you transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd>
 faster); <kbd>OK</kbd> fixes your TX freq there; <kbd>BACK</kbd> goes back.</p>
 </div></div>
@@ -164,7 +164,7 @@ low-power keys).</p>
 </div></div>
 <table>
   <tr><th>Line</th><th>What it shows</th></tr>
-  <tr><td>Frequency calibration</td><td>One line per band the radio can calibrate (17, 15, 12, 10 m and Custom): the
+  <tr><td>Frequency calibration</td><td>One line per band the radio can calibrate (17, 15, 12, 10 m, and the Custom frequency in use, or Custom 1): the
     correction in Hz and when it was measured (UTC). <i>--</i>: not calibrated since power-on. The receive-only bands
     below 18 MHz are not listed: they use the correction of a band above 18 MHz.</td></tr>
   <tr><td>Clock</td><td>Set or not, and how far decoded stations are off on average (should stay within a few tenths
@@ -263,29 +263,29 @@ radio has not yet heard that call in full. The radio does this by itself; the pr
 <p>Hold <kbd>OK</kbd> to open. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose, <kbd>OK</kbd> or <kbd>RIGHT</kbd> changes,
 <kbd>LEFT</kbd> changes back, <kbd>BACK</kbd> goes back and, from the first page, leaves and saves. The line under
 the title explains the selected item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
-<p>The first page has the essentials; the rest is in three groups: <b>FT8</b>, <b>Display</b> and
-<b>Advanced</b>.</p>
+<p>The first page has the essentials; the rest is in four groups: <b>Custom freqs</b>, <b>FT8</b>,
+<b>General</b> and <b>Advanced</b>.</p>
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>Callsign</td><td></td><td>Yours. Without it the radio does not transmit.</td></tr>
   <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator (6 characters work too). With
     <b>GPS</b> on <i>time+locator</i> the GPS keeps it.</td></tr>
-  <tr><td>Band</td><td>160 m ... 10 m, Custom</td><td>The FT8 frequency of a band, or your own. 160 m to 20 m
-    receive only (<i>RX only below 18 MHz</i> shows). The radio changes over (and calibrates) when you leave the
-    menu.</td></tr>
-  <tr><td>Frequency</td><td>1800-30000 kHz</td><td>The Custom band's dial frequency (edit digit by digit). Below
-    18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</td></tr>
+  <tr><td>Frequency</td><td>160 m ... 10 m, Custom 1-4</td><td>The FT8 frequency of a band, or one of yours (the
+    Custom ones not used are passed over). 160 m to 20 m receive only (<i>RX only below 18 MHz</i> shows). The radio
+    changes over (and calibrates) when you leave the menu.</td></tr>
+  <tr><td>Custom freqs</td><td></td><td>Your own dial frequencies, Custom 1 to 4 (see below).</td></tr>
   <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
-  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
-  <tr><td>FT8, Display, Advanced</td><td></td><td>The groups below.</td></tr>
-  <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
-  <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
-    your locator too (see <a href="#cal">Calibration and clock</a>). Off by default.</td></tr>
+  <tr><td>FT8, General, Advanced</td><td></td><td>The groups below.</td></tr>
   <tr><td>QSO log</td><td></td><td>How many QSOs are stored; <kbd>OK</kbd> opens the <a href="#log">QSO log</a> (list,
     details, delete one or all).</td></tr>
   <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
 </table>
+<div class="side"><img class="screen" src="img/screens/menu-custom.png" alt="Custom frequencies"><div>
+<p><b>Custom freqs</b>: up to four dial frequencies of your own, 1800-30000 kHz, edited digit by digit. Custom 1 is
+always set; 0 makes Custom 2-4 <i>not used</i> (not the one in use). A frequency you type becomes the one in use
+when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</p>
+</div></div>
 <div class="side"><img class="screen" src="img/screens/menu-ft8.png" alt="FT8 settings"><div>
 <p><b>FT8</b>: how you call and answer.</p>
 </div></div>
@@ -298,12 +298,17 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>After QSO</td><td>stop, call CQ again</td><td>For QSOs that answered your CQ.</td></tr>
   <tr><td>Auto reply</td><td>on, off</td><td>Off: you choose every message yourself.</td></tr>
   <tr><td>TX timeout</td><td>off, 2-30 min</td><td>TX stops after this long without activity.</td></tr>
+  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
 </table>
-<div class="side"><img class="screen" src="img/screens/menu-display.png" alt="Display settings"><div>
-<p><b>Display</b>: what you see and hear.</p>
+<div class="side"><img class="screen" src="img/screens/menu-general.png" alt="General settings"><div>
+<p><b>General</b>: the band plan, the clock, and what you see and hear.</p>
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Region</td><td>IARU 1, 2, 3</td><td>The band plan: where the radio may transmit.</td></tr>
+  <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
+  <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
+    your locator too (see <a href="#cal">Calibration and clock</a>). Off by default.</td></tr>
   <tr><td>Signal</td><td>dBm, S units</td><td>The signal level on the receive screen (S9 = &minus;73 dBm). It is the
     receiver chip's own reading, not calibrated, and it reads far too high (<a href="#signal">why</a>). Its colour:
     green S3 or less, yellow S4&ndash;S5, orange S6&ndash;S7, red S8 and up.</td></tr>
@@ -343,7 +348,7 @@ the title explains the selected item. The same settings are on the Workbench's <
 
 <h3 id="clock">Clock screen</h3>
 <div class="side"><img class="screen" src="img/screens/clock-set.png" alt="Setting the clock by hand"><div>
-<p>Menu, <b>Clock</b>. The time in UTC (the <i>Z</i> after it), the date if known, who set the clock (the PC, hand,
+<p>Settings, General, <b>Clock</b>. The time in UTC (the <i>Z</i> after it), the date if known, who set the clock (the PC, hand,
 signals or GPS), how far off the decoded stations say it is, and the GPS: <i>off</i>, <i>no data</i>,
 <i>searching...</i>, or the satellites in use and the locator of the fix.</p>
 <ul>
@@ -359,9 +364,10 @@ signals or GPS), how far off the decoded stations say it is, and the GPS: <i>off
 <p>The presets are the usual FT8 frequencies: 17 m 18.100, 15 m 21.074, 12 m 24.915, 10 m 28.074 MHz, and for
 receiving only 160 m 1.840, 80 m 3.573, 60 m 5.357, 40 m 7.074, 30 m 10.136, 20 m 14.074 MHz. <kbd>A/B/C</kbd> and
 the menu go through them in order of frequency.
-<b>Custom</b> lets you set any dial frequency from 1.8 to 30 MHz.</p>
+<b>Custom 1</b> to <b>Custom 4</b> (Settings, Custom freqs) hold dial frequencies of your own from 1.8 to 30 MHz;
+<kbd>A/B/C</kbd> and the menu go through the ones set after 10 m.</p>
 <ul>
-  <li>Below 18 MHz (the presets 160 m to 20 m, or Custom) the radio only receives (the transmitter and the calibration are not built for it):
+  <li>Below 18 MHz (the presets 160 m to 20 m, or a Custom one) the radio only receives (the transmitter and the calibration are not built for it):
     <i>RX only below 18 MHz</i> shows on the receive screen and while you choose the frequency, and replying or
     calling CQ there shows the same note instead of starting a QSO. The
     receiver's frequency correction comes from a band above 18 MHz calibrated earlier. Reception there is
@@ -377,7 +383,7 @@ the menu go through them in order of frequency.
 <p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone
 (about one second, three times; about 7 seconds in all) and measures it with its own receiver. This happens first
 thing at start-up, 10 seconds after the last band change (so stepping through the bands does not calibrate on each
-one), every 30 minutes, and when you hold side key 1 or press <kbd>OK</kbd> on the status screen. Menu
+one), every 30 minutes, and when you hold side key 1 or press <kbd>OK</kbd> on the status screen. Settings,
 <b>Advanced, Calibration</b> sets how often: <i>off</i>, <i>start</i> (start-up and band change only), or that and
 every <i>15</i>, <i>30</i> (the default) or <i>60 min</i>. It works anywhere from 18 to 30 MHz.</p>
 <p>The clock is set by the GPS, from the Workbench (or the console), or by hand on the <a href="#clock">Clock
@@ -397,7 +403,7 @@ battery: turn it off when the clock is set and you stay in one place.</p>
 callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmware updates keep the log.</p>
 <p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
 <i>time unknown</i> (on the radio's list they show as <i>#number</i>).</p>
-<p>On the radio: Menu, <b>QSO log</b>, <kbd>OK</kbd>. The list shows the newest first (date, UTC, callsign, band);
+<p>On the radio: Settings, <b>QSO log</b>, <kbd>OK</kbd>. The list shows the newest first (date, UTC, callsign, band);
 <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob choose, <kbd>OK</kbd> shows the QSO in full (locator with distance and
 bearing, date, start and end time, frequency, reports, your call), and there <kbd>UP</kbd>/<kbd>DOWN</kbd> go to
 the newer or older one, and <kbd>*</kbd> deletes that one QSO. On the list, <kbd>*</kbd> deletes the whole log.
@@ -416,7 +422,7 @@ them first if you need them. In the Workbench: <b>QSO log</b>, <b>Show log</b>, 
 
 <h2 id="tune">10. Tune signal</h2>
 <div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
-<p>Menu, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
+<p>Settings, <b>FT8</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
 the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
 counts down. It stops by itself
 after 30 seconds; any key stops it sooner (except the side keys). From the console: <code>tune on</code> / <code>tune off</code>.</p>
@@ -439,7 +445,7 @@ the carrier lasted.</p>
 <a href="index.html#faq">FAQ</a>.</p>
 <table>
   <tr><th>Problem</th><th>Try</th></tr>
-  <tr><td>Nothing decodes, clock is yellow</td><td>Set the clock: GPS, the Workbench, or Menu, Clock.</td></tr>
+  <tr><td>Nothing decodes, clock is yellow</td><td>Set the clock: GPS, the Workbench, or Settings, General, Clock.</td></tr>
   <tr><td>Nothing decodes, clock is green</td><td>Antenna? Band open? Look at the waterfall for traces. Check the clock
     against a time source: FT8 needs it right within a second.</td></tr>
   <tr><td>"TX: set your callsign"</td><td>Set your callsign in the menu.</td></tr>
