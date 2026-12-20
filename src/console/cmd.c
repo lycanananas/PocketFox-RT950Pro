@@ -27,6 +27,7 @@
 #include "txleak.h"
 #include "bandplan.h"
 #include "capture.h"
+#include "ui.h"
 #include "at32f403a_407.h"
 
 #include "FreeRTOS.h"
@@ -152,6 +153,7 @@ static void cmd_info(const args_t *a)
         gs.on ? (gs.fix ? "fix" : gs.heard ? "searching" : "no data") : "off", "", gs.sats, gs.grid[0] ? gs.grid : "-",
         (unsigned long)gs.sets, (long)gs.last_ms, utc_source_name());
     OUT("radio %s last_err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
+    OUT("ui screen %s app %s region %d\r\n", ui_screen_name(), ui_app_name(), settings_region() + 1);
     ok();
 }
 
@@ -1064,7 +1066,7 @@ static const cmd_t cmds[] = {
     {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps cqslot agc rx drift"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq pick autocq tot gps cqslot agc rx drift region"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
     {"band", cmd_band, "[160m..10m|custom|0-10] | custom <kHz>  change band (TX 17-10 m)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},

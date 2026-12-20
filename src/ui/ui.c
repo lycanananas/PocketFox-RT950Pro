@@ -2542,4 +2542,13 @@ static void ui_task(void *arg)
     }
 }
 
+const char *ui_screen_name(void)
+{
+    static const char *const n[] = {"rx",     "waterfall", "qso",   "detail", "menu", "status",
+                                    "help",   "about",     "clock", "log",    "log-qso", "home"};
+    return (unsigned)scr < sizeof n / sizeof n[0] ? n[scr] : "?";
+}
+
+const char *ui_app_name(void) { return apps_running() >= 0 ? app_info[apps_running()].label : "-"; }
+
 void ui_start(void) { xTaskCreate(ui_task, "ui", 768, NULL, PRIO_UI, NULL); }
