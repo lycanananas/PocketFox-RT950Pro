@@ -78,7 +78,7 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
     p->sym = sym;
     p->first = 0;
-    return bandplan_tx_ok(c, c + 120u, bandplan_region) ? NULL : "TX refused: RX-only band";
+    return bandplan_tx_ok(c, c + 120u, (region_t)settings_region()) ? NULL : "TX refused: RX-only band";
 }
 
 /* The first symbol a message can start with if it is keyed at `pos` ms into the slot (+ TX_PREP_MS), and when

@@ -35,6 +35,7 @@ const char *band_name(int b); /* "10m", ..., "Custom" */
 int band_step(int b, int d);  /* the band d steps up or down in frequency order (160 m ... 10 m, Custom) */
 bool band_tx_ok(int b);       /* the dial is in a ham band we may transmit in */
 bool dial_tx_ok(uint32_t dial); /* the same for any dial frequency */
+int settings_region(void);     /* cfg.region checked: a region_t (bandplan.h) */
 
 typedef enum { CQ_PLAIN = 0, CQ_DX, CQ_POTA, CQ_TEST, CQ_TYPES } cq_type_t;
 extern const char *const cq_names[CQ_TYPES];
@@ -85,7 +86,8 @@ typedef struct {
     uint8_t agc;       /* agc_mode_t (was reserved 0: old settings get AGC_CHIP) */
     uint8_t rx;        /* rx_chip_t (was reserved 0: old settings get the Si4732) */
     uint8_t drift;     /* drift_fix_t (v5) */
-    uint8_t rsv[3];
+    uint8_t region;    /* region_t, the band plan (was reserved 0: old settings get region 1) */
+    uint8_t rsv[2];
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;

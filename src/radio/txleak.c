@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "txleak.h"
 #include "bandplan.h"
+#include "app.h"
 #include "bk4829.h"
 #include "board.h"
 #include "clock.h"
@@ -87,7 +88,7 @@ bool txleak_pa_keyed(void) { return key_chip >= 0 && pa_mode; }
 
 bool txleak_ham_band(uint32_t hz)
 {
-    return bandplan_tx_ok(hz, hz, bandplan_region); /* amateur band of the region, keyed bands only, never CB */
+    return bandplan_tx_ok(hz, hz, (region_t)settings_region()); /* amateur band of the region, keyed bands only, never CB */
 }
 
 uint32_t txleak_keyed_ms(void)

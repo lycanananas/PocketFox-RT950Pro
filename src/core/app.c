@@ -95,7 +95,9 @@ int band_step(int b, int d)
     return order[((i + d) % NBAND_SEL + NBAND_SEL) % NBAND_SEL];
 }
 
-bool dial_tx_ok(uint32_t d) { return bandplan_tx_ok(d + 200u, d + 3000u, bandplan_region); }
+int settings_region(void) { return cfg.region < REGIONS ? cfg.region : REGION_1; }
+
+bool dial_tx_ok(uint32_t d) { return bandplan_tx_ok(d + 200u, d + 3000u, (region_t)settings_region()); }
 
 bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
 
@@ -205,6 +207,9 @@ bool settings_load(void)
     }
     if (cfg.drift >= DRIFT_TYPES) {
         cfg.drift = DRIFT_COSTAS;
+    }
+    if (cfg.region >= REGIONS) {
+        cfg.region = REGION_1;
     }
     cfg.call[sizeof cfg.call - 1] = 0;
     cfg.grid[sizeof cfg.grid - 1] = 0;

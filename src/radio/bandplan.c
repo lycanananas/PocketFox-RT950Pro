@@ -4,8 +4,6 @@
 #include "bandplan.h"
 #include <stddef.h>
 
-region_t bandplan_region = REGION_1;
-
 const char *const region_names[REGIONS] = {"Region 1", "Region 2", "Region 3"};
 
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))

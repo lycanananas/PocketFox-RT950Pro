@@ -29,9 +29,6 @@ extern const ham_band_info_t ham_bands[HAM_BANDS];
 #define CB_LO_HZ 26000000u
 #define CB_HI_HZ 27999999u
 
-/* The user's region (setting); REGION_1 until the settings carry it. */
-extern region_t bandplan_region;
-
 /* The amateur band that holds hz in the region, or -1. */
 int bandplan_find(uint32_t hz, region_t r);
 /* The band name for any region (the widest edges), for logs: "17m", or NULL outside every amateur band. */
