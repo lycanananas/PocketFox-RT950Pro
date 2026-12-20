@@ -142,6 +142,8 @@ static void rowf(int r, uint16_t fg, uint16_t bg, const char *fmt, ...)
     row(r, b, fg, bg);
 }
 
+static bool hf_app(void); /* the HF receiver or CW runs (the radio's HF receiver mode) */
+
 /* ---- pieces ---- */
 static void header(void)
 {
@@ -150,7 +152,7 @@ static void header(void)
     strcat(clk, "Z");
     uint32_t dial = band_dial(cfg.band);
     char t[COLS + 1];
-    if (apps_running() == APP_HFRX) {
+    if (hf_app()) {
         hfrx_t h = radio_hfrx_get();
         char k[12];
         hfrx_format_khz(h.hz, k, sizeof k);
@@ -428,10 +430,12 @@ static void txbar(void)
         } else {
             row(r, b, C_BLACK, C_YELLOW);
         }
-    } else if (apps_running() == APP_HFRX) {
-        if (rs.err && radio_hfrx_err()) {
+    } else if (hf_app()) {
+        if (rs.err && (radio_hfrx_err() || apps_running() == APP_CW)) {
             snprintf(b, sizeof b, " %s", rs.err);
             row(r, b, C_LRED, C_DGRAY);
+        } else if (apps_running() == APP_CW) {
+            row(r, " 1 CQ  2 Call  3 5NN  4 73", C_GRAY, C_DGRAY);
         } else {
             row(r, " Receive only, FT8 stopped", C_GRAY, C_DGRAY);
         }
@@ -1950,7 +1954,7 @@ static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
 }
 
 /* the running app's frequency (its tile's green strip) */
-static uint32_t run_hz(void) { return apps_running() == APP_HFRX ? radio_hfrx_get().hz : band_dial(cfg.band); }
+static uint32_t run_hz(void) { return hf_app() ? radio_hfrx_get().hz : band_dial(cfg.band); }
 
 static void home_tile(int cell)
 {
@@ -2071,11 +2075,36 @@ static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"OK", "Mode"}
 static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"BACK", "Home"}};
 static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"BACK", "Cancel"}};
 static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}};
+static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"0", "kHz"}};
+static const chip_t ch_cw2[] = {{"1-4", "Send"}, {"PTT", "Stop"}, {"BACK", "Home"}};
+
+static bool hf_app(void) { return apps_running() == APP_HFRX || apps_running() == APP_CW; }
 
 void ui_run_app(int id)
 {
     apps_switch(id);
-    radio_hfrx(apps_running() == APP_HFRX);
+    if (apps_running() == APP_CW) {
+        hfrx_t h = radio_hfrx_get();
+        if (h.mode != HFRX_CW) {
+            hfrx_set_mode(&h, HFRX_CW);
+            h.hz = 28050000u; /* 10 m: where we may transmit */
+            radio_hfrx_set(&h);
+        }
+    }
+    radio_hfrx(hf_app());
+}
+
+/* CW messages (keys 1-4), the callsign put in */
+static void cw_message(int n)
+{
+    static const char *const fmt[4] = {"CQ CQ DE %s %s K", "%s", "TU 5NN", "TU 73 <SK>"};
+    char t[64];
+    snprintf(t, sizeof t, fmt[n], cfg.call, cfg.call);
+    if (!cfg.call[0] && n < 2) {
+        toast("Set your callsign first");
+    } else if (!radio_cw_send(t)) {
+        toast("Still sending");
+    }
 }
 
 static void screen_hfrx(void)
@@ -2083,8 +2112,15 @@ static void screen_hfrx(void)
     hfrx_t h = radio_hfrx_get();
     radio_status_t rs = radio_status();
     bool all = scr_drawn != SC_HFRX;
+    bool cw = apps_running() == APP_CW;
     if (toast_on()) {
         row(1, toast_text, C_CY, C_DARK);
+    } else if (cw) {
+        int wpm, weight;
+        bool busy;
+        const char *e;
+        radio_cw_get(&wpm, &weight, &busy, &e);
+        rowf(1, C_YELLOW, C_DARK, " CW  %d WPM", wpm);
     } else {
         row(1, " HF receiver", C_YELLOW, C_DARK);
     }
@@ -2138,6 +2174,8 @@ static void screen_hfrx(void)
     axis(16, -1, -1);
     if (hf_entry[0]) {
         CHIPS(ch_hf_entry1, ch_hf_entry2);
+    } else if (cw) {
+        CHIPS(ch_cw1, ch_cw2);
     } else {
         CHIPS(ch_hf1, ch_hf2);
     }
@@ -2147,6 +2185,22 @@ static void hfrx_key(const key_ev_t *e)
 {
     hfrx_t h = radio_hfrx_get();
     size_t n = strlen(hf_entry);
+    if (apps_running() == APP_CW && !n && e->key >= K_1 && e->key <= K_4) {
+        cw_message(e->key - K_1);
+        return;
+    }
+    if (apps_running() == APP_CW && !n && e->key == K_0) {
+        hf_entry[0] = ' '; /* typing starts: the first digit replaces it */
+        hf_entry[1] = 0;
+        return;
+    }
+    if (n == 1 && hf_entry[0] == ' ') { /* CW: 0 pressed, no digit yet */
+        hf_entry[0] = 0;
+        n = 0;
+        if (e->key > K_9 || e->key == K_0) {
+            return; /* anything but a digit 1-9 ends it */
+        }
+    }
     if (e->key <= K_9) { /* K_0 is 0 */
         if (n < sizeof hf_entry - 1 && (n || e->key != K_0)) {
             hf_entry[n] = (char)('0' + (e->key - K_0));
@@ -2177,6 +2231,8 @@ static void hfrx_key(const key_ev_t *e)
         hfrx_steps(h.mode, &ns);
         int st = h.step + (e->key == K_RIGHT ? 1 : -1);
         h.step = (uint8_t)(st < 0 ? 0 : st >= ns ? ns - 1 : st);
+    } else if (e->key == K_MENU && apps_running() == APP_CW) {
+        return; /* CW stays CW */
     } else if (e->key == K_MENU) {
         hfrx_set_mode(&h, (h.mode + 1) % HFRX_MODES);
     } else if (e->key == K_ABC || e->key == K_STAR) {
@@ -2209,9 +2265,9 @@ static void home_open(int a)
     }
     if (a == APP_FT8) {
         go(SC_RX);
-    } else if (a == APP_HFRX) {
-        if (apps_running() != APP_HFRX) {
-            ui_run_app(APP_HFRX); /* nothing ran (cannot happen today: FT8 runs from the start) */
+    } else if (a == APP_HFRX || a == APP_CW) {
+        if (apps_running() != a) {
+            ui_run_app(a); /* nothing ran (cannot happen today: FT8 runs from the start) */
         }
         go(SC_HFRX);
     } else if (a == APP_SETTINGS) {
@@ -2376,7 +2432,7 @@ static void on_key(const key_ev_t *e)
      * tune signal, a transmission on the air and a message waiting for its slot (TX off), from any screen. It never
      * starts anything. */
     if (e->key == K_SIDE1 && e->kind == KE_LONG) {
-        if (apps_running() == APP_HFRX) {
+        if (hf_app()) {
             toast("No calibration: FT8 stopped");
         } else if (band_dial(cfg.band) < QRG_TX_MIN_HZ) {
             toast("No calibration below 18 MHz");
@@ -2388,7 +2444,7 @@ static void on_key(const key_ev_t *e)
         }
         return;
     }
-    if (e->key == K_SIDE2 && e->kind == KE_PRESS && apps_running() != APP_HFRX) {
+    if (e->key == K_SIDE2 && e->kind == KE_PRESS && !hf_app()) {
         slot_toggle();
         return;
     }

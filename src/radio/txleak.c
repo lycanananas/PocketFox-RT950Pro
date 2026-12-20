@@ -36,7 +36,7 @@ static const uint16_t stage_power[] = {0xC3F2u, 0xC3FAu, 0xC1FEu}; /* B0, B1, B1
 
 static volatile bool armed;
 static volatile bool pa_mode;
-static uint8_t pa_drive;
+static uint8_t pa_now; /* DAC2 now: the key's ramp, txleak_pa_level */
 static uint16_t pa_ldo = LDO_TX;
 static uint8_t ramp_lo = 0x30; /* below the PA's turn-on (about 0x38 on this radio): the ramp starts here */
 static uint8_t ramp_ms = 100; /* covers the 103 ms phase glide: no smear at the start (measured 2026-12-09) */
@@ -149,7 +149,7 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
         if (chip != 1 || path_get() != PATH_HF || !path_relay()) {
             return TXLEAK_EPAPATH;
         }
-        if (max_ms > TXPA_TUNE_MAX_MS) {
+        if (max_ms > TXPA_CW_MAX_MS) {
             return TXLEAK_EARG;
         }
         if (max_ms > TXLEAK_MAX_MS && !txleak_ham_band(hz)) {
@@ -189,7 +189,6 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
     taskENTER_CRITICAL();
     key_chip = chip;
     pa_mode = pa;
-    pa_drive = pa ? (uint8_t)drive : 0;
     key_max_ms = (pa && max_ms > TXLEAK_MAX_MS) ? max_ms : TXLEAK_MAX_MS;
     key_tick = xTaskGetTickCount();
     armed = true;
@@ -210,12 +209,32 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
         bk_write(chip, 0x70, tone70);
     }
     if (pa) {
-        for (uint32_t k = 0; k <= ramp_ms; k++) {
+        for (uint32_t k = 0; drive > 0 && k <= ramp_ms; k++) {
             dac2_pa_set(ramp_at((uint8_t)drive, k, ramp_ms));
             vTaskDelay(pdMS_TO_TICKS(1));
         }
+        pa_now = (uint8_t)drive;
     }
     return TXLEAK_OK;
+}
+
+bool txleak_pa_level(uint8_t drive, uint32_t rise_us)
+{
+    if (!pa_mode || key_chip < 0 || drive > TXPA_DRIVE_MAX) {
+        return false;
+    }
+    uint8_t from = pa_now, top = drive > from ? drive : from;
+    uint32_t lo = ramp_lo < top ? ramp_lo : 0;
+    uint32_t a = from > lo ? from : lo, b = drive > lo ? drive : lo; /* below the floor nothing goes out */
+    uint32_t n = rise_us / 250u;
+    for (uint32_t k = 1; k <= n; k++) {
+        float w = 0.5f * (1.0f - cosf(3.14159265f * (float)k / (float)n));
+        dac2_pa_set((uint8_t)((float)a + ((float)b - (float)a) * w + 0.5f));
+        delay_us(250);
+    }
+    dac2_pa_set(drive);
+    pa_now = drive;
+    return true;
 }
 
 txleak_err_t txleak_start(int chip, uint32_t hz, txleak_stage_t stage)
@@ -242,10 +261,11 @@ void txleak_stop(void)
     pa = pa_mode && key_chip >= 0;
     taskEXIT_CRITICAL();
     if (pa) {
-        /* PA drive down along the same raised cosine, then 0 and stock's wait, still keyed. */
+        /* PA drive down along the same raised cosine from where it is (0 after a CW key-up: no ramp), then 0 and
+         * stock's wait, still keyed. */
         bool sched = xTaskGetSchedulerState() == taskSCHEDULER_RUNNING;
-        for (uint32_t k = ramp_ms; sched && k-- > 0;) {
-            dac2_pa_set(ramp_at(pa_drive, k, ramp_ms));
+        for (uint32_t k = ramp_ms; sched && pa_now && k-- > 0;) {
+            dac2_pa_set(ramp_at(pa_now, k, ramp_ms));
             vTaskDelay(pdMS_TO_TICKS(1));
         }
         dac2_pa_off();
@@ -259,6 +279,7 @@ void txleak_stop(void)
     pa_mode = false;
     taskEXIT_CRITICAL();
     dac2_pa_off();
+    pa_now = 0;
     dac1_off(); /* PC12 low first, DAC1 off and in reset */
     if (n >= 0) {
         unkey_chip(n); /* the chip out of transmit before the TX path opens (chip to RX, then the path off) */

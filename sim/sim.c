@@ -129,6 +129,14 @@ bool radio_hfrx_on(void) { return hf_sim_on; }
 void radio_hfrx_set(const hfrx_t *h) { hf_sim = *h; }
 hfrx_t radio_hfrx_get(void) { return hf_sim; }
 int radio_hfrx_err(void) { return 0; }
+bool radio_cw_send(const char *t) { (void)t; return true; }
+void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err)
+{
+    *wpm = 20;
+    *weight = 50;
+    *busy = false;
+    *err = NULL;
+}
 void radio_set_band(int b) { cfg.band = (uint8_t)b; }
 bool radio_set_custom(int i, uint32_t hz, bool use)
 {
@@ -392,7 +400,14 @@ int main(int argc, char **argv)
     key(K_BACK);
     go(SC_HOME);
     shot("home-hfrx");
+    ui_run_app(APP_CW);
+    go(SC_HFRX);
+    shot("cw");
+    hfrx_t keep = hf_sim;
     ui_run_app(APP_FT8);
+    hf_sim = keep;
+    hf_sim.mode = HFRX_USB;
+    hf_sim.hz = 14195000;
     rs_now.rssi = 18;
     rs_now.rx_snr = 0;
     home_sel = 0;

@@ -47,8 +47,15 @@ int main(void)
     apps_set_running(APP_FT8);
     CHECK(apps_running() == APP_FT8);
     /* switching to an app that is not ready changes nothing */
-    apps_switch(APP_CW);
+    apps_switch(APP_WSPR);
     CHECK(apps_running() == APP_FT8);
+    /* another mode app asks; the answer switches; FT8 then asks in turn */
+    CHECK(apps_open(APP_HFRX) == APPS_ASK && apps_running() == APP_FT8);
+    apps_switch(APP_HFRX);
+    CHECK(apps_running() == APP_HFRX && apps_open(APP_HFRX) == APPS_OPEN);
+    CHECK(apps_open(APP_CW) == APPS_ASK && apps_open(APP_FT8) == APPS_ASK);
+    apps_switch(APP_CW);
+    CHECK(apps_running() == APP_CW);
     printf("apps: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

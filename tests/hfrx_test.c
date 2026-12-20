@@ -78,6 +78,10 @@ int main(void)
     hfrx_set_mode(&s, 7);
     CHECK(s.mode == HFRX_USB);
     CHECK(!strcmp(hfrx_mode_name(HFRX_LSB), "LSB") && !strcmp(hfrx_mode_name(9), "?"));
+    hfrx_set_mode(&s, HFRX_CW);
+    CHECK(s.mode == HFRX_CW && !strcmp(hfrx_mode_name(HFRX_CW), "CW"));
+    s.step = 0;
+    CHECK(hfrx_step_hz(&s) == 10); /* the SSB steps */
 
     char t[16];
     hfrx_format_khz(14074030, t, sizeof t);
