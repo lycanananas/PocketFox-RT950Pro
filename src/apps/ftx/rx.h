@@ -100,7 +100,7 @@ extern float rx_meas_pk_db; /* (test) mean peak power over the window's mean pow
  * it runs the ring is not written (that slot is lost). */
 int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n));
 void rx_dump_dims(uint32_t *blocks, uint32_t *row); /* the dump's size: blocks x row bytes */
-/* as stored (6-bit, src/apps/ft8/ft8dec.h), no freeze; returns the first bad block */
+/* as stored (6-bit, src/apps/ftx/ftxdec.h), no freeze; returns the first bad block */
 uint32_t rx_dump6(void (*put)(const uint8_t *b, uint32_t n), int32_t *slot);
 void rx_dump6_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *values); /* values per block (bytes: 6 bits each) */
 

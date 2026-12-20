@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* FT8 message encoding (src/apps/ft8/ft8msg.c plus ft8_lib's encoder, the path ft8radio.c sends): the 79 channel
+/* FT8 message encoding (src/apps/ftx/ftxmsg.c plus ft8_lib's encoder, the path ftxradio.c sends): the 79 channel
  * tones of each message must equal WSJT-X's (ft8code 2.x, taken 2026-12-20), and the text must decode back the
  * same with the calls heard. Five messages carry other bits than WSJT-X's but decode to the same text there too:
  * those are pinned as PocketFox sends them (0.9.5), so a change shows. Covers standard, /P and /R, hashed and non-standard calls, CQ with a modifier, free
@@ -8,7 +8,7 @@
  *
  * run.sh: deps FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/ldpc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c FT8LIB/ft8/encode.c
  */
-#include "ft8msg.h"
+#include "ftxmsg.h"
 #include <ft8/constants.h>
 #include <ft8/encode.h>
 #include <stdio.h>
@@ -90,7 +90,7 @@ int main(void)
         ftx_message_t m;
         uint8_t tones[FT8_NN];
         char got[FT8_NN + 1], text[40];
-        if (ft8msg_encode(&m, &hif, cases[i].text) != FTX_MESSAGE_RC_OK) {
+        if (ftxmsg_encode(&m, &hif, cases[i].text) != FTX_MESSAGE_RC_OK) {
             printf("FAIL \"%s\": not encoded\n", cases[i].text);
             fails++;
             continue;
@@ -118,8 +118,8 @@ int main(void)
     } calls[] = {{"SP9ABC", true},   {"SP9ABC/P", true},   {"DL1ABC/R", true},  {"G4ABC", true},
                  {"SP9ABCD", false}, {"PJ4/K1ABC", false}, {"<SP9ABC>", false}, {"AB", false}};
     for (size_t i = 0; i < sizeof calls / sizeof calls[0]; i++) {
-        if (ft8msg_std_call(calls[i].call) != calls[i].std) {
-            printf("FAIL ft8msg_std_call(\"%s\") %d\n", calls[i].call, !calls[i].std);
+        if (ftxmsg_std_call(calls[i].call) != calls[i].std) {
+            printf("FAIL ftxmsg_std_call(\"%s\") %d\n", calls[i].call, !calls[i].std);
             fails++;
         }
     }
@@ -127,12 +127,12 @@ int main(void)
     for (size_t i = 0; i < sizeof uh / sizeof uh[0]; i++) {
         char w[16];
         strcpy(w, uh[i][0]);
-        ft8msg_unhash(w);
+        ftxmsg_unhash(w);
         if (strcmp(w, uh[i][1])) {
-            printf("FAIL ft8msg_unhash(\"%s\") \"%s\"\n", uh[i][0], w);
+            printf("FAIL ftxmsg_unhash(\"%s\") \"%s\"\n", uh[i][0], w);
             fails++;
         }
     }
-    printf("ft8msg: %d messages, %s\n", n, fails ? "FAILED" : "ok");
+    printf("ftxmsg: %d messages, %s\n", n, fails ? "FAILED" : "ok");
     return fails != 0;
 }

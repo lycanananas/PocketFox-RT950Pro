@@ -29,12 +29,17 @@
 
 ## Source layout
 
-- `src/` folders by layer (README, Layout): platform, drivers, radio, apps/ft8, ui, console, core, memtool. New code
-  goes where its layer is; a driver does not call the FT8 app, the radio does not depend on the UI. Each folder is in
+- `src/` folders by layer (README, Layout): platform, drivers, radio, services, apps, ui, core, memtool. New code
+  goes where its layer is; a driver does not call an app, the radio does not depend on the UI. Each folder is in
   the include path (CMakeLists.txt `PF_INC`, `sim/build.sh`): include by file name.
+- `apps/ftx/` is the FT8 / FT4 app (one receiver, decoder, transmitter and sequencer for both: `ftx` names, the
+  mode from `rx_ft4()`); a new mode app gets its own `apps/<name>/`.
+- `services/` holds system services any app or the UI may use, and that know no mode's rules: `qlog` (the QSO log:
+  mode apps write it, the Log app and the console read and delete) and `console` (the cable console; its command
+  table `cmd.c` reaches into every layer, as a debug tool may).
 - Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune
-  signal (`ft8tx` keying, `rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
-  runs its transmitter (`ft8radio_poll`); `drivers/gps.c` and `drivers/keys.c` read the settings (`app.h`), and
+  signal (`ftxtx` keying, `rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
+  runs its transmitter (`ftxradio_poll`); `drivers/gps.c` and `drivers/keys.c` read the settings (`app.h`), and
   `gps.c` saves the locator only when `radio_busy()` is false; `platform/eopb0.c` refuses while `radio_busy()`;
   `drivers/dac1.c` asks `txleak_pa_keyed()` (radio) before it drives the PA (DAC2), a safety check;
   `platform/memsetup.c` draws the memory error screen and reads the keys (`lcd`, `keys`); the radio reads the
@@ -47,7 +52,7 @@
       SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
       SPDX-License-Identifier: GPL-3.0-only
 
-- Code from elsewhere keeps its own licence and copyright holder next to ours: `src/apps/ft8/ft8dec.c` is MIT (ft8_lib),
+- Code from elsewhere keeps its own licence and copyright holder next to ours: `src/apps/ftx/ftxdec.c` is MIT (ft8_lib),
   `src/drivers/font8x16.c` is OFL-1.1 (Noto Sans Mono). Files that cannot carry a header (images, `tools/logo.txt`) are
   listed in `REUSE.toml`. Licence texts live in `LICENSES/`.
 - Generators write the tags into what they generate (`tools/gen_logo.py`, `tools/gen_font.py`).

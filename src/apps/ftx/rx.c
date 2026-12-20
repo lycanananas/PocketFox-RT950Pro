@@ -3,7 +3,7 @@
 #include "rx.h"
 #include "dedrift.h"
 #include "radio.h"
-#include "ft8radio.h"
+#include "ftxradio.h"
 #include "app.h"
 #include "capture.h"
 #include "console.h"
@@ -20,7 +20,7 @@
 #include <ft8/decode.h>
 #include <ft8/encode.h>
 #include <ft8/message.h>
-#include "ft8dec.h"
+#include "ftxdec.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -90,9 +90,9 @@ static volatile uint8_t want_mode; /* rx_set_proto: applied by the audio task */
 #define BINS_MAX    449u
 #define RING_MAX    299u
 #define DEC_MAX     134u
-_Static_assert(DEC_MAX <= FT8DEC_MAXBLK, "ft8dec.c maps at most FT8DEC_MAXBLK blocks of a slot");
+_Static_assert(DEC_MAX <= FTXDEC_MAXBLK, "ftxdec.c maps at most FTXDEC_MAXBLK blocks of a slot");
 _Static_assert(RX_WF_LINES == 101u - 2u, "rx.h RX_WF_LINES: the lines rx_wf_line serves (FT8's ring - 2)");
-_Static_assert(BINS_MAX <= FT8DEC_MAXBINS, "ft8dec.c: the search's row cache");
+_Static_assert(BINS_MAX <= FTXDEC_MAXBINS, "ftxdec.c: the search's row cache");
 _Static_assert(RX_HZ_MAX == (481u - 1u) * 25u / 4u && RX_HZ_MIN == 32u * 25u / 4u, "rx.h: the band");
 _Static_assert(RX_WF_CH * 4u <= BINS_MAX, "GUI channels: 4 bins each");
 
@@ -121,35 +121,35 @@ static struct {
 static uint8_t floor_view[RING_MAX] __attribute__((section(".ram2")));
 
 /* The waterfall: 3.125 Hz bins (both FFT bins of each 6.25 Hz pair: [time sub][freq sub][bin]), 6 bits a value
- * (ft8dec.h), companded above the block's floor (median - 4 dB): 1 dB steps up to 40 dB, then 2 dB steps up to
+ * (ftxdec.h), companded above the block's floor (median - 4 dB): 1 dB steps up to 40 dB, then 2 dB steps up to
  * 87 dB. Host bench against the 4-bit companding (2 dB steps growing to 26 dB at the top): with the Si4732's wide
  * skirts (a tone's neighbour only ~4 dB down) +12 dB stations after our TX 73 % -> 93 %, weak ones as before
- * (agent-docs/waterfall-6bit.md). Value q is ft8dec_level[q]; quant6() is the inverse. The 6.25 Hz plane the search
- * reads is the larger of each pair (ft8dec.c), not stored. */
-const uint8_t ft8dec_level[FT8DEC_NLEV] = {
+ * (agent-docs/waterfall-6bit.md). Value q is ftxdec_level[q]; quant6() is the inverse. The 6.25 Hz plane the search
+ * reads is the larger of each pair (ftxdec.c), not stored. */
+const uint8_t ftxdec_level[FTXDEC_NLEV] = {
     1,   3,   5,   7,   9,   11,  13,  15,  17,  19,  21,  23,  25,  27,  29,  31,  33,  35,  37,  39,  41,  43,
     45,  47,  49,  51,  53,  55,  57,  59,  61,  63,  65,  67,  69,  71,  73,  75,  77,  79,  82,  86,  90,  94,
     98,  102, 106, 110, 114, 118, 122, 126, 130, 134, 138, 142, 146, 150, 154, 158, 162, 166, 170, 174};
-const uint8_t ft8dec_fill = 4; /* level 9: about the noise median (floor + 8) */
+const uint8_t ftxdec_fill = 4; /* level 9: about the noise median (floor + 8) */
 #define WF_TX_LINE 18u         /* level 37: our own tones during a key (store_blank) */
 static inline unsigned quant6(int d)
 {
     return d < 0 ? 0u : d < 80 ? (unsigned)d >> 1 : d < 172 ? 40u + ((unsigned)(d - 80) >> 2) : 63u;
 }
-const uint8_t *ft8dec_floor;
+const uint8_t *ftxdec_floor;
 
 /* The ring: RING blocks of BLK6 bytes in one byte pool of two regions, RAM2 first, then RAM1, each block whole in
- * one region (and each region followed by the byte ft8dec_get6 may read past a block). The mode decides the block
+ * one region (and each region followed by the byte ftxdec_get6 may read past a block). The mode decides the block
  * size and count: ring_layout() sets the block pointers. FT8: 68 blocks of 1347 bytes in RAM2 (about what the 4-bit
  * 3.125 Hz ring took), 33 in RAM1 (where the 4-bit 6.25 Hz ring was); FT4: 299 blocks of 405 bytes. */
 #define ROW2      (TSUB * 2u * NUM_BINS)
-#define BLK6      FT8DEC_BYTES6(ROW2)
+#define BLK6      FTXDEC_BYTES6(ROW2)
 #define ROW2_MAX  (TSUB * 2u * BINS_MAX)
-#define BLK6_MAX  FT8DEC_BYTES6(ROW2_MAX)
+#define BLK6_MAX  FTXDEC_BYTES6(ROW2_MAX)
 #define POOL_HI   (68u * BLK6_MAX)
 #define POOL_LO   (33u * BLK6_MAX)
-_Static_assert(ROW2_MAX % 4u == 0u && (TSUB * 2u * 135u) % 4u == 0u, "ft8dec.h: whole groups of 4 values per block");
-_Static_assert((POOL_HI / FT8DEC_BYTES6(TSUB * 2u * 135u)) + (POOL_LO / FT8DEC_BYTES6(TSUB * 2u * 135u)) >= RING_MAX,
+_Static_assert(ROW2_MAX % 4u == 0u && (TSUB * 2u * 135u) % 4u == 0u, "ftxdec.h: whole groups of 4 values per block");
+_Static_assert((POOL_HI / FTXDEC_BYTES6(TSUB * 2u * 135u)) + (POOL_LO / FTXDEC_BYTES6(TSUB * 2u * 135u)) >= RING_MAX,
                "the FT4 ring fits the FT8 ring's bytes");
 static struct {
     uint8_t row[ROW2_MAX]; /* the block being built, 8-bit (0.5 dB from -120 dB) */
@@ -157,10 +157,10 @@ static struct {
     uint8_t floor_[RING_MAX];
 } ws2 __attribute__((section(".ram2")));
 static uint8_t mag_lo[POOL_LO + 4u];
-uint8_t *ft8dec_ring[RING_MAX] __attribute__((section(".ram2")));
+uint8_t *ftxdec_ring[RING_MAX] __attribute__((section(".ram2")));
 static volatile uint8_t fosr = 2; /* PocketFox runs only with 224 KB */
 
-static inline uint8_t *blk6(uint32_t phys) { return ft8dec_ring[phys]; }
+static inline uint8_t *blk6(uint32_t phys) { return ftxdec_ring[phys]; }
 
 int rx_fosr(void) { return fosr; }
 
@@ -175,7 +175,7 @@ bool rx_set_fosr(int f)
     fosr = (uint8_t)f;
     return true;
 }
-int ft8dec_base, ft8dec_nring = 101;
+int ftxdec_base, ftxdec_nring = 101;
 uint32_t rx_budget_ms; /* (test) console: budget; 0: the mode's */
 
 static SemaphoreHandle_t lock; /* messages, stats, GUI history, call hashes */
@@ -245,11 +245,11 @@ static void store_blank(uint32_t phys)
     uint16_t k0 = tx_k0;
     floor_view[phys] = floor_view[prev];
     ws2.floor_[phys] = ws2.floor_[prev];
-    memset(ws2.row, ft8dec_fill, ROW2);
+    memset(ws2.row, ftxdec_fill, ROW2);
     for (uint32_t r = 0; k0 != 0xFFFFu && r < TSUB * 2u; r++) {
         memset(ws2.row + r * NUM_BINS + k0, WF_TX_LINE, md->proto == FTX_PROTOCOL_FT4 ? 4u : 8u);
     }
-    ft8dec_pack6(blk6(phys), 0, (int)ROW2, ws2.row);
+    ftxdec_pack6(blk6(phys), 0, (int)ROW2, ws2.row);
 }
 
 /* ---- messages ---- */
@@ -331,12 +331,12 @@ static unsigned chan_max(uint32_t phys, uint32_t c)
     for (uint32_t t = 0; t < TSUB; t++) {
         uint32_t i0 = t * 2u * NUM_BINS + k0;
         for (uint32_t k = 0; k < k1 - k0; k++) {
-            unsigned a = ft8dec_get6(m, (int)(i0 + k)), b = ft8dec_get6(m, (int)(i0 + NUM_BINS + k));
+            unsigned a = ftxdec_get6(m, (int)(i0 + k)), b = ftxdec_get6(m, (int)(i0 + NUM_BINS + k));
             a = a > b ? a : b;
             q = a > q ? a : q;
         }
     }
-    int d = (int)ws2.floor_[phys] + ft8dec_level[q] - (int)floor_view[phys];
+    int d = (int)ws2.floor_[phys] + ftxdec_level[q] - (int)floor_view[phys];
     unsigned g = 0;
     while (g < 15u && d >= (int)gui_lo[g + 1u]) {
         g++;
@@ -548,7 +548,7 @@ static void store_block(uint32_t phys)
     for (uint32_t i = 0; i < ROW2; i++) {
         ws2.row[i] = (uint8_t)quant6((int)ws2.row[i] - lo);
     }
-    ft8dec_pack6(blk6(phys), 0, (int)ROW2, ws2.row);
+    ftxdec_pack6(blk6(phys), 0, (int)ROW2, ws2.row);
 }
 
 /* ---- calibration tone measurement (in the audio task, from the rows' FFT) ---- */
@@ -700,9 +700,9 @@ static void ring_layout(void)
 {
     uint32_t hi = POOL_HI / BLK6;
     for (uint32_t i = 0; i < RING; i++) {
-        ft8dec_ring[i] = i < hi ? ws2.mag + i * BLK6 : mag_lo + (i - hi) * BLK6;
+        ftxdec_ring[i] = i < hi ? ws2.mag + i * BLK6 : mag_lo + (i - hi) * BLK6;
     }
-    ft8dec_nring = (int)RING;
+    ftxdec_nring = (int)RING;
 }
 
 /* Switches the mode, with the stream stopped and no decode running: the ring starts empty (the noise level). */
@@ -713,9 +713,9 @@ static void set_mode(uint8_t m)
     }
     md = &modes[m];
     ring_layout();
-    memset(ws2.row, ft8dec_fill, ROW2);
+    memset(ws2.row, ftxdec_fill, ROW2);
     for (uint32_t i = 0; i < RING; i++) {
-        ft8dec_pack6(blk6(i), 0, (int)ROW2, ws2.row);
+        ftxdec_pack6(blk6(i), 0, (int)ROW2, ws2.row);
         floor_view[i] = 0;
         ws2.floor_[i] = 0;
     }
@@ -1001,8 +1001,8 @@ static int wf_val(uint32_t base, int b, int t, int k)
 {
     uint32_t phys = (base + (uint32_t)b) % RING;
     int i = (int)((uint32_t)t * 2u * NUM_BINS + (uint32_t)k);
-    unsigned q0 = ft8dec_get6(blk6(phys), i), q1 = ft8dec_get6(blk6(phys), i + (int)NUM_BINS);
-    return ws2.floor_[phys] + ft8dec_level[q0 > q1 ? q0 : q1];
+    unsigned q0 = ftxdec_get6(blk6(phys), i), q1 = ftxdec_get6(blk6(phys), i + (int)NUM_BINS);
+    return ws2.floor_[phys] + ftxdec_level[q0 > q1 ? q0 : q1];
 }
 
 static int snr_of(uint32_t base, const ftx_candidate_t *c, const ftx_message_t *msg)
@@ -1068,7 +1068,7 @@ int rx_dec_min = MIN_SCORE, rx_dec_osd = 1, rx_dec_sub = 1, rx_dec_ap = 1, rx_de
 
 /* A-priori patterns for this slot: [our call] ... and, in a QSO, [our call] [partner] .... Only for standard calls
  * (message type 1/2). Returns how many. */
-static int make_ap(ft8dec_ap_t ap[2])
+static int make_ap(ftxdec_ap_t ap[2])
 {
     int n = 0;
     if (!cfg.call[0]) {
@@ -1146,13 +1146,13 @@ static void decode_task(void *arg)
         uint32_t base = dec_req_base;
         int32_t slot = dec_req_slot, resid = dec_req_resid;
         TickType_t t0 = xTaskGetTickCount();
-        ft8dec_base = (int)base;
+        ftxdec_base = (int)base;
         wf.max_blocks = DEC_BLOCKS;
         wf.num_blocks = DEC_BLOCKS;
         wf.num_bins = NUM_BINS;
         wf.time_osr = TSUB;
         wf.freq_osr = 1;
-        wf.mag = ws2.mag; /* not read: the decoder reads ft8dec_ring */
+        wf.mag = ws2.mag; /* not read: the decoder reads ftxdec_ring */
         wf.block_stride = (int)ROW;
         wf.protocol = (ftx_protocol_t)md->proto;
         /* freq_osr 2: search at 6.25 Hz (wf, the view of the larger of each pair), then each candidate to the best
@@ -1165,9 +1165,9 @@ static void decode_task(void *arg)
         wf2.freq_osr = 2;
         wf2.block_stride = (int)ROW2;
         ftx_waterfall_t *wd = two ? &wf2 : &wf; /* the one decoded */
-        ft8dec_floor = ws2.floor_;
+        ftxdec_floor = ws2.floor_;
         /* a-priori: messages to us (our call known), and in a QSO from our partner (both calls known) */
-        static ft8dec_ap_t ap[2];
+        static ftxdec_ap_t ap[2];
         int nap = rx_dec_ap ? make_ap(ap) : 0;
         static ftx_candidate_t dc[MAXDEC]; /* the decoded ones, for the subtraction */
         static uint8_t ok_bits[(MAX_CANDS + 7) / 8];
@@ -1180,8 +1180,8 @@ static void decode_task(void *arg)
         /* (test) cycles per stage: candidate search, the move to 3.125 Hz, the residual drift, subtraction, each
          * pass's decodes */
         uint32_t cy_find = 0, cy_refine = 0, cy_resid = 0, cy_sub = 0, cy_pass[3] = {0, 0, 0}, cy_t;
-        memset(&ft8dec_prof, 0, sizeof ft8dec_prof);
-        ft8dec_clk = clock_cycles;
+        memset(&ftxdec_prof, 0, sizeof ftxdec_prof);
+        ftxdec_clk = clock_cycles;
         /* a drift common to the whole slot (the Si4732 after our own TX: agent-docs/si4732-drift-after-tx.md) out of
          * both planes first. Blocks -4..88: the previous slot's decode moved its own up to -5. */
         float drift[2] = {0, 0};
@@ -1219,8 +1219,8 @@ static void decode_task(void *arg)
                 cy_t = clock_cycles();
                 for (int j = 0; pass == 2 && j < nd; j++) {
                     /* +-1 6.25 Hz bin around each tone, both planes: the search's view sees it too */
-                    ft8dec_map(wd);
-                    ft8dec_subtract(wd, &dc[j], seen[j], 0, 2, 1);
+                    ftxdec_map(wd);
+                    ftxdec_subtract(wd, &dc[j], seen[j], 0, 2, 1);
                 }
                 cy_sub += clock_cycles() - cy_t;
                 TickType_t ts = xTaskGetTickCount();
@@ -1229,16 +1229,16 @@ static void decode_task(void *arg)
                 cy_find += clock_cycles() - cy_t;
                 cy_t = clock_cycles();
                 if (two) {
-                    ft8dec_map(&wf2);
+                    ftxdec_map(&wf2);
                     for (int i = 0; i < n; i++) {
-                        ft8dec_refine(&wf2, &cands[i]);
+                        ftxdec_refine(&wf2, &cands[i]);
                     }
                 }
                 cy_refine += clock_cycles() - cy_t;
                 ms_cand += (uint32_t)(xTaskGetTickCount() - ts);
                 memset(ok_bits, 0, sizeof ok_bits);
             }
-            ft8dec_map(wd);
+            ftxdec_map(wd);
             cy_t = clock_cycles();
             for (int i = 0; i < n && nd < MAXDEC; i++) {
                 if ((uint32_t)(xTaskGetTickCount() - t0) > pdMS_TO_TICKS(DEC_BUDGET_MS)) {
@@ -1264,13 +1264,13 @@ static void decode_task(void *arg)
                 ftx_message_t msg;
                 ftx_decode_status_t ds;
                 bool okd = false;
-                ft8dec_osd_max = rx_dec_osd && i < OSD_CANDS ? OSD_MAX_D : 0;
-                ft8dec_last_osd = -1;
+                ftxdec_osd_max = rx_dec_osd && i < OSD_CANDS ? OSD_MAX_D : 0;
+                ftxdec_last_osd = -1;
                 if (pass != 1) {
                     okd = ftx_decode_candidate(wd, &cands[i], LDPC_ITERS, &msg, &ds);
                 } else {
                     for (int k = 0; k < nap && !okd; k++) {
-                        okd = ft8dec_decode_ap(wd, &cands[i], LDPC_ITERS, &ap[k], AP_MAX_HARD, &msg, &ds);
+                        okd = ftxdec_decode_ap(wd, &cands[i], LDPC_ITERS, &ap[k], AP_MAX_HARD, &msg, &ds);
                     }
                 }
                 if (!okd) {
@@ -1289,7 +1289,7 @@ static void decode_task(void *arg)
                 if (ftx_message_decode(&msg, &rx_hash_if, m->text, &offs) != FTX_MESSAGE_RC_OK) {
                     continue;
                 }
-                if (ft8dec_last_osd >= 0) {
+                if (ftxdec_last_osd >= 0) {
                     /* OSD finds a codeword in noise now and then: keep only standard messages with known calls */
                     unsigned i3 = (msg.payload[9] >> 3) & 7u;
                     if ((i3 != 1u && i3 != 2u) || strstr(m->text, "<...>")) {
@@ -1354,7 +1354,7 @@ static void decode_task(void *arg)
         xSemaphoreTake(lock, portMAX_DELAY);
         st.seq_slot = slot; /* the radio decides its next message only after this */
         xSemaphoreGive(lock);
-        ft8radio_recheck(slot);
+        ftxradio_recheck(slot);
         /* the console log last: a slow cable must not delay the sequencer (late replies, wrong swaps) */
         if (cfg.uart_log) {
             char hms[9];
@@ -1367,7 +1367,7 @@ static void decode_task(void *arg)
                            (unsigned long)ms, (unsigned long)ms_cand, (int)(drift[0] * 10.0f), drift_moved,
                            (unsigned long)ms_drift, med);
 #define CMS(c) ((unsigned long)((c) / (SYSCLK_HZ / 1000u)))
-            const ft8dec_prof_t *pf = &ft8dec_prof;
+            const ftxdec_prof_t *pf = &ftxdec_prof;
             console_printf("P find %lu refine %lu resid %lu/%d sub %lu pass %lu/%lu/%lu | sync %lu extract %lu "
                            "ldpc %lu/%u ok %u osd %lu/%u gated %u skip %d\r\n",
                            CMS(cy_find), CMS(cy_refine), CMS(cy_resid), refined, CMS(cy_sub), CMS(cy_pass[0]),
@@ -1401,7 +1401,7 @@ int32_t rx_dump_last(void (*put)(const uint8_t *b, uint32_t n))
     return last_dec_slot;
 }
 
-/* Debug: the last decoded slot as stored (6-bit, ft8dec.h), without stopping the waterfall: DEC_BLOCKS floors, then
+/* Debug: the last decoded slot as stored (6-bit, ftxdec.h), without stopping the waterfall: DEC_BLOCKS floors, then
  * DEC_BLOCKS blocks of BLK6 bytes, sent straight from the ring. Sending a block (~120 ms at 115200) is quicker than
  * storing one (160 ms), so the dump stays ahead of the writer when it starts within ~1.5 s of the decode. Returns
  * the first block the writer may have reached before it was sent (DEC_BLOCKS: none). Decoded signals are already

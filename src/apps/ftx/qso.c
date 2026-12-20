@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-#include "ft8msg.h"
+#include "ftxmsg.h"
 #include "qso.h"
 #include "app.h"
 #include "qlog.h"
@@ -88,10 +88,10 @@ static void rpt(char *out, size_t n, int8_t v, bool r)
 static void text_locked(uint8_t step, char out[36])
 {
     char r[8];
-    /* A non-standard call (ft8msg.h) goes in full in messages without a report and as <hash> in those with one.
+    /* A non-standard call (ftxmsg.h) goes in full in messages without a report and as <hash> in those with one.
      * FT8 cannot carry two non-standard calls in one message. */
-    bool me_std = ft8msg_std_call(cfg.call);
-    bool dx_std = !q.dx[0] || ft8msg_std_call(q.dx);
+    bool me_std = ftxmsg_std_call(cfg.call);
+    bool dx_std = !q.dx[0] || ftxmsg_std_call(q.dx);
     if (!q.dx[0] && step != 6) {
         dx_std = me_std; /* no partner yet: show the plain form */
     }
@@ -180,7 +180,7 @@ static int words(const char *t, char w[4][14])
             t++;
         }
         w[n][k] = 0;
-        ft8msg_unhash(w[n]); /* "<PJ4/K1ABC>" -> "PJ4/K1ABC" */
+        ftxmsg_unhash(w[n]); /* "<PJ4/K1ABC>" -> "PJ4/K1ABC" */
         n++;
     }
     return n;
@@ -247,8 +247,8 @@ static void qso_end(bool completed)
         memset(r, 0, sizeof *r);
         r->t_on = q.t_on;
         r->t_off = utc_s_or_0();
-        r->flags = (uint8_t)((q.t_on && r->t_off ? QLOG_F_TIME : 0u) | (q.have_rcvd ? QLOG_F_RCVD : 0u) |
-                             (rx_ft4() ? QLOG_F_FT4 : 0u));
+        r->flags = (uint8_t)((q.t_on && r->t_off ? QLOG_F_TIME : 0u) | (q.have_rcvd ? QLOG_F_RCVD : 0u));
+        r->mode = rx_ft4() ? QLOG_FT4 : QLOG_FT8;
         if (!(r->flags & QLOG_F_TIME)) {
             r->t_on = r->t_off = 0;
         }

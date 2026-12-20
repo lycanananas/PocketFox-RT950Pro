@@ -41,7 +41,7 @@ With the wander, the synthetic signal falls off about as slowly as the radio's. 
 64 values over the block's floor (median - 4 dB): 1 dB steps up to 40 dB, then 2 dB steps up to 87 dB (the 4-bit
 top was 76 dB). Others tried on the bench were about as good: 0.5 dB steps to 12 dB, then 1.5 dB (top 70.5 dB);
 1.5 dB steps throughout (94 dB); 1 dB to 30 dB, then 2 dB. The values are a formula (`quant6()` in
-`src/apps/ft8/rx.c`), not a search.
+`src/apps/ftx/rx.c`), not a search.
 
 With finer levels the sync scores on noise come out higher, so twice as many noise candidates passed the minimum
 score of 6. The minimum is now 7: as sensitive as 6 was with 4 bits, with fewer LDPC runs.
@@ -64,7 +64,7 @@ No false decodes anywhere. On the old 4-bit radio dumps the levels can only be t
 were marginal LDPC cases (two strong signals of one slot after our CQ went from 0 to 5 errors with values moved by
 0.5 dB).
 
-The half-tone retry stays: without it `dense` drops to 541. Tone tracking (`FT8DEC_TRACK`) with 6 bits: +2 and +3
+The half-tone retry stays: without it `dense` drops to 541. Tone tracking (`FTXDEC_TRACK`) with 6 bits: +2 and +3
 decodes on `wtx` and `wmix`, but -30 on `edge` (weak signals); it stays off.
 
 ## RAM and time
@@ -73,7 +73,7 @@ decodes on `wtx` and `wmix`, but -30 on `edge` (weak signals); it stays off.
   (where the 4-bit 3.125 Hz ring was), 33 in RAM1 (where the 4-bit 6.25 Hz ring was). 136 KB in all, the same as
   the two 4-bit planes.
 - The 6.25 Hz plane the candidate search reads is no longer stored: it is the larger of each pair, read from the
-  6-bit plane (`ft8dec.c`). The search unpacks the rows its sync needs into a cache (3 Costas arrays x 9 blocks;
+  6-bit plane (`ftxdec.c`). The search unpacks the rows its sync needs into a cache (3 Costas arrays x 9 blocks;
   the next start time reuses 8 of each 9) and sums row bytes for four frequencies at a time (`UXTAB16` on the
   Cortex-M4). Same scores as before, bit for bit, checked on the host.
 - The cache (13 KB) shares its memory with the drift fix, which runs before the search in the same task. RAM1 use is

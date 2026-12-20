@@ -17,7 +17,7 @@ MEMORY
 {
   /* The program ends below 0x080EF800: the 2 KB sector 0x080EF800-0x080EFFFF counts the RAM size writes at start
    * (src/platform/memsetup.c, the memory tool too). Not ours above it: 0x080F0000 (a sector other firmware uses as a marker,
-   * left alone); 0x080F8000-0x080FF7FF the QSO log (src/apps/ft8/qlog.c); 0x080FF800 the settings (src/core/app.c). */
+   * left alone); 0x080F8000-0x080FF7FF the QSO log (src/services/qlog/qlog.c); 0x080FF800 the settings (src/core/app.c). */
   FLASH (rx)  : ORIGIN = 0x08003000, LENGTH = 946K
   RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 96K
   RAM2  (rwx) : ORIGIN = 0x20018000, LENGTH = 128K
@@ -46,8 +46,8 @@ SECTIONS
 
   .text ORIGIN(FLASH) + 0x800 :
   {
-    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ft8msg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *mem.c.obj *memsetup.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .text*)
-    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ft8msg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *mem.c.obj *memsetup.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .rodata*)
+    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ftxmsg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *mem.c.obj *memsetup.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .text*)
+    *(EXCLUDE_FILE(*ui.c.obj *logo.c.obj *font8x16.c.obj *cmd.c.obj *qlog.c.obj *ftxmsg.c.obj *gps.c.obj *lcd.c.obj *spiflash.c.obj *ssbpatch.c.obj *app.c.obj *eopb0.c.obj *mem.c.obj *memsetup.c.obj *bkrx.c.obj *qso.c.obj *keys.c.obj *battery.c.obj *console.c.obj *lib_a-*printf*.o *lib_a-dtoa*.o *lib_a-*vfprintf*.o *lib_a-mprec.o *lib_a-strto*.o *libc_a-*printf*.o *libc_a-dtoa*.o *libc_a-mprec.o *libc_a-strto*.o) .rodata*)
     KEEP(*(.init))
     KEEP(*(.fini))
     . = ALIGN(4);

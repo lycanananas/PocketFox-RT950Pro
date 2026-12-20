@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "dedrift.h"
-#include "ft8dec.h"
+#include "ftxdec.h"
 
 #include <ft8/constants.h>
 #include <ft8/encode.h>
@@ -16,7 +16,7 @@
 #define Q_MIN      0.25f /* normalised correlation a segment needs to count */
 #define SPAN_MIN   2.0f  /* fine bins at either end of the slot: the estimate leans ~0.3 Hz/s without a drift */
 
-/* Work memory, in the decoder's scratch area (ft8dec.h: free while no candidate search runs). */
+/* Work memory, in the decoder's scratch area (ftxdec.h: free while no candidate search runs). */
 typedef struct {
     /* mode 0/1: mean level per fine bin over each segment; mode 2: the three arrays' sync rows (the same memory) */
     union {
@@ -27,8 +27,8 @@ typedef struct {
     uint16_t acc16[MAXFINE];
     uint8_t tmp[MAXFINE];
 } work_t;
-_Static_assert(sizeof(work_t) <= FT8DEC_SCRATCH, "ft8dec.h FT8DEC_SCRATCH: dedrift's work memory");
-#define WK      ((work_t *)(void *)ft8dec_scratch)
+_Static_assert(sizeof(work_t) <= FTXDEC_SCRATCH, "ftxdec.h FTXDEC_SCRATCH: dedrift's work memory");
+#define WK      ((work_t *)(void *)ftxdec_scratch)
 #define prof    WK->buf.prof
 #define det_ref WK->d_ref
 #define det_s   WK->d_s
@@ -60,7 +60,7 @@ static inline int fidx(int t, int k, int nb) { return t * 2 * nb + (k & 1) * nb 
 /* values n0 .. n0 + n - 1 of p to levels or raw values */
 static void unpack_row(const uint8_t *p, int n0, int n, uint8_t *out, const uint8_t *map)
 {
-    ft8dec_unpack6(p, n0, n, out, map);
+    ftxdec_unpack6(p, n0, n, out, map);
 }
 
 /* moves block b by o fine bins (rounded): new[k] = old[k + o]. false: nothing moved.
@@ -84,9 +84,9 @@ static bool shift_block(const dedrift_wf_t *w, int b, float o)
         unpack_row(m2, t * nf, nf, tmp, NULL);
         for (int n = 0; n < nf; n++) {
             int p = n >= nb, c = n - p * nb, src = c + dc[p];
-            tmp2[n] = (src >= 0 && src < nb) ? tmp[sp[p] * nb + src] : ft8dec_fill; /* edges: about the median */
+            tmp2[n] = (src >= 0 && src < nb) ? tmp[sp[p] * nb + src] : ftxdec_fill; /* edges: about the median */
         }
-        ft8dec_pack6(m2, t * nf, nf, tmp2);
+        ftxdec_pack6(m2, t * nf, nf, tmp2);
     }
     return true;
 }
@@ -117,7 +117,7 @@ int dedrift(const dedrift_wf_t *w, float rate_out[2])
             const uint8_t *m = w->blk[b];
             for (int t = 0; t < w->tsub; t++) {
                 for (int k = 0; k < nf; k++) {
-                    acc16[k] += ft8dec_level[ft8dec_get6(m, fidx(t, k, nb))];
+                    acc16[k] += ftxdec_level[ftxdec_get6(m, fidx(t, k, nb))];
                 }
             }
         }
@@ -265,7 +265,7 @@ static void sync_row(const dedrift_wf_t *w, int s0, int k, int16_t *out, int nf)
         if (s < 0 || b >= w->nblk) {
             continue;
         }
-        unpack_row(w->blk[b], t * 2 * nb, 2 * nb, lv, ft8dec_level);
+        unpack_row(w->blk[b], t * 2 * nb, 2 * nb, lv, ftxdec_level);
         /* fine bin f = 2c + p: plane p's c. The 8 tones of a group at f: f, f+2 .. f+14 (c .. c+7 of the same
          * plane); the expected one against their sum (x8) */
         const int cj = costas7[j];
@@ -419,7 +419,7 @@ static void sync_row4(const dedrift_wf_t *w, int s0, int m, int16_t *out, int nf
         if (s < 0 || b >= w->nblk) {
             continue;
         }
-        unpack_row(w->blk[b], t * 2 * nb, 2 * nb, lv, ft8dec_level);
+        unpack_row(w->blk[b], t * 2 * nb, 2 * nb, lv, ftxdec_level);
         const int cj = kFT4_Costas_pattern[m][j];
         for (int p = 0; p < 2; p++) {
             const uint8_t *L = lv + p * nb;
@@ -540,9 +540,9 @@ _Static_assert(sizeof(rf_work_t) <= sizeof WK->buf, "dedrift_refine's work memor
 static inline int lv_at(const dedrift_wf_t *w, int b, int t, int k)
 {
     if (k < 0 || k >= 2 * w->nbins) {
-        return ft8dec_level[ft8dec_fill];
+        return ftxdec_level[ftxdec_fill];
     }
-    return ft8dec_level[ft8dec_get6(w->blk[b], fidx(t, k, w->nbins))];
+    return ftxdec_level[ftxdec_get6(w->blk[b], fidx(t, k, w->nbins))];
 }
 
 /* level -> the code whose level is nearest, for every level a byte holds (built per call: the table may change) */
@@ -550,7 +550,7 @@ static void make_inv(uint8_t *inv)
 {
     int q = 0;
     for (int v = 0; v < 256; v++) {
-        while (q + 1 < FT8DEC_NLEV && ft8dec_level[q + 1] - v <= v - ft8dec_level[q]) {
+        while (q + 1 < FTXDEC_NLEV && ftxdec_level[q + 1] - v <= v - ftxdec_level[q]) {
             q++;
         }
         inv[v] = (uint8_t)q;
@@ -566,17 +566,17 @@ static bool shift_frac(const dedrift_wf_t *w, int b, float o, const uint8_t *inv
     }
     o = o > MAXLAG ? MAXLAG : o < -MAXLAG ? -MAXLAG : o;
     const int i0 = (int)(o + MAXLAG) - MAXLAG; /* floor */
-    const int fr = (int)((o - (float)i0) * 256.0f + 0.5f), fl = ft8dec_level[ft8dec_fill];
+    const int fr = (int)((o - (float)i0) * 256.0f + 0.5f), fl = ftxdec_level[ftxdec_fill];
     uint8_t *m2 = w->blk[b], *lv = tmp, *q = tmp2;
     for (int t = 0; t < w->tsub; t++) {
-        unpack_row(m2, t * nf, nf, lv, ft8dec_level); /* fine bin 2c + p at p * nb + c */
+        unpack_row(m2, t * nf, nf, lv, ftxdec_level); /* fine bin 2c + p at p * nb + c */
         for (int n = 0; n < nf; n++) {
             int p = n >= nb, k = 2 * (n - p * nb) + p + i0;
             int a = k >= 0 && k < nf ? lv[(k & 1) * nb + (k >> 1)] : fl;
             int z = k + 1 >= 0 && k + 1 < nf ? lv[((k + 1) & 1) * nb + ((k + 1) >> 1)] : fl;
             q[n] = inv[(a * (256 - fr) + z * fr + 128) >> 8];
         }
-        ft8dec_pack6(m2, t * nf, nf, q);
+        ftxdec_pack6(m2, t * nf, nf, q);
     }
     return true;
 }

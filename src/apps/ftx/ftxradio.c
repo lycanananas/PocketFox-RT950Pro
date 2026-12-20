@@ -1,14 +1,14 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* The FT8 app's transmitter, run by the radio task (radio.c asks ft8radio_poll every 10 ms): when a message goes
+/* The FT8 app's transmitter, run by the radio task (radio.c asks ftxradio_poll every 10 ms): when a message goes
  * out in the slot, its symbols and tone frequencies, the late start, and the swap when a late decode changes what
  * should be sent. Moved from radio.c (2026-12-11): the radio no longer decides when or what FT8 sends. It still
  * uses the FT8 code for calibration and the tune signal (AGENTS.md, Source layout). */
-#include "ft8radio.h"
+#include "ftxradio.h"
 #include "app.h"
 #include "console.h"
-#include "ft8msg.h"
-#include "ft8tx.h"
+#include "ftxmsg.h"
+#include "ftxtx.h"
 #include "qso.h"
 #include "radio_app.h"
 #include "rfpath.h"
@@ -24,7 +24,7 @@
 #include <ft8/message.h>
 #include <string.h>
 
-#define TX_GLIDE_MS 103   /* ft8tx_run: from the key to symbol 0 */
+#define TX_GLIDE_MS 103   /* ftxtx_run: from the key to symbol 0 */
 #define TX_SYM0_MS  500u  /* symbol 0 after the slot start (the FT8 convention) */
 /* Late in the slot: the whole message may start up to TX_SLIP_MS late (the other station sees DT up to +0.5 s, FT4
  * +0.3 s, and still has its time to decode); later than that it starts on the symbol that is due by the clock, the
@@ -41,19 +41,19 @@ static const txmode_t *txm(void) { return rx_ft4() ? &tx4 : &tx8; }
 #define TX_LAST_SYM (txm()->last_sym)
 #define TX_PREP_MS  (20u + TX_GLIDE_MS + 10u) /* relay settle, the glide, margin */
 /* Wait for the previous slot's decode (and the sequencer's answer to it) only as long as the whole message can still
- * start: later, start with what the sequencer has and let a late decode swap the rest (ft8radio_recheck). */
+ * start: later, start with what the sequencer has and let a late decode swap the rest (ftxradio_recheck). */
 #define TX_DEC_WAIT_MS (TX_SYM0_MS + TX_SLIP_MS - TX_PREP_MS)
 
 extern ftx_callsign_hash_interface_t rx_hash_if;
 
-/* The message's symbols; NULL if ready, else why not. Also called by the decode task (ft8radio_recheck). */
+/* The message's symbols; NULL if ready, else why not. Also called by the decode task (ftxradio_recheck). */
 static const char *tx_encode(const char *text, uint8_t *sym)
 {
     ftx_message_t msg;
     if (!cfg.call[0]) {
         return "TX: set your callsign";
     }
-    if (ft8msg_encode(&msg, &rx_hash_if, text) != FTX_MESSAGE_RC_OK) {
+    if (ftxmsg_encode(&msg, &rx_hash_if, text) != FTX_MESSAGE_RC_OK) {
         return "TX: message not encodable";
     }
     /* ft8_lib packs some calls it cannot represent (e.g. 4 letters after the digit) without an error: decode our
@@ -71,7 +71,7 @@ static const char *tx_encode(const char *text, uint8_t *sym)
     return NULL;
 }
 
-static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t *sym)
+static const char *tx_params(const char *text, uint16_t hz, ftxtx_t *p, uint8_t *sym)
 {
     const char *why = tx_encode(text, sym);
     if (why) {
@@ -80,7 +80,7 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     /* carrier on a 10 Hz step: tone 0 = carrier + 55.5..65.5 Hz. FT4's tones (3 x 20.83 Hz) need more than the
      * mantissa's 256 steps at exponent 2: exponent 3 (twice the deviation per step), tone 0 = carrier + 112..121 Hz */
     bool ft4 = rx_ft4();
-    float b = ft4 ? 2.0f * FT8TX_TONE_B : FT8TX_TONE_B;
+    float b = ft4 ? 2.0f * FTXTX_TONE_B : FTXTX_TONE_B;
     uint32_t lo = ft4 ? 112u : 56u;
     uint32_t want = band_dial(cfg.band) + hz; /* tone 0, Hz */
     uint32_t c = (want - lo) / 10u * 10u;
@@ -117,14 +117,14 @@ static uint32_t tx_first_sym(uint32_t pos, uint32_t *at_ms)
 }
 
 /* A decode that comes in after our transmission started (late, or the sequencer moved on) may change what we
- * should be sending: the decode task re-encodes it here and the rest of the message is swapped (ft8tx_swap). In a QSO
+ * should be sending: the decode task re-encodes it here and the rest of the message is swapped (ftxtx_swap). In a QSO
  * only the end differs (report, R, RR73, 73, CRC: from about symbol 26, 4.7 s), so this works for most of the
  * message. */
 static uint8_t swap_sym[FTX_SYMBOLS_MAX];
 static char swap_text[36];
 static volatile bool swap_posted;
 
-void ft8radio_recheck(int32_t decoded_slot)
+void ftxradio_recheck(int32_t decoded_slot)
 {
     radio_status_t s = radio_status();
     if (s.state != RS_TX || s.tx_slot != decoded_slot + 1 || swap_posted || !strcmp(s.tx_text, "TUNE")) {
@@ -143,7 +143,7 @@ void ft8radio_recheck(int32_t decoded_slot)
     if (same) {
         strcpy(swap_text, text);
         swap_posted = true;
-        ft8tx_swap(swap_sym);
+        ftxtx_swap(swap_sym);
     }
     xSemaphoreGive(radio_lock);
     if (same && cfg.uart_log) {
@@ -157,13 +157,13 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     char text[36];
     strncpy(text, text_in, sizeof text - 1u);
     text[sizeof text - 1u] = 0;
-    ft8tx_t p;
-    /* state and slot together: ft8radio_recheck looks at both. A swap left from an earlier transmission is dropped,
-     * and radio_halt() (ft8tx_abort) counts from here on: the UI sees RS_TX from this point. */
+    ftxtx_t p;
+    /* state and slot together: ftxradio_recheck looks at both. A swap left from an earlier transmission is dropped,
+     * and radio_halt() (ftxtx_abort) counts from here on: the UI sees RS_TX from this point. */
     xSemaphoreTake(radio_lock, portMAX_DELAY);
-    ft8tx_swap_clear();
+    ftxtx_swap_clear();
     swap_posted = false;
-    ft8tx_abort = false;
+    ftxtx_abort = false;
     radio_rs.tx_slot = slot;
     strncpy(radio_rs.tx_text, text, sizeof radio_rs.tx_text - 1u);
     radio_rs.tx_ms = 0;
@@ -200,10 +200,10 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
             uint32_t held = 0;
             p.sym = sym;
             p.first = first;
-            /* TX turned off (PTT, the TX key, console) between qso_tx_for() and RS_TX, before ft8tx_abort counted:
+            /* TX turned off (PTT, the TX key, console) between qso_tx_for() and RS_TX, before ftxtx_abort counted:
              * check it here too */
-            if (!ft8tx_abort && qso_get().tx_enabled) {
-                rc = ft8tx_run(&p, &held);
+            if (!ftxtx_abort && qso_get().tx_enabled) {
+                rc = ftxtx_run(&p, &held);
             } else {
                 rc = -102;
             }
@@ -221,16 +221,16 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     /* a swap asked for during the run: what actually went out */
     bool swapped = false;
     if (swap_posted) {
-        int r = ft8tx_swap_result();
-        swapped = r == FT8TX_SWAP_DONE && strcmp(swap_text, text) != 0;
+        int r = ftxtx_swap_result();
+        swapped = r == FTXTX_SWAP_DONE && strcmp(swap_text, text) != 0;
         if (swapped) {
             strcpy(text, swap_text);
         }
         if (cfg.uart_log) {
-            console_printf("T swap %s\r\n", r == FT8TX_SWAP_DONE ? "done" : r == FT8TX_SWAP_LATE ? "too late" : "not reached");
+            console_printf("T swap %s\r\n", r == FTXTX_SWAP_DONE ? "done" : r == FTXTX_SWAP_LATE ? "too late" : "not reached");
         }
     }
-    ft8tx_swap_clear();
+    ftxtx_swap_clear();
     swap_posted = false;
     radio_rx_path();
     radio_rx_retune();
@@ -243,7 +243,7 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     qso_tx_done(slot, text, rc, (uint8_t)first, swapped);
 }
 
-uint32_t ft8radio_tx_wait_ms(int parity)
+uint32_t ftxradio_tx_wait_ms(int parity)
 {
     uint64_t now = utc_ms();
     int32_t slot = (int32_t)(now / RX_SLOT_MS);
@@ -255,7 +255,7 @@ uint32_t ft8radio_tx_wait_ms(int parity)
     return (uint32_t)((uint64_t)next * RX_SLOT_MS + TX_SYM0_MS - now);
 }
 
-bool ft8radio_sending(int32_t slot, bool *here)
+bool ftxradio_sending(int32_t slot, bool *here)
 {
     qso_t q = qso_get();
     bool sending = q.active && q.tx_enabled;
@@ -263,7 +263,7 @@ bool ft8radio_sending(int32_t slot, bool *here)
     return sending;
 }
 
-bool ft8radio_poll(int32_t slot, uint32_t pos)
+bool ftxradio_poll(int32_t slot, uint32_t pos)
 {
     static int32_t tx_checked = INT32_MIN;
     /* transmit in this slot? Checked again and again until it is too late, so a reply chosen in the middle of

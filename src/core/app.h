@@ -55,7 +55,7 @@ typedef enum { CAL_OFF = 0, CAL_30, CAL_START, CAL_15, CAL_60, CAL_TYPES } cal_a
 typedef enum { AGC_CHIP = 0, AGC_SLOT, AGC_TYPES } agc_mode_t;
 /* Receiver (cfg.rx): the Si4732 (SSB), or BK4829 chip 1 (DSB, 18-30 MHz; below that the Si4732 receives). */
 typedef enum { RX_SI4732 = 0, RX_BK4829, RX_CHIPS } rx_chip_t;
-/* The slot's common drift taken out before decoding (cfg.drift; src/apps/ft8/dedrift.c): from the Costas arrays
+/* The slot's common drift taken out before decoding (cfg.drift; src/apps/ftx/dedrift.c): from the Costas arrays
  * (the default), or the older segment methods, or off. */
 typedef enum { DRIFT_COSTAS = 0, DRIFT_LINE, DRIFT_PIECE, DRIFT_OFF, DRIFT_TYPES } drift_fix_t;
 extern const char *const pick_names[PICK_TYPES];

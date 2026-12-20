@@ -50,7 +50,7 @@ const char *txleak_strerror(txleak_err_t e);
 /* Keys and returns; the caller must txleak_stop() (the guard does it at TXLEAK_MAX_MS anyway). */
 txleak_err_t txleak_start(int chip, uint32_t hz, txleak_stage_t stage);
 /* Stage B1 without the PA, with the caller's tone generator set (REG_71 word71, REG_70 tone70) written right after
- * the key: ft8tx_cal_start's FT8 tone as a calibration reference. */
+ * the key: ftxtx_cal_start's FT8 tone as a calibration reference. */
 txleak_err_t txleak_start_tone(int chip, uint32_t hz, uint16_t tone70, uint16_t word71);
 void txleak_stop(void);
 

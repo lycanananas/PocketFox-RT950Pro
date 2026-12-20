@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* The FT4 receiver on the PC: src/apps/ft8/rx.c in its FT4 mode (rx_set_proto), on host stand-ins as tests/rx_test.c,
+/* The FT4 receiver on the PC: src/apps/ftx/rx.c in its FT4 mode (rx_set_proto), on host stand-ins as tests/rx_test.c,
  * fed with FT4 slots made here: GFSK (BT 1, as WSJT-X) signals in white noise from a fixed seed, at the ADC's
  * 10666.67 S/s (240 MHz / 22500) and 12 bits, 7.5 s slots.
  *
@@ -8,13 +8,13 @@
  * every message in tests/rx4_baseline.txt decoded again (UPDATE=1 build-sim/tests/rx4 writes it). The drift scene
  * has the common drift our own TX leaves in the Si4732 (2 Hz/s); the weak scenes are at -15 and -16 dB.
  *
- * run.sh: unit src/apps/ft8/rx.c
- * run.sh: deps src/apps/ft8/ft8dec.c src/apps/ft8/ft8dec_ldpc.c src/apps/ft8/dedrift.c src/apps/ft8/tables.c tests/host/rtos.c FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/ldpc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c FT8LIB/ft8/encode.c
+ * run.sh: unit src/apps/ftx/rx.c
+ * run.sh: deps src/apps/ftx/ftxdec.c src/apps/ftx/ftxdec_ldpc.c src/apps/ftx/dedrift.c src/apps/ftx/tables.c tests/host/rtos.c FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/ldpc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c FT8LIB/ft8/encode.c
  */
 #include "rx.h"
 #include "app.h"
 #include "console.h"
-#include "ft8radio.h"
+#include "ftxradio.h"
 #include "mem.h"
 #include "qso.h"
 #include "rtos.h"
@@ -48,7 +48,7 @@ void console_printf(const char *fmt, ...)
         va_end(a);
     }
 }
-void ft8radio_recheck(int32_t decoded_slot) { (void)decoded_slot; }
+void ftxradio_recheck(int32_t decoded_slot) { (void)decoded_slot; }
 bool mem_big(void) { return true; }
 qso_t qso_get(void)
 {

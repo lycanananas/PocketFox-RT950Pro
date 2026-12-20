@@ -1,11 +1,11 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* FT8 message encoding with non-standard callsigns (see ft8msg.h). */
-#include "ft8msg.h"
+/* FT8 message encoding with non-standard callsigns (see ftxmsg.h). */
+#include "ftxmsg.h"
 
 #include <string.h>
 
-/* no-op hash table: ft8msg_std_call must not fill the receiver's table */
+/* no-op hash table: ftxmsg_std_call must not fill the receiver's table */
 static bool nolookup(ftx_callsign_hash_type_t t, uint32_t h, char *c)
 {
     (void)t;
@@ -20,7 +20,7 @@ static void nosave(const char *c, uint32_t n22)
 }
 static ftx_callsign_hash_interface_t nohash = {.lookup_hash = nolookup, .save_hash = nosave};
 
-bool ft8msg_std_call(const char *call)
+bool ftxmsg_std_call(const char *call)
 {
     if (strlen(call) < 3 || strlen(call) > 11 || strchr(call, '<')) {
         return false;
@@ -38,7 +38,7 @@ bool ft8msg_std_call(const char *call)
     return strcmp(de, call) == 0;
 }
 
-void ft8msg_unhash(char *w)
+void ftxmsg_unhash(char *w)
 {
     size_t n = strlen(w);
     if (n > 2 && w[0] == '<' && w[n - 1] == '>' && strcmp(w, "<...>") != 0) {
@@ -52,7 +52,7 @@ static bool is_end_word(const char *x)
     return !x[0] || !strcmp(x, "RRR") || !strcmp(x, "RR73") || !strcmp(x, "73");
 }
 
-ftx_message_rc_t ft8msg_encode(ftx_message_t *msg, ftx_callsign_hash_interface_t *hif, const char *text)
+ftx_message_rc_t ftxmsg_encode(ftx_message_t *msg, ftx_callsign_hash_interface_t *hif, const char *text)
 {
     char w[4][16];
     int n = 0;
@@ -82,10 +82,10 @@ ftx_message_rc_t ft8msg_encode(ftx_message_t *msg, ftx_callsign_hash_interface_t
         size_t l = strlen(w[i]);
         if (l > 2 && w[i][0] == '<' && w[i][l - 1] == '>') {
             hashed[i] = true;
-            ft8msg_unhash(w[i]);
+            ftxmsg_unhash(w[i]);
         }
     }
-    if (n >= 2 && !*t && !strcmp(w[0], "CQ") && n == 2 && !ft8msg_std_call(w[1])) {
+    if (n >= 2 && !*t && !strcmp(w[0], "CQ") && n == 2 && !ftxmsg_std_call(w[1])) {
         /* CQ with a non-standard call: type 4, no grid and no modifier possible */
         return ftx_message_encode_nonstd(msg, hif, "CQ", w[1], "");
     }

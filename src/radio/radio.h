@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 /* The radio task: owns the Si4732, both BK4829s and the RF path. Band changes, calibration and the tune signal are
  * requests that it carries out at the right moment of the slot; FT8 transmissions are the FT8 app's
- * (src/apps/ft8/ft8radio.h), run from this task. */
+ * (src/apps/ftx/ftxradio.h), run from this task. */
 #ifndef RADIO_H
 #define RADIO_H
 #include <stdbool.h>
@@ -18,7 +18,7 @@ typedef struct {
     radio_state_t state;
     int32_t tx_slot;      /* slot of the current / last transmission */
     uint32_t tx_ms;       /* how long it was keyed */
-    int tx_rc;            /* ft8tx_run's result, 0 = sent */
+    int tx_rc;            /* ftxtx_run's result, 0 = sent */
     int32_t tx_start_ms;  /* first symbol sent, ms after the slot start */
     uint8_t tx_first;     /* the first symbol sent (0: the whole message; more: started late, the rest sent) */
     char tx_text[36];

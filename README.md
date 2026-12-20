@@ -220,22 +220,23 @@ Calibration keys last about 1 s at low drive.
 | `src/platform/` | start-up, clocks, board pins, RAM size (224 KB), faults |
 | `src/drivers/` | chips and peripherals: Si4732, BK4829, RF relays, display, keys, ADC capture, GPS, battery, SPI flash |
 | `src/radio/` | the radio itself: band, receiver tuning, calibration, keying the transmitter |
-| `src/apps/ft8/` | the FT8 app: waterfall and decoder, encoder and tones, QSO sequencing, QSO log |
-| `src/ui/`, `src/console/` | the GUI, the cable console |
+| `src/services/` | system services: the QSO log (`qlog/`), the cable console (`console/`) |
+| `src/apps/ftx/` | the FT8 / FT4 app: waterfall and decoder, encoder and tones, QSO sequencing |
+| `src/ui/` | the GUI |
 | `src/core/` | `main.c`, settings, bands, clock |
 | `src/memtool/` | the memory tool (a separate image) |
 
 | Path | Contents |
 |---|---|
-| `src/apps/ft8/rx.c` | audio stream, waterfall, slot timing, decode task |
-| `src/apps/ft8/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
+| `src/apps/ftx/rx.c` | audio stream, waterfall, slot timing, decode task |
+| `src/apps/ftx/ftxdec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
 | `src/radio/radio.c`, `src/radio/radio_app.h` | radio task: band, receiver, calibration, tune signal; what it offers an app |
-| `src/apps/ft8/ft8radio.c` | the FT8 app's transmitter in the radio task: slot timing, late start, swap |
-| `src/apps/ft8/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
-| `src/apps/ft8/qlog.c` | QSO log in flash |
-| `src/apps/ft8/ft8tx.c`, `src/radio/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
+| `src/apps/ftx/ftxradio.c` | the FT8 / FT4 app's transmitter in the radio task: slot timing, late start, swap |
+| `src/apps/ftx/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
+| `src/services/qlog/qlog.c` | the QSO log service, in flash |
+| `src/apps/ftx/ftxtx.c`, `src/radio/txleak.c` | FT8 / FT4 tone generation, BK4829 keying and PA path |
 | `src/ui/ui.c`, `src/drivers/lcd.c`, `src/drivers/keys.c` | GUI, ST7789 display, keypad and encoder |
-| `src/console/cmd.c` | debug console |
+| `src/services/console/cmd.c` | debug console |
 | `src/drivers/si4732.c`, `src/drivers/bk4829.c`, `src/drivers/rfpath.c`, `src/platform/board.c` | chip drivers and board support |
 | `tools/` | command-line flasher, backup and log download, image packer, SSB patch tool, logo and font generators ([tools/README.md](tools/README.md)) |
 | `docs/` | the web page: Install, Workbench, manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
@@ -246,7 +247,7 @@ Calibration keys last about 1 s at low drive.
 Copyright (C) 2026 Adrian Grzeca, SQ5FOX (Lycanananas). GNU General Public License v3.0 (GPL-3.0-only), see
 [LICENSE](LICENSE).
 
-`src/apps/ft8/ft8dec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
+`src/apps/ftx/ftxdec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
 in at build time is MIT-licensed. The bitmap font in `src/drivers/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
 
 ## Notes

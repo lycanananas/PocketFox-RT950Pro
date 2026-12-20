@@ -10,7 +10,7 @@
 #include <ft8/decode.h>
 
 typedef struct {
-    uint8_t **blk;         /* 3.125 Hz blocks, decoder order: [time sub][bin parity][bin], 6-bit values (ft8dec.h) */
+    uint8_t **blk;         /* 3.125 Hz blocks, decoder order: [time sub][bin parity][bin], 6-bit values (ftxdec.h) */
     int nblk, nbins, tsub;
     int first;             /* the first block of the slot itself (the decoder's window starts earlier) */
     int ft4;               /* FT4: 4 tones, 105 symbols, 4 Costas arrays of 4 */

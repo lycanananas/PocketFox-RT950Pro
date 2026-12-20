@@ -23,7 +23,7 @@
 #include "sivfo.h"
 #include "agc.h"
 #include "dedrift.h"
-#include "ft8dec.h"
+#include "ftxdec.h"
 #include "ssbpatch.h"
 #include "txleak.h"
 #include "bandplan.h"
@@ -347,17 +347,17 @@ static void cmd_dectune(const args_t *a)
         rx_dec_ap = atoi(arg(a, 4));
     }
     if (a->argc >= 7) {
-        ft8dec_nsync_min = atoi(arg(a, 5));
-        ft8dec_ldpc_early = atoi(arg(a, 6));
+        ftxdec_nsync_min = atoi(arg(a, 5));
+        ftxdec_ldpc_early = atoi(arg(a, 6));
     }
     if (a->argc >= 8) {
         rx_dec_skip = atoi(arg(a, 7));
     }
     if (a->argc >= 9) {
-        ft8dec_side = atoi(arg(a, 8));
+        ftxdec_side = atoi(arg(a, 8));
     }
     OUT("min %d osd %d sub %d ap %d nsync %d early %d skip %d side %d\r\n", rx_dec_min, rx_dec_osd, rx_dec_sub,
-        rx_dec_ap, ft8dec_nsync_min, ft8dec_ldpc_early, rx_dec_skip, ft8dec_side);
+        rx_dec_ap, ftxdec_nsync_min, ftxdec_ldpc_early, rx_dec_skip, ftxdec_side);
     ok();
 }
 
@@ -870,11 +870,10 @@ static void cmd_log(const args_t *a)
         if (r.grid[0]) {
             ADIF("GRIDSQUARE", r.grid);
         }
-        if (r.flags & QLOG_F_FT4) {
-            ADIF("MODE", "MFSK"); /* ADIF: FT4 is a submode */
-            ADIF("SUBMODE", "FT4");
-        } else {
-            ADIF("MODE", "FT8");
+        const char *sub;
+        ADIF("MODE", qlog_adif_mode(r.mode, &sub));
+        if (sub) {
+            ADIF("SUBMODE", sub);
         }
         if (bandplan_name(r.dial)) {
             ADIF("BAND", bandplan_name(r.dial));
@@ -975,8 +974,8 @@ static void cmd_wf6(const args_t *a)
     uint32_t blocks, bytes, values;
     rx_dump6_dims(&blocks, &bytes, &values);
     OUT("DUMP6 %lu %lu %lu", (unsigned long)blocks, (unsigned long)bytes, (unsigned long)values);
-    for (int q = 0; q < FT8DEC_NLEV; q++) {
-        OUT("%c%u", q ? ',' : ' ', ft8dec_level[q]);
+    for (int q = 0; q < FTXDEC_NLEV; q++) {
+        OUT("%c%u", q ? ',' : ' ', ftxdec_level[q]);
     }
     OUT("\r\n");
     int32_t s;

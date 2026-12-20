@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* The QSO sequencer (src/apps/ft8/qso.c) with the real QSO log (qlog.c) on an emulated MCU flash (tests/host):
+/* The QSO sequencer (src/apps/ftx/qso.c) with the real QSO log (qlog.c) on an emulated MCU flash (tests/host):
  * scripted slots of decodes and transmissions, checking what we send in each slot and what is logged.
  *
  * Scenes: answering a CQ to the end (73 sent); calling CQ with two callers (the pick) and RR73 sent twice without
@@ -8,7 +8,7 @@
  * non-standard call (hash forms); the TX timeout; a transmission refused or too late; the log ring wrapping round
  * its 15 sectors, a deleted record, and the log found again after a restart.
  *
- * run.sh: deps src/apps/ft8/qlog.c src/apps/ft8/ft8msg.c src/drivers/dsp.c tests/host/rtos.c tests/host/flash.c FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c
+ * run.sh: deps src/services/qlog/qlog.c src/apps/ftx/ftxmsg.c src/drivers/dsp.c tests/host/rtos.c tests/host/flash.c FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c
  */
 #include "qso.h"
 #include "app.h"

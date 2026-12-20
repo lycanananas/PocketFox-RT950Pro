@@ -15,7 +15,7 @@
 #include "qlog.h"
 #include "qso.h"
 #include "radio.h"
-#include "ft8radio.h"
+#include "ftxradio.h"
 #include "rx.h"
 
 #include "FreeRTOS.h"
@@ -412,7 +412,7 @@ static void txbar(void)
     } else if (rs.state == RS_CAL) {
         row(r, " Calibrating frequency", C_BLACK, C_CY);
     } else if (q.active && q.tx_enabled) {
-        uint32_t w = ft8radio_tx_wait_ms(q.parity);
+        uint32_t w = ftxradio_tx_wait_ms(q.parity);
         char when[12];
         if (w == 0) {
             snprintf(when, sizeof when, "now");
@@ -1643,8 +1643,9 @@ static void screen_logd(void)
     } else {
         row(10, " Received -", C_WHITE, C_BLACK);
     }
-    rowf(11, C_GRAY, C_BLACK, " Me       %s %.4s", q.my_call, q.my_grid);
-    for (int r = 12; r < 17; r++) {
+    rowf(11, C_WHITE, C_BLACK, " Mode     %s", qlog_mode_name(q.mode));
+    rowf(12, C_GRAY, C_BLACK, " Me       %s %.4s", q.my_call, q.my_grid);
+    for (int r = 13; r < 17; r++) {
         row(r, "", C_WHITE, C_BLACK);
     }
     row(2, "", C_WHITE, C_BLACK);

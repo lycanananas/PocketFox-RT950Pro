@@ -3,14 +3,14 @@
 # Decoder at 3.125 Hz: search coarse, decode fine
 
 The waterfall's FFT has 3.125 Hz bins. Up to 0.9.3 the decoder saw 6.25 Hz bins (the larger of each pair). With
-224 KB of RAM a second ring keeps both halves of each pair (`ws2` in src/apps/ft8/rx.c, `freq_osr` 2 in the decoder). This
+224 KB of RAM a second ring keeps both halves of each pair (`ws2` in src/apps/ftx/rx.c, `freq_osr` 2 in the decoder). This
 page records what that gains and how the cost was removed (2026-12-11, branch `feature/224kb+better-decoder`).
 
 ## Method
 
 - **Host bench:** a replica of rx.c's waterfall (6400 Hz, 1536-sample Hann window in a 2048 FFT, rows every 512
   samples, 4-bit companding over the block median - 4 dB) and its decode loop, built against the repository's
-  `src/apps/ft8/ft8dec.c`. Corpus: 440 slots of 10 FT8 signals each at random frequencies, SNR -22 to -12 dB (WSJT-X 2500 Hz
+  `src/apps/ftx/ftxdec.c`. Corpus: 440 slots of 10 FT8 signals each at random frequencies, SNR -22 to -12 dB (WSJT-X 2500 Hz
   definition), 40 slots per level. Minimum sync score 6, OSD for the best 30 candidates, one subtraction pass.
 - **Radio:** the HackRF plays one slot of 10 signals plus noise through 50 dB of attenuators on 28.074 MHz, aligned
   to the UTC slot; the console's decodes are counted. The same files for both settings.
@@ -23,7 +23,7 @@ page records what that gains and how the cost was removed (2026-12-11, branch `f
 | 2: search and decode at 3.125 Hz | -18.7 dB | 78 % | 3.1 | 14.1 |
 | 3: search at 6.25 Hz, refine to 3.125 Hz, decode at 3.125 Hz | -18.6 dB | 74 % | 1.8 | 5.3 |
 
-Times are per slot on the PC (relative only). No false decodes in any mode. Mode 3 (`ft8dec_refine`): each
+Times are per slot on the PC (relative only). No false decodes in any mode. Mode 3 (`ftxdec_refine`): each
 candidate of the coarse search is moved to the best of the four 3.125 Hz positions around it (FFT bins 2f-1 to
 2f+2) by sync score on the fine ring; the LLRs come from the fine ring.
 
