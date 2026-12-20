@@ -4,17 +4,19 @@
 #include "apps.h"
 
 const signed char home_grid[HOME_CELLS] = {
-    APP_FT8, APP_FT4, APP_CW,
-    APP_FM, APP_SIRX, -1,
-    APP_SETTINGS, APP_ABOUT, -1,
+    APP_FT8, APP_FT4, APP_WSPR,
+    APP_CW, APP_FM, APP_LISTEN,
+    APP_LOG, APP_SETTINGS, APP_ABOUT,
 };
 
 const app_info_t app_info[APP_COUNT] = {
     [APP_FT8] = {"FT8", true, true},
     [APP_FT4] = {"FT4", true, false},
+    [APP_WSPR] = {"WSPR", true, false},
     [APP_CW] = {"CW", true, false},
     [APP_FM] = {"FM", true, false},
-    [APP_SIRX] = {"Si RX", true, false},
+    [APP_LISTEN] = {"Listen", true, false},
+    [APP_LOG] = {"Log", false, true},
     [APP_SETTINGS] = {"Settings", false, true},
     [APP_ABOUT] = {"About", false, true},
 };

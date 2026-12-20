@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* The apps on the Home screen and which one runs. One mode app (FT8, FT4, CW, FM, Si RX) runs at a time; leaving it
+/* The apps on the Home screen and which one runs. One mode app (FT8, FT4, WSPR, CW, FM, Listen) runs at a time; leaving it
  * for Home or Settings keeps it running; opening another one asks first, and the answer stops the old one.
  * No dependencies (tests/apps_test.c). */
 #ifndef APPS_H
@@ -8,12 +8,18 @@
 #include <stdbool.h>
 
 /* The Home tiles in screen order (3 x 3: row by row; -1 cells are empty). */
-typedef enum { APP_FT8 = 0, APP_FT4, APP_CW, APP_FM, APP_SIRX, APP_SETTINGS, APP_ABOUT, APP_COUNT } app_id_t;
+/* Listen: the Si4732 as a plain receiver (AM / SSB, long wave to 30 MHz), no transmitting. Log: the QSO log. */
+typedef enum {
+    APP_FT8 = 0, APP_FT4, APP_WSPR,
+    APP_CW, APP_FM, APP_LISTEN,
+    APP_LOG, APP_SETTINGS, APP_ABOUT,
+    APP_COUNT
+} app_id_t;
 #define HOME_CELLS 9
 extern const signed char home_grid[HOME_CELLS];
 
 typedef struct {
-    const char *label; /* "FT8"; a mode app shows it in big letters, the others under an icon */
+    const char *label; /* "FT8": up to 4 letters show big, a longer one under its icon */
     bool mode;         /* a mode app: it runs, one at a time */
     bool ready;        /* built in this version (else the tile says "Coming later") */
 } app_info_t;

@@ -31,6 +31,11 @@ int main(void)
     /* tools open without stopping it */
     CHECK(apps_open(APP_SETTINGS) == APPS_OPEN && apps_running() == APP_FT8);
     CHECK(apps_open(APP_ABOUT) == APPS_OPEN && apps_running() == APP_FT8);
+    CHECK(apps_open(APP_LOG) == APPS_OPEN && apps_running() == APP_FT8);
+    /* every cell holds an app */
+    for (int i = 0; i < HOME_CELLS; i++) {
+        CHECK(home_grid[i] >= 0 && home_grid[i] < APP_COUNT);
+    }
     /* the running one: back to it */
     CHECK(apps_open(APP_FT8) == APPS_OPEN);
     /* not built yet */

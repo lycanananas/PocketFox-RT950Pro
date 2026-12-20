@@ -1472,8 +1472,11 @@ static int log_n, log_sel, log_top; /* QSOs held; the selected and the top row, 
 static bool log_confirm, log_dirty, log_del_one;
 #define LOG_ROWS 14 /* list rows 3..16 */
 
-static void log_open(void)
+static screen_t log_from = SC_MENU; /* where BACK goes from the list */
+
+static void log_open(screen_t from)
 {
+    log_from = from;
     log_n = (int)qlog_count();
     log_sel = log_top = 0;
     log_confirm = log_del_one = false;
@@ -1665,7 +1668,7 @@ static void log_key(const key_ev_t *e, int d)
     } else if (e->key == K_STAR && log_n) {
         log_confirm = true;
     } else if (e->key == K_BACK || e->key == K_LEFT) {
-        go(SC_MENU);
+        go(log_from);
     }
 }
 
@@ -1882,10 +1885,25 @@ static const chip_t ch_home1[] = {{"knob", "Choose"}, {"OK", "Open"}};
 static const chip_t ch_home2[] = {{"1-9", "Open that tile"}};
 static const chip_t ch_ask[] = {{"OK", "Switch"}, {"BACK", "Stay"}};
 
-/* Settings: three sliders; About: an "i" in a frame. 40 x 30 at (x, y). */
+/* Listen: a loudspeaker; Settings: three sliders; Log: a page of lines; About: an "i" in a frame. 40 x 30 at (x, y). */
 static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
 {
-    if (app == APP_SETTINGS) {
+    if (app == APP_LISTEN) {
+        lcd_fill((uint16_t)(x + 4), (uint16_t)(y + 10), 8, 10, fg);
+        for (int i = 0; i < 9; i++) { /* the cone */
+            lcd_fill((uint16_t)(x + 12 + i), (uint16_t)(y + 10 - i), 1, (uint16_t)(10 + 2 * i), fg);
+        }
+        for (int i = 0; i < 3; i++) { /* the sound */
+            uint16_t hh = (uint16_t)(8 + i * 8);
+            lcd_fill((uint16_t)(x + 25 + i * 5), (uint16_t)(y + 15 - hh / 2u), 2, hh, fg);
+        }
+    } else if (app == APP_LOG) {
+        lcd_fill((uint16_t)(x + 8), y, 24, 30, fg);
+        lcd_fill((uint16_t)(x + 10), (uint16_t)(y + 2), 20, 26, bg);
+        for (int i = 0; i < 4; i++) {
+            lcd_fill((uint16_t)(x + 13), (uint16_t)(y + 7 + i * 5), i == 3 ? 8 : 14, 2, fg);
+        }
+    } else if (app == APP_SETTINGS) {
         static const uint8_t knob[3] = {8, 26, 16};
         for (int i = 0; i < 3; i++) {
             uint16_t ly = (uint16_t)(y + 4 + i * 11);
@@ -1918,20 +1936,13 @@ static void home_tile(int cell)
     lcd_fill((uint16_t)(x + 2), (uint16_t)(y + 2), (uint16_t)(w - 4), (uint16_t)(h - 4), bg);
     uint16_t fg = ai->ready ? C_WHITE : C_GRAY;
     uint16_t cx = (uint16_t)(x + w / 2u);
-    if (ai->mode) {
-        /* big letters; "Si RX": a small "Si" over a big "RX" */
-        const char *sp = strchr(ai->label, ' ');
-        if (sp) {
-            char l1[8];
-            snprintf(l1, sizeof l1, "%.*s", (int)(sp - ai->label), ai->label);
-            lcd_text((uint16_t)(cx - strlen(l1) * CW / 2u), (uint16_t)(y + 2), l1, fg, bg, 1);
-            lcd_text((uint16_t)(cx - strlen(sp + 1) * CW), (uint16_t)(y + 18), sp + 1, fg, bg, 2);
-        } else {
-            lcd_text((uint16_t)(cx - strlen(ai->label) * CW), (uint16_t)(y + 12), ai->label, fg, bg, 2);
-        }
+    if (ai->mode && strlen(ai->label) <= 4u) {
+        lcd_text((uint16_t)(cx - strlen(ai->label) * CW), (uint16_t)(y + 12), ai->label, fg, bg, 2); /* big letters */
     } else {
-        home_icon((uint16_t)(cx - 20), (uint16_t)(y + 10), a, fg, bg);
-        lcd_text((uint16_t)(cx - strlen(ai->label) * CW / 2u), (uint16_t)(y + 46), ai->label, fg, bg, 1);
+        /* an icon and its name; a mode app's sit higher, above the strip at the bottom */
+        uint16_t up = ai->mode ? 6u : 0u;
+        home_icon((uint16_t)(cx - 20), (uint16_t)(y + 10 - up), a, fg, bg);
+        lcd_text((uint16_t)(cx - strlen(ai->label) * CW / 2u), (uint16_t)(y + 46 - up * 4 / 3), ai->label, fg, bg, 1);
     }
     if (a == apps_running()) {
         /* running: a green strip with what it does (FT8: the dial) */
@@ -2030,6 +2041,8 @@ static void home_open(int a)
     } else if (a == APP_SETTINGS) {
         menu_goto(ML_MAIN, 0);
         go(SC_MENU);
+    } else if (a == APP_LOG) {
+        log_open(SC_HOME);
     } else if (a == APP_ABOUT) {
         about_from = SC_HOME;
         go(SC_ABOUT);
@@ -2401,7 +2414,7 @@ static void on_key(const key_ev_t *e)
                 about_from = SC_MENU;
                 go(SC_ABOUT);
             } else if (menu_sel == MI_LOG) {
-                log_open();
+                log_open(SC_MENU);
             } else if (menu_sel == MI_WF) {
                 wf_from = SC_MENU;
                 go(SC_WF);
