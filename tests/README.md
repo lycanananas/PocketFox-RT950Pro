@@ -8,6 +8,7 @@ address and undefined-behaviour sanitizers. CI runs it on every push. It needs f
 
 | Test | What it checks |
 | --- | --- |
+| `app` | the settings page: every older layout read, damaged pages refused, values mended, saves |
 | `apps` | the Home grid: every app in one cell, the order |
 | `bandplan` | band limits, TX allowed only inside the amateur bands of the region, never CB |
 | `sivfo` | the Si4732 smooth tuning: chip kHz on a fixed grid, the BFO window, retunes per MHz |
