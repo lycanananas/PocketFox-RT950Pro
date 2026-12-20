@@ -1,0 +1,79 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* Amateur band plan by IARU region and the transmit lock (bandplan.h). */
+#include "bandplan.h"
+#include <stddef.h>
+
+region_t bandplan_region = REGION_1;
+
+const char *const region_names[REGIONS] = {"Region 1", "Region 2", "Region 3"};
+
+#define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
+#define ALL(lo, hi) {MHZ(lo), MHZ(lo), MHZ(lo)}, {MHZ(hi), MHZ(hi), MHZ(hi)}
+
+/* IARU allocations (lo, hi inclusive). tx_hw: the HF path is built and tested for 17-10 m only (AGENTS.md,
+ * hardware safety); 2 m / 70 cm wait for the BK4829 TX spectrum measurement. */
+const ham_band_info_t ham_bands[HAM_BANDS] = {
+    [HB_160M] = {"160m", {MHZ(1.810), MHZ(1.800), MHZ(1.800)}, {MHZ(2.000), MHZ(2.000), MHZ(2.000)}, 0},
+    [HB_80M] = {"80m", {MHZ(3.500), MHZ(3.500), MHZ(3.500)}, {MHZ(3.800), MHZ(4.000), MHZ(3.900)}, 0},
+    [HB_60M] = {"60m", ALL(5.3515, 5.3665), 0},
+    [HB_40M] = {"40m", {MHZ(7.000), MHZ(7.000), MHZ(7.000)}, {MHZ(7.200), MHZ(7.300), MHZ(7.200)}, 0},
+    [HB_30M] = {"30m", ALL(10.100, 10.150), 0},
+    [HB_20M] = {"20m", ALL(14.000, 14.350), 0},
+    [HB_17M] = {"17m", ALL(18.068, 18.168), 1},
+    [HB_15M] = {"15m", ALL(21.000, 21.450), 1},
+    [HB_12M] = {"12m", ALL(24.890, 24.990), 1},
+    [HB_10M] = {"10m", ALL(28.000, 29.700), 1},
+    [HB_6M] = {"6m", {MHZ(50.0), MHZ(50.0), MHZ(50.0)}, {MHZ(52.0), MHZ(54.0), MHZ(54.0)}, 0},
+    [HB_2M] = {"2m", {MHZ(144.0), MHZ(144.0), MHZ(144.0)}, {MHZ(146.0), MHZ(148.0), MHZ(148.0)}, 0},
+    [HB_70CM] = {"70cm", {MHZ(430.0), MHZ(420.0), MHZ(430.0)}, {MHZ(440.0), MHZ(450.0), MHZ(440.0)}, 0},
+};
+
+int bandplan_find(uint32_t hz, region_t r)
+{
+    if ((unsigned)r >= REGIONS) {
+        return -1;
+    }
+    for (int b = 0; b < HAM_BANDS; b++) {
+        if (hz >= ham_bands[b].lo[r] && hz <= ham_bands[b].hi[r]) {
+            return b;
+        }
+    }
+    return -1;
+}
+
+const char *bandplan_name(uint32_t hz)
+{
+    for (int b = 0; b < HAM_BANDS; b++) {
+        for (int r = 0; r < REGIONS; r++) {
+            if (hz >= ham_bands[b].lo[r] && hz <= ham_bands[b].hi[r]) {
+                return ham_bands[b].name;
+            }
+        }
+    }
+    return NULL;
+}
+
+bool bandplan_cb(uint32_t lo, uint32_t hi) { return lo <= CB_HI_HZ && hi >= CB_LO_HZ; }
+
+bool bandplan_tx_ok(uint32_t lo, uint32_t hi, region_t r)
+{
+    if (lo > hi || bandplan_cb(lo, hi)) {
+        return false;
+    }
+    int b = bandplan_find(lo, r);
+    return b >= 0 && ham_bands[b].tx_hw && hi <= ham_bands[b].hi[r];
+}
+
+const dig_freq_t dig_freqs[] = {
+    {1840000, DIG_FT8, HB_160M},   {3573000, DIG_FT8, HB_80M},    {5357000, DIG_FT8, HB_60M},
+    {7074000, DIG_FT8, HB_40M},    {10136000, DIG_FT8, HB_30M},   {14074000, DIG_FT8, HB_20M},
+    {18100000, DIG_FT8, HB_17M},   {21074000, DIG_FT8, HB_15M},   {24915000, DIG_FT8, HB_12M},
+    {28074000, DIG_FT8, HB_10M},   {50313000, DIG_FT8, HB_6M},    {144174000, DIG_FT8, HB_2M},
+    {432174000, DIG_FT8, HB_70CM},
+    {3575000, DIG_FT4, HB_80M},    {7047500, DIG_FT4, HB_40M},    {10140000, DIG_FT4, HB_30M},
+    {14080000, DIG_FT4, HB_20M},   {18104000, DIG_FT4, HB_17M},   {21140000, DIG_FT4, HB_15M},
+    {24919000, DIG_FT4, HB_12M},   {28180000, DIG_FT4, HB_10M},   {50318000, DIG_FT4, HB_6M},
+    {144170000, DIG_FT4, HB_2M},
+};
+const int dig_freqs_n = (int)(sizeof dig_freqs / sizeof dig_freqs[0]);

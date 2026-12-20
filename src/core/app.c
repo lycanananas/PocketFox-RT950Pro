@@ -5,6 +5,7 @@
 #include "dsp.h"
 #include "qlog.h"
 #include "txleak.h"
+#include "bandplan.h"
 
 #include "at32f403a_407.h"
 #include "FreeRTOS.h"
@@ -94,7 +95,7 @@ int band_step(int b, int d)
     return order[((i + d) % NBAND_SEL + NBAND_SEL) % NBAND_SEL];
 }
 
-bool dial_tx_ok(uint32_t d) { return txleak_ham_band(d + 200u) && txleak_ham_band(d + 3000u); }
+bool dial_tx_ok(uint32_t d) { return bandplan_tx_ok(d + 200u, d + 3000u, bandplan_region); }
 
 bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
 

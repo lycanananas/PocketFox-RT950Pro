@@ -3,6 +3,7 @@
 /* GUI: 240 x 320, 8x16 text = 30 x 20 cells. Rows are cached and drawn only when
  * they change; the waterfall is drawn when a new line arrives. */
 #include "battery.h"
+#include "bandplan.h"
 #include "ui.h"
 #include "gps.h"
 #include "app.h"
@@ -1476,17 +1477,8 @@ static bool log_rec(int i, qlog_rec_t *r) { return i >= 0 && i < log_n && qlog_g
 
 static const char *band_of(uint32_t hz)
 {
-    static const struct { uint32_t lo, hi; const char *n; } b[] = {
-        {1800000, 2000000, "160m"}, {3500000, 3800000, "80m"},  {5350000, 5370000, "60m"}, {7000000, 7200000, "40m"},
-        {10100000, 10150000, "30m"}, {14000000, 14350000, "20m"}, {18068000, 18168000, "17m"},
-        {21000000, 21450000, "15m"}, {24890000, 24990000, "12m"}, {28000000, 29700000, "10m"},
-    };
-    for (size_t i = 0; i < sizeof b / sizeof b[0]; i++) {
-        if (hz >= b[i].lo && hz <= b[i].hi) {
-            return b[i].n;
-        }
-    }
-    return "-";
+    const char *n = bandplan_name(hz);
+    return n ? n : "-";
 }
 
 static void log_date(uint32_t t, char d[11], char hm[9])

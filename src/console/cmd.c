@@ -25,6 +25,7 @@
 #include "ft8dec.h"
 #include "ssbpatch.h"
 #include "txleak.h"
+#include "bandplan.h"
 #include "at32f403a_407.h"
 
 #include "FreeRTOS.h"
@@ -667,11 +668,6 @@ static void ymd_hms(uint32_t t, char d[16], char h[12])
              (unsigned long)(s % 60u));
 }
 
-static const char *adif_band(uint32_t hz)
-{
-    return hz < 19000000u ? "17m" : hz < 22000000u ? "15m" : hz < 26000000u ? "12m" : hz < 28000000u ? "11m" : "10m";
-}
-
 #define ADIF(tag, val) OUT("<%s:%u>%s ", tag, (unsigned)strlen(val), val)
 
 /* log | log adif | log del <no.> | log clear yes */
@@ -737,7 +733,9 @@ static void cmd_log(const args_t *a)
             ADIF("GRIDSQUARE", r.grid);
         }
         ADIF("MODE", "FT8");
-        ADIF("BAND", adif_band(r.dial));
+        if (bandplan_name(r.dial)) {
+            ADIF("BAND", bandplan_name(r.dial));
+        }
         ADIF("FREQ", fq);
         if (tk) {
             ADIF("QSO_DATE", d);

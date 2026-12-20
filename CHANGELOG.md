@@ -8,6 +8,13 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ## 0.9.6 (unreleased)
 
+### Changed
+- One band plan (IARU regions 1, 2 and 3, 160 m to 70 cm) decides where the radio may transmit: inside an amateur
+  band of the region, only on the bands this firmware keys today (17, 15, 12 and 10 m), and never on CB
+  (26-28 MHz). Region 1 for now, with the same result as before; the region becomes a setting later.
+- ADIF export leaves out BAND for a frequency outside the amateur bands (it said `11m`).
+- Host tests (`tests/run.sh`, also in CI).
+
 ## 0.9.5 (2026-12-12)
 
 ### Changed

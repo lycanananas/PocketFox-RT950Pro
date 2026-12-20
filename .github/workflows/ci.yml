@@ -68,6 +68,8 @@ jobs:
           pipx install 'reuse[charset-normalizer]==6.3.0'
       - name: Licence headers (REUSE)
         run: reuse lint
+      - name: Host tests
+        run: tests/run.sh
       - name: UI simulator builds and renders every screen
         run: sim/build.sh build-sim/out
       - name: Python scripts

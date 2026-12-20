@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "txleak.h"
+#include "bandplan.h"
 #include "bk4829.h"
 #include "board.h"
 #include "clock.h"
@@ -86,8 +87,7 @@ bool txleak_pa_keyed(void) { return key_chip >= 0 && pa_mode; }
 
 bool txleak_ham_band(uint32_t hz)
 {
-    return (hz >= 18068000u && hz <= 18168000u) || (hz >= 21000000u && hz <= 21450000u) ||
-           (hz >= 24890000u && hz <= 24990000u) || (hz >= 28000000u && hz <= 29700000u);
+    return bandplan_tx_ok(hz, hz, bandplan_region); /* amateur band of the region, keyed bands only, never CB */
 }
 
 uint32_t txleak_keyed_ms(void)

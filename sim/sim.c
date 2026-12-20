@@ -6,6 +6,7 @@
  *
  * The radio, decoder, QSO sequencer and clock are stand-ins below; the drawing code is the firmware's own. */
 #include "../src/ui/ui.c"
+#include "../src/radio/bandplan.c"
 
 #include <stdio.h>
 

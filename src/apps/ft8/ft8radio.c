@@ -14,6 +14,7 @@
 #include "rfpath.h"
 #include "rx.h"
 #include "txleak.h"
+#include "bandplan.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -77,7 +78,7 @@ static const char *tx_params(const char *text, uint16_t hz, ft8tx_t *p, uint8_t 
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
     p->sym = sym;
     p->first = 0;
-    return txleak_ham_band(c) && txleak_ham_band(c + 120u) ? NULL : "TX refused: RX-only band";
+    return bandplan_tx_ok(c, c + 120u, bandplan_region) ? NULL : "TX refused: RX-only band";
 }
 
 /* The first symbol a message can start with if it is keyed at `pos` ms into the slot (+ TX_PREP_MS), and when

@@ -65,6 +65,7 @@ set(APP_SRC
   src/drivers/spiflash.c
   src/drivers/ssbpatch.c
   src/radio/txleak.c
+  src/radio/bandplan.c
   src/drivers/dac1.c
   src/apps/ft8/ft8tx.c
   src/apps/ft8/ft8radio.c
