@@ -1108,7 +1108,7 @@ static const cmd_t cmds[] = {
     {"sfread", cmd_sfread, "<addr> <len>  read the SPI flash (factory data backup; read only)"},
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"siprop", cmd_siprop, "<prop> <value>  (test) set a Si4732 property (hex)"},
-    {"siv", cmd_siv, "<Hz> [rit Hz]  (test) smooth SSB tuning of the Si4732: BFO only, the kHz moves at +-10 kHz"},
+    {"siv", cmd_siv, "<Hz> [rit Hz]  (test) smooth SSB tuning of the Si4732: BFO only, the kHz moves at +-16 kHz"},
     {"agc", cmd_agc, "[<index> [<volume>] | run]  receiver gain: state; (test) hold it, or the control on again"},
     {"halt", cmd_halt, "TX off now"},
     {"log", cmd_log, "[adif | del <no.> | clear yes]  QSO log; adif: for download"},

@@ -20,7 +20,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and keeps running on Home and in Settings (its tile shows the frequency, red while transmitting). BACK on the
   receive screen clears the selection, then goes to Home; leaving Settings goes to Home.
 - Console `temp`: the MCU's temperature sensor (mV, about C, and the change since the first reading).
-- Console `siv <Hz> [rit Hz]` (test): smooth SSB tuning of the Si4732 (only the BFO moves, the kHz at ±10 kHz).
+- Console `siv <Hz> [rit Hz]` (test): smooth SSB tuning of the Si4732 (only the BFO moves, the kHz at ±16 kHz).
   Each kHz move still jumps by the chip's own error of that kHz (agent-docs/si4732-khz-grid.md).
 - Host tests (`tests/run.sh`, also in CI).
 

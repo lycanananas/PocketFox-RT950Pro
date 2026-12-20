@@ -11,7 +11,7 @@ the radio the first such move made the heard frequency jump. This page measures 
 One RT-950 Pro, PocketFox 0.9.6 (dev build). A HackRF sends a steady carrier (CW mode, `-x 24`) through 60 dB of
 attenuators into the antenna socket. The console command `siv <Hz>` (test) tunes the Si4732: first 30 kHz away and
 back, which forces a chosen kHz K, then a fixed dial 1500 Hz below the carrier, reached by the BFO alone
-(|BFO| <= 10 kHz). `tone 200 2900 12` measures the tone heard (about 1 s). The calibration was off (`set calauto 0`).
+(|BFO| <= 10 kHz at the time). `tone 200 2900 12` measures the tone heard (about 1 s). The calibration was off (`set calauto 0`).
 Every kHz from K-10 to K+10 around the carrier; at 28 MHz twice.
 
 ## Result
@@ -43,28 +43,48 @@ table gives the tone minus the mean of all kHz (Hz; + means the chip hears lower
 | 28096 | +23.3/+23.1 | 21097 | -114.7 | 14097 | -18.5 |
 
 The pattern is a saw: the chip tunes to the nearest point of a grid of step q, so from one kHz to the next the error
-moves by 1000 mod q. Fitting `error = ((1000 K + c) mod q) + d` per band leaves at most 6 Hz:
+moves by 1000 mod q. Short sweeps (11-15 kHz, one run each) at more frequencies, the band edges included, each fit
+`error = ((1000 K + c) mod q) + d` with q = 32768 / D for a whole number D, within 2-7 Hz:
 
-| Band | q (Hz) | f / q | Largest residual |
-|---|---|---|---|
-| 28.09 MHz | 585.3 | about 48 000 | 6.0 Hz |
-| 21.09 MHz | 409.8 | about 51 500 | 4.9 Hz |
-| 14.09 MHz | 273.2 | about 51 600 | 4.6 Hz |
+| Frequency (MHz) | D | f x D (MHz) |
+|---|---|---|
+| 1.815, 1.84 | 929 | 1686-1709 |
+| 1.995 | 824 | 1644 |
+| 3.573 | 480 | 1715 |
+| 3.995 | 396 | 1582 |
+| 5.355, 5.357 | 320 | 1714 |
+| 7.005, 7.074 | 240 | 1681-1698 |
+| 7.295 | 216 | 1576 |
+| 10.105-10.145 | 160 | 1617-1623 |
+| 14.005-14.345 | 120 | 1681-1721 |
+| 18.073, 18.100 | 96 | 1735-1738 |
+| 18.165 | 88 | 1599 |
+| 21.005-21.445 | 80 | 1680-1716 |
+| 24.895-24.985 | 64 | 1593-1599 |
+| 28.005-29.695 | 56 | 1568-1663 |
 
-The step grows with the frequency (about f / 48 000 to f / 51 600), so it looks like a relative resolution of the
-synthesiser (about 20 ppm) rather than a fixed step in Hz; 28 MHz may use another divider than 14 and 21 MHz.
+(3.505 and 3.795 MHz did not fit cleanly.) So the Si4732 looks like an integer-N synthesiser on its 32.768 kHz
+crystal: a VCO of about 1.57-1.74 GHz in steps of 32768 Hz, divided by D, with D changing inside some bands (17 m
+near 18.12 MHz, 40 m near 7.25 MHz, 80 m). The grid step q is about 270 Hz at 14 MHz and 585 Hz at 28 MHz.
+
+- The same kHz gives the same error whatever the chip was tuned to before (approach from 30 kHz above, 30 kHz
+  below, 200 kHz above: within ±4 Hz).
+- The grid's phase could not be pinned to one formula: one phase fits 20 of 24 sweeps, and fits per D region are
+  ambiguous with sweeps this short (they fit the measured points, but not reliably between them).
 
 ## What it means
 
 - FT8 is not affected: it stays on one kHz per band and the calibration measures that kHz
   ([si4732-calibration.md](si4732-calibration.md)).
-- Smooth tuning: inside the BFO window the tuning is clean (a 100 Hz step sweep: dial + tone within ±3 Hz, RIT
-  +200 Hz moved the tone by -198 Hz). Each kHz move jumps by the grid error difference (up to about 550 Hz at 28 MHz).
-  Measured once by the `si_smooth` test: +57 Hz at the move.
+- Smooth tuning (`siv`, test): the BFO takes up to ±16 kHz (window 16000 Hz, the chip's limit 16383 less the drift
+  trim) with no loss: tone level 25.6 dB at a BFO near -16 kHz, 25.3 dB near 0. Inside the window dial + tone stays
+  within ±4 Hz (100 Hz steps at 28.09 MHz); RIT +200 Hz moved the tone by -200.0 Hz. Every 32 kHz of tuning or so
+  the kHz moves and the heard frequency jumps by the grid difference of the two kHz (202 Hz in that run; up to
+  about q, 585 Hz at 28 MHz, 270 Hz at 14 MHz).
+- No correction table is used: a wrong one would be worse than none.
 
 ## Open questions
 
-- An exact formula (q and the grid's phase from the chip's synthesiser) would correct every kHz without measuring;
-  the fit is not precise enough over more than some tens of kHz.
-- Otherwise: a quick measurement of the new kHz after a move (the BK4829 tone the calibration already uses), or the
-  widest BFO window (±16 kHz) to make moves rarer.
+- The exact formula (the grid's phase for each D, where D changes): longer sweeps (100+ kHz per D region) would
+  pin the phase; the same table may then hold for every Si4732.
+- Or measure the new kHz after a move: the BK4829 tone the calibration already uses (18-30 MHz, where q is largest).

@@ -9,7 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SIVFO_WINDOW_HZ 10000 /* |BFO| at most this before the kHz moves (the chip takes +-16383) */
+#define SIVFO_WINDOW_HZ 16000 /* |BFO| at most this before the kHz moves: the chip takes +-16383, the drift trim +-150 */
 
 typedef struct {
     int32_t khz;   /* the chip's tuned kHz (0: not tuned yet) */

@@ -32,20 +32,20 @@ int main(void)
     sivfo_t v = {0};
     /* first tune: full */
     CHECK(sivfo_set(&v, 28074000) && v.khz == 28074 && v.bfo == 0);
-    /* 1 MHz up in 10 Hz knob steps: about one retune per 10 kHz */
+    /* 1 MHz up in 10 Hz knob steps: about one retune per 16 kHz */
     int r = sweep(&v, 28074000, 29074000, 10);
-    CHECK(r >= 90 && r <= 101);
+    CHECK(r >= 58 && r <= 64);
     /* and back down */
     r = sweep(&v, 29074000, 28074000, -10);
-    CHECK(r >= 90 && r <= 101);
+    CHECK(r >= 58 && r <= 64);
     /* wiggling +-2 kHz around a retune point retunes at most once */
     sivfo_t w = {0};
     sivfo_set(&w, 7074000);
-    sweep(&w, 7074000, 7084001, 1);   /* just past the edge: retuned */
+    sweep(&w, 7074000, 7090001, 1);   /* just past the edge: retuned */
     r = 0;
     for (int i = 0; i < 50; i++) {
-        r += sweep(&w, 7082000, 7086000, 100);
-        r += sweep(&w, 7086000, 7082000, -100);
+        r += sweep(&w, 7088000, 7092000, 100);
+        r += sweep(&w, 7092000, 7088000, -100);
     }
     CHECK(r == 0);
     /* RIT: heard moves, the kHz stays */
