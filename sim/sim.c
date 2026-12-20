@@ -210,7 +210,31 @@ uint32_t rx_wf_count(void) { return 4000; }
 uint32_t rx_slot_ms(void) { return 15000u; }
 bool rx_ft4(void) { return false; }
 void rx_set_ft4(bool on) { (void)on; }
-void band_set_ft4(bool on) { (void)on; }
+void band_set_mode(int m) { (void)m; }
+static bool wspr_sim_on;
+void wspr_rx_start(void) { wspr_sim_on = true; }
+void wspr_rx_stop(void) { wspr_sim_on = false; }
+bool wspr_rx_on(void) { return wspr_sim_on; }
+static const wspr_msg_t wspr_sim[] = {
+    {0, -21, 3, 0, 1462, "K1ABC FN42 37"}, {0, -14, -1, 1, 1531, "SP9ABC KO02 23"},
+    {1, -26, 2, -1, 1497, "W1ABC FN31 33"}, {1, -8, 0, 0, 1588, "DL1ABC JO62 30"},
+    {2, -18, 1, 0, 1420, "G4ABC IO91 37"}, {2, -24, 4, 2, 1544, "<PJ4/K1ABC> FK52"},
+};
+uint32_t wspr_msg_count(void) { return 6; }
+bool wspr_msg_get(uint32_t seq, wspr_msg_t *out)
+{
+    if (seq >= 6u) {
+        return false;
+    }
+    *out = wspr_sim[seq];
+    out->period += (int32_t)(utc_ms() / WSPR_PERIOD_MS) - 3;
+    return true;
+}
+wspr_stat_t wspr_stats(void)
+{
+    int32_t p = (int32_t)(utc_ms() / WSPR_PERIOD_MS);
+    return (wspr_stat_t){.period = p, .rows = 120, .last_period = p - 1, .last_dec = 2, .last_cands = 9, .last_ms = 2140};
+}
 const char *const gps_mode_names[GPS_MODES] = {"off", "time", "time+locator"};
 gps_status_t gps_status(void) { return (gps_status_t){.on = true, .heard = true, .fix = true, .sats = 9, .grid = "JO90ab"}; }
 void gps_poll(void) {}
@@ -408,6 +432,9 @@ int main(int argc, char **argv)
     ui_run_app(APP_CW);
     go(SC_HFRX);
     shot("cw");
+    ui_run_app(APP_WSPR);
+    go(SC_WSPR);
+    shot("wspr");
     hfrx_t keep = hf_sim;
     ui_run_app(APP_FT8);
     hf_sim = keep;

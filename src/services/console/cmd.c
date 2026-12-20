@@ -19,6 +19,7 @@
 #include "memsetup.h"
 #include "rfpath.h"
 #include "rx.h"
+#include "wsprrx.h"
 #include "si4732.h"
 #include "sivfo.h"
 #include "agc.h"
@@ -128,17 +129,27 @@ static void cmd_temp(const args_t *a)
     ok();
 }
 
-/* mode [ft8|ft4]: the digital mode app that runs (as on Home) */
+/* mode [ft8|ft4|wspr]: the digital mode app that runs (as on Home) */
 static void cmd_mode(const args_t *a)
 {
-    if (a->argc > 1 && (!strcasecmp(a->argv[1], "ft8") || !strcasecmp(a->argv[1], "ft4"))) {
-        ui_run_app(!strcasecmp(a->argv[1], "ft4") ? APP_FT4 : APP_FT8);
+    if (a->argc > 1) {
+        int app = !strcasecmp(a->argv[1], "ft8") ? APP_FT8 : !strcasecmp(a->argv[1], "ft4") ? APP_FT4
+                  : !strcasecmp(a->argv[1], "wspr")                                         ? APP_WSPR
+                                                                                            : -1;
+        if (app < 0) {
+            err("mode [ft8|ft4|wspr]");
+            return;
+        }
+        ui_run_app(app);
         vTaskDelay(pdMS_TO_TICKS(100)); /* the receiver takes the mode at its next chunk */
-    } else if (a->argc > 1) {
-        err("mode [ft8|ft4]");
-        return;
     }
-    OUT("mode %s, slot %lu ms\r\n", rx_ft4() ? "ft4" : "ft8", (unsigned long)rx_slot_ms());
+    if (wspr_rx_on()) {
+        wspr_stat_t s = wspr_stats();
+        OUT("mode wspr, period %ld rows %u, last %ld dec %u cand %u ms %u\r\n", (long)s.period, s.rows,
+            (long)s.last_period, s.last_dec, s.last_cands, s.last_ms);
+    } else {
+        OUT("mode %s, slot %lu ms\r\n", rx_ft4() ? "ft4" : "ft8", (unsigned long)rx_slot_ms());
+    }
     ok();
 }
 
@@ -1249,7 +1260,7 @@ static const cmd_t cmds[] = {
     {"help", cmd_help, "this list"},
     {"info", cmd_info, "firmware, clock, band, radio state"},
     {"cw", cmd_cw, "send <text> | wpm <n> | weight <n>  (test) CW keyer on the HF receiver's frequency (mode cw)"},
-    {"mode", cmd_mode, "[ft8|ft4]  the digital mode that runs"},
+    {"mode", cmd_mode, "[ft8|ft4|wspr]  the digital mode that runs"},
     {"hfrx", cmd_hfrx, "[on|off] | <Hz> [am|usb|lsb|cw] [step Hz]  HF receiver: run it (FT8 stops), tune it, show it"},
     {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},

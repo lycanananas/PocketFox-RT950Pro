@@ -53,6 +53,15 @@ void rx_start(void); /* the audio and decode tasks */
  * start empty, the slot length changes (rx_slot_ms). */
 void rx_set_ft4(bool on);
 bool rx_ft4(void);
+/* Another app takes the audio (WSPR): the stream at TMR_HZ / divider, every 256-sample chunk handed to f (in the
+ * audio task: keep it short) with the UTC ms of its first sample; x NULL for a lost or blanked chunk. FT8 / FT4
+ * stop until rx_set_sink(NULL, 0). Meanwhile the app may use the waterfall ring's bytes (rx_pool: two regions) and
+ * run its long work in the decoder's task (rx_run_job: false while a job runs). */
+typedef void (*rx_sink_t)(const int16_t *x, uint32_t n, uint64_t utc_ms);
+void rx_set_sink(rx_sink_t f, uint32_t divider);
+void rx_pool(uint8_t **hi, uint32_t *hi_n, uint8_t **lo, uint32_t *lo_n);
+bool rx_run_job(void (*job)(void));
+bool rx_sink_active(void); /* another app has the audio: no FT8 / FT4 (and no calibration: it measures here) */
 uint32_t rx_slot_ms(void);
 int rx_fosr(void);       /* (test) decoder frequency oversampling: 1 (6.25 Hz) or 2 (3.125 Hz) */
 bool rx_set_fosr(int f); /* 2 needs 224 KB of SRAM */

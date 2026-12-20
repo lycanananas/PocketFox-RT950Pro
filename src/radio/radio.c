@@ -1049,6 +1049,12 @@ static void radio_task(void *arg)
         if (!rx_bk) {
             agc_poll(); /* the Si4732's gain */
         }
+        if (rx_sink_active()) {
+            /* WSPR has the audio: no FT8 / FT4 key, and no calibration (it measures on FT8's waterfall) */
+            cal_band_wait = false;
+            cal_req = false;
+            continue;
+        }
         if (ftxradio_poll(slot, pos)) {
             continue; /* the FT8 app transmitted */
         }

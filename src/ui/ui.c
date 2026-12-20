@@ -17,6 +17,7 @@
 #include "radio.h"
 #include "ftxradio.h"
 #include "rx.h"
+#include "wsprrx.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -45,7 +46,7 @@
 #define C_CY     RGB(0, 210, 230)
 
 typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD,
-               SC_HOME, SC_HFRX } screen_t;
+               SC_HOME, SC_HFRX, SC_WSPR } screen_t;
 
 static const uint16_t pal[16] = {
     RGB(0, 0, 0),      RGB(0, 0, 40),     RGB(0, 0, 80),     RGB(0, 20, 120),  RGB(0, 50, 160),  RGB(0, 90, 190),
@@ -431,6 +432,8 @@ static void txbar(void)
         } else {
             row(r, b, C_BLACK, C_YELLOW);
         }
+    } else if (apps_running() == APP_WSPR) {
+        row(r, " Receive only  A/B/C band", C_GRAY, C_DGRAY);
     } else if (hf_app()) {
         if (rs.err && (radio_hfrx_err() || apps_running() == APP_CW)) {
             snprintf(b, sizeof b, " %s", rs.err);
@@ -2087,14 +2090,20 @@ void ui_run_app(int id)
     int was = apps_running();
     apps_switch(id);
     int now = apps_running();
-    if ((now == APP_FT4) != (was == APP_FT4) && (now == APP_FT4 || now == APP_FT8)) {
-        /* FT8 <-> FT4: the receiver's mode, the presets' frequencies, the radio there */
-        band_set_ft4(now == APP_FT4);
+    if (now != was) {
+        /* the digital modes share the receive path: its mode, the presets' frequencies, the radio there */
+        if (was == APP_WSPR) {
+            wspr_rx_stop();
+        }
+        band_set_mode(now == APP_FT4 ? BAND_FT4 : now == APP_WSPR ? BAND_WSPR : BAND_FT8);
         rx_set_ft4(now == APP_FT4);
-        radio_set_band(cfg.band);
-    } else if (now != APP_FT4 && was == APP_FT4) {
-        band_set_ft4(false);
-        rx_set_ft4(false);
+        if (now == APP_WSPR) {
+            qso_halt(); /* no FT8 QSO goes on under WSPR */
+            wspr_rx_start();
+        }
+        if (now == APP_FT8 || now == APP_FT4 || now == APP_WSPR) {
+            radio_set_band(cfg.band);
+        }
     }
     if (apps_running() == APP_CW) {
         hfrx_t h = radio_hfrx_get();
@@ -2105,6 +2114,62 @@ void ui_run_app(int id)
         }
     }
     radio_hfrx(hf_app());
+}
+
+/* ---- WSPR ---- */
+static void screen_wspr(void)
+{
+    wspr_stat_t s = wspr_stats();
+    if (toast_on()) {
+        row(1, toast_text, C_CY, C_DARK);
+    } else {
+        row(1, " WSPR  2-minute periods", C_YELLOW, C_DARK);
+    }
+    uint64_t now = utc_ms();
+    uint32_t pos = (uint32_t)(now % WSPR_PERIOD_MS) / 1000u;
+    if (s.decoding) {
+        row(2, " Decoding", C_CY, C_BLACK);
+    } else if (pos < 114u) {
+        rowf(2, C_WHITE, C_BLACK, " Receiving  decode in %lus", (unsigned long)(114u - pos));
+    } else {
+        rowf(2, C_WHITE, C_BLACK, " Next period in %lus", (unsigned long)(120u - pos));
+    }
+    if (s.last_period != INT32_MIN) {
+        char hms[9];
+        utc_hms((uint64_t)s.last_period * WSPR_PERIOD_MS, hms);
+        rowf(3, C_GRAY, C_BLACK, " %.5s  %u decoded", hms, s.last_dec);
+    } else {
+        row(3, " No period decoded yet", C_GRAY, C_BLACK);
+    }
+    row(4, " UTC   dB   Hz Message", C_GRAY, C_DARK);
+    /* newest first */
+    uint32_t n = wspr_msg_count();
+    for (int r = 5; r < 17; r++) {
+        uint32_t k = (uint32_t)(r - 5);
+        wspr_msg_t m;
+        if (k < n && wspr_msg_get(n - 1u - k, &m)) {
+            char hms[9];
+            utc_hms((uint64_t)m.period * WSPR_PERIOD_MS, hms);
+            rowf(r, C_WHITE, C_BLACK, " %.2s%.2s %3d %4u %.15s", hms, hms + 3, m.snr, m.hz, m.text);
+        } else {
+            row(r, "", C_WHITE, C_BLACK);
+        }
+    }
+}
+
+static void wspr_key(const key_ev_t *e)
+{
+    if (e->key == K_BACK) {
+        go(SC_HOME);
+    } else if (e->key == K_ABC || e->key == K_STAR) {
+        int b = band_step(cfg.band, e->key == K_ABC ? 1 : -1);
+        radio_set_band(b);
+        band_save = b;
+        char t[COLS + 1];
+        snprintf(t, sizeof t, "%s %lu.%04lu", band_name(b), (unsigned long)(band_dial(b) / 1000000u),
+                 (unsigned long)(band_dial(b) / 100u % 10000u));
+        toast(t);
+    }
 }
 
 /* CW messages (keys 1-4), the callsign put in */
@@ -2278,6 +2343,8 @@ static void home_open(int a)
     }
     if (a == APP_FT8 || a == APP_FT4) {
         go(SC_RX);
+    } else if (a == APP_WSPR) {
+        go(SC_WSPR);
     } else if (a == APP_HFRX || a == APP_CW) {
         if (apps_running() != a) {
             ui_run_app(a); /* nothing ran (cannot happen today: FT8 runs from the start) */
@@ -2522,7 +2589,7 @@ static void on_key(const key_ev_t *e)
     if (e->key == K_HASH) {
         if (scr == SC_HELP) {
             go(help_from);
-        } else if (scr != SC_ABOUT && scr != SC_HOME && scr != SC_HFRX && clk_edit < 0) {
+        } else if (scr != SC_ABOUT && scr != SC_HOME && scr != SC_HFRX && scr != SC_WSPR && clk_edit < 0) {
             help_from = scr;
             go(SC_HELP);
         }
@@ -2712,6 +2779,9 @@ static void on_key(const key_ev_t *e)
     case SC_HFRX:
         hfrx_key(e);
         break;
+    case SC_WSPR:
+        wspr_key(e);
+        break;
     }
     /* V/M: status, from the screens that are not editing */
     if (e->key == K_VM && scr != SC_MENU && scr != SC_STATUS && scr != SC_CLOCK && scr != SC_HOME) {
@@ -2765,6 +2835,9 @@ static void draw(void)
         break;
     case SC_HFRX:
         screen_hfrx();
+        break;
+    case SC_WSPR:
+        screen_wspr();
         break;
     }
     txbar();

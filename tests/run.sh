@@ -26,7 +26,7 @@ for t in tests/*_test.c; do
     [ -n "$src" ] || src=$(ls src/*/"$n.c" src/*/*/"$n.c" 2>/dev/null | head -1)
     deps=$(sed -n 's|^ \* run.sh: deps \(.*\)$|\1|p' "$t" | sed "s|FT8LIB|$FT8LIB|g")
     if [ -z "$deps" ]; then
-        gcc $STRICT -I"$(dirname "$src")" "$t" "$src" -o "build-sim/tests/$n"
+        gcc $STRICT -I"$(dirname "$src")" "$t" "$src" -lm -o "build-sim/tests/$n"
     else
         inc="-Itests/host -Itests/host/freertos -Ibuild-sim/tests/gen -I$FT8LIB"
         for d in src/*/ src/*/*/; do inc="$inc -I$d"; done

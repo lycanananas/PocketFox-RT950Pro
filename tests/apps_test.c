@@ -39,7 +39,7 @@ int main(void)
     /* the running one: back to it */
     CHECK(apps_open(APP_FT8) == APPS_OPEN);
     /* not built yet */
-    CHECK(apps_open(APP_WSPR) == APPS_NOT_READY && apps_running() == APP_FT8);
+    CHECK(apps_open(APP_FM) == APPS_NOT_READY && apps_running() == APP_FT8);
     CHECK(apps_open(APP_FT4) == APPS_ASK && apps_running() == APP_FT8); /* FT4: another mode */
     CHECK(apps_open(-1) == APPS_NOT_READY && apps_open(APP_COUNT) == APPS_NOT_READY);
     /* a tool is never "running" */
@@ -48,7 +48,7 @@ int main(void)
     apps_set_running(APP_FT8);
     CHECK(apps_running() == APP_FT8);
     /* switching to an app that is not ready changes nothing */
-    apps_switch(APP_WSPR);
+    apps_switch(APP_FM);
     CHECK(apps_running() == APP_FT8);
     /* another mode app asks; the answer switches; FT8 then asks in turn */
     CHECK(apps_open(APP_HFRX) == APPS_ASK && apps_running() == APP_FT8);

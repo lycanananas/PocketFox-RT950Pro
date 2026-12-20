@@ -77,12 +77,14 @@ bandcal_t bandcal[NBAND_SEL];
 
 bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
 
-/* FT4's frequencies of the presets (160 m and 60 m have none: FT8's) */
+/* the presets' frequencies in FT4 (160 m and 60 m have none: FT8's) and WSPR (the dial: signals at 1400-1600 Hz) */
 static const uint32_t ft4_dial[NBANDS] = {18104000u, 21140000u, 24919000u, 28180000u, 1840000u,
                                           3575000u,  5357000u,  7047500u,  10140000u, 14080000u};
-static bool dial_ft4;
+static const uint32_t wspr_dial[NBANDS] = {18104600u, 21094600u, 24924600u, 28124600u, 1836600u,
+                                           3568600u,  5287200u,  7038600u,  10138700u, 14095600u};
+static uint8_t dial_mode;
 
-void band_set_ft4(bool on) { dial_ft4 = on; }
+void band_set_mode(int m) { dial_mode = (uint8_t)m; }
 
 uint32_t band_dial(int b)
 {
@@ -93,7 +95,7 @@ uint32_t band_dial(int b)
         return cfg.custom_hz[b - BAND_QRG - 1];
     }
     int i = b >= 0 && b < NBANDS ? b : NBANDS - 1;
-    return dial_ft4 ? ft4_dial[i] : bands[i].dial;
+    return dial_mode == BAND_FT4 ? ft4_dial[i] : dial_mode == BAND_WSPR ? wspr_dial[i] : bands[i].dial;
 }
 
 const char *band_name(int b)

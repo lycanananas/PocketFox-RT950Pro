@@ -66,7 +66,13 @@ static const rx_mode_t modes[2] = {
      20833u, 512, 19.0f},
 };
 static const rx_mode_t *md = &modes[0];
-static volatile uint8_t want_mode; /* rx_set_proto: applied by the audio task */
+/* mode 2: another app's sink (rx_set_sink): the stream at its rate, the audio handed over, no waterfall */
+static rx_mode_t ext_mode;
+static uint32_t sink_div;
+static volatile uint8_t want_mode; /* applied by the audio task */
+static uint8_t cur_mode;
+static volatile rx_sink_t sink_fn;
+static void (*volatile job_fn)(void); /* rx_run_job */
 
 #define CHUNK       256u                  /* the stream's half buffer: 40 ms FT8, 24 ms FT4 */
 #define RATE        (md->rate)
@@ -711,7 +717,14 @@ static void set_mode(uint8_t m)
     while (dec_busy) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
-    md = &modes[m];
+    cur_mode = m;
+    if (m == 2) {
+        ext_mode = modes[0];
+        md = &ext_mode;
+        ext_mode.div = sink_div;
+    } else {
+        md = &modes[m];
+    }
     ring_layout();
     memset(ws2.row, ftxdec_fill, ROW2);
     for (uint32_t i = 0; i < RING; i++) {
@@ -728,12 +741,48 @@ static void set_mode(uint8_t m)
 
 void rx_set_ft4(bool on) { want_mode = on ? 1u : 0u; }
 
+void rx_set_sink(rx_sink_t f, uint32_t divider)
+{
+    if (f) {
+        sink_div = divider;
+        sink_fn = f;
+        want_mode = 2;
+    } else {
+        want_mode = 0;
+        while (cur_mode == 2) { /* the audio task has left the sink before it goes */
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+        sink_fn = NULL;
+    }
+}
+
+bool rx_sink_active(void) { return cur_mode == 2 || want_mode == 2; }
+
+void rx_pool(uint8_t **hi, uint32_t *hi_n, uint8_t **lo, uint32_t *lo_n)
+{
+    *hi = ws2.mag;
+    *hi_n = POOL_HI;
+    *lo = mag_lo;
+    *lo_n = POOL_LO;
+}
+
+bool rx_run_job(void (*job)(void))
+{
+    if (dec_busy || cur_mode != 2) {
+        return false;
+    }
+    job_fn = job;
+    dec_busy = true;
+    xTaskNotifyGive(dec_task);
+    return true;
+}
+
 static void audio_task(void *arg)
 {
     (void)arg;
     static int16_t x[CHUNK];
     for (;;) {
-        if (want_mode != (uint8_t)(md - modes)) {
+        if (want_mode != cur_mode) {
             set_mode(want_mode);
         }
         if (capture_stream_start_div(md->div, (uint32_t)RATE, 2, CHUNK) != 0) {
@@ -751,7 +800,7 @@ static void audio_task(void *arg)
         uint32_t nsq = 0, clip = 0, blanked = 0;
         bool blk_blank = false; /* the block being built had a blanked chunk */
         for (;;) {
-            if (want_mode != (uint8_t)(md - modes)) {
+            if (want_mode != cur_mode) {
                 break; /* the other mode: restart the stream at its rate */
             }
             const uint16_t *b = capture_stream_next(500, &lost);
@@ -826,6 +875,15 @@ static void audio_task(void *arg)
                 clip += cclip;
                 nsq += CHUNK;
                 noise_h.n[db_of(csq / CHUNK)]++;
+            }
+            if (cur_mode == 2) {
+                /* another app's audio: each chunk with the UTC of its first sample (lost ones as NULL) */
+                rx_sink_t f = sink_fn;
+                for (uint32_t c = 0; f && c < todo; c++) {
+                    uint32_t n = idx - todo + 1u + c;
+                    f(c + 1u == todo && !blank ? x : NULL, CHUNK, utc_at_tick(t0 + chunk_tick(n - 1u)));
+                }
+                continue;
             }
             /* chunks lost: zeros keep the timing */
             for (uint32_t c = 0; c < todo; c++) {
@@ -1143,6 +1201,13 @@ static void decode_task(void *arg)
     static rx_msg_t out[MAXDEC];
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        if (job_fn) {
+            /* another app's work (rx_run_job), in this task's stack and time */
+            job_fn();
+            job_fn = NULL;
+            dec_busy = false;
+            continue;
+        }
         uint32_t base = dec_req_base;
         int32_t slot = dec_req_slot, resid = dec_req_resid;
         TickType_t t0 = xTaskGetTickCount();
@@ -1432,7 +1497,8 @@ void rx_dump6_dims(uint32_t *blocks, uint32_t *bytes, uint32_t *values)
 
 void rx_start(void)
 {
-    md = &modes[want_mode];
+    cur_mode = want_mode == 1u ? 1u : 0u; /* a sink: the audio task switches at its start */
+    md = &modes[cur_mode];
     ring_layout();
     lock = xSemaphoreCreateMutex();
     peak_db = -120.0f;

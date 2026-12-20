@@ -387,6 +387,15 @@ FT4 frequencies: 17 m 18.104, 15 m 21.140, 12 m 24.919, 10 m 28.180 MHz (receive
 starts the waterfall empty. FT4 needs stronger signals than FT8: it decodes down to about -14 dB (FT8 about -19).
 FT4 QSOs are exported in ADIF as <code>MODE MFSK</code>, <code>SUBMODE FT4</code>.</p>
 
+<h3 id="wspr">WSPR</h3>
+<p>The Home tile <b>WSPR</b> (key <kbd>3</kbd>) listens for WSPR beacons: weak, slow signals that report a callsign,
+a locator and the transmit power. Each 2-minute period starts at an even UTC minute; about 114 s in, the radio decodes
+it and lists what it heard, newest first: the time, the strength in dB, the audio frequency in Hz and the message.
+The clock must be right within about a second. <kbd>A/B/C</kbd> and <kbd>*</kbd> change band; the presets are then the
+WSPR frequencies: 160 m 1.8366, 80 m 3.5686, 60 m 5.2872, 40 m 7.0386, 30 m 10.1387, 20 m 14.0956, 17 m 18.1046,
+15 m 21.0946, 12 m 24.9246, 10 m 28.1246 MHz. WSPR decodes down to about -26 dB. It only receives; FT8 / FT4 and the
+automatic calibration pause meanwhile. <kbd>BACK</kbd> goes to Home; WSPR keeps running there until you open another mode.</p>
+
 <h2 id="cal">8. Calibration and clock</h2>
 <p class="small muted">More on both calibrations, and why a factory data backup matters: <a href="index.html#faq">FAQ</a>.</p>
 <p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone

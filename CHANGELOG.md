@@ -50,6 +50,11 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   signals). Decodes down to about -14 dB (FT8 about -19). Switching between FT8 and FT4 asks first; the waterfall
   starts empty. FT4 QSOs go in the same log (the QSO details show the mode), exported in ADIF as MODE MFSK, SUBMODE
   FT4. Console `mode [ft8|ft4]`.
+- WSPR receive (Home tile 3): 2-minute periods starting at each even UTC minute, decoded about 114 s in (down to
+  about -26 dB in 2500 Hz, drift up to 4 Hz). The screen lists the decodes, newest first (time, dB, audio Hz,
+  message: callsign, locator, power in dBm, also the compound-callsign types); A/B/C changes band. The presets are
+  the WSPR frequencies (160 m 1.8366 to 10 m 28.1246 MHz). Receive only: no WSPR transmission yet. FT8 / FT4 and the
+  automatic calibration pause while WSPR runs. Console `mode wspr` (and the stats); a decode prints `W` lines.
 
 ## 0.9.5 (2026-12-12)
 
