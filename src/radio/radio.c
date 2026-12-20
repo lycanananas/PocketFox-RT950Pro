@@ -100,20 +100,28 @@ void radio_clear_state(radio_state_t s)
 
 void radio_set_band(int band)
 {
-    if (band >= 0 && band < NBAND_SEL) {
+    if (band >= 0 && band < NBAND_SEL && band_dial(band)) { /* never a Custom frequency that is not set */
         band_req = band;
     }
 }
 
-void radio_set_qrg(uint32_t hz)
+bool radio_set_custom(int i, uint32_t hz, bool use)
 {
-    if (hz < QRG_MIN_HZ || hz > QRG_MAX_HZ) {
-        return;
+    int b = BAND_QRG + i;
+    if (!hz && (cfg.band == b || band_req == b)) {
+        return false; /* the one in use (or asked for) is never cleared: its dial would read 0 */
     }
-    cfg.qrg_hz = hz;
-    bandcal[BAND_QRG].valid = 0; /* another frequency: calibrate (or take over the correction) again */
-    band_req = BAND_QRG;
+    if (!custom_set(i, hz)) {
+        return false;
+    }
+    bandcal[b].valid = 0; /* another frequency: calibrate (or take over the correction) again */
+    if ((use && hz) || cfg.band == b) {
+        band_req = b; /* switch to it, or retune the one in use */
+    }
+    return true;
 }
+
+void radio_set_qrg(uint32_t hz) { radio_set_custom(0, hz, true); }
 
 void radio_calibrate(void) { cal_req = true; }
 

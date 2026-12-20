@@ -49,7 +49,8 @@ const fields = {
   call: 's-call', grid: 's-grid', band: 's-band', freq: 's-freq', power: 's-power', txhz: 's-txhz', cq: 's-cq',
   pick: 's-pick', autocq: 's-autocq', tot: 's-tot', autoseq: 's-autoseq', calauto: 's-calauto',
   timeauto: 's-timeauto', light: 's-light', speaker: 's-speaker', signal: 's-signal', bat: 's-bat', uart: 's-uart',
-  gps: 's-gps', cqslot: 's-cqslot', agc: 's-agc', rx: 's-rx', drift: 's-drift',
+  gps: 's-gps', cqslot: 's-cqslot', agc: 's-agc', rx: 's-rx', drift: 's-drift', custom2: 's-custom2',
+  custom3: 's-custom3', custom4: 's-custom4',
 };
 
 const BAND_NAMES = ['17m', '15m', '12m', '10m', '160m', '80m', '60m', '40m', '30m', '20m'];
@@ -69,12 +70,14 @@ function fillSettings(s) {
     if (el.type === 'checkbox') el.checked = s[k] === '1';
     else el.value = s[k];
   }
-  // the band by name: the radio numbers 17-10 m 0-3, then (0.9.1 on, with GPS) 160-20 m 4-9 and Custom 10;
-  // before, Custom was 4
+  // the band by name: the radio numbers 17-10 m 0-3, then (0.9.1 on, with GPS) 160-20 m 4-9 and Custom 10, then
+  // (0.9.6 on) Custom 2-4 11-13; before 0.9.1, Custom was 4
   const n = Number(s.band);
-  $('s-band').value = n === ('gps' in s ? 10 : 4) ? 'custom' : BAND_NAMES[n] || '10m';
+  const c = n - ('gps' in s ? 10 : 4);
+  $('s-band').value = c >= 0 && c < 4 ? 'custom' + (c + 1) : BAND_NAMES[n] || '10m';
+  // Custom 2-4 only on firmware that has them
+  for (const el of document.querySelectorAll('.c4')) el.hidden = !('custom2' in s);
   freqHint();
-  bandView();
 }
 
 const HAM = [[18068, 18168], [21000, 21450], [24890, 24990], [28000, 29700]];
@@ -91,11 +94,7 @@ function freqHint() {
   $('freqhint').textContent = t;
 }
 $('s-freq').addEventListener('input', freqHint);
-function bandView() {
-  for (const el of document.querySelectorAll('.qrg')) el.hidden = $('s-band').value !== 'custom';
-}
-$('s-band').addEventListener('change', bandView);
-bandView();
+for (const el of document.querySelectorAll('.c4')) el.hidden = true;
 
 $('reload').onclick = async () => {
   try { fillSettings(await radio.settings()); $('savemsg').textContent = ''; } catch (e) { alert(e.message); }
@@ -108,6 +107,14 @@ $('save').onclick = async () => {
   if (grid && !/^[A-R]{2}[0-9]{2}$/.test(grid)) return alert('Locator: 4 characters like JO90.');
   const freq = Number($('s-freq').value);
   if (!(freq >= 1800 && freq <= 30000)) return alert('Custom frequency: 1800 to 30000 kHz (TX from 18000).');
+  const many = !$('s-custom2').closest('span').hidden; // firmware with Custom 2-4
+  const custom = [2, 3, 4].map((i) => Number($('s-custom' + i).value));
+  if (many && custom.some((f) => f !== 0 && !(f >= 1800 && f <= 30000))) {
+    return alert('Custom 2-4: 0 (not used) or 1800 to 30000 kHz.');
+  }
+  const band = $('s-band').value;
+  const used = band.startsWith('custom') ? Number(band.slice(6)) : 0;
+  if (used > 1 && (!many || custom[used - 2] === 0)) return alert(`Custom ${used} is not set: give it a frequency.`);
   const txhz = Number($('s-txhz').value);
   if (txhz !== 0 && !(txhz >= 200 && txhz <= 2400)) return alert('TX freq: 0 (auto) or 200 to 2400 Hz above the dial.');
   const b = (id) => ($(id).checked ? 1 : 0);
@@ -127,10 +134,25 @@ $('save').onclick = async () => {
   if (!$('s-agc').disabled) cmds.push('set agc ' + $('s-agc').value);
   if (!$('s-rx').disabled) cmds.push('set rx ' + $('s-rx').value);
   if (!$('s-drift').disabled) cmds.push('set drift ' + $('s-drift').value);
-  cmds.push('band ' + $('s-band').value, 'save');
+  // set Custom 2-4 first, then the band, then clear those not used (the one in use is never cleared)
+  if (many) custom.forEach((f, i) => f && cmds.push(`set custom${i + 2} ${f}`));
+  cmds.push('band ' + (many || !used ? band : 'custom'));
+  if (many) custom.forEach((f, i) => f || cmds.push(`set custom${i + 2} 0`));
+  cmds.push('save');
   $('savemsg').textContent = 'Saving...';
   try {
-    for (const c of cmds) await radio.command(c);
+    for (const c of cmds) {
+      // clearing the Custom the radio is just leaving: refused until the band change is done, so try again
+      for (let k = 0; ; k++) {
+        try {
+          await radio.command(c);
+          break;
+        } catch (e) {
+          if (!/^set custom\d 0$/.test(c) || k >= 10) throw e;
+          await new Promise((r) => setTimeout(r, 300));
+        }
+      }
+    }
     $('savemsg').textContent = 'Saved.';
     fillSettings(await radio.settings());
   } catch (e) {
