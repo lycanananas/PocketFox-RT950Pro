@@ -74,7 +74,18 @@ class Console:
 
     def cmd(self, line, timeout=3.0, raw=False):
         """The command's lines. raw: keep every line (the log's "Q" lines look like events otherwise); without it
-        the decodes and events that interleave (D, K, Q, T, W lines) are left out."""
+        the decodes and events that interleave (D, K, Q, T, W lines) are left out. A command that only sets or
+        reads (set, get, info, temp) is sent once more when its "OK" got lost: the USB serial adapter drops bytes
+        now and then while the HackRF streams."""
+        try:
+            return self._cmd(line, timeout, raw)
+        except ConsoleError as e:
+            if not str(e).endswith(": timeout") or line.split()[0] not in ("set", "get", "info", "temp"):
+                raise
+            self.log.write("# lost reply: once more\n")
+            return self._cmd(line, timeout, raw)
+
+    def _cmd(self, line, timeout, raw):
         self.p.reset_input_buffer()
         self.log.write(f"> {line}\n")
         self.p.write((line + "\r\n").encode())
@@ -387,6 +398,7 @@ def custom_freqs(c, r):
     if "custom2" not in s0:
         r["skip"] = "firmware without Custom 2-4"
         return
+    c.cmd("app ft8", timeout=35)  # after a restart nothing runs: a band asked for waits for FT8 / FT4 / WSPR
     c.cmd("band 10m")
     time.sleep(1.0)
     for k in ("custom2", "custom3", "custom4"):
@@ -429,6 +441,7 @@ def band_lock(c, r):
 
 
 def _band_lock(c, res):
+    c.cmd("app ft8", timeout=35)  # after a restart nothing runs (Home): FT8 takes the bands and the tune requests
     for name, khz in (("CB 27.265", 27265), ("CB edge 26.000", 26000), ("25 MHz (not amateur)", 25000),
                       ("20m (RX only)", 14074), ("11m-10m edge 27.999", 27999), ("above 10m 29.800", 29800)):
         c.cmd(f"band custom {khz}")
