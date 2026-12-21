@@ -2360,6 +2360,7 @@ static void screen_about(void)
 static int home_sel;           /* cell 0-8 */
 static int home_ask = -1;      /* app_id_t asked about ("Switch to X?"), or -1 */
 static screen_t about_from = SC_MENU;
+static screen_t status_from = SC_RX; /* the screen V/M opened Status from: BACK returns there */
 static const chip_t ch_home1[] = {{"knob", "Choose"}, {"OK", "Open"}};
 static const chip_t ch_home2[] = {{"1-9", "Open that tile"}};
 static const chip_t ch_ask[] = {{"OK", "Switch"}, {"BACK", "Stay"}};
@@ -3676,6 +3677,17 @@ static void home_key(const key_ev_t *e, int d)
 /* ---- keys ---- */
 static void go(screen_t s)
 {
+    if (s != scr) {
+        /* typing ends with its screen (V/M, the console's `app`, a switch): no state left that keeps typing() true
+         * and so # and OK long dead everywhere */
+        clk_edit = -1;
+        fm_store = -1;
+        fm_naming = false;
+        fm_del_ask = false;
+        hf_entry[0] = 0;
+        fm_entry[0] = 0;
+        la_editing = false;
+    }
     scr = s;
     edit_pos = -1;
 }
@@ -4096,8 +4108,8 @@ static void on_key(const key_ev_t *e)
         if (e->key == K_MENU) {
             radio_calibrate();
         } else if (e->key == K_BACK || e->key == K_VM) {
-            go(SC_RX);
-            return; /* V/M: back to the list, not into Status again below */
+            go(status_from);
+            return; /* V/M: back where it came from, not into Status again below */
         }
         break;
     case SC_HELP:
@@ -4125,6 +4137,7 @@ static void on_key(const key_ev_t *e)
     }
     /* V/M: status, from the screens that are not editing */
     if (e->key == K_VM && scr != SC_MENU && scr != SC_STATUS && scr != SC_CLOCK && scr != SC_HOME && scr != SC_FM) {
+        status_from = scr == SC_HELP ? help_from : scr;
         go(SC_STATUS);
     }
 }
