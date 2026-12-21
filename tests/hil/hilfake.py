@@ -162,6 +162,8 @@ class FakeConsole:
     def c_tone(self, a):
         if self.heard is None:
             return ["tone 0 mHz std 0.00 Hz pk 0.0 dB"]
+        if self.app not in ("CW", "HF_receiver"):  # FT8 / FT4 / WSPR: USB on the band's dial, full width
+            return [f"tone {int((self.heard - self.dial) * 1000)} mHz std 0.20 Hz pk 30.0 dB"]
         off = self.heard - self.hf["hz"]
         hz = off if self.hf["mode"] != "lsb" else -off
         if self.hf["mode"] == "cw":  # the pitch below, the RIT; the Si4732's filter (passes 300 Hz to its width)

@@ -586,11 +586,12 @@ def hf_tune(c, r):
 def cw_rx(c, r):
     """CW app receiving a weak HackRF carrier: heard at the pitch (400 / 600 / 800 Hz) when on the frequency shown,
     RIT +-200 Hz moves it by -+200 Hz (+-120 Hz: the Si4732's kHz grid); each filter passes the pitch, and the
-    narrow ones (500 Hz, 1.0 and 1.2 kHz) do not pass a carrier 1.2 kHz up (an 1800 Hz tone). Ends back on FT8."""
+    narrow ones (500 Hz, 1.0 and 1.2 kHz) do not pass a carrier 1.2 kHz up (an 1800 Hz tone). Back on FT8 the
+    receiver has its full width again (an 1800 Hz tone heard with the 500 Hz CW filter set)."""
     f = 28_050_000
 
-    def heard(off_hz, lo=200, hi=3000):
-        h = RF.carrier(f + off_hz, amp=8, vga=0)  # weak: the 6-bit waterfall does not saturate
+    def heard(off_hz, lo=200, hi=3000, at=f):
+        h = RF.carrier(at + off_hz, amp=8, vga=0)  # weak: the 6-bit waterfall does not saturate
         try:
             time.sleep(1.5)
             return tone_hz(c, rows=8, lo=lo, hi=hi)
@@ -621,10 +622,15 @@ def cw_rx(c, r):
                 p_hz, _, p_pk = heard(0)
                 o_hz, _, o_pk = heard(1200)
                 filt.append({"filter": w, "pitch": [p_hz, p_pk], "off1800": [o_hz, o_pk]})
+            c.cmd("set cwfilter 500")
         finally:
             c.cmd("app ft8")
+        time.sleep(2.0)
+        dial = int(next(re.match(r"band \S+ \S+ (\d+)", x).group(1) for x in c.cmd("info") if x.startswith("band ")))
+        r["ft8_1800"] = list(heard(1800, at=dial))
     r["tones"], r["filters"] = tones, filt
     assert info(c, "app") == "FT8"
+    assert abs(r["ft8_1800"][0] - 1800) <= 120 and r["ft8_1800"][2] >= 18, f"FT8 after CW: {r['ft8_1800']}"
     bad = [x for x in tones if abs(x["tone"] - x["want"]) > 120 or x["pk_db"] < 18]
     assert not bad, f"pitch / RIT off: {bad}"
     passed = lambda hz_pk, want: abs(hz_pk[0] - want) <= 120 and hz_pk[1] >= 18  # noqa: E731

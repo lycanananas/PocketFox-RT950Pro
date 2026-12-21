@@ -24,6 +24,9 @@ WSPR files); `tools.sh` once (builds `ft4tones` and `wsprtones`).
 | `--update-baseline` | store this run's numbers in `baseline.json` (commit it with the change that moved them) |
 | `--work DIR` | generated slots (`.cache`, up to 1 GB), `results/`, `tools/`; default `$HIL_WORK` or `build-hil` |
 
+Flash the build under test first: `tools/pack.sh && python3 tools/flash.py /dev/ttyUSB0 build/pocketfox-rt950pro.btf`
+(the build alone does not remake the `.btf`; the runner's warning about HEAD catches a stale one).
+
 Rules the runner keeps: before each test TX off, FT8 running, Home; after it `halt`, and every setting compared with
 the one before the test (a test that leaves one changed fails, and the value is set back). The MCU temperature is
 logged before and after each test. The runner warns when the radio does not run the repository's HEAD.

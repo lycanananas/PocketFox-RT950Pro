@@ -559,6 +559,10 @@ static void hf_leave(void)
             radio_set_state(RS_RX, si_strerror(e));
         }
     }
+    si_err_t e = si_ssb_bw(SI_BW_3000); /* FT8 / FT4 / WSPR: the full width, not the CW filter */
+    if (e != SI_OK) {
+        radio_set_state(RS_RX, si_strerror(e));
+    }
     si_ssb_sideband(true);
     pilot_reset();
     radio_rx_retune();

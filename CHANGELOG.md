@@ -68,6 +68,11 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   before stops, its screen opens), `app` shows the one running; `mode` and `hfrx on|off` are gone. `hf <Hz>
   [am|usb|lsb|cw] [step Hz]` tunes the HF receiver (was `hfrx`), `wspr [n]` shows the WSPR receiver and its last n
   decodes. `help` lists the commands by group (System, FT8 / FT4, WSPR, Radio).
+- CW receive: the pitch is a setting (400-800 Hz, default 600; was a fixed 700), the receive filter is chosen from
+  the Si4732's own (500 Hz, 1.0, 1.2, 2.2, 3.0 kHz; default 500 Hz; USB and LSB keep 3.0 kHz), and a RIT (±2 kHz in
+  10 Hz steps) moves the receiver only. CW screen: UP/DOWN RIT, # RIT off, OK the next filter; the top lines show the
+  filter and the RIT. Settings, CW (Pitch, Filter); console `set cwpitch <Hz>`, `set cwfilter <Hz>`, `cw rit <Hz>`,
+  `get` shows `cwpitch=` and `cwfilter=`. Saved settings from older versions start with 600 Hz and 500 Hz.
 
 ## 0.9.5 (2026-12-12)
 
