@@ -11,6 +11,8 @@
 #include "bkrx.h"
 #include "hfrx.h"
 #include "radio.h"
+#include "cwrx.h"
+#include "cwdec.h"
 #include "rx.h"
 #include "si4732.h"
 #include "sivfo.h"
@@ -408,8 +410,27 @@ static void cmd_cw(const args_t *a)
         h.rit = (int16_t)(atoi(a->argv[2]) / HFRX_RIT_STEP * HFRX_RIT_STEP); /* clamped to +-HFRX_RIT_MAX */
         radio_hfrx_set(&h);
         vTaskDelay(pdMS_TO_TICKS(50)); /* the radio task retunes */
+    } else if (a->argc > 1 && !strcmp(a->argv[1], "cal")) {
+        hfrx_t h = radio_hfrx_get();
+        if (h.mode != HFRX_CW) {
+            cmd_err("cw: run the CW app (app cw)");
+            return;
+        }
+        radio_cw_calibrate();
+        vTaskDelay(pdMS_TO_TICKS(300));
+        for (int i = 0; i < 100 && radio_status().state == RS_CAL; i++) { /* three keys: about 5 s */
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        radio_status_t rs = radio_status();
+        if (rs.err) {
+            cmd_err(rs.err);
+            return;
+        }
+    } else if (a->argc > 1 && !strcmp(a->argv[1], "clear")) {
+        cwrx_clear();
     } else if (a->argc > 1) {
-        cmd_err("cw send <text> | wpm <5-40> | weight <30-70> | rit <Hz>  (pitch, filter: set cwpitch / cwfilter)");
+        cmd_err("cw send <text> | wpm <5-40> | weight <30-70> | rit <Hz> | cal | clear  (set cwpitch / cwfilter / "
+                "cwkeyer / sidetone)");
         return;
     }
     int wpm, weight;
@@ -417,9 +438,15 @@ static void cmd_cw(const args_t *a)
     const char *e;
     radio_cw_get(&wpm, &weight, &busy, &e);
     hfrx_t h = radio_hfrx_get();
-    OUT("cw wpm %d weight %d %s last %s pitch %d filter %d rit %d\r\n", wpm, weight, busy ? "sending" : "idle",
-        e ? e : "ok", cw_pitch_hz(), cw_filter_hz(),
-        h.mode == HFRX_CW ? h.rit : 0);
+    int32_t fix;
+    bool fixed = radio_cw_fix(&fix);
+    OUT("cw wpm %d weight %d %s last %s pitch %d filter %d rit %d fix %s%ld keyer %s sidetone %s\r\n", wpm, weight,
+        busy ? "sending" : "idle", e ? e : "ok", cw_pitch_hz(), cw_filter_hz(), h.mode == HFRX_CW ? h.rit : 0,
+        fixed ? "" : "none ", (long)fix, cw_keyer_names[cfg.cw_keyer % CWK_TYPES], sidetone_names[cfg.sidetone % ST_TYPES]);
+    char t[CWDEC_TEXT];
+    uint32_t cnt;
+    cwrx_text(t, CWDEC_TEXT - 1, &cnt);
+    OUT("cwrx wpm %d chars %lu text %s\r\n", cwrx_wpm(), (unsigned long)cnt, t);
     cmd_ok();
 }
 

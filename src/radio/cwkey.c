@@ -119,3 +119,62 @@ uint32_t cw_text(const char *text, int wpm, int weight, cw_put_t put, void *ctx)
     }
     return r.total;
 }
+
+void cwp_init(cwp_t *k, int mode, int wpm, int weight)
+{
+    wpm = wpm < CW_WPM_MIN ? CW_WPM_MIN : wpm > CW_WPM_MAX ? CW_WPM_MAX : wpm;
+    weight = weight < CW_WEIGHT_MIN ? CW_WEIGHT_MIN : weight > CW_WEIGHT_MAX ? CW_WEIGHT_MAX : weight;
+    uint32_t unit = 1200u / (uint32_t)wpm;
+    *k = (cwp_t){0};
+    k->mode = (uint8_t)mode;
+    k->dit_on = (uint16_t)(2u * unit * (uint32_t)weight / 100u); /* as cw_text */
+    k->gap = (uint16_t)(2u * unit - k->dit_on);
+    k->dah_on = (uint16_t)(2u * unit + k->dit_on);
+}
+
+bool cwp_tick(cwp_t *k, unsigned p)
+{
+    p &= CWP_DIT | CWP_DAH;
+    if (k->mode == CWP_STRAIGHT) {
+        k->on = p != 0u;
+        return k->on;
+    }
+    if (k->elem) {
+        unsigned other = k->elem == CWP_DIT ? CWP_DAH : CWP_DIT;
+        if (p & other) {
+            k->mem = (uint8_t)other;
+        }
+        if (k->left) {
+            k->left--;
+        }
+        if (!k->left) {
+            if (k->on) {
+                k->on = false;
+                k->left = k->gap;
+            } else {
+                k->last = k->elem;
+                k->elem = 0;
+            }
+        }
+    }
+    if (!k->elem) {
+        if (k->mode == CWP_IAMBIC_A && !p) {
+            k->mem = 0; /* mode A: let go, nothing more */
+        }
+        uint8_t next = k->mem;
+        if (!next && p == (CWP_DIT | CWP_DAH)) {
+            next = k->last == CWP_DIT ? CWP_DAH : CWP_DIT;
+        } else if (!next) {
+            next = (p & CWP_DIT) ? CWP_DIT : (p & CWP_DAH) ? CWP_DAH : 0;
+        }
+        k->mem = 0;
+        if (next) {
+            k->elem = next;
+            k->on = true;
+            k->left = next == CWP_DIT ? k->dit_on : k->dah_on;
+        }
+    }
+    return k->on;
+}
+
+bool cwp_idle(const cwp_t *k) { return k->mode == CWP_STRAIGHT ? !k->on : !k->elem; }

@@ -141,6 +141,8 @@ bool dial_tx_ok(uint32_t d) { return bandplan_tx_ok(d + 200u, d + 3000u, (region
 bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
 
 const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
+const char *const cw_keyer_names[CWK_TYPES] = {"Off", "Iambic B", "Iambic A", "Straight"};
+const char *const sidetone_names[ST_TYPES] = {"Medium", "Off", "Low", "High"};
 
 static const int16_t cw_filter_w[CWF_TYPES] = {500, 1000, 1200, 2200, 3000};
 
@@ -264,6 +266,15 @@ bool settings_load(void)
     hfrx_mend(&cfg.hf_cw, true);
     if (cfg.cw_keyer >= CWK_TYPES) {
         cfg.cw_keyer = CWK_OFF;
+    }
+    if (cfg.sidetone >= ST_TYPES) {
+        cfg.sidetone = ST_MID;
+    }
+    if (cfg.cw_wpm && (cfg.cw_wpm < 5u || cfg.cw_wpm > 40u)) {
+        cfg.cw_wpm = 0;
+    }
+    if (cfg.cw_weight && (cfg.cw_weight < 30u || cfg.cw_weight > 70u)) {
+        cfg.cw_weight = 0;
     }
     if (cfg.wspr_tx_pct > 50u) {
         cfg.wspr_tx_pct = 0;

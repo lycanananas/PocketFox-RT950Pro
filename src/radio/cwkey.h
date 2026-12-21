@@ -23,4 +23,24 @@ typedef void (*cw_put_t)(void *ctx, bool on, uint32_t ms);
  * word gaps (several count once). Returns the total ms. put may be NULL (only the length). */
 uint32_t cw_text(const char *text, int wpm, int weight, cw_put_t put, void *ctx);
 
+/* Paddle keyer, stepped every 1 ms with the paddles' state (CWP_DIT | CWP_DAH). Iambic: a squeeze alternates dit
+ * and dah; the other paddle pressed during an element is remembered and sent next. Mode B keeps that memory when
+ * both paddles are let go during the element (one more element after a squeeze), mode A forgets it. Straight: the
+ * key follows either contact. Mode numbers as cw_keyer_t (app.h). */
+#define CWP_DIT 1u
+#define CWP_DAH 2u
+enum { CWP_IAMBIC_B = 1, CWP_IAMBIC_A = 2, CWP_STRAIGHT = 3 };
+typedef struct {
+    uint8_t mode;
+    uint16_t dit_on, dah_on, gap; /* ms */
+    uint8_t elem;                 /* being sent: CWP_DIT, CWP_DAH; 0 none */
+    uint8_t last;                 /* the last element sent */
+    uint8_t mem;                  /* the element remembered for next */
+    bool on;                      /* key down */
+    uint16_t left;                /* ms left of this key-down or gap */
+} cwp_t;
+void cwp_init(cwp_t *k, int mode, int wpm, int weight);
+bool cwp_tick(cwp_t *k, unsigned paddles); /* one ms; true: key down */
+bool cwp_idle(const cwp_t *k);             /* no element under way (key up, no gap) */
+
 #endif

@@ -10,6 +10,7 @@
 #include "app.h"
 #include "keys.h"
 #include "console.h"
+#include "cwrx.h"
 #include "lcd.h"
 #include "logo.h"
 #include "qlog.h"
@@ -619,7 +620,7 @@ typedef enum {
     MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_LOG, MI_ABOUT,
     MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_SIG, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
     MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4,
-    MI_CW, MI_CWPITCH, MI_CWFILT, MI_COUNT
+    MI_CW, MI_CWPITCH, MI_CWFILT, MI_CWWPM, MI_CWWEIGHT, MI_CWKEYER, MI_CWSIDE, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Frequency", "Custom freqs", "TX power", "FT8", "General", "Advanced", "Clock", "QSO log",
@@ -627,7 +628,7 @@ static const char *const menu_names[MI_COUNT] = {
     "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker", "Signal",
     "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot", "RX gain",
     "Receiver", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
-    "CW", "Pitch", "Filter"};
+    "CW", "Pitch", "Filter", "Speed", "Weight", "Paddle", "Sidetone"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " FT8 preset or Custom 1-4",
@@ -643,7 +644,9 @@ static const char *const menu_hints[MI_COUNT] = {
     " Which chip receives (HF)", " Si4732 drift out, in decoder",
     " Band plan: where TX is legal",   " Dial, kHz",                   " Dial, kHz; 0: not used",
     " Dial, kHz; 0: not used",         " Dial, kHz; 0: not used",
-    " Pitch, filter",                  " Tone a station is heard at",  " Receive filter; OK in CW too"};
+    " Speed, paddle, filter, pitch",   " Tone a station is heard at",  " Receive filter; OK in CW too",
+    " Keyer speed, words a minute",    " Dit length, 50 % standard",   " Off: cable console stays on",
+    " Your key heard while sending"};
 /* More about the selected item, at the bottom of the screen when the list leaves room (30 columns). */
 static const char *const rx_help[] = {
     " Si4732 (SSB): one sideband,",
@@ -658,7 +661,7 @@ static const char *const rx_help[] = {
 typedef enum { ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_CW, ML_GEN, ML_ADV, ML_COUNT } menu_level_t;
 static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8,
                                     MI_CW,   MI_DISP, MI_ADV,  MI_LOG, MI_ABOUT};
-static const uint8_t menu_cw[] = {MI_CWPITCH, MI_CWFILT};
+static const uint8_t menu_cw[] = {MI_CWWPM, MI_CWKEYER, MI_CWSIDE, MI_CWFILT, MI_CWPITCH, MI_CWWEIGHT};
 static const uint8_t menu_custom[] = {MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4};
 static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT, MI_TUNE};
 static const uint8_t menu_gen[] = {MI_REGION, MI_CLOCK, MI_GPS, MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
@@ -819,6 +822,21 @@ static void menu_value(int i, char *b, size_t n)
     case MI_CWFILT:
         snprintf(b, n, "%s", cw_filter_names[cfg.cw_filter < CWF_TYPES ? cfg.cw_filter : 0]);
         break;
+    case MI_CWWPM:
+    case MI_CWWEIGHT: {
+        int wpm, weight;
+        bool busy;
+        const char *e;
+        radio_cw_get(&wpm, &weight, &busy, &e);
+        snprintf(b, n, i == MI_CWWPM ? "%d WPM" : "%d %%", i == MI_CWWPM ? wpm : weight);
+        break;
+    }
+    case MI_CWKEYER:
+        snprintf(b, n, "%s", cw_keyer_names[cfg.cw_keyer % CWK_TYPES]);
+        break;
+    case MI_CWSIDE:
+        snprintf(b, n, "%s", sidetone_names[cfg.sidetone % ST_TYPES]);
+        break;
     case MI_QRG:
     case MI_FT8:
     case MI_CW:
@@ -959,6 +977,33 @@ static void menu_change(int i, int d)
     case MI_CWFILT:
         cw_change(i == MI_CWPITCH, d);
         break;
+    case MI_CWWPM:
+    case MI_CWWEIGHT: {
+        int wpm, weight;
+        bool busy;
+        const char *e;
+        radio_cw_get(&wpm, &weight, &busy, &e);
+        if (i == MI_CWWPM) {
+            radio_cw_speed(wpm + d, 0);
+        } else {
+            radio_cw_speed(0, weight + 5 * d);
+        }
+        break;
+    }
+    case MI_CWKEYER:
+        cfg.cw_keyer = (uint8_t)((cfg.cw_keyer % CWK_TYPES + CWK_TYPES + d) % CWK_TYPES);
+        break;
+    case MI_CWSIDE: {
+        static const uint8_t st[] = {ST_OFF, ST_LOW, ST_MID, ST_HIGH}; /* menu order */
+        int k = 0;
+        for (int j = 0; j < (int)sizeof st; j++) {
+            if (st[j] == cfg.sidetone) {
+                k = j;
+            }
+        }
+        cfg.sidetone = st[(k + (int)sizeof st + d) % (int)sizeof st];
+        break;
+    }
     case MI_SPK:
         cfg.spk_off ^= 1u;
         break;
@@ -2155,6 +2200,11 @@ static void state_keep(void)
 /* Saved 5 s after the last change (tuning with the knob is not a flash write per step), never while keyed */
 static void state_poll(void)
 {
+    /* the paddle has the console's pins while the CW app runs with a keyer chosen */
+    bool paddle = apps_running() == APP_CW && cfg.cw_keyer != CWK_OFF;
+    if (paddle != console_pins_lent()) {
+        console_lend_pins(paddle);
+    }
     state_keep();
     if (state_at && xTaskGetTickCount() - state_at >= pdMS_TO_TICKS(5000) && !radio_busy() && scr != SC_MENU) {
         state_at = 0;
@@ -2175,6 +2225,9 @@ void ui_run_app(int id)
     qso_halt(); /* no QSO, CW message or tuning carrier goes on into another app (FT8 <-> FT4: other slots) */
     if (was == APP_WSPR) {
         wspr_rx_stop();
+    }
+    if (was == APP_CW) {
+        cwrx_stop();
     }
     if (ftx_app(now)) {
         /* the digital modes share the receive path: its mode, the presets' frequencies, the band last used */
@@ -2197,6 +2250,9 @@ void ui_run_app(int id)
         }
         radio_hfrx_set(&h);
         radio_mode(RM_HF);
+        if (cw) {
+            cwrx_start();
+        }
     } else {
         radio_mode(RM_IDLE);
     }
@@ -2323,9 +2379,16 @@ static void screen_hfrx(void)
         rowf(4, C_WHITE, C_BLACK, " %-3s  Step %-7s %s", hfrx_mode_name(h.mode), st, b >= 0 ? hfrx_bands[b].name : "");
     }
     /* the signal: text and a bar (0-80 dBuV) */
-    char sig[12], t[40];
+    char sig[12], t[56];
     sig_text(sig, sizeof sig, rs.rssi);
-    snprintf(t, sizeof t, " %s  SNR %u dB", sig, rs.rx_snr);
+    int32_t fix;
+    if (cw && radio_cw_fix(&fix)) {
+        snprintf(t, sizeof t, " %s  SNR %u dB  Cal %+ld", sig, rs.rx_snr, (long)fix);
+    } else if (cw && cwrx_wpm()) {
+        snprintf(t, sizeof t, " %s  SNR %u dB  RX %d WPM", sig, rs.rx_snr, cwrx_wpm());
+    } else {
+        snprintf(t, sizeof t, " %s  SNR %u dB", sig, rs.rx_snr);
+    }
     row_seg(5, t, C_GRAY, C_BLACK, 1, (int)strlen(sig), sig_colour(rs.rssi));
     static int drawn_bar = -1;
     int w = rs.rssi > 80u ? 232 : rs.rssi * 232 / 80;
@@ -2336,10 +2399,21 @@ static void screen_hfrx(void)
         drawn_bar = w;
         rc[6].valid = true;
     }
-    /* the audio: 200-3000 Hz, about 11 s */
-    waterfall(7 * CH, 72, 2, 1, -1, all);
-    for (int r = 7; r < 16; r++) {
+    /* the audio: 200-3000 Hz, about 11 s (CW: 8 s, and two rows of decoded text under it) */
+    waterfall(7 * CH, cw ? 56 : 72, 2, 1, -1, all);
+    for (int r = 7; r < (cw ? 14 : 16); r++) {
         rc[r].valid = true;
+    }
+    if (cw) {
+        char dt[2 * COLS + 1];
+        uint32_t cnt;
+        int n = cwrx_text(dt, 2 * (COLS - 1), &cnt);
+        char l1[COLS + 1], l2[COLS + 1];
+        int older = n > COLS - 1 ? n - (COLS - 1) : 0; /* the older part above, the newest below */
+        snprintf(l1, sizeof l1, " %.*s", older, dt);
+        snprintf(l2, sizeof l2, " %s", dt + older);
+        row(14, n ? l1 : " CW decoder: listening", n ? C_WHITE : C_GRAY, C_BLACK);
+        row(15, l2, C_LGREEN, C_BLACK);
     }
     axis(16, -1, -1);
     if (hf_entry[0]) {
@@ -2357,6 +2431,11 @@ static void hfrx_key(const key_ev_t *e)
     size_t n = strlen(hf_entry);
     if (apps_running() == APP_CW && !n && e->key >= K_1 && e->key <= K_4) {
         cw_message(e->key - K_1);
+        return;
+    }
+    if (apps_running() == APP_CW && !n && e->key == K_5) {
+        cwrx_clear();
+        toast("Decoded text cleared");
         return;
     }
     if (apps_running() == APP_CW && !n && e->key == K_0) {
@@ -2614,8 +2693,11 @@ static void on_key(const key_ev_t *e)
      * tune signal, a transmission on the air and a message waiting for its slot (TX off), from any screen. It never
      * starts anything. */
     if (e->key == K_SIDE1 && e->kind == KE_LONG) {
-        if (!ftx_app(apps_running())) {
-            toast("Calibration: in FT8 / FT4 only");
+        if (apps_running() == APP_CW) {
+            radio_cw_calibrate();
+            toast("Calibrating the receiver");
+        } else if (!ftx_app(apps_running())) {
+            toast("Calibration: FT8, FT4, CW only");
         } else if (band_dial(cfg.band) < QRG_TX_MIN_HZ) {
             toast("No calibration below 18 MHz");
         } else {

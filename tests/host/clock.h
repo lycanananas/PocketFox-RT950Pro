@@ -5,5 +5,6 @@
 #define CLOCK_H
 #include <stdint.h>
 #define SYSCLK_HZ 240000000u
+#define TMR_HZ    240000000u
 static inline uint32_t clock_cycles(void) { return 0; }
 #endif

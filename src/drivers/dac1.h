@@ -18,6 +18,14 @@ void dac1_off(void);
 bool dac1_on(void);
 uint16_t dac1_code(void);
 
+/* Sidetone: a triangle wave on DAC1 (PA4) into the speaker amplifier, clocked by TMR6 (no CPU), PC12 (the microphone
+ * injection) held low so nothing reaches the BK4829. Set up (DAC1 at mid-scale, silent), then gated on and off per
+ * element (the timer runs or stops), then off. Level 1-11: peak-to-peak 2^(level+1) - 1 counts. Channel 2 (the PA
+ * drive) is left as it is. */
+void dac1_tone_setup(uint32_t hz, int level);
+void dac1_tone_gate(bool on);
+void dac1_tone_off(void);
+
 void dac2_pa_set(uint8_t v); /* PA drive, 8 bits; refused (zero) unless the PA stage is keyed */
 void dac2_pa_off(void);
 

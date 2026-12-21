@@ -65,6 +65,10 @@ void rx_pool(uint8_t **hi, uint32_t *hi_n, uint8_t **lo, uint32_t *lo_n);
 void *rx_scratch(void);
 bool rx_run_job(void (*job)(void));
 bool rx_sink_active(void); /* another app has the audio: no FT8 / FT4 (and no calibration: it measures here) */
+/* A listener on the receiver audio alongside the waterfall (the CW decoder): every chunk, in the audio task (keep it
+ * short), x NULL for a lost or blanked one (our own TX), fs the sample rate. NULL: none. */
+typedef void (*rx_tap_t)(const int16_t *x, uint32_t n, float fs);
+void rx_set_tap(rx_tap_t f);
 uint32_t rx_slot_ms(void);
 int rx_fosr(void);       /* (test) decoder frequency oversampling: 1 (6.25 Hz) or 2 (3.125 Hz) */
 bool rx_set_fosr(int f); /* 2 needs 224 KB of SRAM */

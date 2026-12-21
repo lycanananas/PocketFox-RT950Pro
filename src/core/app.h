@@ -103,8 +103,13 @@ typedef struct {
     uint8_t rsv[2];
 } fm_cfg_t;
 
-/* CW keyer (cfg.cw_keyer): the paddle on the side connector (PC10 / PC11, the console off while it is on). */
+/* CW keyer (cfg.cw_keyer): the paddle on the programming cable's pins (PC10 dit, PC11 dah, to ground); while the
+ * CW app runs with a keyer chosen, the console is off. Numbers as CWP_* (cwkey.h). */
 typedef enum { CWK_OFF = 0, CWK_IAMBIC_B, CWK_IAMBIC_A, CWK_STRAIGHT, CWK_TYPES } cw_keyer_t;
+extern const char *const cw_keyer_names[CWK_TYPES]; /* "Off", "Iambic B", "Iambic A", "Straight" */
+/* CW sidetone (cfg.sidetone): the key heard from the speaker while sending */
+typedef enum { ST_MID = 0, ST_OFF, ST_LOW, ST_HIGH, ST_TYPES } sidetone_t;
+extern const char *const sidetone_names[ST_TYPES];
 
 /* Settings, one 2 KB flash page. During development a new layout is not migrated: another magic, and an older page
  * reads as no settings (the defaults). Fields 0 mean the default where a comment says so. */
@@ -146,7 +151,7 @@ typedef struct {
     uint8_t cw_weight;    /* 0: 50 */
     uint8_t cw_keyer;     /* cw_keyer_t */
     uint8_t wspr_tx_pct;  /* WSPR: percent of the 2-minute periods we transmit in; 0 receive only */
-    uint8_t sidetone;     /* CW sidetone: 0 on, 1 off */
+    uint8_t sidetone;     /* sidetone_t */
     uint8_t rsv[8];
     uint32_t crc;
 } settings_t;

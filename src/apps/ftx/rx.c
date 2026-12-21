@@ -72,6 +72,7 @@ static uint32_t sink_div;
 static volatile uint8_t want_mode; /* applied by the audio task */
 static uint8_t cur_mode;
 static volatile rx_sink_t sink_fn;
+static volatile rx_tap_t tap_fn;
 static void (*volatile job_fn)(void); /* rx_run_job */
 
 #define CHUNK       256u                  /* the stream's half buffer: 40 ms FT8, 24 ms FT4 */
@@ -758,6 +759,8 @@ void rx_set_sink(rx_sink_t f, uint32_t divider)
 
 bool rx_sink_active(void) { return cur_mode == 2 || want_mode == 2; }
 
+void rx_set_tap(rx_tap_t f) { tap_fn = f; }
+
 _Static_assert(RX_SCRATCH <= FTXDEC_SCRATCH, "rx_scratch");
 void *rx_scratch(void) { return ftxdec_scratch; }
 
@@ -878,6 +881,10 @@ static void audio_task(void *arg)
                 clip += cclip;
                 nsq += CHUNK;
                 noise_h.n[db_of(csq / CHUNK)]++;
+            }
+            rx_tap_t tf = tap_fn;
+            for (uint32_t c = 0; tf && c < todo; c++) {
+                tf(c + 1u == todo && !blank ? x : NULL, CHUNK, (float)TMR_HZ / (float)md->div);
             }
             if (cur_mode == 2) {
                 /* another app's audio: each chunk with the UTC of its first sample (lost ones as NULL) */

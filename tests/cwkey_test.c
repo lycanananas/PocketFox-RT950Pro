@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* Host test of src/radio/cwkey.c (tests/run.sh): PARIS timing, gaps, weight, prosigns. */
+/* Host test of src/radio/cwkey.c (tests/run.sh): PARIS timing, gaps, weight, prosigns; the paddle keyer (iambic A
+ * and B, squeeze, memory, straight). */
 #include "cwkey.h"
 #include <stdio.h>
 #include <string.h>
@@ -42,8 +43,51 @@ static void units(const rec_t *r, uint32_t u, char *out, size_t n)
     out[k] = 0;
 }
 
+/* the paddle keyer run for ms milliseconds with paddles(t); the key's runs as "+60-60+180..." */
+static void paddle_run(int mode, unsigned (*paddles)(int t), int ms, char *out, size_t n)
+{
+    cwp_t k;
+    cwp_init(&k, mode, 20, 50); /* unit 60 ms */
+    bool cur = false;
+    int run = 0;
+    out[0] = 0;
+    for (int t = 0; t < ms; t++) {
+        bool on = cwp_tick(&k, paddles(t));
+        if (on != cur && run) {
+            snprintf(out + strlen(out), n - strlen(out), "%c%d", cur ? '+' : '-', run);
+            run = 0;
+        }
+        cur = on;
+        run++;
+    }
+    if (cur) {
+        snprintf(out + strlen(out), n - strlen(out), "+%d", run);
+    }
+}
+static unsigned dit_held(int t) { return t < 300 ? CWP_DIT : 0u; }
+static unsigned dah_held(int t) { return t < 200 ? CWP_DAH : 0u; }
+static unsigned squeeze(int t) { return t < 400 ? CWP_DIT | CWP_DAH : 0u; }
+static unsigned squeeze_let_go(int t) { return t < 20 ? CWP_DIT : t < 40 ? CWP_DIT | CWP_DAH : 0u; } /* in the dit */
+static unsigned dah_tap(int t) { return t < 10 ? CWP_DIT : t >= 20 && t < 30 ? CWP_DAH : 0u; }
+
 int main(void)
 {
+    char k[128];
+    paddle_run(CWP_IAMBIC_B, dit_held, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+60-60+60-60+60")); /* dits while held, the last one finished */
+    paddle_run(CWP_IAMBIC_B, dah_held, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+180"));
+    paddle_run(CWP_IAMBIC_B, squeeze, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+60-60+180-60+60-60+180")); /* dit dah dit dah: alternating, from the first paddle */
+    paddle_run(CWP_IAMBIC_B, squeeze_let_go, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+60-60+180")); /* B: one more element after the squeeze */
+    paddle_run(CWP_IAMBIC_A, squeeze_let_go, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+60")); /* A: no more */
+    paddle_run(CWP_IAMBIC_B, dah_tap, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+60-60+180")); /* the dah tapped during the dit is remembered */
+    paddle_run(CWP_STRAIGHT, dah_held, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+200"));
+
     rec_t r = {0};
     /* PARIS + one word gap is 50 units: at 20 WPM 60 ms each, 3000 ms */
     uint32_t t = cw_text("PARIS ", 20, 50, put, &r);

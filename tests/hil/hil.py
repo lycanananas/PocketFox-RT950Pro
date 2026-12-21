@@ -638,10 +638,80 @@ def cw_rx(c, r):
     assert not bad, f"filters: {bad}"
 
 
+def cw_file(text, wpm, amp=20.0):
+    """keyed carrier on the dial (CW heard at the pitch with the receiver on the dial + pitch), 5 ms edges, 1 s of
+    silence before and after: an IQ file for the HackRF (ft8gen's format: it tunes DIAL - SHIFT)"""
+    import numpy as np
+    import ft8gen
+
+    def make(path):
+        fs = ft8gen.FS
+        env = [np.zeros(fs)]
+        edge = 0.5 - 0.5 * np.cos(np.pi * np.arange(int(0.005 * fs)) / int(0.005 * fs))
+        for on, ms in cw_periods(text, wpm):
+            n = int(ms * fs / 1000)
+            e = np.ones(n) if on else np.zeros(n)
+            if on and n > 2 * len(edge):
+                e[:len(edge)], e[-len(edge):] = edge, edge[::-1]
+            env.append(e)
+        env.append(np.zeros(fs))
+        y = amp * np.concatenate(env) * np.exp(2j * np.pi * ft8gen.SHIFT * np.arange(sum(map(len, env))) / fs)
+        iq = np.empty(2 * len(y), np.int8)
+        iq[0::2] = np.clip(np.round(y.real), -127, 127)
+        iq[1::2] = np.clip(np.round(y.imag), -127, 127)
+        iq.tofile(path)
+        return {"text": text, "wpm": wpm}
+
+    return cached(f"cw_{wpm}_{text.replace(' ', '_')}.cs8", make)
+
+
+@test("radio", "hackrf", "tx")
+def cw_cal_decode(c, r):
+    """CW app: `cw cal` (three calibration keys, the PA at a low drive) leaves a correction; a HackRF carrier on the
+    frequency shown is then heard at the pitch within 60 Hz (without: up to about 200 Hz off, the Si4732's kHz grid).
+    The decoder reads keyed CW from the HackRF (20 WPM): the callsign in the text."""
+    f = 28_050_000
+    path, _ = cw_file("CQ CQ DE DL1ABC DL1ABC K", 20)
+    with changed(c, cwpitch="600", cwfilter="500"):
+        try:
+            c.cmd("app cw")
+            time.sleep(2.0)
+            c.cmd(f"hf {f} cw")
+            c.cmd("cw rit 0")
+            time.sleep(1.0)
+            c.cmd("cw cal", timeout=15)
+            r["cw"] = c.cmd("cw")
+            fix = field(r["cw"], "fix")
+            assert fix and fix != "none", f"no correction: {r['cw']}"
+            h = RF.carrier(f, amp=8, vga=0)
+            try:
+                time.sleep(1.5)
+                r["tone"] = list(tone_hz(c, rows=8, lo=200, hi=1500))
+            finally:
+                h.stop()
+            c.cmd("cw clear")
+            time.sleep(0.5)
+            p = RF.play(path, f - ft8gen_shift())
+            p.wait(timeout=30)
+            time.sleep(1.0)
+            r["cwrx"] = next((x for x in c.cmd("cw") if x.startswith("cwrx")), "")
+        finally:
+            c.cmd("app ft8")
+    assert abs(r["tone"][0] - 600) <= 60 and r["tone"][2] >= 18, f"after cw cal the carrier is heard at {r['tone']}"
+    assert "DL1ABC" in r["cwrx"], f"decoder: {r['cwrx']}"
+
+
+def ft8gen_shift():
+    import ft8gen
+    return ft8gen.SHIFT
+
+
 def cw_periods(text, wpm, weight=50):
-    """cwkey.c's periods for text: [(on, ms)] (letters and spaces only)"""
-    code = {"P": ".--.", "A": ".-", "R": ".-.", "I": "..", "S": "...", "E": ".", "T": "-", "K": "-.-", "C": "-.-.",
-            "Q": "--.-", "D": "-..", "O": "---"}
+    """cwkey.c's periods for text: [(on, ms)] (letters, digits, / and spaces)"""
+    code = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/", (
+        ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---", "-.-", ".-..", "--", "-.", "---",
+        ".--.", "--.-", ".-.", "...", "-", "..-", "...-", ".--", "-..-", "-.--", "--..", "-----", ".----", "..---",
+        "...--", "....-", ".....", "-....", "--...", "---..", "----.", "-..-.")))
     unit = 1200 // wpm
     don = 2 * unit * weight // 100
     doff = 2 * unit - don
@@ -1254,7 +1324,7 @@ def si_grid(c, r):
 
 
 QUICK = ["version", "temp_sensor", "boot_home", "region", "home_nav", "ui_screens", "app_switch", "app_state", "settings_persist",
-         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "ft8_tx_decode", "ft4_tx_decode",
+         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "cw_cal_decode", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
 VOLATILE = {"fw", "clock", "grid"}

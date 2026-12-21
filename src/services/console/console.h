@@ -35,6 +35,11 @@ void console_vprintf(const char *fmt, va_list ap);
 /* Polled output with interrupts off, for the fault path only. */
 void console_panic_write(const char *s);
 
+/* The two pins lent to a CW paddle (PC10, PC11: inputs with pull-ups): the UART off, output dropped, input none;
+ * off: the console as before. */
+void console_lend_pins(bool lend);
+bool console_pins_lent(void);
+
 /* Receive overruns and ring overflows since start. */
 uint32_t console_rx_errors(void);
 

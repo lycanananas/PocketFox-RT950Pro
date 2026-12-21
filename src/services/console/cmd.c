@@ -523,11 +523,32 @@ static void cmd_set(const args_t *a)
             }
             cfg.cw_filter = (uint8_t)c;
             radio_cw_rx_changed();
+        } else if (!strcmp(k, "cwwpm")) {
+            int w = atoi(v);
+            if (w < 5 || w > 40) {
+                cmd_err("cwwpm 5-40");
+                return;
+            }
+            radio_cw_speed(w, 0);
+        } else if (!strcmp(k, "cwkeyer")) {
+            int c = cmd_choice(v, CWK_TYPES, "off b a straight");
+            if (c < 0) {
+                cmd_err("cwkeyer off|b|a|straight (the paddle: the console stops while the CW app runs)");
+                return;
+            }
+            cfg.cw_keyer = (uint8_t)c;
+        } else if (!strcmp(k, "sidetone")) {
+            int c = cmd_choice(v, ST_TYPES, "mid off low high");
+            if (c < 0) {
+                cmd_err("sidetone mid|off|low|high");
+                return;
+            }
+            cfg.sidetone = (uint8_t)c;
         } else if (!strcmp(k, "tot")) {
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter> <value>");
+            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|sidetone> <value>");
             return;
         }
     }
@@ -561,6 +582,11 @@ static void cmd_get(const args_t *a)
         cfg.bat_volts, (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, cfg.cq_slot, cfg.agc, cfg.rx, cfg.drift,
         settings_region() + 1, (unsigned long)qlog_count(), utc_date_known() ? "set" : utc_valid() ? "synced" : "unset",
         cw_pitch_hz(), cw_filter_hz());
+    int wpm, weight;
+    bool busy;
+    const char *e;
+    radio_cw_get(&wpm, &weight, &busy, &e);
+    OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone);
     cmd_ok();
 }
 

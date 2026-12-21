@@ -64,6 +64,24 @@ bool band_tx_ok(int b) { return !band_custom(b) || (band_dial(b) >= 28000000 && 
 bool dial_tx_ok(uint32_t d) { return d >= 28000000u && d < 29700000u; }
 int settings_region(void) { return cfg.region < REGIONS ? cfg.region : REGION_1; }
 const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
+const char *const cw_keyer_names[CWK_TYPES] = {"Off", "Iambic B", "Iambic A", "Straight"};
+const char *const sidetone_names[ST_TYPES] = {"Medium", "Off", "Low", "High"};
+/* the CW app: its decoder and calibration */
+static const char *cwrx_sim = "";
+void cwrx_start(void) {}
+void cwrx_stop(void) {}
+void cwrx_clear(void) {}
+int cwrx_text(char *out, int n, uint32_t *count)
+{
+    snprintf(out, (size_t)n + 1u, "%s", cwrx_sim);
+    *count = (uint32_t)strlen(out);
+    return (int)strlen(out);
+}
+int cwrx_wpm(void) { return cwrx_sim[0] ? 22 : 0; }
+static int32_t cw_fix_sim;
+void radio_cw_calibrate(void) {}
+bool radio_cw_fix(int32_t *hz) { *hz = cw_fix_sim; return cw_fix_sim != 0; }
+void radio_cw_speed(int wpm, int weight) { (void)wpm; (void)weight; }
 int cw_pitch_hz(void) { return cfg.cw_pitch10 ? cfg.cw_pitch10 * 10 : CW_PITCH_DEFAULT; }
 bool settings_save(void) { return true; }
 uint64_t utc_ms(void) { return T0 + sim_ms; }
@@ -447,7 +465,9 @@ int main(int argc, char **argv)
     ui_run_app(APP_CW);
     go(SC_HFRX);
     hf_sim.rit = 120; /* a station 120 Hz up, heard at the pitch */
+    cwrx_sim = "CQ CQ DE DL1ABC DL1ABC K SP9ABC DE DL1ABC GM UR 599";
     shot("cw");
+    cwrx_sim = "";
     hf_sim.rit = 0;
     ui_run_app(APP_WSPR);
     go(SC_WSPR);

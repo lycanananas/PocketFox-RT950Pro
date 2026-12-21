@@ -18,6 +18,7 @@ static TaskHandle_t rx_waiter;
 static SemaphoreHandle_t tx_lock;
 static uint32_t cur_baud;
 static bool started;
+static volatile bool lent; /* PC10 / PC11 are the paddle's */
 
 void console_init(uint32_t baud)
 {
@@ -59,6 +60,39 @@ bool console_set_baud(uint32_t baud)
 }
 
 uint32_t console_baud(void) { return cur_baud; }
+
+void console_lend_pins(bool lend)
+{
+    if (lend == lent) {
+        return;
+    }
+    bool rtos = started && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING;
+    if (rtos) {
+        xSemaphoreTake(tx_lock, portMAX_DELAY); /* no line half sent */
+    }
+    if (lend) {
+        while (usart_flag_get(UART4, USART_TDC_FLAG) == RESET) {
+        }
+        nvic_irq_disable(UART4_IRQn);
+        usart_enable(UART4, FALSE);
+        pin_input_pullup(PIN_UART_TX);
+        pin_input_pullup(PIN_UART_RX);
+        lent = true;
+    } else {
+        pin_set(PIN_UART_TX);
+        pin_mode(PIN_UART_TX, PIN_CFG_AF_PP);
+        pin_input_pullup(PIN_UART_RX);
+        usart_enable(UART4, TRUE);
+        rx_tail = rx_head;
+        nvic_irq_enable(UART4_IRQn, UART4_IRQ_PRIO, 0);
+        lent = false;
+    }
+    if (rtos) {
+        xSemaphoreGive(tx_lock);
+    }
+}
+
+bool console_pins_lent(void) { return lent; }
 
 void UART4_IRQHandler(void)
 {
@@ -124,7 +158,9 @@ void console_write(const void *buf, size_t len)
     if (rtos) {
         xSemaphoreTake(tx_lock, portMAX_DELAY);
     }
-    put_raw(buf, len);
+    if (!lent) {
+        put_raw(buf, len);
+    }
     if (rtos) {
         xSemaphoreGive(tx_lock);
     }

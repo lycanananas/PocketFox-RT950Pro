@@ -83,6 +83,16 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - **Settings are reset once** by this version (a new layout for the apps' state; development builds do not carry
   older settings over): set Callsign and Locator again.
 - With the console log on, each key prints a `K key <name> press|long|release screen <screen>` line.
+- CW decoder: the CW app shows the CW it hears at the pitch (two rows under the waterfall, the speed read, 5-40
+  WPM); `5` clears it. Console `cw` shows it (`cwrx ... text`), `cw clear`; with the console log on, each word as a
+  `K cwrx` line.
+- CW sidetone: your keying heard from the speaker (DAC1, Off / Low / Medium / High), the receiver silent meanwhile.
+- CW paddle: Iambic B, Iambic A or Straight on the programming cable's data lines (PC10 dit, PC11 dah); the console
+  is off while the CW app runs with a keyer set. One transmission until the paddle is quiet for 10 dits.
+- CW calibration: side key 1 held in the CW app (console `cw cal`) measures the receiver against our own transmitter
+  with three short calibration keys and corrects it within 10 kHz (shown as `Cal +35`).
+- Settings, CW: Speed, Paddle, Sidetone, Filter, Pitch, Weight (the speed is saved; console `set cwwpm`,
+  `set cwkeyer`, `set sidetone`; `get` shows `cwwpm=`, `cwkeyer=`, `sidetone=`).
 
 ## 0.9.5 (2026-12-12)
 

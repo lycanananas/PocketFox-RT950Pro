@@ -503,14 +503,31 @@ still transmit on the frequency shown.</p>
   <tr><td><kbd>OK</kbd></td><td>The next filter (saved).</td></tr>
   <tr><td><kbd>1</kbd>-<kbd>4</kbd></td><td>Send a message: <i>CQ CQ DE</i> your call twice <i>K</i>, your call,
     <i>TU 5NN</i>, <i>TU 73 SK</i>; <kbd>PTT</kbd> stops one being sent.</td></tr>
+  <tr><td><kbd>5</kbd></td><td>Clear the decoded text.</td></tr>
   <tr><td><kbd>0</kbd>, then digits</td><td>Type a frequency in kHz, then <kbd>OK</kbd>.</td></tr>
   <tr><td><kbd>A/B/C</kbd>, <kbd>*</kbd></td><td>The next or the previous band.</td></tr>
+  <tr><td>Side key 1 held</td><td>Calibrate the receiver against your transmitter (below).</td></tr>
 </table>
-<p>The speed is 20 WPM (console <code>cw wpm</code>, <code>cw weight</code>). The radio sends CW only inside the 17, 15,
-12 and 10 m amateur bands, at the <b>TX power</b> setting, and stays off the air afterwards at least as long as it
-sent. There is no sidetone, no paddle input and no CW decoder yet. From the console: <code>cw send &lt;text&gt;</code>
-(prosigns as <code>&lt;AR&gt;</code>, <code>&lt;SK&gt;</code>), <code>cw rit &lt;Hz&gt;</code>, <code>set cwpitch
-&lt;Hz&gt;</code>, <code>set cwfilter 500|1000|1200|2200|3000</code>.</p>
+<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B, Iambic A, Straight), Sidetone (Off,
+Low, Medium, High), Filter, Pitch and Weight (the dit's length, 50 % standard).</p>
+<p><b>Decoder.</b> The two rows under the waterfall show the CW the receiver hears at the pitch, newest at the
+bottom; the line above shows the speed it reads. Tune so the station is heard at the pitch (its trace on the
+waterfall at the pitch) and use a narrow filter.</p>
+<p><b>Calibration.</b> The receiver and the transmitter use different crystals, so a station heard at the pitch may be
+up to about 200 Hz off your transmit frequency. Hold side key 1: the radio sends three short, very weak keys (as the
+FT8 calibration does, 18-30 MHz), measures where it hears them and corrects the receiver. The correction holds
+within 10 kHz of that frequency (the line under the frequency shows <i>Cal +35</i>); calibrate again further away.</p>
+<p><b>Paddle.</b> A paddle connects to the programming cable's two data lines (PC10 dit, PC11 dah, each closing to
+ground, ideally through 470 Ω-1 kΩ). With Paddle set to a keyer, the cable console is off while the CW app runs
+(leaving the app brings it back); unplug the PC side of the cable, as data from the PC would key the radio. A
+transmission lasts from the first element until the paddle has been quiet for 10 dits (at least 0.8 s). The
+sidetone comes from the radio's own speaker (its volume knob); the receiver is silent while you send.</p>
+<p>The radio sends CW only inside the 17, 15, 12 and 10 m amateur bands, at the <b>TX power</b> setting, and stays off
+the air afterwards at least as long as it sent. From the console: <code>cw send &lt;text&gt;</code> (prosigns as
+<code>&lt;AR&gt;</code>, <code>&lt;SK&gt;</code>), <code>cw rit &lt;Hz&gt;</code>, <code>cw cal</code>,
+<code>cw clear</code>, <code>cw</code> (state and decoded text), <code>set cwpitch &lt;Hz&gt;</code>, <code>set
+cwfilter 500|1000|1200|2200|3000</code>, <code>set cwwpm</code>, <code>set cwkeyer off|b|a|straight</code>,
+<code>set sidetone off|low|mid|high</code>.</p>
 
 <h2 id="safety">12. Transmitting safely</h2>
 <ul>

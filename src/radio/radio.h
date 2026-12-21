@@ -70,6 +70,10 @@ int radio_hfrx_err(void); /* the last tune's si_err_t, 0 OK */
 bool radio_cw_send(const char *text);
 void radio_cw_speed(int wpm, int weight); /* <= 0 keeps a value */
 void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err);
+/* CW: calibrate the receiver against our own transmitter here (a short calibration key, 18-30 MHz); the correction
+ * holds within 10 kHz of this frequency. radio_cw_fix: the correction in use (false: none here). */
+void radio_cw_calibrate(void);
+bool radio_cw_fix(int32_t *hz);
 
 /* For the console: run something that needs the radio's bus in the radio task. */
 typedef void (*radio_fn_t)(void *arg);
