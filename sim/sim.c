@@ -13,6 +13,7 @@
 #include "../src/radio/hfrx.c"
 #include "../src/apps/fm/fmtone.c"
 
+#include <ctype.h>
 #include <stdio.h>
 
 uint32_t sim_ms;
@@ -124,6 +125,14 @@ void utc_hms(uint64_t ms, char out[9])
 {
     uint32_t s = (uint32_t)(ms / 1000u % 86400u);
     snprintf(out, 9, "%02u:%02u:%02u", s / 3600u, s / 60u % 60u, s % 60u);
+}
+bool locator_norm(char *g) /* the sim types only valid ones */
+{
+    size_t n = strlen(g);
+    for (size_t i = 0; i < n; i++) {
+        g[i] = (char)toupper((unsigned char)g[i]);
+    }
+    return n == 4 || n == 6;
 }
 bool grid_dist(const char *a, const char *b, int *km, int *az)
 {

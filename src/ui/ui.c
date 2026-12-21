@@ -730,6 +730,7 @@ static const struct {
 #define MENU_ROWS 14 /* rows 3..16 */
 static int menu_top;
 static char qrg_buf[6]; /* a Custom frequency in kHz while it is edited */
+static char txt_buf[12]; /* the callsign or locator while it is edited: cfg changes only on OK */
 static int menu_lvl;      /* menu_level_t */
 static int menu_pos;      /* position in the current list */
 static int menu_sel;      /* the item there (menu_item_t) */
@@ -807,10 +808,8 @@ static void menu_value(int i, char *b, size_t n)
         break;
     }
     case MI_CALL:
-        snprintf(b, n, "%s", cfg.call);
-        break;
     case MI_GRID:
-        snprintf(b, n, "%s", cfg.grid);
+        snprintf(b, n, "%s", edit_pos >= 0 && menu_sel == i ? txt_buf : i == MI_CALL ? cfg.call : cfg.grid);
         break;
     case MI_POWER:
         snprintf(b, n, "%s", power_names[cfg.power]);
@@ -1107,13 +1106,15 @@ static char *edit_buf(int i, size_t *cap, const char **set)
         return qrg_buf;
     }
     if (i == MI_CALL) {
-        *cap = 10;
+        *cap = CALL_MAX;
         *set = call_chars;
-        return cfg.call;
+        snprintf(txt_buf, sizeof txt_buf, "%s", cfg.call);
+        return txt_buf;
     }
     *cap = 6;
     *set = grid_chars;
-    return cfg.grid;
+    snprintf(txt_buf, sizeof txt_buf, "%s", cfg.grid);
+    return txt_buf;
 }
 
 /* the keys every text field shares (textedit.h); false: not one of them */
@@ -1152,7 +1153,9 @@ static void edit_key(const key_ev_t *e)
     char *s = menu_te.s;
     if (tedit_key(&menu_te, e)) {
         edit_pos = menu_te.pos;
-    } else if (e->key == K_MENU || e->key == K_BACK) {
+    } else if (e->key == K_BACK) {
+        edit_pos = -1; /* nothing changes */
+    } else if (e->key == K_MENU) {
         /* trim spaces */
         size_t w = 0;
         for (size_t r = 0; s[r]; r++) {
@@ -1161,8 +1164,17 @@ static void edit_key(const key_ev_t *e)
             }
         }
         s[w] = 0;
+        if (menu_sel == MI_GRID && s[0] && !locator_norm(s)) {
+            toast("Locator: like JO90 or JO90AB");
+            return; /* still typing */
+        }
         edit_pos = -1;
         menu_dirty = true;
+        if (menu_sel == MI_CALL) {
+            snprintf(cfg.call, sizeof cfg.call, "%s", txt_buf);
+        } else if (menu_sel == MI_GRID) {
+            snprintf(cfg.grid, sizeof cfg.grid, "%.6s", txt_buf);
+        }
         int c = custom_of(menu_sel);
         if (c >= 0) {
             unsigned long khz = strtoul(qrg_buf, NULL, 10);
@@ -1201,7 +1213,7 @@ static const chip_t ch_det1[] = {{"OK", "Reply"}};
 static const chip_t ch_menu1[] = {{"UD", "Choose"}, {"LR", "Value"}};
 static const chip_t ch_menu2[] = {{"OK", "Open/change"}, {"BACK", "Back"}};
 static const chip_t ch_edit1[] = {{"0-9", "Letters"}, {"UD", "Char"}, {"LR", "Move"}};
-static const chip_t ch_edit2[] = {{"*", "Delete"}, {"OK", "Done"}};
+static const chip_t ch_edit2[] = {{"*", "Delete"}, {"OK", "Done"}, {"BACK", "Cancel"}};
 static const chip_t ch_stat1[] = {{"OK", "Calibrate"}};
 static const chip_t ch_clk1[] = {{"UD", "Choose"}, {"OK", "Set/change"}};
 static const chip_t ch_clke1[] = {{"0-9", "Digits"}, {"UD", "Digit"}, {"LR", "Move"}};

@@ -17,6 +17,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   FM now also reads the PTT key itself and unkeys as soon as it is up.
 - Console `bkreg` could write a BK4829 register while a transmitter was keyed (its frequency or LDO among them). It
   refuses writes while transmitting now.
+- Callsign and locator were changed in the settings letter by letter while typed: a QSO running meanwhile sent the
+  half-typed call, and BACK kept the change. They change now only on OK; BACK cancels (Custom frequencies too).
+- The locator was not checked: any letters were taken and went out in CQ as a report ("+00"). The menu and the
+  console take a locator of 4 or 6 characters (JO90, JO90AB, small letters made capital); FT8 / FT4 messages carry
+  its first 4, and a saved one that is not a locator is dropped. Console `set call` takes what the menu does (up to
+  10 letters, digits and /).
 - WSPR on 10 m decoded nothing after FT8 had calibrated the band: the calibration takes in the Si4732's error at
   FT8's frequency, and WSPR, on another kHz, heard 270 Hz off, outside its window. A calibration now holds only
   where it was measured: FT8 and FT4 calibrate at their own frequencies, WSPR uses the default correction

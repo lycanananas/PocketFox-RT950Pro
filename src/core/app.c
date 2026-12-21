@@ -12,6 +12,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -328,6 +329,9 @@ bool settings_load(void)
     }
     cfg.call[sizeof cfg.call - 1] = 0;
     cfg.grid[sizeof cfg.grid - 1] = 0;
+    if (!locator_norm(cfg.grid)) {
+        cfg.grid[0] = 0; /* not a locator: none, never sent as one */
+    }
     return true;
 }
 
@@ -450,6 +454,37 @@ void utc_hms(uint64_t ms, char out[9])
     uint32_t s = (uint32_t)((ms / 1000u) % 86400u);
     snprintf(out, 9, "%02lu:%02lu:%02lu", (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u),
              (unsigned long)(s % 60u));
+}
+
+/* ---- locator ---- */
+bool locator_norm(char *g)
+{
+    size_t n = strlen(g);
+    for (size_t i = 0; i < n; i++) {
+        g[i] = (char)toupper((unsigned char)g[i]);
+    }
+    if (n != 4 && n != 6) {
+        return false;
+    }
+    if (g[0] < 'A' || g[0] > 'R' || g[1] < 'A' || g[1] > 'R' || !isdigit((unsigned char)g[2]) ||
+        !isdigit((unsigned char)g[3])) {
+        return false;
+    }
+    return n == 4 || (g[4] >= 'A' && g[4] <= 'X' && g[5] >= 'A' && g[5] <= 'X');
+}
+
+const char *my_locator4(void)
+{
+    static char g4[5];
+    char g[sizeof cfg.grid];
+    memcpy(g, cfg.grid, sizeof g);
+    g[sizeof g - 1] = 0;
+    if (!locator_norm(g)) {
+        return "";
+    }
+    memcpy(g4, g, 4);
+    g4[4] = 0;
+    return g4;
 }
 
 /* ---- grid distance ---- */

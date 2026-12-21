@@ -205,6 +205,16 @@ int main(void)
 
     /* Custom 1-4 */
     cfg = s; /* Custom 1 28.1, 2 24.93, 3 not set, 4 3.573 MHz */
+    {
+        char l1[8] = "jo90", l2[8] = "JO90ab", l3[8] = "JO9", l4[8] = "SA00", l5[8] = "JO90AZ", l6[8] = "JO9A";
+        CHECK(locator_norm(l1) && !strcmp(l1, "JO90") && locator_norm(l2) && !strcmp(l2, "JO90AB") &&
+                  !locator_norm(l3) && !locator_norm(l4) && !locator_norm(l5) && !locator_norm(l6),
+              "locator_norm");
+        strcpy(cfg.grid, "JO90AB");
+        CHECK(!strcmp(my_locator4(), "JO90"), "my_locator4 %s", my_locator4());
+        strcpy(cfg.grid, "XX");
+        CHECK(!strcmp(my_locator4(), ""), "my_locator4 of no locator");
+    }
     CHECK(!strcmp(band_name(BAND_QRG), "Custom 1") && !strcmp(band_name(BAND_QRG + 3), "Custom 4") &&
               band_dial(BAND_QRG + 1) == 24930000u && band_dial(BAND_QRG + 2) == 0,
           "custom names or dials");

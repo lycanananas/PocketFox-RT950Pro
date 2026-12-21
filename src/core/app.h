@@ -126,6 +126,7 @@ extern const char *const sidetone_names[ST_TYPES];
 
 /* Settings, one 2 KB flash page. During development a new layout is not migrated: another magic, and an older page
  * reads as no settings (the defaults). Fields 0 mean the default where a comment says so. */
+#define CALL_MAX 10 /* the longest callsign the menu and the console take */
 typedef struct {
     uint32_t magic;
     char call[12];
@@ -176,6 +177,11 @@ void settings_defaults(void);
 bool settings_load(void);  /* false: none or bad, defaults set */
 bool settings_save(void);  /* erases and writes the settings page */
 
+/* A Maidenhead locator: 4 or 6 characters (JO90, JO90AB), letters A-R, digits, then A-X. locator_norm upper-cases
+ * g in place and says whether it is one (the settings, the menu, the console and FT8 messages use it). */
+bool locator_norm(char *g);
+/* Our locator for a message: its first 4 characters, or "" when cfg.grid is not a locator. */
+const char *my_locator4(void);
 /* Great-circle distance (km) and azimuth (deg) between two 4-character grids. False if either is not a grid. */
 bool grid_dist(const char *a, const char *b, int *km, int *az);
 

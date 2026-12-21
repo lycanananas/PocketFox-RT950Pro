@@ -65,6 +65,14 @@ bool grid_dist(const char *a, const char *b, int *km, int *az)
     return true;
 }
 
+/* app.c's: the first 4 characters of a valid locator (the tests set valid ones) */
+const char *my_locator4(void)
+{
+    static char g4[5];
+    snprintf(g4, sizeof g4, "%.4s", strlen(cfg.grid) >= 4 ? cfg.grid : "");
+    return g4;
+}
+
 /* ---- the script ---- */
 static int fails;
 static int32_t slot_now = 1000; /* even: 1st period */

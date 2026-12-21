@@ -25,7 +25,7 @@ typedef struct {
     bool fixed;       /* a fixed layout (a date): * moves back instead of deleting; set after tedit_start */
 } tedit_t;
 
-/* Start editing s (cap characters at most) with the cursor at pos (clamped to the text's end). */
+/* Start editing s (cap characters at most; a longer s is cut) with the cursor at pos (clamped to the text's end). */
 void tedit_start(tedit_t *t, char *s, size_t cap, const char *set, size_t pos);
 /* Digit key k (0-9) at now_ms; false when the key has no letter allowed here or the field is full. */
 bool tedit_digit(tedit_t *t, int k, uint32_t now_ms);

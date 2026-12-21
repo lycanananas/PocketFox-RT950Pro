@@ -23,6 +23,10 @@ static size_t letters(const tedit_t *t, int k, char *out)
 void tedit_start(tedit_t *t, char *s, size_t cap, const char *set, size_t pos)
 {
     size_t len = strlen(s);
+    if (len > cap) {
+        s[cap] = 0; /* longer than the field takes (set from the console): cut to it */
+        len = cap;
+    }
     t->s = s;
     t->set = set;
     t->cap = (uint8_t)cap;

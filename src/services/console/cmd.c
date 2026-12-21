@@ -386,10 +386,27 @@ static void cmd_set(const args_t *a)
 {
     const char *k = cmd_arg(a, 1), *v = cmd_arg(a, 2);
     if (a->argc >= 3) {
-        if (!strcmp(k, "call") && strlen(v) < sizeof cfg.call) {
-            strcpy(cfg.call, strcmp(v, "-") ? v : ""); /* "-": none */
-        } else if (!strcmp(k, "grid") && strlen(v) < sizeof cfg.grid) {
-            strcpy(cfg.grid, strcmp(v, "-") ? v : "");
+        if (!strcmp(k, "call")) {
+            /* as the menu takes it: up to CALL_MAX letters, digits and /, upper case; "-": none */
+            char c[sizeof cfg.call] = "";
+            bool ok = strlen(v) <= CALL_MAX;
+            for (size_t i = 0; ok && v[i] && strcmp(v, "-"); i++) {
+                c[i] = (char)toupper((unsigned char)v[i]);
+                c[i + 1] = 0;
+                ok = isalnum((unsigned char)c[i]) || c[i] == '/';
+            }
+            if (!ok) {
+                cmd_err("call: up to 10 letters, digits and / (- for none)");
+                return;
+            }
+            strcpy(cfg.call, c);
+        } else if (!strcmp(k, "grid")) {
+            char g[sizeof cfg.grid] = "";
+            if (strcmp(v, "-") && (strlen(v) >= sizeof g || (strcpy(g, v), !locator_norm(g)))) {
+                cmd_err("grid: a locator of 4 or 6 characters, like JO90 or JO90AB (- for none)");
+                return;
+            }
+            strcpy(cfg.grid, g);
         } else if (!strcmp(k, "power")) {
             int c = cmd_choice(v, PWR_LEVELS, "low|Low medium|Medium high|High");
             if (c < 0) {

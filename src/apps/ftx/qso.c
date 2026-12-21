@@ -85,6 +85,13 @@ static void rpt(char *out, size_t n, int8_t v, bool r)
     snprintf(out, n, "%s%c%02d", r ? "R" : "", x < 0 ? '-' : '+', abs(x));
 }
 
+/* "CQ SP9ABC JO90" (the CQ type chosen; no locator when ours is not one) */
+static void cq_text(char out[36])
+{
+    const char *g = my_locator4();
+    snprintf(out, 36, "%s %s%s%s", cq_names[cfg.cq_type < CQ_TYPES ? cfg.cq_type : 0], cfg.call, *g ? " " : "", g);
+}
+
 static void text_locked(uint8_t step, char out[36])
 {
     char r[8];
@@ -125,14 +132,14 @@ static void text_locked(uint8_t step, char out[36])
             if (!me_std) {
                 snprintf(out, 36, "CQ %s", cfg.call); /* no locator or CQ modifier with a non-standard call */
             } else {
-                snprintf(out, 36, "%s %s %s", cq_names[cfg.cq_type < CQ_TYPES ? cfg.cq_type : 0], cfg.call, cfg.grid);
+                cq_text(out);
             }
             return;
         }
     }
     switch (step) {
     case 1:
-        snprintf(out, 36, "%s %s %s", q.dx, cfg.call, cfg.grid);
+        snprintf(out, 36, "%s %s%s%s", q.dx, cfg.call, *my_locator4() ? " " : "", my_locator4());
         break;
     case 2:
         rpt(r, sizeof r, q.rpt_sent, false);
@@ -149,7 +156,7 @@ static void text_locked(uint8_t step, char out[36])
         snprintf(out, 36, "%s %s 73", q.dx, cfg.call);
         break;
     default:
-        snprintf(out, 36, "%s %s %s", cq_names[cfg.cq_type < CQ_TYPES ? cfg.cq_type : 0], cfg.call, cfg.grid);
+        cq_text(out);
         break;
     }
 }
