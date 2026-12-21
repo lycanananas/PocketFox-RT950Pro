@@ -263,6 +263,25 @@ int main(void)
         EXPECT_SEND("");
     }
 
+    /* 4b. A 73 on our R-report (no RR73): our 73 goes out once and the QSO is logged */
+    {
+        reset();
+        uint32_t n0 = qlog_count();
+        rx_msg_t cq = msg("CQ HB9ABC JN47", -7);
+        CHECK(qso_reply(&cq), "reply refused");
+        next();
+        EXPECT_SEND("HB9ABC SP5ABC KO02");
+        EXPECT_HEARD("SP5ABC HB9ABC -10", -8);
+        EXPECT_SEND("HB9ABC SP5ABC R-08");
+        EXPECT_HEARD("SP5ABC HB9ABC 73", -8);
+        EXPECT_SEND("HB9ABC SP5ABC 73");
+        qlog_rec_t r;
+        CHECK(qso_get().done && qlog_count() == n0 + 1u && last_log(&r) && !strcmp(r.call, "HB9ABC") &&
+                  r.rst_rcvd == -10,
+              "73 on R-report: done %d log %u", qso_get().done, qlog_count());
+        EXPECT_SEND("");
+    }
+
     /* 5. A non-standard call: its call in full where there is no report, as <hash> with one */
     {
         reset();
@@ -275,7 +294,7 @@ int main(void)
         EXPECT_HEARD("<SP5ABC> PJ4/K1ABC RR73", -7);
         EXPECT_SEND("PJ4/K1ABC <SP5ABC> 73");
         qlog_rec_t r;
-        CHECK(qlog_count() == 4 && last_log(&r) && !strcmp(r.call, "PJ4/K1ABC"), "non-standard: log %u %s",
+        CHECK(qlog_count() == 5 && last_log(&r) && !strcmp(r.call, "PJ4/K1ABC"), "non-standard: log %u %s",
               qlog_count(), r.call);
     }
 

@@ -44,6 +44,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Log: the knob in a QSO's details did not scroll the list behind it (BACK showed another part), and a QSO logged
   while the list was open moved the selection to another QSO. Both follow now.
 - Log: after deleting the newest QSO and a restart, the next QSO got its number again.
+- FT8 / FT4: a partner answering our R-report with 73 (no RR73) made us repeat the report 6 times and end without
+  logging. We send our 73 once and log the QSO.
 - Console `tone` during a calibration spoiled the calibration's measurement (one shared state); a second measurement
   is refused now. `tone` with 1 row no longer divides by zero. The drift correction's Line / Piecewise modes read
   an unset value.

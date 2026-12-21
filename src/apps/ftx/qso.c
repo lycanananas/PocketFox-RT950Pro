@@ -400,6 +400,9 @@ static void from_partner(const rx_msg_t *m, char w[4][14], int n)
     } else if (!strcmp(x, "73")) {
         if (q.step == 4 || q.step == 5) {
             qso_end(true);
+        } else if (q.step == 3 && q.have_rcvd) {
+            q.step = 5; /* 73 on our R-report (no RR73): both reports are through; our 73 ends and logs it */
+            q.repeats = 0;
         }
     }
 }
