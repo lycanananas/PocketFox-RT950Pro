@@ -1054,6 +1054,8 @@ def ftx_rx(c, r, mode, slots=8):
     c.cmd("qso clear")
     c.cmd(f"app {mode}", timeout=35)
     c.cmd("band 10m")
+    time.sleep(2.0)
+    wait_rx(c, 40)  # entering the app calibrates a band without a correction
     out = []
     with changed(c, calauto="0", timeauto="0", uart="1"):
         for seed in range(1, slots + 1):
@@ -1509,7 +1511,9 @@ def app_state(c, r):
             c.cmd("app cw", timeout=35)
             g["cw"] = hf_state(c)
             c.cmd("app ft4", timeout=35)
-            time.sleep(1)
+            t_end = time.time() + 20  # the band is taken when the radio is free (a calibration after a restart)
+            while time.time() < t_end and info(c, "band") != want["ft4"]:
+                time.sleep(1)
             g["ft4"] = info(c, "band")
             got[how] = g
         r["got"] = got
@@ -1647,7 +1651,7 @@ QUICK = ["version", "temp_sensor", "boot_home", "region", "home_nav", "ui_screen
          "fm_shift", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
-VOLATILE = {"fw", "clock", "grid"}
+VOLATILE = {"fw", "clock", "grid", "modeband"}
 
 
 # ---- runner ----

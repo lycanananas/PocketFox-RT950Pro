@@ -594,6 +594,7 @@ static void cmd_get(const args_t *a)
     const char *e;
     radio_cw_get(&wpm, &weight, &busy, &e);
     OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\nwsprtx=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone, cfg.wspr_tx_pct);
+    OUT("modeband=%u,%u,%u\r\n", cfg.mode_band[0], cfg.mode_band[1], cfg.mode_band[2]);
     cmd_ok();
 }
 
