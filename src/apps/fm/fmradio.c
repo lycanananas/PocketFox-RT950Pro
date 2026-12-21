@@ -346,6 +346,7 @@ void fm_poll(void)
     if (!ptt_down) {
         ptt_latched = false;
     } else if (!ptt_latched) {
+        ftxtx_abort = false; /* a halt from before this press (an app switch) does not cut it */
         key();
         return;
     }

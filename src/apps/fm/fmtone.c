@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 const uint16_t fm_ctcss_dhz[FM_CTCSS_N] = {
     670,  693,  719,  744,  770,  797,  825,  854,  885,  915,  948,  974,  1000, 1035, 1072, 1109, 1148,
@@ -87,7 +88,7 @@ const char *fm_tone_name(uint16_t t, char *b, int n)
 
 bool fm_tone_parse(const char *s, uint16_t *t)
 {
-    if (!strcmp(s, "off") || !strcmp(s, "0")) {
+    if (!strcasecmp(s, "off") || !strcmp(s, "0")) {
         *t = 0;
         return true;
     }

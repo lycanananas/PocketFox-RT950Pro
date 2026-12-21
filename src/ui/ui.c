@@ -2314,6 +2314,12 @@ void ui_run_app(int id)
             cwrx_start();
         }
     } else if (now == APP_FM) {
+        for (int v = 0; v < 2; v++) {
+            int b = fm_band_of(cfg.fm.vfo[v].hz);
+            if (v == 0 ? b != FMB_2M : b != FMB_70CM && b != FMB_10M) {
+                fm_vfo_default(v); /* never used: its first frequency */
+            }
+        }
         fm_changed();
         radio_mode(RM_FM);
     } else {

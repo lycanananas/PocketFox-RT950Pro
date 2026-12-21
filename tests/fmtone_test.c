@@ -70,7 +70,7 @@ int main(void)
     CHECK(fm_tone_parse("D023N", &p) && p == (FM_DCS | 023));
     CHECK(fm_tone_parse("d754i", &p) && p == (FM_DCS | FM_DCS_INV | 0754));
     CHECK(fm_tone_parse("D023", &p) && p == (FM_DCS | 023));
-    CHECK(fm_tone_parse("off", &p) && p == 0);
+    CHECK(fm_tone_parse("off", &p) && p == 0 && fm_tone_parse("Off", &p) && p == 0);
     CHECK(!fm_tone_parse("88.6", &p) && !fm_tone_parse("D024", &p) && !fm_tone_parse("x", &p));
     /* words */
     CHECK(fm_ctcss_tx_word(885) == 913); /* 88.5 x 10.32444 = 913.7 */
