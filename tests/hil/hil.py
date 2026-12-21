@@ -178,6 +178,16 @@ def kept(c):
             set_value(c, "band", old["band"])
 
 
+def band_wait(c, band, secs=20):
+    """the settings once `band` is in use (taken when the radio is free), or as they are after secs"""
+    t_end = time.time() + secs
+    while True:
+        g = settings(c)
+        if g.get("band") == band or time.time() > t_end:
+            return g
+        time.sleep(0.5)
+
+
 def wait_rx(c, secs=30):
     """not during the calibration after a start"""
     t_end = time.time() + secs
@@ -447,12 +457,14 @@ def app_switch(c, r):
 @test("radio")
 def custom_freqs(c, r):
     """Custom 1-4 on the console: set Custom 2, switch to it (band and dial), the one in use not cleared, the
-    presets' order passes over Custom ones not set, Custom 2 cleared again (the runner sets the user's values back)."""
+    presets' order passes over Custom ones not set, Custom 2 cleared again; the user's Custom 2-4 set back."""
     s0 = settings(c)
     if "custom2" not in s0:
         r["skip"] = "firmware without Custom 2-4"
         return
     c.cmd("app ft8", timeout=35)  # after a restart nothing runs: a band asked for waits for FT8 / FT4 / WSPR
+    time.sleep(1.0)
+    wait_rx(c, 40)  # a band is taken when the radio is free (FT8's calibration after a restart)
     c.cmd("band 10m")
     time.sleep(1.0)
     for k in ("custom2", "custom3", "custom4"):
@@ -460,8 +472,7 @@ def custom_freqs(c, r):
     c.cmd("set custom2 28180")
     assert settings(c)["custom2"] == "28180", settings(c)
     c.cmd("band custom2")
-    time.sleep(1.0)
-    g = settings(c)
+    g = band_wait(c, "13")
     r["after_switch"] = {"band": g["band"], "custom2": g["custom2"]}
     assert g["band"] == "13", g["band"]  # Custom 2 is band 13
     for cmd, what in (("set custom2 0", "the Custom in use was cleared"), ("set custom1 0", "Custom 1 cleared"),
@@ -472,14 +483,15 @@ def custom_freqs(c, r):
         except ConsoleError:
             pass
     c.cmd("band custom 3 28190")  # sets Custom 3 and switches to it
-    time.sleep(1.0)
-    g = settings(c)
+    g = band_wait(c, "14")
     assert g["band"] == "14" and g["custom3"] == "28190", g
     c.cmd("band 10m")
     time.sleep(1.0)
     c.cmd("set custom2 0")
     c.cmd("set custom3 0")
     g = settings(c)
+    for k in ("custom2", "custom3", "custom4"):  # the user's own back
+        c.cmd(f"set {k} {s0[k]}")
     assert g["custom2"] == "0" and g["custom3"] == "0" and g["band"] == "3", g
 
 
@@ -837,7 +849,7 @@ def fm_status(c):
         w = line.split()
         if len(w) > 2 and w[0] == "fm" and w[1] in ("a", "b"):
             d = {"hz": int(w[2])}
-            for k in ("shift", "txtone", "rxtone", "power", "step", "squelch", "dbm", "noise", "open", "ant"):
+            for k in ("shift", "txtone", "rxtone", "power", "step", "squelch", "mem", "dbm", "noise", "open", "ant"):
                 if k in w:
                     d[k] = w[w.index(k) + 1]
             d["wide"] = "wide" in w
@@ -948,6 +960,87 @@ def rx_fm_2m(c, r):
     assert not res["100.0"][0] and res["100.0"][1] > -120, f"100.0 Hz opened by 88.5: {res}"
     assert res["D023N"][0], f"DCS D023N not opened: {res}"
     r["cell"] = "squelch A/B, CTCSS, DCS"
+
+
+def fm_mem_list(c):
+    """the selected VFO's band's memories: {slot: (Hz, name)}"""
+    out = {}
+    for x in c.cmd("fm mem list"):
+        w = x.split()
+        if w[:1] == ["m"]:
+            out[int(w[1])] = (int(w[2]), w[10] if len(w) > 10 else "")
+    return out
+
+
+@test("radio")
+def fm_keys(c, r):
+    """FM by its keys (`key`, as pressed): digits type 145.5125 MHz; * then OK stores it in the first free memory
+    (the VFO then shows it); V/M goes to VFO mode and back to a memory, DOWN walks the memories; * then 0 on ours
+    deletes it; A/B selects VFO B, 0 switches it 70 cm / 10 m and back. Needs a free 2 m memory (the radio's own are
+    left alone)."""
+    def st():
+        return fm_status(c)
+
+    def key(*ks):
+        for k in ks:
+            c.cmd(f"key {k}")
+            time.sleep(0.4)
+        time.sleep(0.6)  # the UI task acts on the keys (a memory: a flash write)
+
+    steps = {}
+    with fm_kept(c):
+        c.cmd("fm a")
+        c.cmd("fm a active")
+        time.sleep(0.5)
+        if info(c, "screen") != "fm":
+            c.cmd("app fm", timeout=35)
+        mem0 = fm_mem_list(c)
+        if len(mem0) >= 16:
+            r["cell"] = "no free 2 m memory: not checked"
+            return
+        key(*"1455125")
+        a = st()["a"]
+        steps["typed"] = (a["hz"], a.get("mem"))
+        key("star", "ok")
+        mem1 = fm_mem_list(c)
+        new = sorted(set(mem1) - set(mem0))
+        a = st()["a"]
+        steps["stored"] = (new, a.get("mem"))
+        assert steps["typed"] == (145_512_500, "0"), f"typed: {steps['typed']}"
+        assert len(new) == 1 and mem1[new[0]][0] == 145_512_500 and a.get("mem") == str(new[0]), \
+            f"stored: new {new}, {mem1}, shows mem {a.get('mem')}"
+        n = new[0]
+        key("vm")
+        steps["vfo"] = st()["a"].get("mem")
+        key("vm")
+        first = st()["a"]
+        steps["first"] = (first.get("mem"), first["hz"])
+        for _ in range(16):  # to ours
+            if st()["a"].get("mem") == str(n):
+                break
+            key("down")
+        steps["walked"] = st()["a"].get("mem")
+        key("star", "0")
+        mem2 = fm_mem_list(c)
+        steps["deleted"] = (n in mem2, st()["a"].get("mem"))
+        key("abc")
+        b0 = st()
+        key("0")
+        b1 = st()["b"]["hz"]
+        key("0")
+        b2 = st()["b"]["hz"]
+        key("abc")
+        steps["vfo_b"] = (b0["active"], b0["b"]["hz"], b1, b2)
+    r["steps"] = steps
+    assert steps["vfo"] == "0", f"V/M did not go to VFO mode: {steps}"
+    lo = min(mem1)
+    assert steps["first"] == (str(lo), mem1[lo][0]), f"V/M did not load the first memory: {steps['first']}"
+    assert steps["walked"] == str(n), f"DOWN did not reach memory {n}: {steps}"
+    assert steps["deleted"] == (False, "0"), f"* 0 did not delete memory {n}: {steps['deleted']}"
+    act, h0, h1, h2 = steps["vfo_b"]
+    band = lambda hz: "10m" if hz < 30_000_000 else "70cm"  # noqa: E731
+    assert act == "b" and band(h1) != band(h0) and band(h2) == band(h0), f"VFO B / 0: {steps['vfo_b']}"
+    r["cell"] = "type, store, V/M, delete, B band"
 
 
 @test("radio")
@@ -1367,7 +1460,7 @@ def ftx_rx(c, r, mode, band, need=None, base=None, slots=None):
         for seed in range(1, slots + 1):
             path, sigs = slot_file(seed, ft4=mode == "ft4")
             sync_clock(c)
-            e0 = next_slot(m["period"], 3 if mode == "ft8" else 2)
+            e0 = next_slot(m["period"], (3 if mode == "ft8" else 2) + (m["period"] if seed == 1 else 0))
             time.sleep(max(0, e0 - 0.30 - time.time()))  # hackrf_transfer starts about 0.3 s late
             h = RF.play(path, m["dial"] - 100_000)
             hms = time.strftime("%H:%M:%S", time.gmtime(int(e0)))
@@ -2157,7 +2250,7 @@ TX_SAFETY = [("TX lock", ("Q", ["tx_lock_rf"])), ("Band lock", ("Q", ["band_lock
              ("TOT", ("F", ["tx_tot"])), ("Power", ("F", ["tx_power"])), ("QSO", ("F", ["tx_qso_10m"]))]
 SYSTEM = [("Version", ("Q", ["version"])), ("MCU temperature", ("Q", ["temp_sensor"])), ("Keys", ("Q", ["keys_idle"])),
           ("Start", ("Q", ["boot_home"])), ("Home and screens", ("Q", ["home_nav", "ui_screens"])),
-          ("Quick menu", ("Q", ["quick_menu"])), ("Apps", ("Q", ["app_switch", "app_state"])),
+          ("Quick menu", ("Q", ["quick_menu"])), ("FM keys", ("Q", ["fm_keys"])), ("Apps", ("Q", ["app_switch", "app_state"])),
           ("Settings", ("Q", ["settings_persist", "custom_freqs", "region", "fm_mem"])), ("Update", ("F", []))]
 
 
@@ -2224,6 +2317,8 @@ VOLATILE = {"fw", "clock", "grid", "modeband"}
 def prep(c):
     """the state every test starts from: TX off, FT8 running, Home"""
     c.cmd("halt")
+    if "unset" in " ".join(x for x in c.cmd("info") if x.startswith("utc ")):
+        sync_clock(c)  # after a restart: a clock set mid-slot loses that slot
     if info(c, "app") != "FT8":
         c.cmd("app ft8", timeout=35)
     c.cmd("app home")

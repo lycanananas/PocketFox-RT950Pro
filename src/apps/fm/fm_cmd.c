@@ -8,6 +8,7 @@
 #include "fmmem.h"
 #include "fmradio.h"
 #include "fmtone.h"
+#include "ui.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -27,10 +28,10 @@ static void show(void)
     for (int v = 0; v < 2; v++) {
         const fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
         char t1[12], t2[12];
-        OUT("fm %c %lu shift %ld txtone %s rxtone %s %s power %u step %lu squelch %u %s dbm %d noise %u open %u ant %u\r\n",
+        OUT("fm %c %lu shift %ld txtone %s rxtone %s %s power %u step %lu squelch %u %s mem %d dbm %d noise %u open %u ant %u\r\n",
             'a' + v, (unsigned long)c->hz, (long)c->shift_hz, fm_tone_name(c->tone_tx, t1, sizeof t1),
             fm_tone_name(c->tone_rx, t2, sizeof t2), c->wide ? "wide" : "narrow", cfg.power,
-            (unsigned long)fm_steps[c->step % FM_STEPS], c->squelch, stn[c->state % FMV_STATES], s.dbm[v], s.noise[v], s.open[v],
+            (unsigned long)fm_steps[c->step % FM_STEPS], c->squelch, stn[c->state % FMV_STATES], ui_fm_mem(v), s.dbm[v], s.noise[v], s.open[v],
             s.ant[v]);
     }
 }

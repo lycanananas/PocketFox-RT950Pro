@@ -2461,6 +2461,8 @@ static void wspr_key(const key_ev_t *e)
 
 /* ---- FM ---- */
 static int8_t fm_mem[2] = {-1, -1}; /* memory shown on the VFO, -1: VFO mode */
+
+int ui_fm_mem(int v) { return v == 0 || v == 1 ? fm_mem[v] + 1 : 0; }
 static int8_t fm_store = -1;         /* storing the selected VFO: the slot chosen, -1 not storing */
 static char fm_entry[8];             /* digits typed */
 
@@ -2609,7 +2611,7 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     bool is_sel = (cfg.fm.active & 1) == v, tx = s->tx && is_sel;
     int b = fm_band_of(c->hz);
     static const char *const stn[FMV_STATES] = {"", "Mute", "Off"};
-    char m[8] = "", name[FMMEM_NAME + 1] = "", fq[16];
+    char m[8] = "VFO", name[FMMEM_NAME + 1] = "", fq[16]; /* VFO mode, or the memory (M01-M16) */
     fm_hz_text(c->hz, fq, sizeof fq);
     if (fm_mem[v] >= 0) {
         fm_mem_t mm;
@@ -2772,7 +2774,10 @@ static void fm_key(const key_ev_t *e)
             int d = e->key == K_KNOB ? e->value : e->key == K_UP ? -1 : 1;
             fm_store = (int8_t)(((fm_store + d) % FMMEM_PER_BAND + FMMEM_PER_BAND) % FMMEM_PER_BAND);
         } else if (e->key == K_MENU || e->key == K_0) {
-            fm_mem_t m = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}};
+            fm_mem_t m = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}}, old;
+            if (fm_store == fm_mem[v] && fmmem_get(b, fm_store, &old)) {
+                memcpy(m.name, old.name, sizeof m.name); /* stored back to the memory it came from: its name stays */
+            }
             if (radio_busy()) {
                 toast("Not while transmitting");
             } else if (fmmem_put(b, fm_store, e->key == K_MENU ? &m : NULL)) {
