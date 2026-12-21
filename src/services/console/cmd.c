@@ -158,6 +158,7 @@ static void cmd_app(const args_t *a)
             cmd_err(id >= 0 && !app_info[id].ready ? "app: not in this version" : "app: the UI did not answer");
             return;
         }
+        vTaskDelay(pdMS_TO_TICKS(100)); /* the receiver takes the mode at its next chunk (40 ms) */
     }
     char app[16];
     word_of(app, sizeof app, ui_app_name());
