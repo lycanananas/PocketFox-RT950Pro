@@ -386,12 +386,31 @@ static int64_t utc_off_get(void)
     return o;
 }
 
-uint64_t utc_ms(void) { return (uint64_t)((int64_t)xTaskGetTickCount() + utc_off_get()); }
+/* The 32-bit ms tick made 64-bit, so UTC does not jump back after 49.7 days of uptime (called in a critical section;
+ * utc_ms runs far more often than once per wrap). */
+static uint32_t tick_last, tick_wraps;
+static int64_t tick64_locked(uint32_t now)
+{
+    if (now < tick_last) {
+        tick_wraps++;
+    }
+    tick_last = now;
+    return ((int64_t)tick_wraps << 32) | now;
+}
+
+uint64_t utc_ms(void)
+{
+    taskENTER_CRITICAL();
+    int64_t t = tick64_locked(xTaskGetTickCount()) + utc_off;
+    taskEXIT_CRITICAL();
+    return (uint64_t)t;
+}
 
 void utc_set_at(uint64_t ms, uint32_t tick, utc_src_t src)
 {
     taskENTER_CRITICAL();
-    utc_off = (int64_t)ms - (int64_t)tick;
+    uint32_t now = xTaskGetTickCount();
+    utc_off = (int64_t)ms - (tick64_locked(now) - (int64_t)(uint32_t)(now - tick)); /* tick: a moment just past */
     utc_ok = true;
     utc_date = ms > 1600000000000ull; /* after 2020: a real date */
     utc_src = (uint8_t)src;
@@ -455,7 +474,14 @@ bool utc_date_known(void) { return utc_date; }
 
 int32_t utc_slot(void) { return (int32_t)(utc_ms() / 15000u); }
 
-uint64_t utc_at_tick(uint32_t tick) { return (uint64_t)((int64_t)tick + utc_off_get()); }
+uint64_t utc_at_tick(uint32_t tick)
+{
+    taskENTER_CRITICAL();
+    uint32_t now = xTaskGetTickCount();
+    int64_t t = tick64_locked(now) - (int32_t)(now - tick) + utc_off; /* tick: a moment near now, past or ahead */
+    taskEXIT_CRITICAL();
+    return (uint64_t)t;
+}
 
 uint32_t utc_tick_of(uint64_t ms) { return (uint32_t)((int64_t)ms - utc_off_get()); }
 

@@ -26,6 +26,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Settings saved while another task changed one of them could be written with a wrong checksum, and the next start
   then read no settings (callsign included). They are saved from a copy taken at once. FM memories and the
   settings page are now read under the flash lock too (reading that flash while a sector is erased can stop the CPU).
+- CW TOT: the guard's ramp-down could race the keyer's ramp-up, holding up to full power for a moment after the time
+  limit. The keyer leaves the PA alone once a stop has begun.
+- The clock went back after 49.7 days of uptime (the millisecond tick wraps); it no longer does.
+- Console `tone` during a calibration spoiled the calibration's measurement (one shared state); a second measurement
+  is refused now. `tone` with 1 row no longer divides by zero. The drift correction's Line / Piecewise modes read
+  an unset value.
 - WSPR on 10 m decoded nothing after FT8 had calibrated the band: the calibration takes in the Si4732's error at
   FT8's frequency, and WSPR, on another kHz, heard 270 Hz off, outside its window. A calibration now holds only
   where it was measured: FT8 and FT4 calibrate at their own frequencies, WSPR uses the default correction

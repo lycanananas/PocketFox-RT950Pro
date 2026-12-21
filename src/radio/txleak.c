@@ -75,6 +75,7 @@ static uint8_t ramp_at(uint8_t drive, uint32_t k, uint32_t n)
     float w = 0.5f * (1.0f - cosf(3.14159265f * (float)k / (float)n));
     return (uint8_t)(lo + (uint32_t)((float)(drive - lo) * w + 0.5f));
 }
+static volatile bool stopping; /* txleak_stop runs (the guard's time-out too): txleak_pa_level leaves the PA alone */
 static uint32_t key_max_ms = TXLEAK_MAX_MS;
 static uint32_t pause_ms = TXLEAK_PAUSE_MS;
 static volatile int key_chip = -1;
@@ -233,7 +234,7 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
 
 bool txleak_pa_level(uint8_t drive, uint32_t rise_us)
 {
-    if (!pa_mode || key_chip < 0 || drive > TXPA_DRIVE_MAX) {
+    if (!pa_mode || key_chip < 0 || stopping || drive > TXPA_DRIVE_MAX) {
         return false;
     }
     uint8_t from = pa_now, top = drive > from ? drive : from;
@@ -241,13 +242,23 @@ bool txleak_pa_level(uint8_t drive, uint32_t rise_us)
     uint32_t a = from > lo ? from : lo, b = drive > lo ? drive : lo; /* below the floor nothing goes out */
     uint32_t n = rise_us / 250u;
     for (uint32_t k = 1; k <= n; k++) {
+        if (stopping || key_chip < 0) {
+            return false; /* the stop ramps down from pa_now */
+        }
         float w = 0.5f * (1.0f - cosf(3.14159265f * (float)k / (float)n));
-        dac2_pa_set((uint8_t)((float)a + ((float)b - (float)a) * w + 0.5f));
+        uint8_t d = (uint8_t)((float)a + ((float)b - (float)a) * w + 0.5f);
+        dac2_pa_set(d);
+        pa_now = d;
         delay_us(250);
     }
-    dac2_pa_set(drive);
-    pa_now = drive;
-    return true;
+    taskENTER_CRITICAL();
+    bool ok = !stopping && key_chip >= 0;
+    if (ok) {
+        dac2_pa_set(drive);
+        pa_now = drive;
+    }
+    taskEXIT_CRITICAL();
+    return ok;
 }
 
 txleak_err_t txleak_start_fm(const txleak_fm_t *f)
@@ -378,6 +389,7 @@ void txleak_stop(void)
     bool pa;
     taskENTER_CRITICAL();
     armed = false;
+    stopping = true;
     pa = pa_mode && key_chip >= 0;
     taskEXIT_CRITICAL();
     if (pa) {
@@ -423,6 +435,7 @@ void txleak_stop(void)
         ever_keyed = true;
         board_led(false, false);
     }
+    stopping = false;
 }
 
 uint32_t txleak_pause_left_ms(void)

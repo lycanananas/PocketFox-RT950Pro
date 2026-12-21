@@ -651,7 +651,7 @@ static int cmp_f(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
-uint32_t rx_measure_sum(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
+static uint32_t measure_sum(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
 {
     uint32_t lo = lo_hz * NFFT / RATE, hi = hi_hz * NFFT / RATE;
     if (lo < 1u || hi >= NCPX || lo + 4u > hi || hi - lo + 1u > MEAS_SUM_BINS || rows == 0 || rows > MEAS_MAX_ROWS) {
@@ -697,7 +697,7 @@ uint32_t rx_measure_sum(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
     return (uint32_t)(fhz * 1000.0f + 0.5f);
 }
 
-uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
+static uint32_t measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
 {
     /* mag2_k is valid for bins 1..NCPX-1, and measure_row reads one bin either side of the peak */
     uint32_t lo = lo_hz < RATE / 2u ? lo_hz * NFFT / RATE : NCPX;
@@ -727,13 +727,45 @@ uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
         return 0;
     }
     rx_meas_pk_db = meas_avg > 0 ? 10.0f * log10f(meas_pk / meas_avg + 1e-12f) : 0.0f;
-    if (meas_n < rows / 2u) {
+    if (meas_n == 0 || meas_n < rows / 2u) {
         return 0;
     }
     float mean = meas_acc / (float)meas_n;
     float var = meas_acc2 / (float)meas_n - mean * mean;
     rx_meas_std = var > 0 ? sqrtf(var) : 0.0f;
     return (uint32_t)(mean * 1000.0f + 0.5f);
+}
+
+/* One measurement at a time: the calibration and the console's `tone` share the meas_* state (a second caller is
+ * refused: 0, as a failed measurement). */
+static bool meas_busy;
+static bool meas_take(void)
+{
+    taskENTER_CRITICAL();
+    bool ok = !meas_busy;
+    meas_busy = true;
+    taskEXIT_CRITICAL();
+    return ok;
+}
+
+uint32_t rx_measure_sum(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
+{
+    if (!meas_take()) {
+        return 0;
+    }
+    uint32_t r = measure_sum(lo_hz, hi_hz, rows);
+    meas_busy = false;
+    return r;
+}
+
+uint32_t rx_measure_tone(uint32_t lo_hz, uint32_t hi_hz, uint32_t rows)
+{
+    if (!meas_take()) {
+        return 0;
+    }
+    uint32_t r = measure_tone(lo_hz, hi_hz, rows);
+    meas_busy = false;
+    return r;
 }
 
 /* ---- audio task ---- */

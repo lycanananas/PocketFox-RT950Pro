@@ -137,7 +137,7 @@ int dedrift(const dedrift_wf_t *w, float rate_out[2])
             e1 += (float)det_s[k] * det_s[k];
             e2 += (float)det_ref[k] * det_ref[k];
         }
-        int best = MAXLAG;
+        int best = 0; /* c[] is filled in order: compare only with what is set */
         for (int l = -MAXLAG; l <= MAXLAG; l++) {
             int32_t a = 0;
             for (int k = MAXLAG; k < nf - MAXLAG; k++) {
