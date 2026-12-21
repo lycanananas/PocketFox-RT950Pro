@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 /* WSPR transmit plan: while the WSPR app runs with cfg.wspr_tx_pct set, each coming 2-minute period is a
- * transmission with that chance (never two periods in a row: the pause after TX), "CALL LOC4 dBm" at a random audio
+ * transmission with that chance (never two periods in a row, as WSPR beacons do), "CALL LOC4 dBm" at a random audio
  * frequency 1420-1580 Hz, keyed by the radio (radio_wspr_send). Called by the UI task about every 100 ms. */
 #ifndef WSPRTX_H
 #define WSPRTX_H

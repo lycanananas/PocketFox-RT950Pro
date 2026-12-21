@@ -463,8 +463,7 @@ them first if you need them. In the Workbench: <b>QSO log</b>, <b>Show log</b>, 
 the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
 counts down. It stops by itself
 after 30 seconds; any key stops it sooner (except the side keys). From the console: <code>tune on</code> / <code>tune off</code>.</p>
-<p>Like FT8, the tune signal works only inside the amateur bands. After it the radio stays off the air at least as long as
-the carrier lasted.</p>
+<p>Like FT8, the tune signal works only inside the amateur bands.</p>
 </div></div>
 
 <h2 id="hfrx">11. HF receiver</h2>
@@ -516,7 +515,7 @@ still transmit on the frequency shown.</p>
   <tr><td><kbd>A/B/C</kbd>, <kbd>*</kbd></td><td>The next or the previous band.</td></tr>
   <tr><td>Side key 1 held</td><td>Calibrate the receiver against your transmitter (below).</td></tr>
 </table>
-<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B, Iambic A, Straight), Sidetone (Off,
+<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B: the default, Iambic A, Straight), Sidetone (Off,
 Low, Medium, High), Filter, Pitch and Weight (the dit's length, 50 % standard).</p>
 <p><b>Decoder.</b> The two rows under the waterfall show the CW the receiver hears at the pitch, newest at the
 bottom; the line above shows the speed it reads. Tune so the station is heard at the pitch (its trace on the
@@ -530,8 +529,8 @@ ground, ideally through 470 Ω-1 kΩ). With Paddle set to a keyer, the cable con
 (leaving the app brings it back); unplug the PC side of the cable, as data from the PC would key the radio. A
 transmission lasts from the first element until the paddle has been quiet for 10 dits (at least 0.8 s). The
 sidetone comes from the radio's own speaker (its volume knob); the receiver is silent while you send.</p>
-<p>The radio sends CW only inside the 17, 15, 12 and 10 m amateur bands, at the <b>TX power</b> setting, and stays off
-the air afterwards at least as long as it sent. From the console: <code>cw send &lt;text&gt;</code> (prosigns as
+<p>The radio sends CW only inside the 17, 15, 12 and 10 m amateur bands, at the <b>TX power</b> setting.
+From the console: <code>cw send &lt;text&gt;</code> (prosigns as
 <code>&lt;AR&gt;</code>, <code>&lt;SK&gt;</code>), <code>cw rit &lt;Hz&gt;</code>, <code>cw cal</code>,
 <code>cw clear</code>, <code>cw</code> (state and decoded text), <code>set cwpitch &lt;Hz&gt;</code>, <code>set
 cwfilter 500|1000|1200|2200|3000</code>, <code>set cwwpm</code>, <code>set cwkeyer off|b|a|straight</code>,
@@ -574,16 +573,15 @@ or wide 25 kHz), Step, FM power and Mic gain (1-9). 16 memories per band (10 m, 
 offset, the tones, the width, the power and the step.</p>
 <p>The radio transmits FM only inside an amateur band of your region on a band this firmware may key: today
 <b>10 m</b>. 2 m and 70 cm receive only until the transmitter has been measured there; the line under the VFOs says
-why a key was refused. A transmission stops by itself after 3 minutes, and the radio then stays off the air at
-least as long as it sent. From the console: <code>fm</code> (state), <code>fm a 145500000</code>, <code>fm b shift
+why a key was refused. A transmission stops by itself after 3 minutes. From the console: <code>fm</code> (state), <code>fm a 145500000</code>, <code>fm b shift
 -7600000</code>, <code>fm b txtone 88.5</code>, <code>fm a rxtone D023N</code>, <code>fm squelch 3</code>,
 <code>fm ptt on|off</code>, <code>fm mem list|store|load|del &lt;n&gt; [name]</code>.</p>
 
 <h2 id="safety">12. Transmitting safely</h2>
 <ul>
   <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
-  <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds; each is followed by at least
-    as long a pause.</li>
+  <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds, WSPR 110.6 seconds,
+    an FM transmission at most 3 minutes.</li>
   <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one, except in the FM
     app (voice, at most 3 minutes per transmission).</li>
   <li>The firmware never writes the radio's factory calibration. In the processor's option bytes it changes only the RAM

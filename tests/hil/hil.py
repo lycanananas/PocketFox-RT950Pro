@@ -1295,7 +1295,10 @@ def wspr_tx_decode(c, r):
                 lines = c.listen(max(0, p0 + 116 - time.time()), stop="K wspr tx period")
                 rec.wait(timeout=60)
                 skip = max(0.0, (p0 - rec.t0) - 0.30)
-                r["decoded"] = wsprd(RF.usb_audio(f"{d}/w.iq", 250_000, skip_s=skip))
+                audio = RF.usb_audio(f"{d}/w.iq", 250_000, skip_s=skip)
+                import numpy as np
+                np.save(CACHE / "last_wspr_tx_audio.npy", audio.astype(np.float32))  # for a look when it fails
+                r["decoded"] = wsprd(audio)
             r["key"] = [x for x in lines if x.startswith("K wspr")]
             r["temp_after"] = field(c.cmd("temp"), "temp")
     finally:
@@ -1780,6 +1783,10 @@ def main():
         print(note)
         if not a.dry and head and head not in radio_fw:
             print(f"WARNING: the radio does not run HEAD {head}: the results are for {radio_fw}")
+        # the paddle takes the console's pins in the CW app: off while the tests run, set back at the end
+        keyer0 = settings(c).get("cwkeyer", "0")
+        if keyer0 != "0":
+            c.cmd("set cwkeyer off")
         for n in names:
             needs, f = TESTS[n]
             r = {"test": n}
@@ -1799,6 +1806,11 @@ def main():
     finally:
         try:
             c.cmd("halt")
+            k0 = locals().get("keyer0", "0")
+            if k0 != "0":
+                c.cmd("app ft8", timeout=35)
+                c.cmd("set cwkeyer " + {"1": "b", "2": "a", "3": "straight"}.get(k0, "off"))
+                c.cmd("save")
         except Exception:
             print("WARNING: halt failed: check the radio by hand")
         c.close()

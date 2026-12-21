@@ -9,6 +9,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.6 (unreleased)
 
 ### Changed
+- CW Paddle is Iambic B by default (the cable console is off only while the CW app runs).
+- No forced pause after a transmission any more (it was as long as the transmission): each mode keeps its own
+  limit (FT8 15 s, tune 30 s, WSPR 112 s, FM 3 min, CW 10 min).
 - The display font is now the Linux console's Terminus 8x16 (bold): easier to read than the old one.
 - One band plan (IARU regions 1, 2 and 3, 160 m to 70 cm) decides where the radio may transmit: inside an amateur
   band of the region, only on the bands this firmware keys today (17, 15, 12 and 10 m), and never on CB

@@ -66,7 +66,7 @@ hfrx_t radio_hfrx_get(void);
 void radio_cw_rx_changed(void); /* cfg.cw_pitch10 / cw_filter changed: the CW receiver retunes */
 int radio_hfrx_err(void); /* the last tune's si_err_t, 0 OK */
 /* (test keyer) CW: send text on the HF receiver's frequency when it is in CW mode (its own checks: amateur band we
- * key, the pause after TX), at cfg.power. False: one is being sent, or the HF receiver is not running. */
+ * key), at cfg.power. False: one is being sent, or the HF receiver is not running. */
 bool radio_cw_send(const char *text);
 void radio_cw_speed(int wpm, int weight); /* <= 0 keeps a value */
 void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err);
@@ -76,8 +76,7 @@ void radio_cw_calibrate(void);
 bool radio_cw_fix(int32_t *hz);
 
 /* WSPR transmit (the WSPR app runs): the 162 symbols keyed 1 s into 2-minute period `period` (UTC minutes / 2) with
- * tone 0 at audio_hz over the band's dial, at cfg.power; amateur bands only, the pause after TX kept (so at most every
- * other period). False: one is waiting, or WSPR does not run. radio_wspr_pending: the period of the one waiting or
+ * tone 0 at audio_hz over the band's dial, at cfg.power; amateur bands only. False: one is waiting, or WSPR does not run. radio_wspr_pending: the period of the one waiting or
  * being sent (false: none). */
 #define WSPR_TX_SYMS 162
 bool radio_wspr_send(const uint8_t *sym, uint16_t audio_hz, int32_t period);

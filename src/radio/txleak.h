@@ -72,7 +72,7 @@ bool txleak_pa_keyed(void);
 /* FM voice (the FM app, 2026-12-21): the chip's own microphone input, keyed on its band's path with the PA:
  * chip 0 on the vhf path (TX select PB1), chip 1 on the uhf path (PE7) or the hf path with the relay energised
  * (PE14); the whole channel (hz +- 8 kHz wide, 6 kHz narrow) inside an amateur band we may key (bandplan_tx_ok);
- * drive 1..TXPA_DRIVE_MAX; keyed at most TXPA_FM_MAX_MS, then the pause rule as every key. Set-up as stock's voice
+ * drive 1..TXPA_DRIVE_MAX; keyed at most TXPA_FM_MAX_MS. Set-up as stock's voice
  * TX: REG_37 0x9D1F, tones and modem off, REG_43 the width, REG_7D microphone gain, REG_40 deviation 0x50A,
  * REG_50 0x3B18, REG_30 0xC1FE, REG_36 0x57, the sub-tone (reg51 with bit 15, reg07, the DCS word) written with
  * the key. txleak_stop() unkeys (REG_51 is left to the caller). */
@@ -99,7 +99,7 @@ bool txleak_ham_band(uint32_t hz);
 bool txleak_keyed(void);
 uint32_t txleak_keyed_ms(void); /* how long the current key has lasted, 0 if not keyed */
 
-uint32_t txleak_pause_left_ms(void); /* until the next key is allowed (off at least as long as the last key) */
+uint32_t txleak_pause_left_ms(void); /* until the next key is allowed (2 s after a PA-less calibration key) */
 /* Called by the guard task every few ms: enforces TXLEAK_MAX_MS. */
 void txleak_poll(void);
 

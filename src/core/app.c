@@ -208,6 +208,7 @@ void settings_defaults(void)
     cfg.auto_cq = 0;
     cfg.tot_min = 6;
     cfg.qrg_hz = 27265000u; /* 11 m FT8 */
+    cfg.cw_keyer = CWK_IAMBIC_B; /* the paddle on in the CW app (the console's pins only there) */
     for (int m = 0; m < 3; m++) {
         cfg.mode_band[m] = cfg.band;
     }

@@ -399,7 +399,10 @@ void txleak_stop(void)
             pin_set(PIN_UHF_RX);
         }
         uint32_t held = (uint32_t)(xTaskGetTickCount() - key_tick) * portTICK_PERIOD_MS;
-        pause_ms = held > TXLEAK_PAUSE_MS ? held : TXLEAK_PAUSE_MS; /* off at least as long as it was on */
+        (void)held;
+        /* after a PA key (FT8, FT4, WSPR, CW, FM, tune) no pause: the maintainer dropped the "off as long as on"
+         * rule on 2026-12-21 (each mode keeps its own key limit); the PA-less calibration keys keep 2 s off */
+        pause_ms = pa ? 0u : TXLEAK_PAUSE_MS;
         unkey_tick = xTaskGetTickCount();
         ever_keyed = true;
         board_led(false, false);

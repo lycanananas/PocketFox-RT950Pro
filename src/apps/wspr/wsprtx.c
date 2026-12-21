@@ -49,7 +49,7 @@ void wsprtx_poll(void)
     planned = next;
     int32_t pend;
     if (radio_wspr_pending(&pend) || next == last + 1) {
-        return; /* one waiting, or the last period sent: the pause after TX */
+        return; /* one waiting, or the last period sent: never two in a row */
     }
     if (next_rand() % 100u >= cfg.wspr_tx_pct) {
         return;
