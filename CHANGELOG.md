@@ -46,6 +46,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Log: after deleting the newest QSO and a restart, the next QSO got its number again.
 - FT8 / FT4: a partner answering our R-report with 73 (no RR73) made us repeat the report 6 times and end without
   logging. We send our 73 once and log the QSO.
+- Custom frequencies: * while typing the kHz moved the digits along; it moves back one digit now, as in the clock.
+- Console `set tot` took any minutes 0-60; it takes the menu's choices (0, 2, 4, 6, 10, 15, 30).
 - Console `tone` during a calibration spoiled the calibration's measurement (one shared state); a second measurement
   is refused now. `tone` with 1 row no longer divides by zero. The drift correction's Line / Piecewise modes read
   an unset value.

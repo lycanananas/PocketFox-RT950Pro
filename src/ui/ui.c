@@ -988,7 +988,7 @@ static void menu_change(int i, int d)
         cfg.auto_cq ^= 1u;
         break;
     case MI_TOT: {
-        static const uint8_t tot[] = {0, 2, 4, 6, 10, 15, 30};
+        static const uint8_t tot[] = {IDLE_STOP_MIN};
         int k = 0;
         for (int j = 0; j < (int)sizeof tot; j++) {
             if (tot[j] == cfg.tot_min) {
@@ -1144,6 +1144,7 @@ static void edit_start(void)
     char *s = edit_buf(menu_sel, &cap, &set);
     /* text: the cursor after it, to add or delete; a frequency (fixed digits): on its first digit, to overwrite */
     tedit_start(&menu_te, s, cap, set, custom_of(menu_sel) >= 0 ? 0 : cap);
+    menu_te.fixed = custom_of(menu_sel) >= 0; /* kHz: five digits in place, * moves back */
     edit_pos = menu_te.pos;
 }
 

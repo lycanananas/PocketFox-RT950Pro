@@ -600,8 +600,16 @@ static void cmd_set(const args_t *a)
             }
             *(k[0] == 'c' ? &cfg.cw_tot : &cfg.fm_tot) = (uint8_t)(x + 1);
         } else if (!strcmp(k, "tot")) {
-            int m = atoi(v);
-            cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
+            static const uint8_t mins[] = {IDLE_STOP_MIN}; /* as the menu offers */
+            int m = atoi(v), j = 0;
+            while (j < (int)sizeof mins && mins[j] != m) {
+                j++;
+            }
+            if (j == (int)sizeof mins) {
+                cmd_err("tot 0|2|4|6|10|15|30 (minutes; 0 off)");
+                return;
+            }
+            cfg.tot_min = (uint8_t)m;
         } else {
             cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|cwtot|fmtot|sidetone> <value>");
             return;

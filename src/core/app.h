@@ -127,6 +127,7 @@ extern const char *const sidetone_names[ST_TYPES];
 /* Settings, one 2 KB flash page. During development a new layout is not migrated: another magic, and an older page
  * reads as no settings (the defaults). Fields 0 mean the default where a comment says so. */
 #define CALL_MAX 10 /* the longest callsign the menu and the console take */
+#define IDLE_STOP_MIN 0, 2, 4, 6, 10, 15, 30 /* Idle stop (cfg.tot_min) choices, minutes; 0 off */
 typedef struct {
     uint32_t magic;
     char call[12];
