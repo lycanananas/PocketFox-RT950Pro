@@ -15,6 +15,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   with the PA at 0 (and said "sent"). It is refused now, as FM already did: "TX: no power value for this frequency".
 - FM: a lost PTT release (the key queue full, e.g. while the knob turns) kept the transmitter keyed until the TOT.
   FM now also reads the PTT key itself and unkeys as soon as it is up.
+- Console `bkreg` could write a BK4829 register while a transmitter was keyed (its frequency or LDO among them). It
+  refuses writes while transmitting now.
 - WSPR on 10 m decoded nothing after FT8 had calibrated the band: the calibration takes in the Si4732's error at
   FT8's frequency, and WSPR, on another kHz, heard 270 Hz off, outside its window. A calibration now holds only
   where it was measured: FT8 and FT4 calibrate at their own frequencies, WSPR uses the default correction

@@ -16,6 +16,7 @@
 #include "rx.h"
 #include "si4732.h"
 #include "sivfo.h"
+#include "txleak.h"
 #include "ui.h"
 
 #include "FreeRTOS.h"
@@ -325,11 +326,16 @@ static void cmd_bkrx(const args_t *a)
     }
 }
 
-/* (test) bkreg <chip> <reg hex> [value hex]: read / write a BK4829 register (the TX interlock still applies) */
+/* (test) bkreg <chip> <reg hex> [value hex]: read / write a BK4829 register (the TX interlock still applies). No
+ * writes while a transmitter is keyed: a frequency (0x38/0x39) or LDO (0x37) write would move or change it. */
 static void cmd_bkreg(const args_t *a)
 {
     int n = atoi(cmd_arg(a, 1));
     uint8_t r = (uint8_t)strtoul(cmd_arg(a, 2), NULL, 16);
+    if (a->argc > 3 && txleak_keyed()) {
+        cmd_err("refused while transmitting");
+        return;
+    }
     if (a->argc > 3 && !bk_write(n, r, (uint16_t)strtoul(cmd_arg(a, 3), NULL, 16))) {
         cmd_err("refused");
         return;
