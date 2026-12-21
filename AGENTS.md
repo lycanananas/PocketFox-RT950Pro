@@ -54,8 +54,13 @@
   may). The console switches apps only through the UI task (`ui_open_app`), as Home does.
 - Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune
   signal (`ftxtx` keying, `rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
-  runs its transmitter (`ftxradio_poll`); `drivers/gps.c` and `drivers/keys.c` read the settings (`app.h`), and
-  `gps.c` saves the locator only when `radio_busy()` is false; `platform/eopb0.c` refuses while `radio_busy()`;
+  runs its transmitter (`ftxradio_poll`); the radio runs the FM app (`fm_enter`, `fm_leave`, `fm_poll`,
+  `fm_audio`) and the CW keyer; `rx.c` (in `apps/ftx/`) is the audio service every receiver uses (`radio/agc.c`
+  reads `rx_stats`, the CW and WSPR apps include `rx.h`); `core/app.h` includes `hfrx.h` and `core/app.c`
+  `txleak.h` and `fmtone.h` (settings of those apps); `apps/fm/fm_cmd.c` includes `ui.h`; the CW console commands
+  live in `console/cmd_radio.c`; `drivers/gps.c` reads and writes the settings (`app.h`: GPS mode, locator, clock)
+  and `drivers/keys.c` includes `app.h` for a task priority only, and `gps.c` saves the locator only when
+  `radio_busy()` is false; `platform/eopb0.c` refuses while `radio_busy()`;
   `drivers/dac1.c` asks `txleak_pa_keyed()` (radio) before it drives the PA (DAC2), a safety check;
   `platform/memsetup.c` draws the memory error screen and reads the keys (`lcd`, `keys`); the radio reads the
   settings (`app.h`, in `core/` with `main.c`). `console.h` (log and panic output) may be included from any layer.
