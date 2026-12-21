@@ -153,6 +153,7 @@ uint16_t battery_read_mv(void) { return 8040; }
 uint8_t battery_pct(uint16_t mv) { return mv <= 6800 ? 0 : mv >= 8300 ? 100 : (uint8_t)((mv - 6800) / 15); }
 /* the QSO log: 37 made-up QSOs, oldest first (neutral calls) */
 uint32_t qlog_count(void) { return 37; }
+uint32_t qlog_last_seq(void) { return 37; }
 bool qlog_get(uint32_t i, qlog_rec_t *r)
 {
     static const char *const calls[] = {"OZ1ABC", "DL1ABC", "G4ABC", "EA8ABC", "PA1ABC", "LZ1ABC", "OK1ABC",

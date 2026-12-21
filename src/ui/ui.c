@@ -1664,9 +1664,32 @@ static void screen_log_add(void);
 
 static screen_t log_from = SC_MENU; /* where BACK goes from the list */
 
+static uint32_t log_seq; /* qlog_last_seq() when log_n was counted */
+
+/* A QSO logged meanwhile (FT8 runs on): counted in, and the selection kept on the same QSO (rows are numbered from
+ * the newest). */
+static void log_follow(void)
+{
+    if (qlog_last_seq() == log_seq) {
+        return;
+    }
+    log_seq = qlog_last_seq();
+    int n = (int)qlog_count(), more = n - log_n;
+    log_n = n;
+    if (more > 0 && n > more) { /* there were QSOs before: the selected one moved down by the new ones */
+        log_sel += more;
+        log_top += more;
+    }
+    log_sel = log_sel >= log_n ? log_n - 1 : log_sel;
+    log_sel = log_sel < 0 ? 0 : log_sel;
+    log_top = log_top > log_sel ? log_sel : log_top;
+    log_dirty = true;
+}
+
 static void log_open(screen_t from)
 {
     log_from = from;
+    log_seq = qlog_last_seq();
     log_n = (int)qlog_count();
     log_sel = log_top = 0;
     log_confirm = log_del_one = log_add = false;
@@ -1693,6 +1716,9 @@ static void log_date(uint32_t t, char d[11], char hm[9])
 
 static void screen_log(void)
 {
+    if (!log_add && !log_confirm && !log_del_one) {
+        log_follow();
+    }
     if (!log_dirty && scr_drawn == SC_LOG) {
         return;
     }
@@ -1743,6 +1769,9 @@ static void screen_log(void)
 
 static void screen_logd(void)
 {
+    if (!log_del_one) {
+        log_follow();
+    }
     if (!log_dirty && scr_drawn == SC_LOGD) {
         return;
     }
@@ -2054,6 +2083,11 @@ static void log_key(const key_ev_t *e, int d)
         } else if (d) {
             log_sel += d > 0 ? 1 : -1; /* down: older */
             log_sel = log_sel < 0 ? 0 : log_sel >= log_n ? log_n - 1 : log_sel;
+            if (log_sel < log_top) { /* the list, back from here, shows it */
+                log_top = log_sel;
+            } else if (log_sel >= log_top + LOG_ROWS) {
+                log_top = log_sel - LOG_ROWS + 1;
+            }
         } else if (e->key == K_BACK || e->key == K_LEFT) {
             go(SC_LOG);
         }

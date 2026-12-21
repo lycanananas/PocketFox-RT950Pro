@@ -41,6 +41,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   console's `log add` takes the same and, as the Log form, needs your callsign.
 - Clock: setting the time before 00:00 UTC and pressing OK after it put the date a day back; only a date typed in
   changes the date now.
+- Log: the knob in a QSO's details did not scroll the list behind it (BACK showed another part), and a QSO logged
+  while the list was open moved the selection to another QSO. Both follow now.
 - Console `tone` during a calibration spoiled the calibration's measurement (one shared state); a second measurement
   is refused now. `tone` with 1 row no longer divides by zero. The drift correction's Line / Piecewise modes read
   an unset value.
