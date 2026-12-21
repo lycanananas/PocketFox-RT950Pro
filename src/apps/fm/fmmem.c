@@ -42,13 +42,20 @@ static bool page_ok(void)
     return p->magic == FMMEM_MAGIC && p->crc == crc32(p, offsetof(fmmem_page_t, crc));
 }
 
+/* Reads and writes of the page under the flash lock (flash_write_begin): reading bank 2 while a sector of it is
+ * erased can fault the CPU (qlog.c), and buf is shared by every task that stores. */
 bool fmmem_get(int band, int i, fm_mem_t *m)
 {
-    if (band < 0 || band >= FM_BANDS || i < 0 || i >= FMMEM_PER_BAND || !page_ok()) {
+    if (band < 0 || band >= FM_BANDS || i < 0 || i >= FMMEM_PER_BAND) {
         return false;
     }
-    *m = page()->m[band][i];
-    return m->hz != 0 && fm_band_of(m->hz) == band && fm_tone_valid(m->tone_rx) && fm_tone_valid(m->tone_tx);
+    flash_write_begin();
+    bool ok = page_ok();
+    if (ok) {
+        *m = page()->m[band][i];
+    }
+    flash_write_end();
+    return ok && m->hz != 0 && fm_band_of(m->hz) == band && fm_tone_valid(m->tone_rx) && fm_tone_valid(m->tone_tx);
 }
 
 int fmmem_count(int band)
@@ -78,6 +85,7 @@ bool fmmem_put(int band, int i, const fm_mem_t *m)
     if (band < 0 || band >= FM_BANDS || i < 0 || i >= FMMEM_PER_BAND || (m && fm_band_of(m->hz) != band)) {
         return false;
     }
+    flash_write_begin();
     if (page_ok()) {
         buf = *page();
     } else {
@@ -91,11 +99,11 @@ bool fmmem_put(int band, int i, const fm_mem_t *m)
     buf.magic = FMMEM_MAGIC;
     buf.crc = crc32(&buf, offsetof(fmmem_page_t, crc));
     if (!memcmp(page(), &buf, sizeof buf)) {
+        flash_write_end();
         return true;
     }
     const uint32_t *w = (const uint32_t *)(const void *)&buf;
     bool ok = true;
-    flash_write_begin();
     flash_unlock();
     if (flash_sector_erase(FMMEM_ADDR) != FLASH_OPERATE_DONE) {
         ok = false;
@@ -106,6 +114,7 @@ bool fmmem_put(int band, int i, const fm_mem_t *m)
         }
     }
     flash_lock();
+    ok = ok && !memcmp(page(), &buf, sizeof buf);
     flash_write_end();
-    return ok && !memcmp(page(), &buf, sizeof buf);
+    return ok;
 }

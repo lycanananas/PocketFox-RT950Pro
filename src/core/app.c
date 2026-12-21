@@ -335,29 +335,39 @@ bool settings_load(void)
     return true;
 }
 
+/* the page written: a copy of cfg taken at once, so a field another task changes meanwhile cannot spoil the CRC (a bad
+ * CRC reads as no settings at the next start) */
+static settings_t cfg_snap __attribute__((section(".ram2")));
+
 bool settings_save(void)
 {
+    flash_write_begin(); /* one flash user at a time; the page is also read under it (qlog.c: bank 2 errata) */
+    taskENTER_CRITICAL();
     cfg.magic = SETTINGS_MAGIC;
-    cfg.crc = settings_crc(&cfg);
-    if (memcmp((const void *)SETTINGS_ADDR, &cfg, sizeof cfg) == 0) {
+    cfg_snap = cfg;
+    taskEXIT_CRITICAL();
+    cfg_snap.crc = settings_crc(&cfg_snap);
+    cfg.crc = cfg_snap.crc;
+    if (memcmp((const void *)SETTINGS_ADDR, &cfg_snap, sizeof cfg_snap) == 0) {
+        flash_write_end();
         return true;
     }
-    const uint32_t *w = (const uint32_t *)(const void *)&cfg;
+    const uint32_t *w = (const uint32_t *)(const void *)&cfg_snap;
     _Static_assert(sizeof(settings_t) % 4u == 0, "settings: whole words");
     bool ok = true;
-    flash_write_begin();
     flash_unlock();
     if (flash_sector_erase(SETTINGS_ADDR) != FLASH_OPERATE_DONE) {
         ok = false;
     }
-    for (uint32_t i = 0; ok && i < sizeof cfg / 4u; i++) {
+    for (uint32_t i = 0; ok && i < sizeof cfg_snap / 4u; i++) {
         if (flash_word_program(SETTINGS_ADDR + 4u * i, w[i]) != FLASH_OPERATE_DONE) {
             ok = false;
         }
     }
     flash_lock();
+    ok = ok && memcmp((const void *)SETTINGS_ADDR, &cfg_snap, sizeof cfg_snap) == 0;
     flash_write_end();
-    return ok && memcmp((const void *)SETTINGS_ADDR, &cfg, sizeof cfg) == 0;
+    return ok;
 }
 
 /* ---- UTC ---- */
