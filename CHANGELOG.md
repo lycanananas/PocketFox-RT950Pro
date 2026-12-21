@@ -8,6 +8,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ## 0.9.6 (unreleased)
 
+### Fixed
+- The keypad read one key as a whole column: 3 came as 2, 3 and Up, 6 as 5, 6 and Down. On Home, 6 opened FM and
+  Back and OK did the wrong thing. The scan now waits for each row to come back up before it reads the next one,
+  and throws away readings that cannot be right (two rows in one column). Console test `kscan` shows the raw
+  matrix; HIL test `keys_idle` (agent-docs/keypad-scan.md).
+
 ### Changed
 - TX time limits per mode: FT8 15 s, FT4 7 s, tune 30 s, WSPR 112 s (fixed); CW 1 minute and FM 3 minutes by
   default, set in Settings > CW / FM > TX time limit (30 s to 10 minutes; console `set cwtot` / `set fmtot`, seconds).

@@ -250,6 +250,38 @@ static void cmd_key(const args_t *a)
     cmd_ok();
 }
 
+/* kscan [seconds] [settle us]: the key matrix read raw (keys_matrix); with seconds, a line at every change. */
+static void cmd_kscan(const args_t *a)
+{
+    int secs = atoi(cmd_arg(a, 1));
+    int us = cmd_arg(a, 2)[0] ? atoi(cmd_arg(a, 2)) : 10;
+    if (secs < 0 || secs > 120 || us < 1 || us > 200) {
+        cmd_err("kscan [seconds 0-120] [settle us 1-200]");
+        return;
+    }
+    keys_matrix_t m, last;
+    memset(&last, 0xFF, sizeof last);
+    TickType_t end = xTaskGetTickCount() + pdMS_TO_TICKS((uint32_t)secs * 1000u);
+    do {
+        memset(&m, 0, sizeof m);
+        keys_matrix(&m, (uint32_t)us);
+        if (memcmp(&m, &last, sizeof m)) {
+            OUT("kscan %lu g %X r %X %X %X %X all %X rec %u %u %u %u %s", (unsigned long)xTaskGetTickCount(),
+                m.ground, m.row[0], m.row[1], m.row[2], m.row[3], m.all, m.recover_us[0], m.recover_us[1],
+                m.recover_us[2], m.recover_us[3], m.ok ? "keys" : "rejected");
+            for (int k = 0; k < K_COUNT; k++) {
+                if (m.keys & (1u << k)) {
+                    OUT(" %s", key_name((key_id_t)k));
+                }
+            }
+            OUT("\r\n");
+            last = m;
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    } while ((int32_t)(end - xTaskGetTickCount()) > 0);
+    cmd_ok();
+}
+
 /* usd: the MCU's user system data (option bytes, 48 B at 0x1FFFF800) and the flash controller's view of them.
  * Read only: nothing here unlocks or writes the flash. */
 static void cmd_usd(const args_t *a)
@@ -794,6 +826,7 @@ static const cmd_t cmds[] = {
     {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},
     {"time", cmd_time, "[unix ms]  show / set the clock (UTC, ms since 1970)"},
     {"key", cmd_key, "<name> [long | knob steps]  press a key (ok back up down left right 0-9 * # abc vm ptt knob)"},
+    {"kscan", cmd_kscan, "[seconds] [settle us]  (test) key matrix raw: columns low per row, recovery us, keys read"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"get", cmd_get, "all settings as key=value"},
     {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region cwpitch cwfilter"},

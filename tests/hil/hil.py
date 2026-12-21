@@ -295,6 +295,20 @@ def temp_sensor(c, r):
 
 
 @test("radio")
+def keys_idle(c, r):
+    """The key matrix with nothing pressed (kscan): every line high, the released rows back up within 50 us, the scan
+    accepted and no key read. A stuck line or a slow row would make keys appear by themselves."""
+    lines = [s for s in c.cmd("kscan") if s.startswith("kscan ")]
+    assert lines, "no kscan line"
+    w = lines[-1].split()
+    r["kscan"] = " ".join(w[2:])
+    assert w[2:4] == ["g", "0"] and w[4:9] == ["r", "0", "0", "0", "0"] and w[9:11] == ["all", "0"], r["kscan"]
+    rec = [int(x) for x in w[12:16]]
+    assert max(rec) <= 50, f"recovery {rec} us"
+    assert w[16:] == ["keys"], f"read {' '.join(w[16:])}"
+
+
+@test("radio")
 def region(c, r):
     for n in (2, 3, 1):
         c.cmd(f"set region {n}")
@@ -1828,7 +1842,7 @@ def si_grid(c, r):
     assert v[len(v) // 2] < 10 and v[-1] < 80, f"jumps left with the table: {v}"
 
 
-QUICK = ["version", "temp_sensor", "boot_home", "region", "home_nav", "ui_screens", "app_switch", "app_state", "settings_persist",
+QUICK = ["version", "temp_sensor", "keys_idle", "boot_home", "region", "home_nav", "ui_screens", "app_switch", "app_state", "settings_persist",
          "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "cw_cal_decode", "fm_rx", "fm_ctcss", "fm_mem", "fm_tx",
          "fm_tx_vu", "fm_shift", "ftx_tx_vu", "ftx_rx_vu", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]

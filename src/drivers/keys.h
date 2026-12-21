@@ -1,8 +1,9 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* Keys: the 4x4 matrix plus its ground row (PC0-PC3 driven open-drain low, PD7-PD4 sensed with pull-ups), the
- * side keys, the PTTs and the knob (PB4/PB5). An input task polls them and queues events; the console can inject
- * events too. Pin facts from public RT-950 documentation. */
+/* Keys: the 4x4 matrix plus its ground row (PC0-PC3 driven open-drain low one at a time, PD7-PD4 sensed with
+ * pull-ups; after each row the scan waits for the columns to come back up), the side keys, the PTTs and the knob
+ * (PB4/PB5). An input task polls them and queues events; the console can inject events too. Pin facts from public
+ * RT-950 documentation. */
 #ifndef KEYS_H
 #define KEYS_H
 #include <stdbool.h>
@@ -40,5 +41,15 @@ bool keys_ptt_down(void);
  * bit mask (1 << key_id_t), not debounced. */
 void keys_pins_init(void);
 uint32_t keys_raw(void);
+
+/* Test: the matrix read raw, one bit per column low (bit 0 = PD7 .. bit 3 = PD4): with no row driven, with each
+ * row driven low in turn, and with all four low; how long the columns took to return to the no-row reading after
+ * each row was released (us, 255 = still not); then what the key scan makes of it (keys, ok false: rejected). */
+typedef struct {
+    uint8_t ground, row[4], all, recover_us[4];
+    bool ok;
+    uint32_t keys;
+} keys_matrix_t;
+void keys_matrix(keys_matrix_t *out, uint32_t settle_us);
 
 #endif

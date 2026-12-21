@@ -82,6 +82,9 @@ class FakeConsole:
         self.mv -= 1
         return [f"temp {self.mv} mV, about 30 C (chips differ by up to 20 C), +0.4 C since 10 s ago"]
 
+    def c_kscan(self, a):
+        return ["kscan 1000 g 0 r 0 0 0 0 all 0 rec 0 0 0 0 keys"]
+
     def c_get(self, a):
         return [f"{k}={v}" for k, v in self.cfg.items()]
 
