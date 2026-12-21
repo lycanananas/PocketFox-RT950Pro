@@ -2973,11 +2973,11 @@ static void cw_message(int n)
     }
 }
 
-/* CW: the waterfall shows twice the filter's width around the pitch (all of 200-3000 Hz for the wide filters), in
- * 25 Hz channels: *lo the first, the count returned. */
+/* CW: the waterfall shows the filter's width around the pitch (what the filter lets through; at most 200-3000 Hz),
+ * in 25 Hz channels: *lo the first, the count returned. */
 static int cw_window(int *lo)
 {
-    int span = 2 * cw_filter_hz();
+    int span = cw_filter_hz();
     if (span > (int)(RX_HZ_MAX - RX_HZ_MIN)) {
         span = (int)(RX_HZ_MAX - RX_HZ_MIN);
     }

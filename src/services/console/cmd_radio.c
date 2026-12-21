@@ -444,7 +444,7 @@ static void cmd_cw(const args_t *a)
             OUT("ct%s\r\n", line);
         }
     } else if (a->argc > 1 && !strcmp(a->argv[1], "blocks")) {
-        /* the decoder's last blocks (10 ms): power / threshold dB over the noise, + key down, 16 a line */
+        /* the decoder's last blocks (10 ms): power / threshold in dB (absolute), + key down, 16 a line */
         static int8_t db[CWDEC_BLOCKS], thr[CWDEC_BLOCKS];
         static bool key[CWDEC_BLOCKS];
         int n = cwrx_blocks(db, thr, key, (int)CWDEC_BLOCKS);

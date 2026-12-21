@@ -10,7 +10,8 @@
 #define DIT_MIN    3.0f  /* blocks: 40 WPM */
 #define DIT_MAX    24.0f /* 5 WPM */
 #define HYST       1.6f  /* x power around the threshold */
-#define SIG_MIN    10.0f /* the signal at least this over the noise (10 dB) to be keyed */
+#define SIG_MIN    5.0f  /* the threshold at least this over the noise (7 dB; keyed 9 dB over it) */
+#define SIG_MAX    10.0f /* and at most this (10 dB) */
 #define WARM       30u   /* blocks of noise learned before keying */
 
 void cwdec_init(cwdec_t *d, float fs, int pitch_hz)
@@ -109,23 +110,30 @@ static void block(cwdec_t *d, float p)
         p = -1.0f;
     }
     if (p >= 0.0f) {
-        /* the threshold: halfway (in dB) between the noise and the signal, but never more than SIG_MIN over the
-         * noise. A receiver's AGC lifts the noise in every gap and brings it down over seconds while the tone stays
-         * where it was: a threshold kept near the signal then misses the start of the next mark (measured: 38 dB
-         * over the noise, 18 dB after a word gap; a dah read as a dit, "FQ" for "CQ"). */
-        float thr = d->sig > SIG_MIN * d->noise ? sqrtf(d->sig * d->noise) : SIG_MIN * d->noise;
-        if (thr > SIG_MIN * d->noise) {
+        /* the threshold: halfway (in dB) between the noise and the signal, but never more than SIG_MAX over the
+         * noise, and at least SIG_MIN (a weak signal whose level is not learned yet: keyed 9 dB over the noise; the
+         * noise passes 8x its mean in 0.03 % of the blocks, and an element needs two). A receiver's AGC lifts the
+         * noise in every gap and brings it down over seconds while the tone stays where it was: a threshold kept
+         * near the signal then misses the start of the next mark (measured: 38 dB over the noise, 18 dB after a word
+         * gap; a dah read as a dit, "FQ" for "CQ"). */
+        float thr = sqrtf(d->sig * d->noise);
+        if (thr > SIG_MAX * d->noise) {
+            thr = SIG_MAX * d->noise;
+        } else if (thr < SIG_MIN * d->noise) {
             thr = SIG_MIN * d->noise;
         }
         on = d->key ? p > thr / HYST : p > thr * HYST;
-        d->bl_db[d->bl_n % CWDEC_BLOCKS] = db_of(p / d->noise);
-        d->bl_thr[d->bl_n % CWDEC_BLOCKS] = (int8_t)((db_of((d->key ? thr / HYST : thr * HYST) / d->noise) & ~1) |
-                                                     (d->key ? 1 : 0));
+        d->bl_db[d->bl_n % CWDEC_BLOCKS] = db_of(p);
+        d->bl_thr[d->bl_n % CWDEC_BLOCKS] = (int8_t)((db_of(d->key ? thr / HYST : thr * HYST) & ~1) | (d->key ? 1 : 0));
         d->bl_n++;
         if (on) {
             d->sig = d->sig > 0.0f && d->key ? d->sig + 0.2f * (p - d->sig) : (p > d->sig ? p : d->sig);
         } else {
-            d->noise += 0.05f * (p - d->noise);
+            /* the noise: the mean of the quiet blocks. One 6 dB over it (a mark the key missed, the tail of one)
+             * counts less: noise passes 4x its mean in 2 % of the blocks, a weak tone not keyed sits there all the
+             * time and would lift the noise, and with it the threshold, over itself (measured: tone 78 dB, noise
+             * 65 dB, threshold 87 dB, nothing keyed). Not too little: an AGC lifting the noise must be followed. */
+            d->noise += (p < 4.0f * d->noise ? 0.05f : 0.02f) * (p - d->noise);
             d->sig += 0.002f * (d->noise - d->sig); /* a signal gone: its level falls back in some seconds */
         }
     }

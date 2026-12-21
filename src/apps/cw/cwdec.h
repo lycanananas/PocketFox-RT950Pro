@@ -33,7 +33,8 @@ typedef struct {
     int8_t tr_db[CWDEC_TRACE];
     uint32_t tr_n;
     float peak;       /* the strongest block of the current mark or space */
-    /* every block (a test aid): its power and the threshold, dB over the noise; bit 0 of thr: key down */
+    /* every block (a test aid): its power and the threshold, dB (re 1 in the Goertzel's units); bit 0 of thr: key
+     * down */
     int8_t bl_db[CWDEC_BLOCKS], bl_thr[CWDEC_BLOCKS];
     uint32_t bl_n;
     /* the text */
@@ -50,7 +51,7 @@ int cwdec_tail(const cwdec_t *d, char *out, int n);
 /* the last elements, oldest first: len (blocks of 10 ms, + mark, - space) and db (the strongest block over the
  * noise); returns how many (at most max) */
 int cwdec_trace(const cwdec_t *d, int16_t *len, int8_t *db, int max);
-/* the last blocks, oldest first: power and threshold over the noise (dB), key down; returns how many */
+/* the last blocks, oldest first: power and threshold (dB, absolute), key down; returns how many */
 int cwdec_blocks(const cwdec_t *d, int8_t *db, int8_t *thr, bool *key, int max);
 
 #endif

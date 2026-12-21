@@ -14,8 +14,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and throws away readings that cannot be right (two rows in one column). Console test `kscan` shows the raw
   matrix; HIL test `keys_idle` (agent-docs/keypad-scan.md).
 - CW decoder: the first dah after a word gap was read as a dit ("SL1ABC" for "DL1ABC"): the receiver lifts its
-  noise in every pause and the threshold stayed too high. It is now at most 10 dB over the noise
-  (agent-docs/cw-decoder-agc.md). The first character after a long pause can still be misread.
+  noise in every pause and the threshold stayed too high. It is now at most 10 dB over the noise, and a weak signal
+  is keyed from 9 dB over it (it had to be 12 dB) (agent-docs/cw-decoder-agc.md). The first character after a long
+  pause can still be misread.
 
 ### Changed
 - One way to reach settings in every app: OK held opens the settings of the app on screen (FT8 / FT4, CW, FM;
@@ -30,7 +31,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - "TX time limit" (CW, FM) is now "TOT", described as the longest single transmission; the FT8 / FT4 "TX timeout"
   is now "Idle stop".
 - FM Width shows "Narrow (12.5k)" / "Wide (25k)"; steps show one way everywhere (10 Hz, 500 Hz, 1k, 6.25k, 12.5k).
-- CW screen: the waterfall shows twice the filter's width around the pitch, smaller, with a scale that marks the
+- CW screen: the waterfall shows the filter's width around the pitch, smaller, with a scale that marks the
   filter and the pitch; five rows of decoded text, wrapped at words. LEFT / RIGHT choose the step (10 Hz to 5k),
   * zeroes on the strongest signal in the filter (and turns the RIT off), OK opens Settings > CW.
 - FM: 0 switches VFO B between 70 cm and 10 m (was #), and deletes a memory while storing.
@@ -41,7 +42,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   within a second: its next letter; RIGHT keeps the letter, LEFT deletes), OK stores. Stored back to itself, a memory
   keeps its name to edit (it was cleared). Deleting another memory no longer leaves memory mode.
 - Console `cw trace` / `cw blocks` (test): the CW decoder's last marks and spaces (10 ms blocks) and their level
-  over the noise, or its last 512 blocks with the threshold.
+  over the noise, or its last 512 blocks with the threshold (absolute dB).
   A VFO shows RX and TX rows the same way (frequency, squelch or offset, sub-tone);
   a loaded memory shows its name big and the frequency small. Tones are named Sub-tone TX / RX and show as
   "88.5 Hz" or "DCS 023N". The settings are reset once (new layout).
