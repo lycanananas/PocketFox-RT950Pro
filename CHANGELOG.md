@@ -31,8 +31,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   filter and the pitch; five rows of decoded text, wrapped at words. LEFT / RIGHT choose the step (10 Hz to 5k),
   * zeroes on the strongest signal in the filter (and turns the RIT off), OK opens Settings > CW.
 - FM: 0 switches VFO B between 70 cm and 10 m (was #), and deletes a memory while storing.
-- FM: each VFO has its own squelch (Settings > FM, SQL in the VFO's header; console `fm a|b squelch N`). The
-  selected VFO has a yellow header and bar. A VFO shows RX and TX rows the same way (frequency, offset, sub-tone);
+- FM: each VFO has its own squelch (Settings > FM, SQL in the VFO's RX row; console `fm a|b squelch N`). The
+  selected VFO has a yellow header and bar; the header shows the width by name and kHz (Narrow 12.5k, Wide 25k).
+  A VFO shows RX and TX rows the same way (frequency, squelch or offset, sub-tone);
   a loaded memory shows its name big and the frequency small. Tones are named Sub-tone TX / RX and show as
   "88.5 Hz" or "DCS 023N". The settings are reset once (new layout).
 - Console: `set call -` / `set grid -` clear the callsign / locator; `info` shows the settings page on screen

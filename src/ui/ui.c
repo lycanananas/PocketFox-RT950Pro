@@ -2618,10 +2618,10 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
             snprintf(name, sizeof name, "%.*s", FMMEM_NAME, mm.name);
         }
     }
-    /* header: VFO, band, memory, channel width, squelch, state. The selected VFO stands out: a yellow header and a
-     * yellow bar down its left edge (screen_fm); the other one is grey. */
-    rowf(r0, is_sel ? C_BLACK : C_GRAY, is_sel ? C_YELLOW : C_DGRAY, " %c %-4s %-3s %-5s SQL %u %s", 'A' + v,
-         b >= 0 ? fm_bands[b].name : "?", m, c->wide ? "25k" : "12.5k", c->squelch,
+    /* header: VFO, band, memory, channel width (name and kHz, as in Settings > FM), state. The selected VFO stands
+     * out: a yellow header and a yellow bar down its left edge (screen_fm); the other one is grey. */
+    rowf(r0, is_sel ? C_BLACK : C_GRAY, is_sel ? C_YELLOW : C_DGRAY, " %c %-4s %-3s %-12s %s", 'A' + v,
+         b >= 0 ? fm_bands[b].name : "?", m, c->wide ? "Wide 25k" : "Narrow 12.5k",
          tx ? "TX" : s->heard == v ? "RX" : stn[c->state % FMV_STATES]);
     /* big (rows r0+1, r0+2): a memory's name, or the receive frequency */
     char f[24];
@@ -2641,7 +2641,8 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
         snprintf(drawn[v], sizeof drawn[v], "%s", key);
         rc[r0 + 1].valid = rc[r0 + 2].valid = true;
     }
-    /* RX and TX, the same two lines always: the frequency, the TX offset, each one's sub-tone */
+    /* RX and TX, the same two lines always: the frequency, the squelch (RX) or the offset (TX), each one's
+     * sub-tone */
     char tf[16], off[12] = "", t1[16], t2[16];
     fm_hz_text((uint32_t)((int32_t)c->hz + c->shift_hz), tf, sizeof tf);
     long sh = c->shift_hz;
@@ -2655,7 +2656,9 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     fm_tone_short(c->tone_rx, t1, sizeof t1);
     fm_tone_short(c->tone_tx, t2, sizeof t2);
     uint16_t tc = is_sel ? C_WHITE : C_GRAY;
-    rowf(r0 + 3, tc, C_BLACK, " RX %-8s %-5s %s", fq, "", t1);
+    char sq[8];
+    snprintf(sq, sizeof sq, "SQL %u", c->squelch);
+    rowf(r0 + 3, tc, C_BLACK, " RX %-8s %-5s %s", fq, sq, t1);
     rowf(r0 + 4, tc, C_BLACK, " TX %-8s %-5s %s", tf, off, t2);
     /* the signal: S units (VHF / UHF: S9 = -93 dBm, 6 dB per unit) and dBm, a bar S1 (-141 dBm) to S9+40 (-53)
      * under the text, green while the squelch is open; the scale on the next row */
