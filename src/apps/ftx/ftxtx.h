@@ -13,7 +13,8 @@
 
 #define FT8_SYMBOLS 79
 #define FT4_SYMBOLS 105
-#define FTX_SYMBOLS_MAX FT4_SYMBOLS
+#define WSPR_TX_SYMBOLS 162
+#define FTX_SYMBOLS_MAX WSPR_TX_SYMBOLS
 
 typedef struct {
     uint32_t hz;      /* carrier (REG_38/39) */
@@ -23,10 +24,11 @@ typedef struct {
     uint32_t step_x16;/* mantissa per tone x16 */
     const uint8_t *sym; /* the whole message, FT8_SYMBOLS (FT4_SYMBOLS) */
     uint8_t ft4;        /* FT4: 105 symbols of 48 ms, BT 1 */
+    uint8_t wspr;       /* WSPR: 162 symbols of 8192 / 12000 s, 4-FSK, no shaping (the generator's phase runs on) */
     uint32_t first;     /* start with this symbol (a late start); the ones before are not sent */
 } ftxtx_t;
 
-/* 0 sent; <0 refused or cut (see the message printed). Blocks for the whole message. */
+/* 0 sent; <0 refused or cut (see the message printed). Blocks for the whole message (WSPR: 110.6 s). */
 int ftxtx_run(const ftxtx_t *p, uint32_t *keyed_ms);
 
 /* From another task, during ftxtx_run: carry on with another message (as many symbols, kept by the caller until

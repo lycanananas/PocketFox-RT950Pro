@@ -544,11 +544,18 @@ static void cmd_set(const args_t *a)
                 return;
             }
             cfg.sidetone = (uint8_t)c;
+        } else if (!strcmp(k, "wsprtx")) {
+            int pc = atoi(v);
+            if (pc < 0 || pc > 50) {
+                cmd_err("wsprtx 0-50 (percent of the 2-minute periods; 0: receive only)");
+                return;
+            }
+            cfg.wspr_tx_pct = (uint8_t)pc;
         } else if (!strcmp(k, "tot")) {
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|sidetone> <value>");
+            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|sidetone|wsprtx> <value>");
             return;
         }
     }
@@ -586,7 +593,7 @@ static void cmd_get(const args_t *a)
     bool busy;
     const char *e;
     radio_cw_get(&wpm, &weight, &busy, &e);
-    OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone);
+    OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\nwsprtx=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone, cfg.wspr_tx_pct);
     cmd_ok();
 }
 

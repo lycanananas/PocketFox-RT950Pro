@@ -986,6 +986,70 @@ def ftx_tx(c, r, mode):
     return runs
 
 
+def wsprd(audio, fa=12000):
+    """WSJT-X's wsprd on a 2-minute period's audio (period start at 0): [(snr, dt, hz_offset, text)]"""
+    import tempfile
+    import wave
+
+    import numpy as np
+    a = np.zeros(114 * fa)
+    a[:min(len(a), len(audio))] = audio[:len(a)]
+    a = (a / (np.max(np.abs(a)) + 1e-9) * 20000).astype(np.int16)
+    with tempfile.TemporaryDirectory() as d:
+        w = wave.open(f"{d}/w.wav", "wb")
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(fa)
+        w.writeframes(a.tobytes())
+        w.close()
+        out = subprocess.run(["wsprd", "-a", d, "-f", "28.1246", f"{d}/w.wav"], capture_output=True, text=True,
+                             timeout=120, cwd=d).stdout
+    res = []
+    for line in out.splitlines():
+        m = re.match(r"\s*\d+\s+(-?\d+)\s+(-?[\d.]+)\s+([\d.]+)\s+-?\d+\s+(.*?)\s*$", line)
+        if m:
+            res.append((int(m.group(1)), float(m.group(2)), float(m.group(3)), " ".join(m.group(4).split())))
+    return res
+
+
+@test("radio", "hackrf", "tx", "full")
+def wspr_tx_decode(c, r):
+    """WSPR transmit on 10 m at Low (`wspr tx 1500`): the HackRF records the 2-minute period and WSJT-X's wsprd
+    decodes "CALL LOC 30"; 110.6 s keyed (MCU temperature logged by the runner); the next period is not keyed (the
+    pause after TX). Needs a callsign and a 4-character locator set."""
+    import tempfile
+    wait_rx(c)
+    sync_clock(c)
+    st = settings(c)
+    want = f"{st.get('call', '')} {st.get('grid', '')[:4]} 30"
+    try:
+        with changed(c, power="0"):
+            c.cmd("app wspr", timeout=35)
+            c.cmd("band 10m")
+            time.sleep(1.0)
+            out = " ".join(c.cmd("wsprtx 1500"))
+            m = re.search(r"period (\d+) in (\d+) ms", out)
+            assert m, f"wsprtx: {out}"
+            p0 = int(m.group(1)) * 120.0
+            dial = 28_124_600
+            with tempfile.TemporaryDirectory() as d:
+                time.sleep(max(0, p0 - 0.5 - time.time()))
+                rec = RF.record(f"{d}/w.iq", dial - 250_000, 116.0)
+                lines = c.listen(max(0, p0 + 116 - time.time()), stop="K wspr tx period")
+                rec.wait(timeout=60)
+                skip = max(0.0, (p0 - rec.t0) - 0.30)
+                r["decoded"] = wsprd(RF.usb_audio(f"{d}/w.iq", 250_000, skip_s=skip))
+            r["key"] = [x for x in lines if x.startswith("K wspr")]
+            r["temp_after"] = field(c.cmd("temp"), "temp")
+    finally:
+        c.cmd("wsprtx off")
+        c.cmd("app ft8", timeout=35)
+    hit = [x for x in r["decoded"] if x[3] == want]
+    assert hit, f"{want!r} not decoded: {r['decoded']} ({r['key']})"
+    held = re.search(r"(\d+) ms rc 0", " ".join(r["key"]))
+    assert held and 109000 <= int(held.group(1)) <= 112000, f"keyed: {r['key']}"
+
+
 @test("radio", "hackrf", "tx")
 def ft8_tx_decode(c, r):
     """FT8 CQ at Low and High decoded by jt9: at our TX frequency (+-25 Hz: the HackRF's own reference is off by up

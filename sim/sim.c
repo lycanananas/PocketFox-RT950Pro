@@ -82,6 +82,9 @@ static int32_t cw_fix_sim;
 void radio_cw_calibrate(void) {}
 bool radio_cw_fix(int32_t *hz) { *hz = cw_fix_sim; return cw_fix_sim != 0; }
 void radio_cw_speed(int wpm, int weight) { (void)wpm; (void)weight; }
+void radio_halt(void) {}
+wsprtx_stat_t wsprtx_stats(void) { return (wsprtx_stat_t){-1, -100, NULL}; }
+void wsprtx_poll(void) {}
 int cw_pitch_hz(void) { return cfg.cw_pitch10 ? cfg.cw_pitch10 * 10 : CW_PITCH_DEFAULT; }
 bool settings_save(void) { return true; }
 uint64_t utc_ms(void) { return T0 + sim_ms; }

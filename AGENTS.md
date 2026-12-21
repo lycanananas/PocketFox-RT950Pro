@@ -122,7 +122,7 @@
 - PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
   FT8 messages (key <= 15 s), the tuning carrier (key <= 30 s) and CW (one transmission; no time limit by the
   maintainer's decision of 2026-12-20, a 10-minute guard against a stuck key; the MCU temperature logged in every
-  CW TX test) only inside the 17/15/12/10 m amateur bands; short calibration keys (<= 2 s) anywhere 18-30 MHz;
+  CW TX test), WSPR (key <= 112 s, approved by the maintainer 2026-12-21) only inside the 17/15/12/10 m amateur bands; short calibration keys (<= 2 s) anywhere 18-30 MHz;
   pause after a key >= the key length.
 
 ## What must not be committed

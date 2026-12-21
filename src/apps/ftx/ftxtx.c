@@ -154,9 +154,66 @@ void ftxtx_cal_stop(void)
     }
 }
 
+/* WSPR: each symbol's tone held for 8192 / 12000 s, set at the symbol's start (time kept from the key, not added up) */
+static int wspr_run(const ftxtx_t *p, uint32_t *keyed_ms)
+{
+    if (p->first || p->exp > 6) {
+        return -1;
+    }
+    uint16_t old[sizeof saved_regs];
+    for (size_t i = 0; i < sizeof saved_regs; i++) {
+        old[i] = bk_read(CHIP, saved_regs[i]);
+    }
+    for (size_t i = 0; i < sizeof bypass / sizeof bypass[0]; i++) {
+        bk_write(CHIP, bypass[i].r, bypass[i].v);
+    }
+    bk_write(CHIP, 0x40, reg40(p, (float)p->sym[0]));
+    bk_write(CHIP, 0x71, 0);
+    int rc = 0;
+    TickType_t t_key = xTaskGetTickCount();
+    txleak_err_t e = txleak_start_pa(p->hz, p->drive, TXPA_WSPR_MAX_MS, TONE_ON, PHASE_WORD);
+    if (e != TXLEAK_OK) {
+        rc = -2 - (int)e;
+    } else {
+        vTaskDelayUntil(&t_key, pdMS_TO_TICKS(PHASE_MS));
+        bk_write(CHIP, 0x71, 0);
+        TickType_t t0 = xTaskGetTickCount();
+        for (uint32_t s = 0; s < WSPR_TX_SYMBOLS; s++) {
+            if (!txleak_keyed()) {
+                rc = -1;
+                break;
+            }
+            if (ftxtx_abort) {
+                rc = -50;
+                break;
+            }
+            bk_write(CHIP, 0x40, reg40(p, (float)p->sym[s]));
+            /* the next symbol's start: s + 1 symbols of 8192 / 12000 s after the first */
+            TickType_t next = t0 + pdMS_TO_TICKS((uint32_t)(((uint64_t)(s + 1u) * 8192u * 1000u + 6000u) / 12000u));
+            while ((int32_t)(next - xTaskGetTickCount()) > 0) {
+                if (ftxtx_abort || !txleak_keyed()) {
+                    break;
+                }
+                TickType_t left = next - xTaskGetTickCount();
+                vTaskDelay(left > pdMS_TO_TICKS(20) ? pdMS_TO_TICKS(20) : left); /* PTT stops within 20 ms */
+            }
+        }
+        *keyed_ms = txleak_keyed_ms();
+        txleak_stop();
+    }
+    static const uint8_t order[] = {6, 7, 8, 0, 1, 2, 3, 4, 5};
+    for (size_t k = 0; k < sizeof order; k++) {
+        bk_write(CHIP, saved_regs[order[k]], old[order[k]]);
+    }
+    return rc;
+}
+
 int ftxtx_run(const ftxtx_t *p, uint32_t *keyed_ms)
 {
     *keyed_ms = 0;
+    if (p->wspr) {
+        return wspr_run(p, keyed_ms);
+    }
     nsym = p->ft4 ? FT4_SYMBOLS : FT8_SYMBOLS;
     per = p->ft4 ? UPD_PER4 : UPD_PER;
     pulse = p->ft4 ? ftxtx_pulse4 : ftxtx_pulse;

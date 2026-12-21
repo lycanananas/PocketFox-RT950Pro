@@ -3,6 +3,13 @@
 /* Console commands of the WSPR app (src/services/console/cmd.h). */
 #include "cmd.h"
 #include "wsprrx.h"
+#include "wsprtx.h"
+#include "wsprcode.h"
+#include "app.h"
+#include "radio.h"
+
+#include <stdio.h>
+#include <string.h>
 
 #include <stdlib.h>
 
@@ -24,7 +31,37 @@ static void cmd_wspr(const args_t *a)
     cmd_ok();
 }
 
+/* wspr tx [audio Hz]: transmit in the next period that starts at least 3 s from now (the WSPR app must run);
+ * wspr tx off: cancel one waiting */
+static void cmd_wsprtx(const args_t *a)
+{
+    if (!strcmp(cmd_arg(a, 1), "off")) {
+        radio_halt();
+        cmd_ok();
+        return;
+    }
+    char text[24];
+    snprintf(text, sizeof text, "%s %.4s %d", cfg.call, cfg.grid, wsprtx_dbm(cfg.power));
+    static uint8_t sym[WSPR_SYMBOLS];
+    if (!wspr_encode(text, sym)) {
+        cmd_err("wspr tx: callsign or locator not for WSPR");
+        return;
+    }
+    int hz = atoi(cmd_arg(a, 1));
+    hz = hz >= 1400 && hz <= 1600 ? hz : 1500;
+    uint64_t now = utc_ms();
+    int32_t p = (int32_t)((now + 3000u) / 120000u) + 1;
+    if (!utc_valid() || !radio_wspr_send(sym, (uint16_t)hz, p)) {
+        cmd_err(utc_valid() ? "wspr tx: one is waiting, or WSPR does not run (app wspr)" : "wspr tx: clock not set");
+        return;
+    }
+    OUT("wspr tx period %ld in %lu ms at %d Hz: %s\r\n", (long)p, (unsigned long)((uint64_t)p * 120000u + 1000u - now), hz,
+        text);
+    cmd_ok();
+}
+
 static const cmd_t cmds[] = {
+    {"wsprtx", cmd_wsprtx, "[<1400-1600 Hz> | off]  WSPR: transmit in the next period (app wspr); off: cancel"},
     {"wspr", cmd_wspr, "[n]  the WSPR receiver (app wspr): period, rows, last decode; the last n messages"},
 };
 CMD_GROUP(cmd_group_wspr, "WSPR", cmds);

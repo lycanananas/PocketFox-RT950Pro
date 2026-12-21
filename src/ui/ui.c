@@ -11,6 +11,7 @@
 #include "keys.h"
 #include "console.h"
 #include "cwrx.h"
+#include "wsprtx.h"
 #include "lcd.h"
 #include "logo.h"
 #include "qlog.h"
@@ -440,7 +441,7 @@ static void txbar(void)
             row(r, b, C_BLACK, C_YELLOW);
         }
     } else if (apps_running() == APP_WSPR) {
-        row(r, " Receive only  A/B/C band", C_GRAY, C_DGRAY);
+        row(r, cfg.wspr_tx_pct ? " 0 TX %  A/B/C band  PTT stop" : " Receive only  0 TX  A/B/C", C_GRAY, C_DGRAY);
     } else if (hf_app()) {
         if (rs.err && (radio_hfrx_err() || apps_running() == APP_CW)) {
             snprintf(b, sizeof b, " %s", rs.err);
@@ -620,7 +621,7 @@ typedef enum {
     MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_LOG, MI_ABOUT,
     MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_SIG, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
     MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4,
-    MI_CW, MI_CWPITCH, MI_CWFILT, MI_CWWPM, MI_CWWEIGHT, MI_CWKEYER, MI_CWSIDE, MI_COUNT
+    MI_CW, MI_CWPITCH, MI_CWFILT, MI_CWWPM, MI_CWWEIGHT, MI_CWKEYER, MI_CWSIDE, MI_WSPRTX, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Frequency", "Custom freqs", "TX power", "FT8", "General", "Advanced", "Clock", "QSO log",
@@ -628,7 +629,7 @@ static const char *const menu_names[MI_COUNT] = {
     "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker", "Signal",
     "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot", "RX gain",
     "Receiver", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
-    "CW", "Pitch", "Filter", "Speed", "Weight", "Paddle", "Sidetone"};
+    "CW", "Pitch", "Filter", "Speed", "Weight", "Paddle", "Sidetone", "WSPR TX"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " FT8 preset or Custom 1-4",
@@ -646,7 +647,7 @@ static const char *const menu_hints[MI_COUNT] = {
     " Dial, kHz; 0: not used",         " Dial, kHz; 0: not used",
     " Speed, paddle, filter, pitch",   " Tone a station is heard at",  " Receive filter; OK in CW too",
     " Keyer speed, words a minute",    " Dit length, 50 % standard",   " Off: cable console stays on",
-    " Your key heard while sending"};
+    " Your key heard while sending", " WSPR periods sent, in WSPR app"};
 /* More about the selected item, at the bottom of the screen when the list leaves room (30 columns). */
 static const char *const rx_help[] = {
     " Si4732 (SSB): one sideband,",
@@ -657,13 +658,14 @@ static const char *const rx_help[] = {
     " BK4829 works 18-30 MHz only.",
 };
 #define RX_HELP_ROWS (int)(sizeof rx_help / sizeof rx_help[0])
+static void wspr_pct_step(int d);
 /* Menu levels: the essentials, then the groups (one level deep). */
 typedef enum { ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_CW, ML_GEN, ML_ADV, ML_COUNT } menu_level_t;
 static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8,
                                     MI_CW,   MI_DISP, MI_ADV,  MI_LOG, MI_ABOUT};
 static const uint8_t menu_cw[] = {MI_CWWPM, MI_CWKEYER, MI_CWSIDE, MI_CWFILT, MI_CWPITCH, MI_CWWEIGHT};
 static const uint8_t menu_custom[] = {MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4};
-static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT, MI_TUNE};
+static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT, MI_TUNE, MI_WSPRTX};
 static const uint8_t menu_gen[] = {MI_REGION, MI_CLOCK, MI_GPS, MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
 static const uint8_t menu_adv[] = {MI_RX, MI_DRIFT, MI_CAL, MI_AGC, MI_UART, MI_SAVE};
 static const struct {
@@ -837,6 +839,9 @@ static void menu_value(int i, char *b, size_t n)
     case MI_CWSIDE:
         snprintf(b, n, "%s", sidetone_names[cfg.sidetone % ST_TYPES]);
         break;
+    case MI_WSPRTX:
+        snprintf(b, n, cfg.wspr_tx_pct ? "%u %%" : "Off", cfg.wspr_tx_pct);
+        break;
     case MI_QRG:
     case MI_FT8:
     case MI_CW:
@@ -992,6 +997,9 @@ static void menu_change(int i, int d)
     }
     case MI_CWKEYER:
         cfg.cw_keyer = (uint8_t)((cfg.cw_keyer % CWK_TYPES + CWK_TYPES + d) % CWK_TYPES);
+        break;
+    case MI_WSPRTX:
+        wspr_pct_step(d);
         break;
     case MI_CWSIDE: {
         static const uint8_t st[] = {ST_OFF, ST_LOW, ST_MID, ST_HIGH}; /* menu order */
@@ -2205,6 +2213,9 @@ static void state_poll(void)
     if (paddle != console_pins_lent()) {
         console_lend_pins(paddle);
     }
+    if (apps_running() == APP_WSPR) {
+        wsprtx_poll();
+    }
     state_keep();
     if (state_at && xTaskGetTickCount() - state_at >= pdMS_TO_TICKS(5000) && !radio_busy() && scr != SC_MENU) {
         state_at = 0;
@@ -2265,11 +2276,22 @@ static void screen_wspr(void)
     if (toast_on()) {
         row(1, toast_text, C_CY, C_DARK);
     } else {
-        row(1, " WSPR  2-minute periods", C_YELLOW, C_DARK);
+        if (cfg.wspr_tx_pct) {
+            rowf(1, C_YELLOW, C_DARK, " WSPR  TX %u %% of periods", cfg.wspr_tx_pct);
+        } else {
+            row(1, " WSPR  2-minute periods", C_YELLOW, C_DARK);
+        }
     }
     uint64_t now = utc_ms();
     uint32_t pos = (uint32_t)(now % WSPR_PERIOD_MS) / 1000u;
-    if (s.decoding) {
+    wsprtx_stat_t ts = wsprtx_stats();
+    if (radio_status().state == RS_TX) {
+        rowf(2, C_WHITE, C_RED, " Transmitting  %lus left", (unsigned long)(pos < 112u ? 112u - pos : 0u));
+    } else if (ts.next >= 0) {
+        rowf(2, C_BLACK, C_YELLOW, " TX in the next period: %lus", (unsigned long)(120u - pos));
+    } else if (cfg.wspr_tx_pct && ts.why) {
+        rowf(2, C_LRED, C_BLACK, " No TX: %.21s", ts.why);
+    } else if (s.decoding) {
         row(2, " Decoding", C_CY, C_BLACK);
     } else if (pos < 114u) {
         rowf(2, C_WHITE, C_BLACK, " Receiving  decode in %lus", (unsigned long)(114u - pos));
@@ -2299,9 +2321,31 @@ static void screen_wspr(void)
     }
 }
 
+static const uint8_t wspr_pcts[] = {0, 10, 20, 33, 50};
+
+static void wspr_pct_step(int d)
+{
+    int k = 0;
+    for (int j = 0; j < (int)sizeof wspr_pcts; j++) {
+        if (wspr_pcts[j] == cfg.wspr_tx_pct) {
+            k = j;
+        }
+    }
+    cfg.wspr_tx_pct = wspr_pcts[(k + (int)sizeof wspr_pcts + d) % (int)sizeof wspr_pcts];
+}
+
 static void wspr_key(const key_ev_t *e)
 {
-    if (e->key == K_BACK) {
+    if (e->key == K_0) {
+        wspr_pct_step(1);
+        if (!cfg.wspr_tx_pct) {
+            radio_halt(); /* one waiting does not go out */
+        }
+        settings_save();
+        char t[COLS + 1];
+        snprintf(t, sizeof t, cfg.wspr_tx_pct ? "WSPR TX %u %% of periods" : "WSPR receive only", cfg.wspr_tx_pct);
+        toast(t);
+    } else if (e->key == K_BACK) {
         go(SC_HOME);
     } else if (e->key == K_ABC || e->key == K_STAR) {
         int b = band_step(cfg.band, e->key == K_ABC ? 1 : -1);

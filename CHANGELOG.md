@@ -111,6 +111,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.4 (2026-12-11)
 
 ### Added
+- WSPR transmit: in the WSPR app key 0 (or Settings > FT8 > WSPR TX, console `set wsprtx`) chooses the share of
+  2-minute periods sent: off, 10, 20, 33 or 50 %; never two periods in a row. "CALL LOC4 dBm" (power: Low 30,
+  Medium 33, High 37 dBm, an estimate) at a random audio frequency 1420-1580 Hz; the key lasts 110.6 s. Console
+  `wsprtx [Hz|off]` sends in the next period. HIL test `wspr_tx_decode` (WSJT-X's wsprd).
 - PocketFox now runs only with 224 KB of RAM. At its first start, before the screen lights up, it sets the radio's
   processor from 96 KB (the factory setting) to 224 KB and restarts. The extra memory is tested at every start. If
   either fails, the screen says *PocketFox memory error* (after 10 tries, counted in flash; `OK` tries again).

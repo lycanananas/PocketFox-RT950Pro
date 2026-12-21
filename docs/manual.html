@@ -404,8 +404,15 @@ a locator and the transmit power. Each 2-minute period starts at an even UTC min
 it and lists what it heard, newest first: the time, the strength in dB, the audio frequency in Hz and the message.
 The clock must be right within about a second. <kbd>A/B/C</kbd> and <kbd>*</kbd> change band; the presets are then the
 WSPR frequencies: 160 m 1.8366, 80 m 3.5686, 60 m 5.2872, 40 m 7.0386, 30 m 10.1387, 20 m 14.0956, 17 m 18.1046,
-15 m 21.0946, 12 m 24.9246, 10 m 28.1246 MHz. WSPR decodes down to about -26 dB. It only receives; FT8 / FT4 and the
-automatic calibration pause meanwhile. <kbd>BACK</kbd> goes to Home; WSPR keeps running there until you open another mode.</p>
+15 m 21.0946, 12 m 24.9246, 10 m 28.1246 MHz. WSPR decodes down to about -26 dB. FT8 / FT4 and the
+automatic calibration pause meanwhile.</p>
+<p><b>Transmitting.</b> Key <kbd>0</kbd> steps the share of periods the radio transmits in: receive only, 10, 20, 33
+or 50 % (also Settings &gt; WSPR TX, console <code>set wsprtx 20</code>). Before each period the radio decides by
+chance; it never transmits in two periods in a row. The message is your callsign, the first 4 characters of the
+locator and the power in dBm at a random audio frequency 1420-1580 Hz; the key lasts 110.6 s. The reported power is
+an estimate: Low 30, Medium 33, High 37 dBm. Row 2 shows <i>TX in the next period</i> or <i>Transmitting</i>; PTT or
+BACK-long stops it. It transmits only on the amateur bands this firmware keys (17-10 m), with a callsign and a
+locator set and the clock right. <kbd>BACK</kbd> goes to Home; WSPR keeps running there until you open another mode.</p>
 
 <h2 id="cal">8. Calibration and clock</h2>
 <p class="small muted">More on both calibrations, and why a factory data backup matters: <a href="index.html#faq">FAQ</a>.</p>

@@ -81,6 +81,7 @@ set(APP_SRC
   src/apps/wspr/wsprcode.c
   src/apps/wspr/wsprrx.c
   src/apps/wspr/wspr_cmd.c
+  src/apps/wspr/wsprtx.c
   src/apps/cw/cwdec.c
   src/apps/cw/cwrx.c
 )

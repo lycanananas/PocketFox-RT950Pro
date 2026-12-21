@@ -28,6 +28,7 @@
 #define TXPA_TUNE_MAX_MS 30000u /* PA stage: a steady carrier for tuning an antenna tuner, asked for 2026-12-10 */
 #define TXPA_CW_MAX_MS  600000u /* PA stage: one CW transmission (the user: no CW TX limits, MCU temperature watched;
                                  * this only stops a stuck key) */
+#define TXPA_WSPR_MAX_MS 112000u /* PA stage: a WSPR transmission (110.6 s), approved by the maintainer 2026-12-21 */
 #define TXPA_DRIVE_MAX  0xFAu /* PA drive (DAC2, 8 bits) ceiling: the factory HF High level (user: full power, 2026-12-10) */
 
 typedef enum { TXLEAK_B0 = 0, TXLEAK_B1 = 1, TXLEAK_B1M = 2 } txleak_stage_t;
