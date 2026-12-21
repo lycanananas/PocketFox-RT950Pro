@@ -5,6 +5,7 @@
 #include "app.h"
 #include "bk4829.h"
 #include "console.h"
+#include "keys.h"
 #include "radio_app.h"
 #include "rfpath.h"
 #include "si4732.h"
@@ -20,7 +21,7 @@
 #define POLL_MS 30u
 #define TAIL_MS 250u /* sub-tone phase turn at unkey: the other side's squelch closes before our carrier goes */
 
-static volatile bool want_new, ptt_down, mon_on;
+static volatile bool want_new, ptt_down, ptt_key, mon_on; /* ptt_key: the press came from the PTT key */
 static bool on;              /* fm_enter .. fm_leave */
 static bool run[2], ant[2];  /* the chip receives; has an antenna */
 static int8_t heard = -1;
@@ -38,7 +39,20 @@ static const uint8_t sq_open[9] = {0x59, 0x5B, 0x5D, 0x5F, 0x61, 0x63, 0x66, 0x6
 static const uint8_t sq_close[9] = {0x57, 0x59, 0x5B, 0x5D, 0x5F, 0x61, 0x63, 0x66, 0x69};
 
 void fm_changed(void) { want_new = true; }
-void fm_ptt(bool down) { ptt_down = down; }
+void fm_ptt(bool down)
+{
+    ptt_key = false;
+    ptt_down = down;
+}
+void fm_ptt_key(bool down)
+{
+    ptt_key = true;
+    ptt_down = down;
+}
+
+/* PTT held. A press from the key also needs the key down now: its release event can be lost (a full key queue), and
+ * the transmitter must not stay keyed until the TOT then. */
+static bool ptt_held(void) { return ptt_down && (!ptt_key || keys_ptt_down()); }
 void fm_monitor(bool m) { mon_on = m; }
 bool fm_audio(void) { return on && !keyed && heard >= 0; }
 
@@ -339,17 +353,17 @@ void fm_poll(void)
     if (keyed) {
         uint32_t held = (uint32_t)(xTaskGetTickCount() - key_t0) * portTICK_PERIOD_MS;
         st.tx_ms = held;
-        if (!ptt_down || !txleak_keyed() || ftxtx_abort) {
+        if (!ptt_held() || !txleak_keyed() || ftxtx_abort) {
             ftxtx_abort = false;
             if (!txleak_keyed()) {
                 err = "TOT: release PTT";
             }
             unkey();
-            ptt_latched = ptt_down; /* a time-out: release PTT first */
+            ptt_latched = ptt_held(); /* a time-out: release PTT first */
         }
         return;
     }
-    if (!ptt_down) {
+    if (!ptt_held()) {
         ptt_latched = false;
     } else if (!ptt_latched) {
         ftxtx_abort = false; /* a halt from before this press (an app switch) does not cut it */

@@ -3861,7 +3861,7 @@ static void on_key(const key_ev_t *e)
         if (e->kind == KE_PRESS || e->kind == KE_RELEASE) {
             bool down = e->kind == KE_PRESS;
             if (e->key == K_PTT) {
-                fm_ptt(down);
+                fm_ptt_key(down);
             } else {
                 fm_monitor(down);
             }

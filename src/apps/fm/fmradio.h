@@ -19,7 +19,8 @@ bool fm_audio(void); /* something is heard: the speaker on */
 
 /* any task */
 void fm_changed(void);     /* cfg.fm changed: tuned again at the next pass */
-void fm_ptt(bool down);    /* PTT pressed / released (the FM app's screen, console `fm ptt`) */
+void fm_ptt(bool down);     /* PTT pressed / released by the console (`fm ptt`) */
+void fm_ptt_key(bool down); /* the PTT key pressed / released (the FM app's screen); fm_poll also reads the key */
 void fm_monitor(bool on);  /* the selected VFO's squelch open while on */
 void fm_vfo_default(int v); /* cfg.fm.vfo[v] to its first frequency (hz 0 or out of its range) */
 
