@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* The settings page (src/core/app.c) on an emulated MCU flash (tests/host): the current layout (v7) read back as
+/* The settings page (src/core/app.c) on an emulated MCU flash (tests/host): the current layout (v8) read back as
  * saved, an older layout read as none (development: no migration, the defaults), damaged pages refused (defaults),
  * out-of-range values mended, the apps' last state kept, and a save of unchanged settings not erasing the page. The
  * Custom frequencies 1-4: names, the order the band steps through, a Custom one that is not set never chosen.
@@ -134,30 +134,30 @@ int main(void)
     /* empty flash: defaults, false */
     CHECK(!settings_load() && cfg.band == 3 && cfg.power == PWR_LOW && cfg.region == REGION_1, "empty: not defaults");
 
-    /* v6 (current): everything */
-    put_page(&s, 0x46543807u, offsetof(settings_t, crc));
-    CHECK(settings_load(), "v7 not read");
-    expect(&s, sizeof s, "v7");
+    /* v8 (current): everything */
+    put_page(&s, 0x46543808u, offsetof(settings_t, crc));
+    CHECK(settings_load(), "v8 not read");
+    expect(&s, sizeof s, "v8");
 
-    CHECK(cw_pitch_hz() == 750 && cw_filter_hz() == 1200, "v7: CW pitch %d filter %d", cw_pitch_hz(), cw_filter_hz());
+    CHECK(cw_pitch_hz() == 750 && cw_filter_hz() == 1200, "v8: CW pitch %d filter %d", cw_pitch_hz(), cw_filter_hz());
 
     /* CW pitch and filter: 0 is the default 600 Hz / 500 Hz; out of range -> that */
     settings_t c = s;
     c.cw_pitch10 = 0;
     c.cw_filter = 0;
-    put_page(&c, 0x46543807u, offsetof(settings_t, crc));
+    put_page(&c, 0x46543808u, offsetof(settings_t, crc));
     CHECK(settings_load() && cw_pitch_hz() == CW_PITCH_DEFAULT && cw_filter_hz() == 500, "CW defaults: %d %d",
           cw_pitch_hz(), cw_filter_hz());
     c.cw_pitch10 = 90;
     c.cw_filter = CWF_TYPES;
-    put_page(&c, 0x46543807u, offsetof(settings_t, crc));
+    put_page(&c, 0x46543808u, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.cw_pitch10 == 0 && cfg.cw_filter == CWF_500, "CW out of range kept: %u %u",
           cfg.cw_pitch10, cfg.cw_filter);
     CHECK(cw_filter_by_hz(2200) == CWF_2200 && cw_filter_by_hz(2000) < 0, "cw_filter_by_hz");
 
-    /* an older layout (v6, 68 bytes): not read, the defaults */
-    put_page(&s, 0x46543806u, 64u);
-    CHECK(!settings_load() && cfg.band == 3 && !cfg.call[0], "v6 read");
+    /* an older layout (v7, the same size): not read, the defaults */
+    put_page(&s, 0x46543807u, offsetof(settings_t, crc));
+    CHECK(!settings_load() && cfg.band == 3 && !cfg.call[0], "v7 read");
 
     /* the apps' last state out of range: that app's default (0) */
     settings_t h = s;
@@ -166,7 +166,7 @@ int main(void)
     h.mode_band[1] = BAND_QRG + 2; /* Custom 3 is not set */
     h.fm.vfo[0].state = 7;
     h.cw_keyer = 9;
-    put_page(&h, 0x46543807u, offsetof(settings_t, crc));
+    put_page(&h, 0x46543808u, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.hf_rx.hz == 0 && cfg.hf_cw.hz == 0 && cfg.mode_band[1] == s.band &&
               cfg.fm.vfo[0].hz == 0 && cfg.fm.vfo[1].hz == s.fm.vfo[1].hz && cfg.cw_keyer == CWK_OFF,
           "last state not mended: hf %lu cw %lu band %u fm %lu keyer %u", (unsigned long)cfg.hf_rx.hz,
@@ -174,19 +174,19 @@ int main(void)
     h = s;
     h.hf_rx.step = 40; /* a step the mode does not have: its first */
     h.hf_rx.rit = 500; /* RIT only in CW */
-    put_page(&h, 0x46543807u, offsetof(settings_t, crc));
+    put_page(&h, 0x46543808u, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.hf_rx.hz == s.hf_rx.hz && cfg.hf_rx.step == 0 && cfg.hf_rx.rit == 0,
           "hf step %u rit %d", cfg.hf_rx.step, cfg.hf_rx.rit);
 
     /* damaged: a bit off in the CRC, a band out of range, an unknown magic; v5 with a band v5 did not have */
-    put_page(&s, 0x46543807u, offsetof(settings_t, crc));
+    put_page(&s, 0x46543808u, offsetof(settings_t, crc));
     ((volatile uint8_t *)(uintptr_t)PAGE)[13] ^= 1;
     CHECK(!settings_load() && cfg.band == 3, "a damaged page read");
     settings_t bad = s;
     bad.band = NBAND_SEL;
-    put_page(&bad, 0x46543807u, offsetof(settings_t, crc));
+    put_page(&bad, 0x46543808u, offsetof(settings_t, crc));
     CHECK(!settings_load(), "band %u accepted", NBAND_SEL);
-    put_page(&s, 0x46543808u, offsetof(settings_t, crc));
+    put_page(&s, 0x46543809u, offsetof(settings_t, crc));
     CHECK(!settings_load(), "an unknown version read");
 
     /* out of range in a valid page: mended */
@@ -198,7 +198,7 @@ int main(void)
     odd.region = 9;
     odd.custom_hz[1] = 999u;    /* out of range: not set */
     odd.band = BAND_QRG + 2;    /* Custom 3: that one */
-    put_page(&odd, 0x46543807u, offsetof(settings_t, crc));
+    put_page(&odd, 0x46543808u, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.agc == AGC_CHIP && cfg.cq_slot == 0 && cfg.rx == RX_SI4732 &&
               cfg.drift == DRIFT_COSTAS && cfg.region == REGION_1 && cfg.custom_hz[1] == 0 && cfg.band == BAND_QRG,
           "not mended: agc %u slot %u rx %u drift %u region %u custom3 %u band %u", cfg.agc, cfg.cq_slot, cfg.rx,

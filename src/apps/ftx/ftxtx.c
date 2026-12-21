@@ -12,7 +12,9 @@
 #include <stdbool.h>
 #include <string.h>
 
-#define CHIP       1
+/* the chip that transmits: chip 1 (HF, 70 cm; the calibration always), chip 0 on 2 m (txleak_pa_chip) */
+static int chip_now = 1;
+#define CHIP chip_now
 #define UPD_MS     2u
 #define UPD_PER    (160u / UPD_MS) /* FT8: 80 updates per symbol */
 #define UPD_PER4   (48u / UPD_MS)  /* FT4: 24 */
@@ -118,6 +120,7 @@ static int32_t key_tone(uint32_t hz, uint8_t m, int drive, uint32_t max_ms)
     if (cal_on) {
         return -1;
     }
+    chip_now = 1;
     for (size_t i = 0; i < sizeof saved_regs; i++) {
         cal_old[i] = bk_read(CHIP, saved_regs[i]);
     }
@@ -160,6 +163,7 @@ static int wspr_run(const ftxtx_t *p, uint32_t *keyed_ms)
     if (p->first || p->exp > 6) {
         return -1;
     }
+    chip_now = txleak_pa_chip(p->hz);
     uint16_t old[sizeof saved_regs];
     for (size_t i = 0; i < sizeof saved_regs; i++) {
         old[i] = bk_read(CHIP, saved_regs[i]);
@@ -220,6 +224,7 @@ int ftxtx_run(const ftxtx_t *p, uint32_t *keyed_ms)
     if (p->first >= nsym || p->exp > 6) {
         return -1;
     }
+    chip_now = txleak_pa_chip(p->hz);
     memcpy(cur, p->sym, nsym);
     uint16_t old[sizeof saved_regs];
     for (size_t i = 0; i < sizeof saved_regs; i++) {

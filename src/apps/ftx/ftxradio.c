@@ -182,7 +182,7 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     uint32_t first = 0;
     radio_speaker(false);
     radio_tx_begin(hz);
-    if (path_set(PATH_HF) == PATH_OK) {
+    if (path_set(radio_dial_path(band_dial(cfg.band))) == PATH_OK) {
         vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
         uint64_t s0 = (uint64_t)slot * RX_SLOT_MS;
         int64_t pos_ms = (int64_t)utc_ms() - (int64_t)s0; /* < 0 if the clock was just set back a little */

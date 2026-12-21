@@ -67,7 +67,7 @@ static void cmd_band(const args_t *a)
             b = atoi(a->argv[1]);
         }
         if (b < 0 || b >= NBAND_SEL || !band_dial(b)) {
-            cmd_err("band <160m|80m|60m|40m|30m|20m|17m|15m|12m|10m|custom1-4|0-13> | band custom [1-4] <kHz>");
+            cmd_err("band <160m|80m|60m|40m|30m|20m|17m|15m|12m|10m|2m|70cm|custom1-4|0-15> | band custom [1-4] <kHz>");
             return;
         }
         radio_set_band(b);
@@ -451,7 +451,7 @@ static void cmd_cw(const args_t *a)
 }
 
 static const cmd_t cmds[] = {
-    {"band", cmd_band, "[160m..10m|custom1-4|0-13] | custom [1-4] <kHz>  change band (TX 17-10 m)"},
+    {"band", cmd_band, "[160m..10m|2m|70cm|custom1-4|0-15] | custom [1-4] <kHz>  change band (TX 17-10 m, 2 m, 70 cm)"},
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"agc", cmd_agc, "[<index> [<volume>] | run]  receiver gain: state; (test) hold it, or the control on again"},

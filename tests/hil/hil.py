@@ -1082,15 +1082,15 @@ FTX = {"ft8": {"period": 15.0, "dial": DIAL, "n": 10, "levels": (12, 0, -12), "m
        "ft4": {"period": 7.5, "dial": 28_180_000, "n": 8, "levels": (12, 0, -8), "ms_max": 1100, "listen": 10}}
 
 
-def ftx_rx(c, r, mode, slots=8):
-    """`slots` generated slots from the HackRF in `mode`, the decodes from the console. PASS: at least 85 %
+def ftx_rx(c, r, mode, slots=8, band="10m", dial=None, need=0.85, baseline=True):
+    """`slots` generated slots from the HackRF in `mode`, the decodes from the console. PASS: at least `need`
     decoded, no false decode, every slot's decode within the budget, no more than 4 below the baseline."""
-    m = FTX[mode]
+    m = dict(FTX[mode], dial=dial or FTX[mode]["dial"])
     wait_rx(c)
     r["fw"] = fw_of(c)
     c.cmd("qso clear")
     c.cmd(f"app {mode}", timeout=35)
-    c.cmd("band 10m")
+    c.cmd(f"band {band}")
     time.sleep(2.0)
     wait_rx(c, 40)  # entering the app calibrates a band without a correction
     out = []
@@ -1123,9 +1123,10 @@ def ftx_rx(c, r, mode, slots=8):
     r["ms_max"] = max(x["ms"] for x in out)
     false = [f for x in out for f in x["false"]]
     assert not false, f"false decodes: {false}"
-    assert hit >= 0.85 * m["n"] * len(out), f"decoded {r['decoded']}"
+    assert hit >= need * m["n"] * len(out), f"decoded {r['decoded']}"
     assert r["ms_max"] <= m["ms_max"], f"a decode took {r['ms_max']} ms (budget {m['ms_max']})"
-    baseline_check(r, f"{mode}_rx_regression", "hits", hit, 4)
+    if baseline:
+        baseline_check(r, f"{mode}_rx_regression", "hits", hit, 4)
 
 
 @test("radio", "hackrf")
@@ -1226,24 +1227,24 @@ def jt9(audio, fa=12000, ft4=False):
     return res
 
 
-def ftx_tx(c, r, mode):
+def ftx_tx(c, r, mode, band="10m", dial=None, powers=("0", "2"), hz_tol=25):
     """The radio calls CQ once at Low and once at High on 10 m into the attenuators; the HackRF records the slot and
     WSJT-X's jt9 decodes it. FT8 also: the lines within +-50 kHz. Returns {"Low": .., "High": ..}."""
     import tempfile
     ft4 = mode == "ft4"
-    m = FTX[mode]
+    m = dict(FTX[mode], dial=dial or FTX[mode]["dial"])
     hz = 1500
     wait_rx(c)
     r["fw"] = fw_of(c)
     c.cmd("qso clear")
     c.cmd(f"app {mode}", timeout=35)
-    c.cmd("band 10m")
+    c.cmd(f"band {band}")
     runs = {}
     try:
         with changed(c, calauto="0", timeauto="0", txhz=str(hz), cqslot="1st", power="0") as old:
             out = " ".join(c.cmd("app"))
             assert f"app {mode.upper()} " in out, f"app: {out!r}"
-            for power in ("0", "2"):  # Low, High
+            for power in powers:  # Low, High
                 c.cmd(f"set power {power}")
                 sync_clock(c)
                 e0 = next_slot(2 * m["period"], 4 if not ft4 else 3)  # the next even (1st) slot
@@ -1275,7 +1276,7 @@ def ftx_tx(c, r, mode):
         hit = [d for d in x["decoded"] if d[3] == want]
         assert hit, f"{name}: {want!r} not decoded: {x['decoded']}"
         x["snr"], x["dt"], x["hz"], _ = hit[0]
-        assert abs(x["hz"] - hz) <= 25, f"{name}: at {x['hz']} Hz, sent at {hz}"
+        assert abs(x["hz"] - hz) <= hz_tol, f"{name}: at {x['hz']} Hz, sent at {hz}"
         assert abs(x["dt"]) <= 0.5, f"{name}: DT {x['dt']} s"
     return runs
 
@@ -1305,6 +1306,50 @@ def wsprd(audio, fa=12000):
         if m:
             res.append((int(m.group(1)), float(m.group(2)), float(m.group(3)), " ".join(m.group(4).split())))
     return res
+
+
+def vu_bands_back(c):
+    """FT8 and FT4 back on 10 m (the runner's settings check), FT8 running"""
+    for mode in ("ft4", "ft8"):
+        c.cmd(f"app {mode}", timeout=35)
+        c.cmd("band 10m")
+    time.sleep(1.0)
+
+
+@test("radio", "hackrf", "tx")
+def ftx_tx_vu(c, r):
+    """FT8 CQ at Low on 2 m (144.174 MHz, chip 0) and 70 cm (432.174 MHz, chip 1), FT4 CQ at Low on 2 m (144.170
+    MHz): the HackRF records each slot and WSJT-X's jt9 decodes it (the BK4829's crystal error, about +10 Hz on
+    2 m and +45 Hz on 70 cm, is inside jt9's search)."""
+    runs = {}
+    try:
+        for mode, band, dial in (("ft8", "2m", 144_174_000), ("ft8", "70cm", 432_174_000), ("ft4", "2m", 144_170_000)):
+            sub = {}
+            x = ftx_tx(c, sub, mode, band=band, dial=dial, powers=("0",), hz_tol=150)
+            runs[f"{mode} {band}"] = {k: v for k, v in x["Low"].items() if k != "lines"}
+            time.sleep(1.0)
+    finally:
+        vu_bands_back(c)
+    r["runs"] = runs
+    st = settings(c)
+    want = f"CQ {st.get('call', '')} {st.get('grid', '')}"
+    for k, x in runs.items():
+        assert any(d[3] == want for d in x["decoded"]), f"{k}: {want!r} not decoded: {x['decoded']}"
+
+
+@test("radio", "hackrf")
+def ftx_rx_vu(c, r):
+    """FT8 from the HackRF on 2 m and 70 cm, 2 slots each (10 signals at +12/0/-12 dB): the BK4829 receives
+    (both sidebands: the file's noise twice). PASS: at least 70 % decoded, no false decode."""
+    res = {}
+    r["decoded"] = res
+    try:
+        for band, dial in (("2m", 144_174_000), ("70cm", 432_174_000)):
+            sub = {}
+            ftx_rx(c, sub, "ft8", slots=2, band=band, dial=dial, need=0.70, baseline=False)
+            res[band] = sub.get("decoded")
+    finally:
+        vu_bands_back(c)
 
 
 @test("radio", "hackrf", "tx", "full")
@@ -1772,7 +1817,7 @@ def si_grid(c, r):
 
 QUICK = ["version", "temp_sensor", "boot_home", "region", "home_nav", "ui_screens", "app_switch", "app_state", "settings_persist",
          "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "cw_cal_decode", "fm_rx", "fm_ctcss", "fm_mem", "fm_tx",
-         "fm_tx_vu", "fm_shift", "ft8_tx_decode", "ft4_tx_decode",
+         "fm_tx_vu", "fm_shift", "ftx_tx_vu", "ftx_rx_vu", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
 VOLATILE = {"fw", "clock", "grid", "modeband"}

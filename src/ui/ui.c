@@ -678,7 +678,8 @@ static const char *const rx_help[] = {
     " drifts after each of our TX.",
     " BK4829 (DSB): both sidebands,",
     " 2-3 dB more noise, steady.",
-    " BK4829 works 18-30 MHz only.",
+    " For 18-30 MHz; 2 m and 70 cm",
+    " always receive on the BK4829.",
 };
 #define RX_HELP_ROWS (int)(sizeof rx_help / sizeof rx_help[0])
 static void wspr_pct_step(int d);

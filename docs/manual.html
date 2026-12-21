@@ -42,7 +42,7 @@
   <li>An RT-950 Pro and its USB programming cable.</li>
   <li>An antenna for 10 m or 12 m, where the radio works best. FT8 is also transmitted on 17 m and 15 m (which may
     work worse), and the radio receives from 1.8 to 30 MHz (160 m to 10 m, or a Custom frequency; below 18 MHz receive only and
-    untested).</li>
+    untested). FT8, FT4 and WSPR also run on 2 m and 70 cm (an antenna for that band).</li>
   <li>A computer with a Web Serial browser for <a href="install.html">Install</a> and the
     <a href="workbench.html">Workbench</a>: Firefox 151 or newer, or a
     Chromium-based browser 89 or newer (or Python for the command line tools).</li>
@@ -275,9 +275,11 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Callsign</td><td></td><td>Yours. Without it the radio does not transmit.</td></tr>
   <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator (6 characters work too). With
     <b>GPS</b> on <i>time+locator</i> the GPS keeps it.</td></tr>
-  <tr><td>Frequency</td><td>160 m ... 10 m, Custom 1-4</td><td>The FT8 frequency of a band, or one of yours (the
-    Custom ones not used are passed over). 160 m to 20 m receive only (<i>RX only below 18 MHz</i> shows). The radio
-    changes over (and calibrates) when you leave the menu.</td></tr>
+  <tr><td>Frequency</td><td>160 m ... 10 m, 2 m, 70 cm, Custom 1-4</td><td>The FT8 frequency of a band, or one of
+    yours (the Custom ones not used are passed over). 160 m to 20 m receive only (<i>RX only below 18 MHz</i> shows).
+    2 m (144.174 MHz) and 70 cm (432.174 MHz) receive and transmit on the BK4829 chip (both sidebands: a signal
+    mirrored below the dial is heard too) and need no calibration. The radio changes over (and calibrates) when you
+    leave the menu.</td></tr>
   <tr><td>Custom freqs</td><td></td><td>Your own dial frequencies, Custom 1 to 4 (see below).</td></tr>
   <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
   <tr><td>FT8, CW, General, Advanced</td><td></td><td>The groups below.</td></tr>
@@ -395,7 +397,7 @@ the menu go through them in order of frequency.
 <p>The Home tile <b>FT4</b> (key <kbd>2</kbd>) runs the same app in FT4: slots of 7.5 s instead of 15, messages of 5 s.
 Everything else works as in FT8: the screens, keys, calling CQ and answering, the QSO log. The presets are then the
 FT4 frequencies: 17 m 18.104, 15 m 21.140, 12 m 24.919, 10 m 28.180 MHz (receive only: 80 m 3.575, 40 m 7.0475,
-30 m 10.140, 20 m 14.080; 160 m and 60 m stay on the FT8 frequency). Switching between FT8 and FT4 asks first and
+30 m 10.140, 20 m 14.080), 2 m 144.170 MHz; 160 m, 60 m and 70 cm stay on the FT8 frequency. Switching between FT8 and FT4 asks first and
 starts the waterfall empty. FT4 needs stronger signals than FT8: it decodes down to about -14 dB (FT8 about -19).
 FT4 QSOs are exported in ADIF as <code>MODE MFSK</code>, <code>SUBMODE FT4</code>.</p>
 
@@ -405,7 +407,7 @@ a locator and the transmit power. Each 2-minute period starts at an even UTC min
 it and lists what it heard, newest first: the time, the strength in dB, the audio frequency in Hz and the message.
 The clock must be right within about a second. <kbd>A/B/C</kbd> and <kbd>*</kbd> change band; the presets are then the
 WSPR frequencies: 160 m 1.8366, 80 m 3.5686, 60 m 5.2872, 40 m 7.0386, 30 m 10.1387, 20 m 14.0956, 17 m 18.1046,
-15 m 21.0946, 12 m 24.9246, 10 m 28.1246 MHz. WSPR decodes down to about -26 dB. FT8 / FT4 and the
+15 m 21.0946, 12 m 24.9246, 10 m 28.1246, 2 m 144.489, 70 cm 432.300 MHz. WSPR decodes down to about -26 dB. FT8 / FT4 and the
 automatic calibration pause meanwhile.</p>
 <p><b>Transmitting.</b> Key <kbd>0</kbd> steps the share of periods the radio transmits in: receive only, 10, 20, 33
 or 50 % (also Settings &gt; WSPR TX, console <code>set wsprtx 20</code>). Before each period the radio decides by

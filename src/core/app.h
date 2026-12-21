@@ -18,7 +18,11 @@
 #define PRIO_UI     1
 #define PRIO_CONSOLE 1
 
-#define NBANDS 10            /* preset FT8 frequencies: 0-3 the TX bands 17-10 m, 4-9 receive only 160-20 m */
+#define NBANDS 12            /* preset FT8 frequencies: 0-3 the TX bands 17-10 m, 4-9 receive only 160-20 m,
+                              * 10-11 2 m and 70 cm (the BK4829s receive and transmit there) */
+#define BAND_2M 10
+#define BAND_70CM 11
+#define BAND_VU_HZ 64000000u /* from here up the band is a BK4829 one (no Si4732, no calibration) */
 #define NCUSTOM 4            /* the user's own dial frequencies: Custom 1-4 */
 #define BAND_QRG NBANDS      /* Custom 1 (cfg.qrg_hz); Custom 2-4 follow (cfg.custom_hz) */
 #define NBAND_SEL (NBANDS + NCUSTOM)
@@ -35,7 +39,7 @@ uint32_t band_dial(int b);    /* dial of a preset, or of a Custom frequency (0: 
 enum { BAND_FT8 = 0, BAND_FT4, BAND_WSPR };
 void band_set_mode(int m);    /* the presets' frequencies of that mode (the app that runs) */
 const char *band_name(int b); /* "10m", ..., "Custom 1" ... "Custom 4" */
-/* The band d steps up or down: the presets in frequency order (160 m ... 10 m), then the Custom frequencies that
+/* The band d steps up or down: the presets in frequency order (160 m ... 10 m, 2 m, 70 cm), then the Custom frequencies that
  * are set (Custom 1 always is). */
 int band_step(int b, int d);
 bool band_custom(int b);      /* b is one of Custom 1-4 */

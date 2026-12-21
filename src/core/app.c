@@ -28,6 +28,8 @@ const band_t bands[NBANDS] = {
     {"40m", 7074000u},
     {"30m", 10136000u},
     {"20m", 14074000u},
+    {"2m", 144174000u},
+    {"70cm", 432174000u},
 };
 
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
@@ -99,11 +101,12 @@ bandcal_t bandcal[NBAND_SEL];
 
 bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
 
-/* the presets' frequencies in FT4 (160 m and 60 m have none: FT8's) and WSPR (the dial: signals at 1400-1600 Hz) */
-static const uint32_t ft4_dial[NBANDS] = {18104000u, 21140000u, 24919000u, 28180000u, 1840000u,
-                                          3575000u,  5357000u,  7047500u,  10140000u, 14080000u};
-static const uint32_t wspr_dial[NBANDS] = {18104600u, 21094600u, 24924600u, 28124600u, 1836600u,
-                                           3568600u,  5287200u,  7038600u,  10138700u, 14095600u};
+/* the presets' frequencies in FT4 (160 m, 60 m and 70 cm have none: FT8's) and WSPR (the dial: signals at
+ * 1400-1600 Hz) */
+static const uint32_t ft4_dial[NBANDS] = {18104000u, 21140000u, 24919000u, 28180000u, 1840000u, 3575000u,
+                                          5357000u,  7047500u,  10140000u, 14080000u, 144170000u, 432174000u};
+static const uint32_t wspr_dial[NBANDS] = {18104600u, 21094600u, 24924600u, 28124600u, 1836600u,  3568600u,
+                                           5287200u,  7038600u,  10138700u, 14095600u, 144489000u, 432300000u};
 static uint8_t dial_mode;
 
 void band_set_mode(int m) { dial_mode = (uint8_t)m; }
@@ -141,8 +144,8 @@ bool custom_set(int i, uint32_t hz)
 
 int band_step(int b, int d)
 {
-    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, BAND_QRG, BAND_QRG + 1, BAND_QRG + 2,
-                                             BAND_QRG + 3};
+    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, BAND_2M, BAND_70CM, BAND_QRG, BAND_QRG + 1,
+                                             BAND_QRG + 2, BAND_QRG + 3};
     int i = 0;
     while (i < NBAND_SEL - 1 && order[i] != b) {
         i++;
@@ -188,7 +191,7 @@ int cw_pitch_hz(void)
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
-#define SETTINGS_MAGIC    0x46543807u /* "FT8" v7 (older layouts are not read: development) */
+#define SETTINGS_MAGIC    0x46543808u /* "FT8" v8 (older layouts are not read: development) */
 
 void settings_defaults(void)
 {

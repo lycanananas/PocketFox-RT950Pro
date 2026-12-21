@@ -9,6 +9,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.6 (unreleased)
 
 ### Changed
+- FT8 and FT4 on 2 m (144.174 / 144.170 MHz) and FT8 on 70 cm (432.174 MHz), WSPR on 2 m (144.489) and 70 cm
+  (432.300): the BK4829s receive (both sidebands) and transmit there, no calibration (one chip does both). The bands
+  follow 10 m in the band list. The settings are reset once (new layout). HIL tests `ftx_tx_vu`, `ftx_rx_vu`.
 - FM transmits on 2 m and 70 cm too (within your region's band), after a spectrum measurement of the VHF / UHF
   path into attenuators: harmonics 60-73 dB down (agent-docs/vhf-uhf-tx-spectrum.md). HIL test `vu_tx_spectrum`.
 - Settings > Advanced: "Receiver" is now "Chip preference" (Si4732 or BK4829 for 18-30 MHz).

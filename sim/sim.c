@@ -24,7 +24,7 @@ settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_h
                   .custom_hz = {28180000, 0, 0}, .mode_band = {3, 3, 3}};
 const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000},
                               {"160m", 1840000},  {"80m", 3573000},   {"60m", 5357000},   {"40m", 7074000},
-                              {"30m", 10136000},  {"20m", 14074000}};
+                              {"30m", 10136000},  {"20m", 14074000},  {"2m", 144174000},  {"70cm", 432174000}};
 bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
 static int sim_mode; /* band_set_mode: 10 m's preset per mode, enough for the screens */
 uint32_t band_dial(int b)
@@ -36,7 +36,7 @@ uint32_t band_dial(int b)
 }
 int band_step(int b, int d)
 {
-    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, BAND_QRG, BAND_QRG + 1, BAND_QRG + 2,
+    static const uint8_t order[NBAND_SEL] = {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 10, 11, BAND_QRG, BAND_QRG + 1, BAND_QRG + 2,
                                              BAND_QRG + 3};
     int i = 0;
     while (i < NBAND_SEL - 1 && order[i] != b) {

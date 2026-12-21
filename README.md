@@ -96,11 +96,11 @@ and taken out before a second search. In bench tests (a test signal of 10 statio
 about 96 % of the stations are decoded in the slot after our CQ, against about 98 % without a transmission before
 it; the weakest ones still lose a little more there (85 % against 95 %).
 
-**Why only HF, and not 2 m and 70 cm?**
-FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it
-covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
-receive FT8 through them.
-They could, but PocketFox stays on HF: the BK4829 transmitter's spurious signals, measured on HF, are not risked on 2 m and 70 cm.
+**Does it work on 2 m and 70 cm?**
+Yes, from 0.9.6. On HF the Si4732 receives FT8 (single sideband). It does not tune 2 m or 70 cm, so there the
+radio's BK4829 chips receive and transmit. They receive both sidebands, so the band noise counts twice (about 3 dB
+worse than a single-sideband receiver). The transmitter's harmonics were measured 60-73 dB down
+(agent-docs/vhf-uhf-tx-spectrum.md).
 
 **Why does the signal level read so high?**
 The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about −45 dBm (S9+25) on plain band noise, where a calibrated
