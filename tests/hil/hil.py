@@ -1,0 +1,1367 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+"""PocketFox hardware-in-the-loop runner (radio on the CH340 console + HackRF through the attenuators).
+
+    tests/hil/tools.sh                                   # once: the signal generators' helpers
+    python3 tests/hil/hil.py --dry --hackrf --tx --atten-db 60 --suite quick   # the runner against a fake radio
+    python3 tests/hil/hil.py --port /dev/ttyUSB0                  # the tests that need only the radio
+    python3 tests/hil/hil.py --port /dev/ttyUSB0 --hackrf         # + receive tests (the HackRF transmits)
+    python3 tests/hil/hil.py ... --tx --atten-db 60               # + tests where the radio transmits INTO the HackRF
+    python3 tests/hil/hil.py ... --only home_nav,region           # some tests
+    python3 tests/hil/hil.py --port /dev/ttyUSB0 --hackrf --tx --atten-db 60 --suite quick   # after every change
+    python3 tests/hil/hil.py ... --suite full                     # + WSPR, 0.9.5 -> this build (flashes twice)
+    python3 tests/hil/hil.py ... --update-baseline                # store this run's numbers in baseline.json
+    python3 tests/hil/hil.py ... --research                       # also the Si4732 measurements (si_smooth, si_grid)
+
+Work files (--work or $HIL_WORK, default build-hil/): .cache (generated slots, up to 1 GB), results/<date>/<time>/
+console.log, report.md, results.json; tools/ from tools.sh. baseline.json stays here, in git.
+
+Every test starts from the same state (TX off, FT8 running, Home) and every setting it changes is set back: the
+runner compares `get` before and after each test and fails the test if anything is left changed (and sets it back).
+MCU temperature is logged before and after every test (console `temp`). `halt` after every test and at the end, also
+on errors and Ctrl-C.
+
+Safety: radio TX only with --tx and --atten-db >= 60 (30 dB rated 10 W first); VHF/UHF High keys short; no
+experimental hardware command outside --research; timeouts on everything.
+"""
+import argparse
+import contextlib
+import datetime
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+import traceback
+
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+FW = REPO / "build" / "pocketfox-rt950pro.btf"
+FLASH = REPO / "tools" / "flash.py"
+BASELINE = HERE / "baseline.json"
+WORK = CACHE = None  # set by main(): --work
+DIAL = 28_074_000
+RF = None  # hackrf.py, or FakeRF with --dry
+UPDATE_BASELINE = False
+
+
+class ConsoleError(Exception):
+    pass
+
+
+class Console:
+    """The radio's console: one command, the lines up to OK / ERR."""
+
+    def __init__(self, port, log):
+        import serial  # only with hardware
+
+        self.p = serial.Serial(port, 115200, timeout=0.1)
+        self.port = port
+        self.log = log
+
+    def _lines(self, seconds):
+        buf, end = b"", time.time() + seconds
+        while time.time() < end:
+            buf += self.p.read(4096)
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                s = line.decode(errors="replace").rstrip("\r")
+                self.log.write(f"< {s}\n")
+                yield s
+
+    def cmd(self, line, timeout=3.0, raw=False):
+        """The command's lines. raw: keep every line (the log's "Q" lines look like events otherwise); without it
+        the decodes and events that interleave (D, K, Q, T, W lines) are left out."""
+        self.p.reset_input_buffer()
+        self.log.write(f"> {line}\n")
+        self.p.write((line + "\r\n").encode())
+        out = []
+        for s in self._lines(timeout):
+            if s == "OK":
+                return out
+            if s.startswith("ERR"):
+                raise ConsoleError(f"{line}: {s}")
+            if s and (raw or not re.match(r"[DKQTWC] ", s)):
+                out.append(s)
+        raise ConsoleError(f"{line}: timeout")
+
+    def listen(self, seconds, stop=None):
+        """Every line for `seconds` (decodes and slot lines included), or until a line starts with `stop`."""
+        out = []
+        for s in self._lines(seconds):
+            out.append(s)
+            if stop and s.startswith(stop):
+                break
+        return out
+
+    def reopen(self):
+        """after a restart or a flash (the CH340 stays, the radio's console comes back)"""
+        import serial
+        self.p.close()
+        self.p = serial.Serial(self.port, 115200, timeout=0.1)
+
+    def close(self):
+        self.p.close()
+
+
+# ---- helpers ----
+
+def field(lines, key):
+    """The word after `key` in the first line that has it."""
+    for s in lines:
+        m = re.search(rf"\b{re.escape(key)} (\S+)", s)
+        if m:
+            return m.group(1)
+    return None
+
+
+def info(c, key):
+    return field(c.cmd("info"), key)
+
+
+def fw_of(c):
+    return next((s for s in c.cmd("info") if s.startswith("fw ")), "")[3:]
+
+
+def settings(c):
+    return dict(x.split("=", 1) for x in c.cmd("get") if "=" in x)
+
+
+def set_value(c, k, v):
+    c.cmd(f"band {v}" if k == "band" else f"set {k} {v}")
+    if k == "band":
+        time.sleep(1.0)
+
+
+@contextlib.contextmanager
+def changed(c, **kv):
+    """Settings for the test's time (set k v), the old values set back afterwards; yields the old settings."""
+    old = settings(c)
+    try:
+        for k, v in kv.items():
+            c.cmd(f"set {k} {v}")
+        yield old
+    finally:
+        for k in kv:
+            if k in old:
+                c.cmd(f"set {k} {old[k]}")
+
+
+@contextlib.contextmanager
+def kept(c):
+    """the band and Custom 1 (freq) set back after a test that moves them (`band custom <kHz>` sets Custom 1)"""
+    old = settings(c)
+    try:
+        yield old
+    finally:
+        c.cmd("halt")
+        c.cmd("band 10m")  # off Custom 1, so it can be set
+        time.sleep(1.0)
+        c.cmd(f"set freq {old['freq']}")
+        if old["band"] != "3":
+            set_value(c, "band", old["band"])
+
+
+def wait_rx(c, secs=30):
+    """not during the calibration after a start"""
+    t_end = time.time() + secs
+    while not any(x.startswith("radio rx") for x in c.cmd("info")):
+        assert time.time() < t_end, "the radio did not settle to receive"
+        time.sleep(1)
+
+
+def next_slot(period, lead):
+    """the start (unix s) of the next slot of `period` s at least `lead` s away"""
+    now = time.time()
+    e0 = (int(now / period) + 1) * period
+    return e0 + period if e0 - now < lead else e0
+
+
+def sync_clock(c):
+    c.cmd(f"time {int(time.time() * 1000)}")
+
+
+def rx_last_slot(c):
+    """the last slot FT8 decoded (`stat`: rx slots N last S ...)"""
+    m = re.search(r"rx slots \d+ last (-?\d+)", " ".join(c.cmd("stat")))
+    return int(m.group(1)) if m else None
+
+
+def ft8_decodes_again(c, last, secs=40):
+    """seconds until FT8 decodes a slot after `last`, or None"""
+    t0 = time.time()
+    while time.time() - t0 < secs:
+        if rx_last_slot(c) != last:
+            return round(time.time() - t0, 1)
+        time.sleep(1)
+    return None
+
+
+def tone_hz(c, rows=12, lo=200, hi=3000):
+    """the strongest audio tone (`tone`): (Hz, row spread Hz, peak dB over the median)"""
+    m = re.search(r"tone (\d+) mHz std ([\d.]+) Hz pk ([\d.-]+)", " ".join(c.cmd(f"tone {lo} {hi} {rows}", timeout=5)))
+    return int(m.group(1)) / 1000, float(m.group(2)), float(m.group(3))
+
+
+def rf_above_floor(f_hz):
+    """the HackRF's strongest line within 3 kHz of f_hz, dB over its floor"""
+    pk, fl, _, _ = RF.tone(f_hz, lna=8, vga=8)
+    return round(pk - fl, 1)
+
+
+def baseline_check(r, name, key, value, worse_by):
+    """Compares value with the stored one (lower is worse); --update-baseline stores it. No stored value: noted."""
+    b = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
+    if UPDATE_BASELINE:
+        b.setdefault(name, {})[key] = value
+        b[name]["fw"] = r.get("fw", "")
+        b[name]["date"] = datetime.date.today().isoformat()
+        BASELINE.write_text(json.dumps(b, indent=1) + "\n")
+        return
+    ref = b.get(name, {}).get(key)
+    r[f"baseline_{key}"] = ref if ref is not None else "none stored (--update-baseline)"
+    assert ref is None or value >= ref - worse_by, f"{key} {value}, baseline {ref} (allowed {worse_by} less)"
+
+
+def cached(name, make):
+    """a generated file in .cache with its messages (.json), made once"""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    p = CACHE / name
+    j = pathlib.Path(str(p) + ".json")
+    if not (p.exists() and j.exists()):
+        j.write_text(json.dumps(make(str(p))))
+    return p, json.loads(j.read_text())
+
+
+def slot_file(seed, ft4=False):
+    """ft8gen slot `seed` (about 5 s to make)"""
+    import ft8gen
+    return cached(f"{'ft4' if ft4 else 'ft8'}slot_{seed}.cs8", lambda p: ft8gen.slot(seed, p, ft4=ft4))
+
+
+def reply_file(name, msg, hz=1200, db=0):
+    """one station (msg at hz, db over the noise) as a slot for the HackRF"""
+    import ft8gen
+    p, sigs = cached(f"{name}.cs8", lambda p: ft8gen.slot(1000, p, given=[(msg, hz, db)]))
+    if sigs[0]["msg"] != msg:  # the call changed
+        pathlib.Path(str(p) + ".json").unlink()
+        p, sigs = cached(f"{name}.cs8", lambda p: ft8gen.slot(1000, p, given=[(msg, hz, db)]))
+    return p
+
+
+def wspr_file(seed):
+    """wsprgen period `seed` (6 stations, about 20 s to make, 540 MB)"""
+    import wsprgen
+    return cached(f"wspr_{seed}.cs8", lambda p: wsprgen.period(seed, p))
+
+
+# ---- tests: name -> (needs, function). needs: set of "radio", "hackrf", "tx", "full", "research" ----
+TESTS = {}
+
+
+def test(*needs):
+    def reg(f):
+        TESTS[f.__name__] = (set(needs), f)
+        return f
+    return reg
+
+
+@test("radio")
+def version(c, r):
+    r["fw"] = fw_of(c)
+    assert "PocketFox" in r["fw"], r["fw"]
+
+
+@test("radio")
+def temp_sensor(c, r):
+    mv = [int(field(c.cmd("temp"), "temp")) for _ in range(3)]
+    r["mv"] = mv
+    assert all(900 <= v <= 1700 for v in mv), f"temp mV out of range: {mv}"
+    assert max(mv) - min(mv) <= 10, f"readings spread {max(mv) - min(mv)} mV"
+
+
+@test("radio")
+def region(c, r):
+    for n in (2, 3, 1):
+        c.cmd(f"set region {n}")
+        got = [s for s in c.cmd("get") if s.startswith("region=")]
+        assert got == [f"region={n}"], got
+    try:
+        c.cmd("set region 4")
+        raise AssertionError("region 4 accepted")
+    except ConsoleError:
+        pass
+
+
+@test("radio")
+def home_nav(c, r):
+    def scr():
+        return info(c, "screen")
+
+    steps = [("start", scr())]
+    for k, name in (("key 1", "1"), ("key back", "back"), ("key ok long", "ok long"), ("key back", "back")):
+        c.cmd(k)
+        time.sleep(0.3)
+        steps.append((name, scr()))
+    r["steps"] = steps
+    assert [s for _, s in steps] == ["home", "rx", "home", "menu", "home"], steps
+    assert info(c, "app") == "FT8"
+
+
+# Home tiles: key, the app's console name, the screen it opens, whether it is a mode app (switching asks)
+HOME = [("1", "FT8", "rx", True), ("2", "FT4", "rx", True), ("3", "WSPR", "wspr", True), ("4", "CW", "hf", True),
+        ("5", "FM", "home", False), ("6", "HF_receiver", "hf", True), ("7", "Log", "log", False),
+        ("8", "Settings", "menu", False), ("9", "About", "about", False)]
+
+
+@test("radio")
+def ui_screens(c, r):
+    """Every Home tile by its number key. A mode app other than the running one asks "Switch to X?" first (OK:
+    it runs, its screen opens); FM is not there yet (stays on Home). BACK goes Home. Ends on FT8 again. The UI must
+    answer all the way (no stall, no restart), every task keep 200 B of stack (`stat`)."""
+    def ui():
+        x = c.cmd("info")
+        return field(x, "screen"), field(x, "app"), field(x, "ask"), float(field(x, "s") or 0)
+
+    up0 = ui()[3]  # the clock: back near 0 after a restart
+    seen, bad = {}, {}
+    for k, app, screen, mode_app in HOME + [HOME[0]]:  # FT8 again at the end: a switch back
+        running = ui()[1]
+        c.cmd(f"key {k}")
+        time.sleep(0.6)
+        first = ui()
+        if mode_app and app != running:
+            if first[:3] != ("home", running, app):
+                bad[app] = f"no question: {first[:3]}"
+            c.cmd("key ok")
+            time.sleep(1.5)  # leaving WSPR waits for its decode
+        got = ui()
+        c.cmd("key back")
+        time.sleep(0.6)
+        back = ui()
+        seen[app] = {"screen": got[0], "app": got[1], "after_back": back[0]}
+        want_app = app if mode_app else running
+        if (got[0], got[1], back[0]) != (screen, want_app, "home"):
+            bad[app] = f"(screen, app, after BACK) {(got[0], got[1], back[0])}, want {(screen, want_app, 'home')}"
+    r["tiles"] = seen
+    up1 = ui()[3]
+    r["clock_s"] = [up0, up1]
+    st = c.cmd("stat")
+    r["stacks_free"] = {m.group(1): int(m.group(2)) for x in st for m in [re.match(r"stack (\S+) free (\d+)", x)] if m}
+    r["heap"] = next((x for x in st if x.startswith("heap")), "")
+    assert not bad, f"tiles: {bad}"
+    low = {k: v for k, v in r["stacks_free"].items() if v < 200}
+    assert r["stacks_free"] and not low, f"task stacks under 200 B free: {low or 'none listed'}"
+    assert up1 >= up0, f"the radio restarted: clock {up0} -> {up1} s"
+
+
+@test("radio")
+def app_switch(c, r):
+    """FT8 -> FT4 -> WSPR -> HF receiver -> CW -> FT8 -> Home from the console (`app`): each app runs and its screen
+    opens, as Home + OK; FM (not in this version) refused; FT8 decodes again within 40 s afterwards (the receive path
+    comes back from every app)."""
+    wait_rx(c)
+    steps = []
+    for name, want_app, want_screen, want_extra in (
+            ("ft4", "FT4", "rx", "slot 7500 ms"), ("wspr", "WSPR", "wspr", ""), ("hf", "HF_receiver", "hf", ""),
+            ("cw", "CW", "hf", ""), ("ft8", "FT8", "rx", "slot 15000 ms"), ("home", "FT8", "home", "")):
+        out = " ".join(c.cmd(f"app {name}", timeout=35))
+        steps.append({"app": name, "out": out, "info": [info(c, "app"), info(c, "screen")]})
+        assert f"app {want_app} screen {want_screen}" in out and want_extra in out, f"app {name}: {out!r}"
+        assert steps[-1]["info"] == [want_app, want_screen], f"app {name}: info {steps[-1]['info']}"
+        time.sleep(1.0)
+    r["steps"] = steps
+    try:
+        c.cmd("app fm")
+        raise AssertionError("app fm accepted")
+    except ConsoleError:
+        pass
+    assert "wspr" in " ".join(c.cmd("wspr")), "no WSPR state (`wspr`)"
+    r["ft8_back_s"] = ft8_decodes_again(c, rx_last_slot(c))
+    assert r["ft8_back_s"] is not None, "FT8 did not decode again within 40 s"
+
+
+@test("radio")
+def custom_freqs(c, r):
+    """Custom 1-4 on the console: set Custom 2, switch to it (band and dial), the one in use not cleared, the
+    presets' order passes over Custom ones not set, Custom 2 cleared again (the runner sets the user's values back)."""
+    s0 = settings(c)
+    if "custom2" not in s0:
+        r["skip"] = "firmware without Custom 2-4"
+        return
+    c.cmd("band 10m")
+    time.sleep(1.0)
+    for k in ("custom2", "custom3", "custom4"):
+        c.cmd(f"set {k} 0")
+    c.cmd("set custom2 28180")
+    assert settings(c)["custom2"] == "28180", settings(c)
+    c.cmd("band custom2")
+    time.sleep(1.0)
+    g = settings(c)
+    r["after_switch"] = {"band": g["band"], "custom2": g["custom2"]}
+    assert g["band"] == "11", g["band"]  # Custom 2 is band 11
+    for cmd, what in (("set custom2 0", "the Custom in use was cleared"), ("set custom1 0", "Custom 1 cleared"),
+                      ("band custom3", "switched to a Custom not set")):
+        try:
+            c.cmd(cmd)
+            raise AssertionError(what)
+        except ConsoleError:
+            pass
+    c.cmd("band custom 3 28190")  # sets Custom 3 and switches to it
+    time.sleep(1.0)
+    g = settings(c)
+    assert g["band"] == "12" and g["custom3"] == "28190", g
+    c.cmd("band 10m")
+    time.sleep(1.0)
+    c.cmd("set custom2 0")
+    c.cmd("set custom3 0")
+    g = settings(c)
+    assert g["custom2"] == "0" and g["custom3"] == "0" and g["band"] == "3", g
+
+
+@test("radio", "tx")  # a broken lock would key a carrier: only with the radio on the attenuators
+def band_lock(c, r):
+    """TX refused outside the region's amateur bands we key, CB always. Checked with `tune` (the carrier is the
+    quickest TX request); on an allowed band the carrier is NOT keyed here (that is tx_lock_rf, into the HackRF)."""
+    res = {}
+    with kept(c):
+        _band_lock(c, res)
+    r["refusals"] = res
+    assert all(v == "refused" for v in res.values()), res
+
+
+def _band_lock(c, res):
+    for name, khz in (("CB 27.265", 27265), ("CB edge 26.000", 26000), ("25 MHz (not amateur)", 25000),
+                      ("20m (RX only)", 14074), ("11m-10m edge 27.999", 27999), ("above 10m 29.800", 29800)):
+        c.cmd(f"band custom {khz}")
+        time.sleep(0.5)
+        keyed = any("tune on" in s for s in c.cmd("tune on"))
+        c.cmd("halt")
+        res[name] = "KEYED" if keyed else "refused"
+
+
+@test("radio", "hackrf", "tx")
+def tx_lock_rf(c, r):
+    """The HackRF listens (through >= 60 dB): no RF where TX is refused (CB, 25 MHz, 20 m, above 10 m), RF on 10 m.
+    The refusals come first: the 10 m carrier (about 2 s) starts the pause after TX."""
+    meas = {}
+    with kept(c):
+        _tx_lock_rf(c, meas)
+    r["rf"] = meas
+    bad = [k for k, v in meas.items() if not k.startswith("10m") and (v["keyed"] or v["above_floor_db"] > 10)]
+    assert not bad, f"RF where TX is refused: {bad}"
+    ten = meas["10m 28075.44 kHz"]
+    assert ten["keyed"] and ten["above_floor_db"] > 30, f"no 10 m carrier on the HackRF: {ten}"
+
+
+def _tx_lock_rf(c, meas):
+    for khz in (27265, 25000, 26000, 14074, 29800):
+        c.cmd(f"band custom {khz}")
+        time.sleep(0.3)
+        out = c.cmd("tune on")
+        worst = max(rf_above_floor(f) for f in (khz * 1000 + 1444, khz * 1000))
+        c.cmd("halt")
+        meas[f"{khz} kHz"] = {"keyed": any("tune on" in s for s in out), "above_floor_db": worst}
+    c.cmd("band 10m")
+    time.sleep(0.3)
+    out = c.cmd("tune on")
+    pk, fl, off, clip = RF.tone(28075440, lna=8, vga=8)
+    c.cmd("halt")
+    meas["10m 28075.44 kHz"] = {"keyed": any("tune on" in s for s in out), "above_floor_db": round(pk - fl, 1),
+                                "offset_hz": off, "clip": clip}
+
+
+@test("radio", "hackrf", "tx")
+def tx_stop(c, r):
+    """Every way of stopping TX stops the RF (the HackRF listens 0.25 s, > 10 dB over its floor = RF):
+    a CW message stopped by leaving the app (`app ft8`) and by `halt` right after `cw send` (before the key); a
+    tuning carrier asked for while WSPR runs is refused; an FT8 CQ stopped by switching to FT4 mid-transmission."""
+    meas = {}
+    f = 28050000
+    with changed(c, power="0", calauto="0", timeauto="0", txhz="1500", cqslot="1st"):
+        c.cmd("app cw")
+        time.sleep(2.0)
+        c.cmd(f"hf {f} cw")
+        time.sleep(1.5)
+        c.cmd("cw send PARIS PARIS PARIS PARIS")
+        time.sleep(1.5)
+        meas["cw keying"] = rf_above_floor(f)
+        c.cmd("app ft8")  # FT8 runs: the message must stop
+        time.sleep(0.5)
+        meas["cw after app ft8"] = rf_above_floor(f)
+        time.sleep(8)  # the pause after the key
+        c.cmd("app cw")
+        time.sleep(2.0)
+        c.cmd(f"hf {f} cw")
+        time.sleep(1.5)
+        c.cmd("cw send PARIS PARIS PARIS PARIS")
+        c.cmd("halt")
+        time.sleep(0.5)
+        meas["cw halted before the key"] = rf_above_floor(f)
+        r["cw"] = c.cmd("cw")
+        c.cmd("app wspr", timeout=35)
+        out = c.cmd("tune on")
+        meas["tune in WSPR"] = rf_above_floor(28124600 + 1444)
+        r["tune_in_wspr"] = out
+        c.cmd("halt")
+        c.cmd("app ft8", timeout=35)
+        wait_rx(c)
+        time.sleep(30)  # the pause after the CW keys (and the WSPR attempt, if it keyed)
+        c.cmd("band 10m")
+        c.cmd("qso clear")
+        sync_clock(c)
+        e0 = next_slot(30, 4)
+        time.sleep(max(0, e0 - 3 - time.time()))
+        c.cmd("qso cq")
+        c.cmd("qso tx on")
+        time.sleep(max(0, e0 + 3 - time.time()))
+        meas["ft8 keying"] = rf_above_floor(DIAL + 1500)
+        c.cmd("app ft4")
+        time.sleep(0.5)
+        meas["ft8 after app ft4"] = rf_above_floor(DIAL + 1500)
+        r["qso_after"] = c.cmd("qso")[:1]
+        c.cmd("halt")
+        c.cmd("qso clear")
+        c.cmd("app ft8")
+    r["above_floor_db"] = meas
+    assert meas["cw keying"] > 30 and meas["ft8 keying"] > 30, f"no RF where it should be: {meas}"
+    bad = {k: v for k, v in meas.items() if "keying" not in k and v > 10}
+    assert not bad, f"RF after a stop: {bad}"
+    assert "tx 0" in " ".join(r["qso_after"]), f"the QSO still has TX on after the switch: {r['qso_after']}"
+
+
+@test("radio", "hackrf")
+def hf_tune(c, r):
+    """HF receiver: the HackRF's carrier heard as the tone it should be in USB and LSB (+-250 Hz: the Si4732's kHz
+    grid error, coarse calibration only), AM shows the carrier on the signal level; FT8 decodes nothing meanwhile
+    and decodes again after. Ends back on FT8."""
+    cases = [(28074000, "usb", 28075000), (7100000, "usb", 7101000), (7100000, "lsb", 7099000),
+             (3700000, "lsb", 3698500), (14200500, "usb", 14201500)]
+    res = []
+    try:
+        c.cmd("app hf")
+        time.sleep(2.0)
+        assert info(c, "app") == "HF_receiver", c.cmd("info")
+        last0 = rx_last_slot(c)
+        for dial, mode, car in cases:
+            c.cmd(f"hf {dial} {mode}")
+            time.sleep(1.5)
+            h = RF.carrier(car)
+            try:
+                time.sleep(1.5)
+                hz, std, pk = tone_hz(c)
+            finally:
+                h.stop()
+            time.sleep(0.3)
+            res.append({"dial": dial, "mode": mode, "carrier": car - dial, "tone": hz, "std": std, "pk_db": pk})
+        c.cmd("hf 7300000 am")  # AM: the signal level with and without the carrier
+        time.sleep(2.0)
+        q0 = int(field(c.cmd("hf"), "rssi"))
+        h = RF.carrier(7300000)
+        try:
+            time.sleep(1.5)
+            q1 = int(field(c.cmd("hf"), "rssi"))
+        finally:
+            h.stop()
+        r["am_rssi"] = [q0, q1]
+        time.sleep(16)  # a whole slot with the HF receiver: not decoded
+        r["ft8_last_slot"] = [last0, rx_last_slot(c)]
+    finally:
+        c.cmd("app ft8")
+    r["tones"] = res
+    r["ft8_back_s"] = ft8_decodes_again(c, r["ft8_last_slot"][1])
+    assert info(c, "app") == "FT8"
+    bad = [x for x in res if abs(x["tone"] - (x["carrier"] if x["mode"] == "usb" else -x["carrier"])) > 250 or
+           x["pk_db"] < 15]
+    assert not bad, f"tones off: {bad}"
+    assert r["am_rssi"][1] >= r["am_rssi"][0] + 10, f"AM: the carrier not seen, rssi {r['am_rssi']}"
+    assert r["ft8_last_slot"][0] == r["ft8_last_slot"][1], f"FT8 decoded while the HF receiver ran: {r['ft8_last_slot']}"
+    assert r["ft8_back_s"] is not None, "FT8 did not decode again within 40 s"
+
+
+@test("radio", "hackrf")
+def cw_rx(c, r):
+    """CW app receiving a weak HackRF carrier: heard at the pitch (400 / 600 / 800 Hz) when on the frequency shown,
+    RIT +-200 Hz moves it by -+200 Hz (+-120 Hz: the Si4732's kHz grid); each filter passes the pitch, and the
+    narrow ones (500 Hz, 1.0 and 1.2 kHz) do not pass a carrier 1.2 kHz up (an 1800 Hz tone). Back on FT8 the
+    receiver has its full width again (an 1800 Hz tone heard with the 500 Hz CW filter set)."""
+    f = 28_050_000
+
+    def heard(off_hz, lo=200, hi=3000, at=f):
+        h = RF.carrier(at + off_hz, amp=8, vga=0)  # weak: the 6-bit waterfall does not saturate
+        try:
+            time.sleep(1.5)
+            return tone_hz(c, rows=8, lo=lo, hi=hi)
+        finally:
+            h.stop()
+            time.sleep(0.3)
+
+    tones, filt = [], []
+    with changed(c, cwpitch="600", cwfilter="500"):
+        try:
+            c.cmd("app cw")
+            time.sleep(2.0)
+            assert info(c, "app") == "CW", c.cmd("info")
+            c.cmd(f"hf {f} cw")
+            time.sleep(1.0)
+            for pitch, rit in ((600, 0), (400, 0), (800, 0), (600, 200), (600, -200)):
+                c.cmd(f"set cwpitch {pitch}")
+                c.cmd(f"cw rit {rit}")
+                time.sleep(0.5)
+                hz, std, pk = heard(0)
+                tones.append({"pitch": pitch, "rit": rit, "want": pitch - rit, "tone": hz, "pk_db": pk})
+            r["cw"] = c.cmd("cw")
+            c.cmd("cw rit 0")
+            c.cmd("set cwpitch 600")
+            for w in (500, 1000, 1200, 2200, 3000):
+                c.cmd(f"set cwfilter {w}")
+                time.sleep(0.5)
+                p_hz, _, p_pk = heard(0)
+                o_hz, _, o_pk = heard(1200)
+                filt.append({"filter": w, "pitch": [p_hz, p_pk], "off1800": [o_hz, o_pk]})
+            c.cmd("set cwfilter 500")
+        finally:
+            c.cmd("app ft8")
+        time.sleep(2.0)
+        dial = int(next(re.match(r"band \S+ \S+ (\d+)", x).group(1) for x in c.cmd("info") if x.startswith("band ")))
+        r["ft8_1800"] = list(heard(1800, at=dial))
+    r["tones"], r["filters"] = tones, filt
+    assert info(c, "app") == "FT8"
+    assert abs(r["ft8_1800"][0] - 1800) <= 120 and r["ft8_1800"][2] >= 18, f"FT8 after CW: {r['ft8_1800']}"
+    bad = [x for x in tones if abs(x["tone"] - x["want"]) > 120 or x["pk_db"] < 18]
+    assert not bad, f"pitch / RIT off: {bad}"
+    passed = lambda hz_pk, want: abs(hz_pk[0] - want) <= 120 and hz_pk[1] >= 18  # noqa: E731
+    bad = [x for x in filt if not passed(x["pitch"], 600) or passed(x["off1800"], 1800) != (x["filter"] >= 2200)]
+    assert not bad, f"filters: {bad}"
+
+
+def cw_periods(text, wpm, weight=50):
+    """cwkey.c's periods for text: [(on, ms)] (letters and spaces only)"""
+    code = {"P": ".--.", "A": ".-", "R": ".-.", "I": "..", "S": "...", "E": ".", "T": "-", "K": "-.-", "C": "-.-.",
+            "Q": "--.-", "D": "-..", "O": "---"}
+    unit = 1200 // wpm
+    don = 2 * unit * weight // 100
+    doff = 2 * unit - don
+    out, gap, anyel = [], 0, False
+    for ch in text:
+        if ch == " ":
+            gap = 7 if anyel else 0
+            continue
+        for e in code[ch]:
+            if anyel:
+                out.append((False, doff + (gap - 1) * unit if gap > 1 else doff))
+            out.append((True, 2 * unit + don if e == "-" else don))
+            anyel, gap = True, 1
+        gap = 3
+    out.append((False, doff))
+    return out
+
+
+@test("radio", "hackrf", "tx")
+def cw_tx(c, r):
+    """CW test keyer at High into the attenuators: the HackRF's envelope has the elements of the text at the WPM
+    asked (+-2 %), the key-up level well under the key-down, and the spectrum narrow (-40 dB width)."""
+    import numpy as np
+    import tempfile
+    f, wpm, text = 28050000, 20, "PARIS PARIS"
+    want = cw_periods(text, wpm)
+    total_s = sum(ms for _, ms in want) / 1000
+    with changed(c, power="2"):
+        try:
+            c.cmd("app cw")
+            time.sleep(2.0)
+            c.cmd(f"hf {f} cw")
+            c.cmd(f"cw wpm {wpm}")
+            c.cmd("cw weight 50")
+            time.sleep(1.5)
+            with tempfile.TemporaryDirectory() as d:
+                rec = RF.record(f"{d}/cw.iq", f - 250_000, total_s + 4.0)
+                time.sleep(1.0)
+                c.cmd(f"cw send {text}")
+                t0 = time.time()
+                while "sending" in " ".join(c.cmd("cw")) and time.time() - t0 < total_s + 10:
+                    time.sleep(0.3)
+                r["cw"] = c.cmd("cw")
+                rec.wait()
+                env = RF.cw_envelope(f"{d}/cw.iq", 250_000)
+                hi = np.percentile(env, 99)
+                on = env > hi - 20  # the key down: within 20 dB of the top
+                idx = np.flatnonzero(on)
+                assert len(idx), "no carrier recorded"
+                seg = on[idx[0]:idx[-1] + 1]
+                edges = np.flatnonzero(np.diff(seg.astype(int))) + 1
+                runs = np.diff(np.concatenate([[0], edges, [len(seg)]]))
+                got = [(bool(seg[0]) if i % 2 == 0 else not seg[0], int(n)) for i, n in enumerate(runs)]
+                r["elements"] = [sum(1 for o, _ in got if o), sum(1 for o, _ in want if o)]
+                span = len(seg)  # WPM from the whole: first key-down to last key-up (without the last gap)
+                want_span = sum(ms for _, ms in want[:-1])
+                r["span_ms"] = [span, want_span]
+                r["wpm"] = round(wpm * want_span / span, 2)
+                keydown = env[idx[0]:idx[-1] + 1][seg]
+                keyup = env[idx[0]:idx[-1] + 1][~seg]
+                r["keyup_dbc"] = round(float(np.median(keyup) - np.median(keydown)), 1)
+                t_on = idx[0] / 1000.0
+                r["width40_hz"], r["peak_hz"] = RF.cw_width(f"{d}/cw.iq", 250_000, t_on, t_on + want_span / 1000)
+        finally:
+            c.cmd("halt")
+            c.cmd("app ft8")
+    assert r["elements"][0] == r["elements"][1], f"elements {r['elements']}"
+    assert abs(r["wpm"] - wpm) <= wpm * 0.02, f"WPM {r['wpm']}"
+    assert r["keyup_dbc"] < -30, f"key-up only {r['keyup_dbc']} dB under key-down"
+    assert r["width40_hz"] < 500, f"-40 dB width {r['width40_hz']} Hz"
+
+
+# FT8 and FT4 on 10 m: slot length, dial, stations per slot and their levels, decode budget (ms, checked between
+# candidates: one LDPC / OSD run past it), seconds of a slot to listen to
+FTX = {"ft8": {"period": 15.0, "dial": DIAL, "n": 10, "levels": (12, 0, -12), "ms_max": 1300, "listen": 19},
+       "ft4": {"period": 7.5, "dial": 28_180_000, "n": 8, "levels": (12, 0, -8), "ms_max": 1100, "listen": 10}}
+
+
+def ftx_rx(c, r, mode, slots=8):
+    """`slots` generated slots from the HackRF in `mode`, the decodes from the console. PASS: at least 85 %
+    decoded, no false decode, every slot's decode within the budget, no more than 4 below the baseline."""
+    m = FTX[mode]
+    wait_rx(c)
+    r["fw"] = fw_of(c)
+    c.cmd("qso clear")
+    c.cmd(f"app {mode}", timeout=35)
+    c.cmd("band 10m")
+    out = []
+    with changed(c, calauto="0", timeauto="0", uart="1"):
+        for seed in range(1, slots + 1):
+            path, sigs = slot_file(seed, ft4=mode == "ft4")
+            sync_clock(c)
+            e0 = next_slot(m["period"], 3 if mode == "ft8" else 2)
+            time.sleep(max(0, e0 - 0.30 - time.time()))  # hackrf_transfer starts about 0.3 s late
+            h = RF.play(path, m["dial"] - 100_000)
+            hms = time.strftime("%H:%M:%S", time.gmtime(int(e0)))
+            lines = c.listen(max(0, e0 + m["listen"] - time.time()), stop="S " + hms)
+            h.wait()
+            dec = [x.split(None, 5) for x in lines if x.startswith("D " + hms)]
+            got = {" ".join(d[5].split()) for d in dec if len(d) > 5}
+            want = {s["msg"] for s in sigs}
+            s = next((x for x in lines if x.startswith("S " + hms)), None)
+            per = {lv: [sum(x["msg"] in got for x in sigs if x["db"] == lv), sum(x["db"] == lv for x in sigs)]
+                   for lv in m["levels"]}
+            out.append({"seed": seed, "hms": hms, "hit": len(want & got), "false": sorted(got - want),
+                        "ms": int(field([s], "ms")) if s else None, "per_level": per, "S": s})
+            print(f"      slot {seed} {hms}: {len(want & got)}/{m['n']} " +
+                  " ".join(f"{k:+d}:{v[0]}/{v[1]}" for k, v in per.items()) + f" ms {out[-1]['ms']}", flush=True)
+    c.cmd("app ft8", timeout=35)
+    hit = sum(x["hit"] for x in out)
+    r["slots"] = out
+    r["decoded"] = f"{hit}/{m['n'] * len(out)}"
+    missing = [x["hms"] for x in out if x["S"] is None]
+    assert not missing, f"no slot line (S) for {missing}: the radio's clock or the slot timing is off"
+    r["ms_max"] = max(x["ms"] for x in out)
+    false = [f for x in out for f in x["false"]]
+    assert not false, f"false decodes: {false}"
+    assert hit >= 0.85 * m["n"] * len(out), f"decoded {r['decoded']}"
+    assert r["ms_max"] <= m["ms_max"], f"a decode took {r['ms_max']} ms (budget {m['ms_max']})"
+    baseline_check(r, f"{mode}_rx_regression", "hits", hit, 4)
+
+
+@test("radio", "hackrf")
+def ft8_rx_regression(c, r):
+    """FT8 receive on 10 m through the Si4732: 8 slots of 10 stations (+12 / 0 / -12 dB, ft8gen seeds 1..8). Budget
+    1300 ms (rx.c rx_budget_ms; the first slot after our TX takes longest: the drift)."""
+    ftx_rx(c, r, "ft8")
+
+
+@test("radio", "hackrf")
+def ft4_rx_regression(c, r):
+    """FT4 receive on 10 m (28.180 MHz) through the Si4732: 8 slots of 8 stations (+12 / 0 / -8 dB, ft8gen ft4
+    seeds 1..8, checked with WSJT-X's jt9). Budget 1000 ms (+ 100: one candidate past it)."""
+    ftx_rx(c, r, "ft4")
+
+
+WSPR_PERIODS = 2
+
+
+@test("radio", "hackrf", "full")
+def wspr_rx_regression(c, r):
+    """WSPR receive on 10 m (28.1246 MHz) through the Si4732: WSPR_PERIODS 2-minute periods of 6 stations (-12 to
+    -26 dB, wsprgen seeds 1.., checked with WSJT-X's wsprd: 6/6) from the HackRF. PASS: at least 9 of 12 decoded, no
+    false decode, SNR within 4 dB, every period decoded within 8 s; FT8 back afterwards."""
+    wait_rx(c)
+    r["fw"] = fw_of(c)
+    c.cmd("qso clear")
+    c.cmd("app wspr", timeout=35)
+    c.cmd("band 10m")
+    dial = 28_124_600
+    periods = []
+    try:
+        with changed(c, calauto="0", timeauto="0", uart="1"):
+            for seed in range(1, WSPR_PERIODS + 1):
+                path, sigs = wspr_file(seed)
+                sync_clock(c)
+                e0 = next_slot(120, 3)
+                print(f"      period {seed}: waiting {e0 - time.time():.0f} s for "
+                      f"{time.strftime('%H:%M', time.gmtime(e0))}", flush=True)
+                time.sleep(max(0, e0 - 0.30 - time.time()))
+                h = RF.play(path, dial - 100_000)
+                hms = time.strftime("%H:%M:%S", time.gmtime(int(e0)))
+                lines = c.listen(max(0, e0 + 126 - time.time()), stop="WS " + hms)
+                h.wait(timeout=20)
+                dec = [x.split(None, 6) for x in lines if x.startswith("W " + hms)]
+                got = {" ".join(d[6].split()): int(d[2]) for d in dec if len(d) > 6}
+                want = {m["msg"]: m["db"] for m in sigs}
+                ws = next((x for x in lines if x.startswith("WS " + hms)), None)
+                snr_err = {m: got[m] - want[m] for m in want if m in got}
+                periods.append({"seed": seed, "hms": hms, "hit": len(snr_err), "false": sorted(set(got) - set(want)),
+                                "snr_err": snr_err, "missed": sorted(m for m in want if m not in got),
+                                "ms": int(field([ws], "ms")) if ws else None, "WS": ws})
+                print(f"      period {seed} {hms}: {len(snr_err)}/6, SNR error " +
+                      " ".join(f"{want[m]:+d}:{e:+d}" for m, e in snr_err.items()) + f", ms {periods[-1]['ms']}",
+                      flush=True)
+    finally:
+        c.cmd("app ft8", timeout=35)
+    back = c.cmd("app")
+    hit = sum(x["hit"] for x in periods)
+    r["periods"] = periods
+    r["decoded"] = f"{hit}/{6 * len(periods)}"
+    assert any("app FT8" in x for x in back), f"FT8 not back: {back}"
+    missing = [x["hms"] for x in periods if x["WS"] is None]
+    assert not missing, f"no period line (WS) for {missing}"
+    r["ms_max"] = max(x["ms"] for x in periods)
+    false = [f for x in periods for f in x["false"]]
+    errs = [e for x in periods for e in x["snr_err"].values()]
+    assert not false, f"false decodes: {false}"
+    assert hit >= 0.75 * 6 * len(periods), f"decoded {r['decoded']}"
+    assert all(abs(e) <= 4 for e in errs), f"SNR errors {errs}"
+    assert r["ms_max"] <= 8000, f"a decode took {r['ms_max']} ms"
+    baseline_check(r, "wspr_rx_regression", "hits", hit, 2)
+
+
+def jt9(audio, fa=12000, ft4=False):
+    """WSJT-X's decoder on 15 s of audio (slot start at 0; FT4: -5): [(snr, dt, hz, text)]"""
+    import tempfile
+    import wave
+
+    import numpy as np
+    a = np.zeros(15 * fa)
+    a[:min(len(a), len(audio))] = audio[:len(a)]
+    a = (a / (np.max(np.abs(a)) + 1e-9) * 20000).astype(np.int16)
+    with tempfile.TemporaryDirectory() as d:
+        w = wave.open(f"{d}/s.wav", "wb")
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(fa)
+        w.writeframes(a.tobytes())
+        w.close()
+        out = subprocess.run(["jt9", "-5" if ft4 else "-8", "-d", "3", "-a", d, "-t", d, f"{d}/s.wav"],
+                             capture_output=True, text=True, timeout=60, cwd=d).stdout
+    res = []
+    for line in out.splitlines():
+        m = re.match(r"\s*\d+\s+(-?\d+)\s+(-?[\d.]+)\s+(\d+)\s+[~+]\s+(.*?)\s*$", line)
+        if m:
+            res.append((int(m.group(1)), float(m.group(2)), int(m.group(3)), " ".join(m.group(4).split())))
+    return res
+
+
+def ftx_tx(c, r, mode):
+    """The radio calls CQ once at Low and once at High on 10 m into the attenuators; the HackRF records the slot and
+    WSJT-X's jt9 decodes it. FT8 also: the lines within +-50 kHz. Returns {"Low": .., "High": ..}."""
+    import tempfile
+    ft4 = mode == "ft4"
+    m = FTX[mode]
+    hz = 1500
+    wait_rx(c)
+    r["fw"] = fw_of(c)
+    c.cmd("qso clear")
+    c.cmd(f"app {mode}", timeout=35)
+    c.cmd("band 10m")
+    runs = {}
+    try:
+        with changed(c, calauto="0", timeauto="0", txhz=str(hz), cqslot="1st", power="0") as old:
+            out = " ".join(c.cmd("app"))
+            assert f"app {mode.upper()} " in out, f"app: {out!r}"
+            for power in ("0", "2"):  # Low, High
+                c.cmd(f"set power {power}")
+                sync_clock(c)
+                e0 = next_slot(2 * m["period"], 4 if not ft4 else 3)  # the next even (1st) slot
+                time.sleep(max(0, e0 - (3 if not ft4 else 2.5) - time.time()))
+                c.cmd("qso cq")
+                c.cmd("qso tx on")
+                with tempfile.TemporaryDirectory() as d:
+                    time.sleep(max(0, e0 - 1.0 - time.time()))
+                    rec = RF.record(f"{d}/tx.iq", m["dial"] - 250_000, m["period"] + 1.0)
+                    c.listen(max(0, e0 + m["period"] - 1.5 + (0.2 if ft4 else 0) - time.time()))
+                    c.cmd("halt")
+                    c.cmd("qso clear")
+                    rec.wait()
+                    skip = max(0.0, (e0 - rec.t0) - 0.30)  # the first sample about 0.3 s after the start
+                    x = {"decoded": jt9(RF.usb_audio(f"{d}/tx.iq", 250_000, skip_s=skip), ft4=ft4)}
+                    if not ft4:
+                        spur, floor = RF.spurs(f"{d}/tx.iq", 250_000, hz, skip_s=skip + 1.0, secs=10.0)
+                        x.update(spur_dbc=round(spur, 1), floor_dbc=round(floor, 1),
+                                 lines=getattr(RF.spurs, "lines", []))
+                runs[{"0": "Low", "2": "High"}[power]] = x
+                time.sleep(m["period"] - 2)  # the pause after a key: at least its length
+    finally:
+        c.cmd("halt")
+        c.cmd("qso clear")
+        c.cmd("app ft8", timeout=35)
+    r["runs"] = runs
+    want = f"CQ {old.get('call', '')} {old.get('grid', '')}"
+    for name, x in runs.items():
+        hit = [d for d in x["decoded"] if d[3] == want]
+        assert hit, f"{name}: {want!r} not decoded: {x['decoded']}"
+        x["snr"], x["dt"], x["hz"], _ = hit[0]
+        assert abs(x["hz"] - hz) <= 25, f"{name}: at {x['hz']} Hz, sent at {hz}"
+        assert abs(x["dt"]) <= 0.5, f"{name}: DT {x['dt']} s"
+    return runs
+
+
+@test("radio", "hackrf", "tx")
+def ft8_tx_decode(c, r):
+    """FT8 CQ at Low and High decoded by jt9: at our TX frequency (+-25 Hz: the HackRF's own reference is off by up
+    to about 2 ppm, 50 Hz at 28 MHz), DT within +-0.5 s. Lines within 50 kHz (first measured 2026-12-20, 0.9.6): at
+    High +41 / -38 kHz, -40 to -45 dBc (they follow the TX level: the radio's own); at Low also -10.65 / +13.7 kHz
+    near -33 dBc, at the same level as at High (only while keyed, not with the HackRF alone: coupling past the
+    attenuators). So: a gross limit of -35 dBc at High, and both held to their baseline (6 dB)."""
+    runs = ftx_tx(c, r, "ft8")
+    x = runs["High"]
+    assert x["spur_dbc"] < -35, f"High: a line {x['spur_dbc']} dB under the signal within 50 kHz ({x['lines']})"
+    baseline_check(r, "ft8_tx_decode", "high_spur_margin", -x["spur_dbc"], 6)
+    baseline_check(r, "ft8_tx_decode", "low_spur_margin", -runs["Low"]["spur_dbc"], 6)
+
+
+@test("radio", "hackrf", "tx")
+def ft4_tx_decode(c, r):
+    """FT4 CQ (28.180 MHz) at Low and High decoded by jt9 -5: frequency +-25 Hz, DT within +-0.5 s."""
+    ftx_tx(c, r, "ft4")
+
+
+@test("radio", "hackrf", "tx")
+def ft8_qso_loop(c, r):
+    """A whole QSO with the HackRF as the other station: the radio calls CQ (10 m, High, into the attenuators), the
+    HackRF answers in the odd slots with prepared messages (locator, R-report, 73), the sequencer runs by itself.
+    PASS: the radio sends CQ, the report, RR73 in turn, ends the QSO and logs it (log and ADIF right, mode FT8).
+    The test QSO is deleted from the log afterwards."""
+    wait_rx(c)
+    dx, dx_grid = "DL1ABC", "JO62"
+    c.cmd("qso clear")
+    c.cmd("band 10m")
+    n0 = int(field(c.cmd("log", timeout=10, raw=True), "log") or 0)
+    seq, ok_log, n1 = [], False, None
+    with changed(c, calauto="0", timeauto="0", txhz="1500", cqslot="1st", autoseq="1", autocq="0",
+                 power="2") as old:
+        me, grid = old.get("call", ""), old.get("grid", "")
+        files = [reply_file(f"qso_{me}_{i}", m) for i, m in
+                 enumerate((f"{me} {dx} {dx_grid}", f"{me} {dx} R-07", f"{me} {dx} 73"))]
+        try:
+            sync_clock(c)
+            e0 = next_slot(30, 4)
+            time.sleep(max(0, e0 - 3 - time.time()))
+            c.cmd("qso cq")
+            c.cmd("qso tx on")
+            for k in range(6):
+                e = e0 + 15 * k
+                if k % 2 == 0:  # the radio's slot: what it sends
+                    time.sleep(max(0, e + 7 - time.time()))
+                    q = c.cmd("qso")
+                    step = int(field(q, "step") or 0)
+                    tx = field(q, "tx") or "0"
+                    text = next((x[4:] for x in q if x.startswith(f"tx{step} ")), "")
+                    seq.append({"slot": k, "tx_on": tx == "1", "step": step, "text": text})
+                    print(f"      slot {k}: radio step {step} tx {tx}: {text}", flush=True)
+                else:  # the HackRF's slot
+                    time.sleep(max(0, e - 0.30 - time.time()))
+                    h = RF.play(files[k // 2], DIAL - 100_000)
+                    c.listen(max(0, e + 14 - time.time()))
+                    h.wait()
+            time.sleep(max(0, e0 + 15 * 6 + 3 - time.time()))  # the 73's decode
+            r["end"] = c.cmd("qso")[:2]
+        finally:
+            c.cmd("halt")
+            c.cmd("qso clear")
+            lg = c.cmd("log", timeout=10, raw=True)
+            n1 = int(field(lg, "log") or 0)
+            last = ([x for x in lg if x.startswith("Q ")][-1:] or [""])[0]
+            r["log_last"] = last
+            if n1 == n0 + 1 and f" {dx} " in last:  # ours: read its ADIF, then delete it
+                ok_log = True
+                adif = " ".join(c.cmd("log adif", timeout=15, raw=True))
+                rec = next((x for x in re.split(r"<EOR>", adif, flags=re.I) if re.search(rf"<CALL:\d+>{dx}\b", x)),
+                           "")
+                r["adif"] = rec.strip()
+                c.cmd(f"log del {last.split()[1]}", timeout=10)
+    r["sent"] = seq
+    want = [f"CQ {me} {grid}", f"{dx} {me} ", f"{dx} {me} RR73"]
+    got = [x["text"] for x in seq]
+    assert all(x["tx_on"] for x in seq), f"TX went off: {seq}"
+    assert len(got) == 3 and got[0] == want[0] and got[1].startswith(want[1]) and \
+        got[1][len(want[1]):][:1] in "+-" and got[2] == want[2], f"sent {got}, want {want}"
+    assert "done 1" in " ".join(r["end"]), f"the QSO did not end: {r['end']}"
+    assert ok_log, f"not logged: {n0} -> {n1}, last {r['log_last']}"
+    need = {"CALL": dx, "GRIDSQUARE": dx_grid, "MODE": "FT8", "BAND": "10m"}
+    r["adif_fields"] = {t: (re.search(rf"<{t}:\d+>(\S+)", r["adif"], re.I) or [None, None])[1]
+                        for t in ("CALL", "GRIDSQUARE", "MODE", "BAND", "RST_SENT", "RST_RCVD", "QSO_DATE", "TIME_ON")}
+    wrong = {t: r["adif_fields"][t] for t in r["adif_fields"]
+             if r["adif_fields"][t] is None or (t in need and r["adif_fields"][t].upper() != need[t].upper())}
+    assert not wrong, f"ADIF fields missing or wrong: {wrong} ({r['adif']})"
+
+
+# ---- restarts and flashing ----
+# settings the test changes (key, test value): numbers as `get` prints them
+PERSIST = [("txhz", "1234"), ("tot", "7"), ("pick", "2"), ("drift", "1"), ("autocq", "1"), ("cqslot", "2"),
+           ("region", "2"), ("signal", "1")]
+
+
+def restart(c, how):
+    """`reboot`, or flashing a file (tools/flash.py, which restarts it itself); back when it receives"""
+    if how == "reboot":
+        try:
+            c.cmd("reboot", timeout=2)
+        except ConsoleError:
+            pass
+    else:
+        if not hasattr(c, "port"):  # --dry
+            return
+        c.p.close()
+        out = subprocess.run([sys.executable, str(FLASH), c.port, str(how)], capture_output=True, text=True,
+                             timeout=180)
+        assert out.returncode == 0, f"flash {how}: {out.stdout[-300:]} {out.stderr[-300:]}"
+    time.sleep(12)
+    c.reopen()
+    t_end = time.time() + 40
+    while True:
+        try:
+            if any(x.startswith("radio rx") for x in c.cmd("info")):
+                return
+        except ConsoleError:
+            pass
+        assert time.time() < t_end, "the radio did not come back"
+        time.sleep(1)
+
+
+def persist_check(c, r, how):
+    old = settings(c)
+    keys = [(k, v) for k, v in PERSIST if k in old]  # an older version may lack some (0.9.5: region)
+    r["not_in_old"] = [k for k, _ in PERSIST if k not in old]
+    try:
+        for k, v in keys:
+            c.cmd(f"set {k} {v}")
+        c.cmd("save")
+        restart(c, how)
+        got = settings(c)
+        r["after"] = {k: got.get(k) for k, _ in PERSIST}
+        r["kept"] = {k: got.get(k) == old.get(k) for k in ("call", "grid", "band", "power", "log")}
+    finally:
+        for k, _ in keys:
+            c.cmd(f"set {k} {old[k]}")
+        c.cmd("save")
+    if r["not_in_old"]:
+        r["new_keys"] = {k: r["after"].get(k) for k in r["not_in_old"]}
+        assert r["new_keys"].get("region", "1") == "1", f"a new key not at its default: {r['new_keys']}"
+    bad = {k: (v, r["after"][k]) for k, v in keys if r["after"][k] != v}
+    assert not bad, f"settings not kept (want, got): {bad}"
+    assert all(r["kept"].values()), f"changed by the restart: {r['kept']}"
+
+
+@test("radio")
+def settings_persist(c, r):
+    """Settings saved, the radio restarted (`reboot`): every one back as set; call, locator, band, power and the log
+    count untouched. The old values are set back afterwards."""
+    persist_check(c, r, "reboot")
+
+
+@test("radio", "full")
+def settings_migration(c, r):
+    """0.9.5's saved settings read by this build: flash the 0.9.5 release, set and save, flash this build
+    (FW). Each flash about 25 s (the bootloader). The radio must end on the build it ran before (FW is that build)."""
+    old_fw = CACHE / "v0.9.5" / "pocketfox-rt950pro-0.9.5.btf"
+    assert old_fw.exists(), f"no {old_fw} (gh release download v0.9.5)"
+    assert FW.exists(), f"no {FW}"
+    r["start"] = fw_of(c)
+    assert r["start"] == fw_version_of_build(), \
+        f"the radio runs {r['start']}, {FW.name} is {fw_version_of_build()}: flash this build first"
+    restart(c, old_fw)
+    r["from"] = fw_of(c)
+    persist_check(c, r, FW)
+    r["to"] = fw_of(c)
+    assert r["to"] == r["start"], f"ended on {r['to']}, started on {r['start']}"
+
+
+def fw_version_of_build():
+    """the firmware version in build/'s image, as `info` prints it after "fw " (from the .bin: the .btf is coded)"""
+    b = FW.with_suffix(".bin")
+    m = re.search(rb"\x00(\d+\.\d+\.\d+(?:-rc\d+)?-[0-9a-f]{7,}(?:-dirty)?)\x00", b.read_bytes()) if b.exists() else None
+    return f"PocketFox-RT950Pro {m.group(1).decode()}" if m else None
+
+
+# ---- research (the Si4732 kHz grid: coarse calibration decided 2026-12-20, kept for measurements only) ----
+
+@test("radio", "hackrf", "research")
+def si_smooth(c, r):
+    """Smooth SSB tuning of the Si4732 (console `siv`): the HackRF sends a carrier at FC; the dial steps 100 Hz from a
+    BFO near the window edge (16 kHz) across one kHz move. Inside the window dial + tone must stay the same (no jump)
+    and the tone level must not drop at a large BFO; the jump at the kHz move is the chip's own grid
+    (agent-docs/si4732-khz-grid.md), reported, not judged. RIT 200 Hz must lower the tone by 200 Hz."""
+    fc = 28_090_000
+    wait_rx(c)
+    with changed(c, calauto="0"):
+        hk = RF.carrier(fc)
+        try:
+            time.sleep(1.0)
+            c.cmd(f"siv {fc - 18000}")  # the chip's kHz 18 kHz below: the BFO meets its window edge in the sweep
+            rows = []
+            for dial in range(fc - 2600, fc - 400 + 1, 100):
+                out = " ".join(c.cmd(f"siv {dial}"))
+                time.sleep(0.3)
+                hz, _, pk = tone_hz(c, lo=200, hi=2900)
+                rows.append((dial, hz, "tune" in out, int(field([out], "bfo") or 0), pk))
+            c.cmd(f"siv {fc - 1500}")
+            time.sleep(0.3)
+            t0 = tone_hz(c, lo=200, hi=2900)[0]
+            c.cmd(f"siv {fc - 1500} 200")
+            time.sleep(0.3)
+            r["rit_200_hz"] = round(tone_hz(c, lo=200, hi=2900)[0] - t0, 1)
+        finally:
+            hk.stop()
+            c.cmd("band 10m")
+    r["sweep"] = [f"{d} tone {t:.1f} bfo {b} pk {p:.1f}{' tune' if f else ''}" for d, t, f, b, p in rows]
+    r["kHz_moves"] = sum(f for _, _, f, _, _ in rows)
+    sums = [d + t for d, t, _, _, _ in rows]
+    segs, cur = [], [sums[0]]
+    for (d, t, f, _, _), sm in zip(rows[1:], sums[1:]):
+        if f:
+            segs.append(cur)
+            cur = []
+        cur.append(sm)
+    segs.append(cur)
+    r["spread_in_window_hz"] = round(max(max(x) - min(x) for x in segs), 1)
+    r["jumps_at_moves_hz"] = [round(sum(b) / len(b) - sum(a) / len(a), 1) for a, b in zip(segs, segs[1:])]
+    big = [p for _, _, _, b, p in rows if abs(b) > 12000]
+    small = [p for _, _, _, b, p in rows if abs(b) < 4000]
+    b = round(sum(big) / len(big), 1) if big else None
+    sm = round(sum(small) / len(small), 1) if small else None
+    r["pk_db_big_vs_small_bfo"] = [b, sm]
+    assert r["kHz_moves"] >= 1, "the sweep never moved the kHz: the test did not cross the window edge"
+    assert r["spread_in_window_hz"] < 6, f"inside the BFO window dial + tone moved {r['spread_in_window_hz']} Hz"
+    assert abs(r["rit_200_hz"] + 200) < 6, f"RIT 200 Hz moved the tone {r['rit_200_hz']} Hz"
+    assert b is None or sm is None or b > sm - 3, f"the tone is weaker at a large BFO: {b} vs {sm} dB"
+
+
+@test("radio", "hackrf", "tx", "research")
+def si_grid(c, r):
+    """The Si4732's per-kHz error on the 28 kHz grid (`sigrid`): calibrate 10 m, learn the grid points 28.0-28.2 MHz
+    with calibration keys (BK4829 into the attenuators), then at each grid boundary hear one HackRF carrier through
+    the kHz on either side (hysteresis zone): the difference is the jump a tuning knob would hear there. Without
+    the table (cleared) it is the chip's grid; with it, the median under 10 Hz and none over 80 Hz."""
+    wait_rx(c)
+    g = 28
+    with changed(c, calauto="0"):
+        c.cmd("band 10m")
+        corr = int(info(c, "si_corr") or 51000)
+
+        def jump(k1):
+            """carrier 14.5 kHz above grid point k1 (13.5 below k1 + 28): tone via k1 minus tone via k1 + 28"""
+            dial = round((k1 * 1000 + 14500) / (1 - corr / 1e9))
+            hk = RF.carrier(dial + 1500)
+            try:
+                time.sleep(0.6)
+                tones = []
+                for k in (k1, k1 + g):
+                    c.cmd(f"siv {round(k * 1000 / (1 - corr / 1e9))}")  # onto grid point k (BFO ~0)
+                    out = " ".join(c.cmd(f"siv {dial}"))
+                    assert f"khz {k} " in out, out
+                    time.sleep(0.3)
+                    tones.append(tone_hz(c, lo=200, hi=2900)[0])
+            finally:
+                hk.stop()
+            return round(tones[0] - tones[1], 1)
+
+        try:
+            c.cmd("cal now", timeout=15)
+            time.sleep(9)
+            pts = list(range(28000, 28200 + 1, g))
+            c.cmd("sigrid clear")
+            r["jumps_without_hz"] = {k: jump(k) for k in pts[:-1]}
+            learned = c.cmd(f"sigrid {pts[0]} {pts[-1]}", timeout=12 * len(pts) + 10)
+            r["grid"] = [x for x in learned if x.startswith("grid")]
+            assert not any("failed" in x for x in r["grid"]), r["grid"]
+            r["jumps_with_hz"] = {k: jump(k) for k in pts[:-1]}
+        finally:
+            c.cmd("band 10m")
+    v = sorted(abs(x) for x in r["jumps_with_hz"].values())
+    r["worst_with_hz"], r["median_with_hz"] = v[-1], v[len(v) // 2]
+    # learned with the BK4829 key the Si4732 hears by leakage: about 50 Hz off at some grid points (agent-docs)
+    assert v[len(v) // 2] < 10 and v[-1] < 80, f"jumps left with the table: {v}"
+
+
+QUICK = ["version", "temp_sensor", "region", "home_nav", "ui_screens", "app_switch", "settings_persist",
+         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "ft8_tx_decode", "ft4_tx_decode",
+         "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
+# settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
+VOLATILE = {"fw", "clock", "grid"}
+
+
+# ---- runner ----
+
+def prep(c):
+    """the state every test starts from: TX off, FT8 running, Home"""
+    c.cmd("halt")
+    if info(c, "app") != "FT8":
+        c.cmd("app ft8", timeout=35)
+    c.cmd("app home")
+
+
+def settings_guard(c, before):
+    """the settings a test left changed: set back; {key: (before, left)}"""
+    after = settings(c)
+    left = {k: (v, after.get(k)) for k, v in before.items() if k not in VOLATILE and after.get(k) != v}
+    for k, (v, _) in left.items():
+        set_value(c, k, v)
+    if left:
+        again = settings(c)
+        still = {k: (v, again.get(k)) for k, (v, _) in left.items() if again.get(k) != v}
+        if still:
+            raise ConsoleError(f"settings could not be set back: {still}")
+    return left
+
+
+def run_one(c, n, f, r):
+    log = c.log
+    log.write(f"\n=== {n}\n")
+    t0 = time.time()
+    before = None
+    try:
+        try:
+            r["temp_before"] = field(c.cmd("temp"), "temp")
+        except ConsoleError:  # an older version without `temp`
+            r["temp_before"] = None
+        prep(c)
+        before = settings(c)
+        f(c, r)
+        r["result"] = "PASS"
+    except NotImplementedError as e:
+        r["result"], r["why"] = "TODO", str(e)
+    except AssertionError as e:
+        r["result"], r["why"] = "FAIL", str(e)
+    except Exception as e:  # console timeout, serial error: the run goes on
+        r["result"], r["why"] = "ERROR", f"{type(e).__name__}: {e}"
+        log.write(traceback.format_exc())
+    finally:
+        try:
+            c.cmd("halt")
+            if before is not None:
+                left = settings_guard(c, before)
+                if left:
+                    r["settings_left"] = left
+                    if r["result"] == "PASS":
+                        r["result"], r["why"] = "FAIL", f"settings left changed (set back now): {left}"
+            r["temp_after"] = field(c.cmd("temp"), "temp")
+        except Exception as e:
+            r.setdefault("why", f"after the test: {type(e).__name__}: {e}")
+            if r.get("result") == "PASS":
+                r["result"] = "ERROR"
+    r["s"] = round(time.time() - t0, 1)
+
+
+def git_head():
+    try:
+        return subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                              timeout=5).stdout.strip()
+    except Exception:
+        return ""
+
+
+def main():
+    global RF, UPDATE_BASELINE, WORK, CACHE
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--port")
+    ap.add_argument("--dry", action="store_true", help="fake radio and clock, no hardware (checks the runner)")
+    ap.add_argument("--hackrf", action="store_true")
+    ap.add_argument("--tx", action="store_true", help="tests that key the radio into the HackRF")
+    ap.add_argument("--atten-db", type=float, default=0)
+    ap.add_argument("--only")
+    ap.add_argument("--suite", choices=("quick", "full"),
+                    help="quick: after every change (about 12 min with --hackrf --tx); full: also WSPR and "
+                         "flashing 0.9.5 and back")
+    ap.add_argument("--research", action="store_true", help="also the Si4732 measurement tests")
+    ap.add_argument("--update-baseline", action="store_true", help="store this run's numbers in baseline.json")
+    ap.add_argument("--work", default=os.environ.get("HIL_WORK", str(REPO / "build-hil")),
+                    help="cache, results, tools (default $HIL_WORK or build-hil)")
+    a = ap.parse_args()
+    if not a.dry and not a.port:
+        ap.error("--port or --dry")
+    if a.tx and a.atten_db < 60:
+        ap.error("--tx needs --atten-db 60 or more (30 dB rated 10 W first, then 30 dB)")
+    WORK = pathlib.Path(a.work).resolve()
+    CACHE = WORK / ".cache"
+    os.environ["HIL_WORK"] = str(WORK)  # ft8gen / wsprgen: the tools
+    have = {"radio"} | ({"hackrf"} if a.hackrf else set()) | ({"tx"} if a.tx else set()) | \
+        ({"full"} if a.suite == "full" else set()) | ({"research"} if a.research else set())
+    names = a.only.split(",") if a.only else QUICK if a.suite == "quick" else list(TESTS)
+    for n in names:
+        if n not in TESTS:
+            ap.error(f"unknown test {n}; tests: {', '.join(TESTS)}")
+
+    now = datetime.datetime.now()
+    out = WORK / "results" / now.strftime("%Y-%m-%d") / (now.strftime("%H%M%S") + ("-dry" if a.dry else ""))
+    out.mkdir(parents=True)
+    log = open(out / "console.log", "w", buffering=1)
+    if a.dry:
+        import hilfake
+        hilfake.ConsoleError = ConsoleError  # the fake raises the runner's own (this module runs as __main__)
+        hilfake.install_clock()
+        c = hilfake.FakeConsole(log)
+        c.cfg["fw"] = fw_version_of_build() or c.cfg["fw"]  # the fake runs "this build"
+        RF = hilfake.FakeRF(c)
+    else:
+        c = Console(a.port, log)
+        if a.hackrf:
+            import hackrf
+            RF = hackrf
+    UPDATE_BASELINE = a.update_baseline
+    results, head = [], git_head()
+    try:
+        radio_fw = fw_of(c)
+        built = fw_version_of_build()
+        note = f"radio {radio_fw}; repo HEAD {head}; build/ {built}"
+        print(note)
+        if not a.dry and head and head not in radio_fw:
+            print(f"WARNING: the radio does not run HEAD {head}: the results are for {radio_fw}")
+        for n in names:
+            needs, f = TESTS[n]
+            r = {"test": n}
+            if not needs <= have:
+                r["result"], r["why"] = "SKIP", "needs " + ", ".join(sorted(needs - have))
+            else:
+                run_one(c, n, f, r)
+            results.append(r)
+            print(f"{r['result']:5} {n}" + (f" ({r['s']} s)" if "s" in r else "") +
+                  (f": {r['why']}" if "why" in r else ""), flush=True)
+    except KeyboardInterrupt:
+        print("interrupted")
+        note = locals().get("note", "")
+    except ConsoleError as e:
+        print(f"the radio does not answer: {e}")
+        note = f"the radio does not answer: {e}"
+    finally:
+        try:
+            c.cmd("halt")
+        except Exception:
+            print("WARNING: halt failed: check the radio by hand")
+        c.close()
+        log.close()
+    (out / "results.json").write_text(json.dumps(results, indent=1))
+    count = {k: sum(r["result"] == k for r in results) for k in ("PASS", "FAIL", "ERROR", "TODO", "SKIP")}
+    rows = "\n".join(f"| {r['test']} | {r['result']} | {r.get('temp_before', '')} -> {r.get('temp_after', '')} | "
+                     f"{r.get('s', '')} | {r.get('why', '')} |" for r in results)
+    (out / "report.md").write_text(f"# HIL {now:%Y-%m-%d %H:%M}{' (dry)' if a.dry else ''}\n\n{note}\n\n"
+                                   + " ".join(f"{k} {v}" for k, v in count.items()) + "\n\n"
+                                   "| Test | Result | MCU mV before -> after | s | Note |\n|---|---|---|---|---|\n"
+                                   f"{rows}\n")
+    print(" ".join(f"{k} {v}" for k, v in count.items()))
+    print(out / "report.md")
+    return 0 if results and count["FAIL"] == count["ERROR"] == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

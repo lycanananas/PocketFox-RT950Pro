@@ -50,6 +50,29 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   signals). Decodes down to about -14 dB (FT8 about -19). Switching between FT8 and FT4 asks first; the waterfall
   starts empty. FT4 QSOs go in the same log (the QSO details show the mode), exported in ADIF as MODE MFSK, SUBMODE
   FT4. Console `mode [ft8|ft4]`.
+- WSPR receive (Home tile 3): 2-minute periods starting at each even UTC minute, decoded about 114 s in (down to
+  about -26 dB in 2500 Hz, drift up to 4 Hz). The screen lists the decodes, newest first (time, dB, audio Hz,
+  message: callsign, locator, power in dBm, also the compound-callsign types); A/B/C changes band. The presets are
+  the WSPR frequencies (160 m 1.8366 to 10 m 28.1246 MHz). Receive only: no WSPR transmission yet. FT8 / FT4 and the
+  automatic calibration pause while WSPR runs. Console `mode wspr` (and the stats); a decode prints `W` lines.
+- Switching apps (Home or console) stops any transmission first: an FT8 / FT4 QSO, a CW message or the tuning
+  carrier no longer goes on into the next app (FT8 to FT4 kept the QSO with the wrong slots).
+- A stop (PTT, `halt`, Tune off) also cancels a tuning carrier or CW message asked for but not keyed yet; before, a
+  stop in that moment was lost and the key went out. The tuning carrier is refused while WSPR runs.
+- Console `info`: the `ui` line also shows the app Home asks about (`ask FT4`, `-` for none); app names are one word
+  (`HF_receiver`). The WSPR screen is named `wspr` (was `?`).
+- Hardware-in-the-loop tests in `tests/hil` (radio on its console cable, a HackRF through attenuators).
+- The receive screen's top line names the mode: `FT8 28.074`, `FT4 28.180`, `WSPR 28.124` (it showed the band, so
+  FT4 looked like FT8); a Custom frequency shows as `FT8 C1 27.265`.
+- Console: apps as on Home. `app ft8|ft4|wspr|cw|hf|log|settings|about|home` opens one (a mode app starts, the one
+  before stops, its screen opens), `app` shows the one running; `mode` and `hfrx on|off` are gone. `hf <Hz>
+  [am|usb|lsb|cw] [step Hz]` tunes the HF receiver (was `hfrx`), `wspr [n]` shows the WSPR receiver and its last n
+  decodes. `help` lists the commands by group (System, FT8 / FT4, WSPR, Radio).
+- CW receive: the pitch is a setting (400-800 Hz, default 600; was a fixed 700), the receive filter is chosen from
+  the Si4732's own (500 Hz, 1.0, 1.2, 2.2, 3.0 kHz; default 500 Hz; USB and LSB keep 3.0 kHz), and a RIT (±2 kHz in
+  10 Hz steps) moves the receiver only. CW screen: UP/DOWN RIT, # RIT off, OK the next filter; the top lines show the
+  filter and the RIT. Settings, CW (Pitch, Filter); console `set cwpitch <Hz>`, `set cwfilter <Hz>`, `cw rit <Hz>`,
+  `get` shows `cwpitch=` and `cwfilter=`. Saved settings from older versions start with 600 Hz and 500 Hz.
 
 ## 0.9.5 (2026-12-12)
 

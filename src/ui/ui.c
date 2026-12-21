@@ -17,6 +17,7 @@
 #include "radio.h"
 #include "ftxradio.h"
 #include "rx.h"
+#include "wsprrx.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -45,7 +46,7 @@
 #define C_CY     RGB(0, 210, 230)
 
 typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD,
-               SC_HOME, SC_HFRX } screen_t;
+               SC_HOME, SC_HFRX, SC_WSPR } screen_t;
 
 static const uint16_t pal[16] = {
     RGB(0, 0, 0),      RGB(0, 0, 40),     RGB(0, 0, 80),     RGB(0, 20, 120),  RGB(0, 50, 160),  RGB(0, 90, 190),
@@ -157,13 +158,17 @@ static void header(void)
         char k[12];
         hfrx_format_khz(h.hz, k, sizeof k);
         snprintf(t, sizeof t, "%s %s", k, hfrx_mode_name(h.mode));
-    } else if (band_custom(cfg.band)) {
-        /* 13 columns: "Custom 1" does not fit with the frequency */
-        snprintf(t, sizeof t, "Cust%d %2lu.%03lu", cfg.band - BAND_QRG + 1, (unsigned long)(dial / 1000000u),
-                 (unsigned long)(dial / 1000u % 1000u));
     } else {
-        snprintf(t, sizeof t, "%s %2lu.%03lu", band_name(cfg.band), (unsigned long)(dial / 1000000u),
-                 (unsigned long)(dial / 1000u % 1000u));
+        /* the mode that runs, so FT4 (the same receive screen as FT8) is told apart; 13 columns: "FT4 C1 28.180",
+         * "WSPR 28.124" (the frequency says the band) */
+        const char *m = apps_running() == APP_FT4 ? "FT4" : apps_running() == APP_WSPR ? "WSPR" : "FT8";
+        if (band_custom(cfg.band) && strlen(m) == 3u) {
+            snprintf(t, sizeof t, "%s C%d %2lu.%03lu", m, cfg.band - BAND_QRG + 1, (unsigned long)(dial / 1000000u),
+                     (unsigned long)(dial / 1000u % 1000u));
+        } else {
+            snprintf(t, sizeof t, "%s %2lu.%03lu", m, (unsigned long)(dial / 1000000u),
+                     (unsigned long)(dial / 1000u % 1000u));
+        }
     }
     /* one text row, then the TX tag and the clock over it in their colours: drawn as segments */
     static char last[64];
@@ -431,6 +436,8 @@ static void txbar(void)
         } else {
             row(r, b, C_BLACK, C_YELLOW);
         }
+    } else if (apps_running() == APP_WSPR) {
+        row(r, " Receive only  A/B/C band", C_GRAY, C_DGRAY);
     } else if (hf_app()) {
         if (rs.err && (radio_hfrx_err() || apps_running() == APP_CW)) {
             snprintf(b, sizeof b, " %s", rs.err);
@@ -608,14 +615,15 @@ typedef enum {
     MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_LOG, MI_ABOUT,
     MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_SIG, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
     MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4,
-    MI_COUNT
+    MI_CW, MI_CWPITCH, MI_CWFILT, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Frequency", "Custom freqs", "TX power", "FT8", "General", "Advanced", "Clock", "QSO log",
     "About",
     "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker", "Signal",
     "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot", "RX gain",
-    "Receiver", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4"};
+    "Receiver", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
+    "CW", "Pitch", "Filter"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " FT8 preset or Custom 1-4",
@@ -630,7 +638,8 @@ static const char *const menu_hints[MI_COUNT] = {
     " Clock (and locator) from GPS",   " Your CQ's slot; side key 2",   " Chip's AGC, or fixed per slot",
     " Which chip receives (HF)", " Si4732 drift out, in decoder",
     " Band plan: where TX is legal",   " Dial, kHz",                   " Dial, kHz; 0: not used",
-    " Dial, kHz; 0: not used",         " Dial, kHz; 0: not used"};
+    " Dial, kHz; 0: not used",         " Dial, kHz; 0: not used",
+    " Pitch, filter",                  " Tone a station is heard at",  " Receive filter; OK in CW too"};
 /* More about the selected item, at the bottom of the screen when the list leaves room (30 columns). */
 static const char *const rx_help[] = {
     " Si4732 (SSB): one sideband,",
@@ -642,9 +651,10 @@ static const char *const rx_help[] = {
 };
 #define RX_HELP_ROWS (int)(sizeof rx_help / sizeof rx_help[0])
 /* Menu levels: the essentials, then the groups (one level deep). */
-typedef enum { ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_GEN, ML_ADV, ML_COUNT } menu_level_t;
+typedef enum { ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_CW, ML_GEN, ML_ADV, ML_COUNT } menu_level_t;
 static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8,
-                                    MI_DISP, MI_ADV,  MI_LOG,  MI_ABOUT};
+                                    MI_CW,   MI_DISP, MI_ADV,  MI_LOG, MI_ABOUT};
+static const uint8_t menu_cw[] = {MI_CWPITCH, MI_CWFILT};
 static const uint8_t menu_custom[] = {MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4};
 static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT, MI_TUNE};
 static const uint8_t menu_gen[] = {MI_REGION, MI_CLOCK, MI_GPS, MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
@@ -658,6 +668,7 @@ static const struct {
     {menu_main, sizeof menu_main, MI_CALL, " Settings"},
     {menu_custom, sizeof menu_custom, MI_QRG, " Settings > Custom freqs"},
     {menu_ft8, sizeof menu_ft8, MI_FT8, " Settings > FT8"},
+    {menu_cw, sizeof menu_cw, MI_CW, " Settings > CW"},
     {menu_gen, sizeof menu_gen, MI_DISP, " Settings > General"},
     {menu_adv, sizeof menu_adv, MI_ADV, " Settings > Advanced"},
 };
@@ -798,8 +809,15 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", cfg.drift == DRIFT_LINE ? "line" : cfg.drift == DRIFT_PIECE ? "piecewise"
                              : cfg.drift == DRIFT_OFF ? "off" : "Costas");
         break;
+    case MI_CWPITCH:
+        snprintf(b, n, "%d Hz", cw_pitch_hz());
+        break;
+    case MI_CWFILT:
+        snprintf(b, n, "%s", cw_filter_names[cfg.cw_filter < CWF_TYPES ? cfg.cw_filter : 0]);
+        break;
     case MI_QRG:
     case MI_FT8:
+    case MI_CW:
     case MI_DISP:
     case MI_ADV:
         snprintf(b, n, ">");
@@ -840,6 +858,19 @@ static void menu_value(int i, char *b, size_t n)
     default:
         b[0] = 0;
     }
+}
+
+/* CW pitch (50 Hz steps, 400-800) or filter (cycles); the CW receiver retunes at once. */
+static void cw_change(bool pitch, int d)
+{
+    if (pitch) {
+        int p = cw_pitch_hz() + d * 50;
+        p = p < CW_PITCH_MIN ? CW_PITCH_MIN : p > CW_PITCH_MAX ? CW_PITCH_MAX : p;
+        cfg.cw_pitch10 = (uint8_t)(p / 10);
+    } else {
+        cfg.cw_filter = (uint8_t)(((cfg.cw_filter < CWF_TYPES ? cfg.cw_filter : 0) + CWF_TYPES + d) % CWF_TYPES);
+    }
+    radio_cw_rx_changed();
 }
 
 static void menu_change(int i, int d)
@@ -919,6 +950,10 @@ static void menu_change(int i, int d)
         break;
     case MI_REGION:
         cfg.region = (uint8_t)((settings_region() + REGIONS + d) % REGIONS); /* the next TX checks it */
+        break;
+    case MI_CWPITCH:
+    case MI_CWFILT:
+        cw_change(i == MI_CWPITCH, d);
         break;
     case MI_SPK:
         cfg.spk_off ^= 1u;
@@ -2077,34 +2112,98 @@ static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"OK", "Mode"}
 static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"BACK", "Home"}};
 static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"BACK", "Cancel"}};
 static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}};
-static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"0", "kHz"}};
-static const chip_t ch_cw2[] = {{"1-4", "Send"}, {"PTT", "Stop"}, {"BACK", "Home"}};
+static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"UD", "RIT"}, {"OK", "Filter"}};
+static const chip_t ch_cw2[] = {{"1-4", "Send"}, {"#", "RIT 0"}, {"BACK", "Home"}};
 
 static bool hf_app(void) { return apps_running() == APP_HFRX || apps_running() == APP_CW; }
 
+/* Only the UI task switches apps (the console asks it: ui_open_app). */
 void ui_run_app(int id)
 {
     int was = apps_running();
     apps_switch(id);
     int now = apps_running();
-    if ((now == APP_FT4) != (was == APP_FT4) && (now == APP_FT4 || now == APP_FT8)) {
-        /* FT8 <-> FT4: the receiver's mode, the presets' frequencies, the radio there */
-        band_set_ft4(now == APP_FT4);
+    if (now != was) {
+        qso_halt(); /* no QSO, CW message or tuning carrier goes on into another app (FT8 <-> FT4: other slots) */
+        /* the digital modes share the receive path: its mode, the presets' frequencies, the radio there */
+        if (was == APP_WSPR) {
+            wspr_rx_stop();
+        }
+        band_set_mode(now == APP_FT4 ? BAND_FT4 : now == APP_WSPR ? BAND_WSPR : BAND_FT8);
         rx_set_ft4(now == APP_FT4);
-        radio_set_band(cfg.band);
-    } else if (now != APP_FT4 && was == APP_FT4) {
-        band_set_ft4(false);
-        rx_set_ft4(false);
+        if (now == APP_WSPR) {
+            wspr_rx_start();
+        }
+        if (now == APP_FT8 || now == APP_FT4 || now == APP_WSPR) {
+            radio_set_band(cfg.band);
+        }
     }
     if (apps_running() == APP_CW) {
         hfrx_t h = radio_hfrx_get();
         if (h.mode != HFRX_CW) {
             hfrx_set_mode(&h, HFRX_CW);
             h.hz = 28050000u; /* 10 m: where we may transmit */
+            h.rit = 0;
             radio_hfrx_set(&h);
         }
     }
     radio_hfrx(hf_app());
+}
+
+/* ---- WSPR ---- */
+static void screen_wspr(void)
+{
+    wspr_stat_t s = wspr_stats();
+    if (toast_on()) {
+        row(1, toast_text, C_CY, C_DARK);
+    } else {
+        row(1, " WSPR  2-minute periods", C_YELLOW, C_DARK);
+    }
+    uint64_t now = utc_ms();
+    uint32_t pos = (uint32_t)(now % WSPR_PERIOD_MS) / 1000u;
+    if (s.decoding) {
+        row(2, " Decoding", C_CY, C_BLACK);
+    } else if (pos < 114u) {
+        rowf(2, C_WHITE, C_BLACK, " Receiving  decode in %lus", (unsigned long)(114u - pos));
+    } else {
+        rowf(2, C_WHITE, C_BLACK, " Next period in %lus", (unsigned long)(120u - pos));
+    }
+    if (s.last_period != INT32_MIN) {
+        char hms[9];
+        utc_hms((uint64_t)s.last_period * WSPR_PERIOD_MS, hms);
+        rowf(3, C_GRAY, C_BLACK, " %.5s  %u decoded", hms, s.last_dec);
+    } else {
+        row(3, " No period decoded yet", C_GRAY, C_BLACK);
+    }
+    row(4, " UTC   dB   Hz Message", C_GRAY, C_DARK);
+    /* newest first */
+    uint32_t n = wspr_msg_count();
+    for (int r = 5; r < 17; r++) {
+        uint32_t k = (uint32_t)(r - 5);
+        wspr_msg_t m;
+        if (k < n && wspr_msg_get(n - 1u - k, &m)) {
+            char hms[9];
+            utc_hms((uint64_t)m.period * WSPR_PERIOD_MS, hms);
+            rowf(r, C_WHITE, C_BLACK, " %.2s%.2s %3d %4u %.15s", hms, hms + 3, m.snr, m.hz, m.text);
+        } else {
+            row(r, "", C_WHITE, C_BLACK);
+        }
+    }
+}
+
+static void wspr_key(const key_ev_t *e)
+{
+    if (e->key == K_BACK) {
+        go(SC_HOME);
+    } else if (e->key == K_ABC || e->key == K_STAR) {
+        int b = band_step(cfg.band, e->key == K_ABC ? 1 : -1);
+        radio_set_band(b);
+        band_save = b;
+        char t[COLS + 1];
+        snprintf(t, sizeof t, "%s %lu.%04lu", band_name(b), (unsigned long)(band_dial(b) / 1000000u),
+                 (unsigned long)(band_dial(b) / 100u % 10000u));
+        toast(t);
+    }
 }
 
 /* CW messages (keys 1-4), the callsign put in */
@@ -2133,7 +2232,7 @@ static void screen_hfrx(void)
         bool busy;
         const char *e;
         radio_cw_get(&wpm, &weight, &busy, &e);
-        rowf(1, C_YELLOW, C_DARK, " CW  %d WPM", wpm);
+        rowf(1, C_YELLOW, C_DARK, " CW  %d WPM  Filter %s", wpm, cw_filter_names[cfg.cw_filter % CWF_TYPES]);
     } else {
         row(1, " HF receiver", C_YELLOW, C_DARK);
     }
@@ -2164,7 +2263,13 @@ static void screen_hfrx(void)
     } else {
         snprintf(st, sizeof st, "%lu Hz", (unsigned long)sh);
     }
-    rowf(4, C_WHITE, C_BLACK, " %-3s  Step %-7s %s", hfrx_mode_name(h.mode), st, b >= 0 ? hfrx_bands[b].name : "");
+    if (cw) { /* the RIT stands out while it is on */
+        char rit[12];
+        snprintf(rit, sizeof rit, h.rit ? "RIT %+d" : "RIT off", h.rit);
+        rowf(4, h.rit ? C_YELLOW : C_WHITE, C_BLACK, " Step %-7s %-10s %s", st, rit, b >= 0 ? hfrx_bands[b].name : "");
+    } else {
+        rowf(4, C_WHITE, C_BLACK, " %-3s  Step %-7s %s", hfrx_mode_name(h.mode), st, b >= 0 ? hfrx_bands[b].name : "");
+    }
     /* the signal: text and a bar (0-80 dBuV) */
     char sig[12], t[40];
     sig_text(sig, sizeof sig, rs.rssi);
@@ -2236,7 +2341,8 @@ static void hfrx_key(const key_ev_t *e)
         }
         return;
     }
-    int d = e->key == K_KNOB ? e->value : e->key == K_UP ? 1 : e->key == K_DOWN ? -1 : 0;
+    bool cw = apps_running() == APP_CW;
+    int d = e->key == K_KNOB ? e->value : !cw && e->key == K_UP ? 1 : !cw && e->key == K_DOWN ? -1 : 0;
     if (d) {
         h.hz = hfrx_tune(&h, d);
     } else if (e->key == K_LEFT || e->key == K_RIGHT) {
@@ -2244,8 +2350,13 @@ static void hfrx_key(const key_ev_t *e)
         hfrx_steps(h.mode, &ns);
         int st = h.step + (e->key == K_RIGHT ? 1 : -1);
         h.step = (uint8_t)(st < 0 ? 0 : st >= ns ? ns - 1 : st);
+    } else if (apps_running() == APP_CW && (e->key == K_UP || e->key == K_DOWN || e->key == K_HASH)) {
+        h.rit = e->key == K_HASH ? 0 : (int16_t)(h.rit + (e->key == K_UP ? HFRX_RIT_STEP : -HFRX_RIT_STEP));
     } else if (e->key == K_MENU && apps_running() == APP_CW) {
-        return; /* CW stays CW */
+        cw_change(false, 1); /* CW stays CW: OK picks the filter */
+        toast(cw_filter_names[cfg.cw_filter]);
+        settings_save();
+        return;
     } else if (e->key == K_MENU) {
         hfrx_set_mode(&h, (h.mode + 1) % HFRX_MODES);
     } else if (e->key == K_ABC || e->key == K_STAR) {
@@ -2278,6 +2389,8 @@ static void home_open(int a)
     }
     if (a == APP_FT8 || a == APP_FT4) {
         go(SC_RX);
+    } else if (a == APP_WSPR) {
+        go(SC_WSPR);
     } else if (a == APP_HFRX || a == APP_CW) {
         if (apps_running() != a) {
             ui_run_app(a); /* nothing ran (cannot happen today: FT8 runs from the start) */
@@ -2468,7 +2581,7 @@ static void on_key(const key_ev_t *e)
         if (e->kind == KE_PRESS) {
             if (radio_tune_left_ms() >= 0) {
                 radio_tune(false);
-            } else if (rs.state == RS_TX || qso_get().tx_enabled) {
+            } else if (rs.state == RS_TX || qso_get().tx_enabled || radio_tx_pending()) {
                 if (cfg.uart_log) {
                     console_printf("K halt by PTT\r\n");
                 }
@@ -2522,7 +2635,7 @@ static void on_key(const key_ev_t *e)
     if (e->key == K_HASH) {
         if (scr == SC_HELP) {
             go(help_from);
-        } else if (scr != SC_ABOUT && scr != SC_HOME && scr != SC_HFRX && clk_edit < 0) {
+        } else if (scr != SC_ABOUT && scr != SC_HOME && scr != SC_HFRX && scr != SC_WSPR && clk_edit < 0) {
             help_from = scr;
             go(SC_HELP);
         }
@@ -2644,6 +2757,8 @@ static void on_key(const key_ev_t *e)
                 menu_goto(ML_CUSTOM, 0);
             } else if (menu_sel == MI_FT8) {
                 menu_goto(ML_FT8, 0);
+            } else if (menu_sel == MI_CW) {
+                menu_goto(ML_CW, 0);
             } else if (menu_sel == MI_DISP) {
                 menu_goto(ML_GEN, 0);
             } else if (menu_sel == MI_ADV) {
@@ -2712,6 +2827,9 @@ static void on_key(const key_ev_t *e)
     case SC_HFRX:
         hfrx_key(e);
         break;
+    case SC_WSPR:
+        wspr_key(e);
+        break;
     }
     /* V/M: status, from the screens that are not editing */
     if (e->key == K_VM && scr != SC_MENU && scr != SC_STATUS && scr != SC_CLOCK && scr != SC_HOME) {
@@ -2766,12 +2884,49 @@ static void draw(void)
     case SC_HFRX:
         screen_hfrx();
         break;
+    case SC_WSPR:
+        screen_wspr();
+        break;
     }
     txbar();
     scr_drawn = scr;
 }
 
 volatile bool ui_hold; /* debug: no drawing */
+
+/* ---- the console's app requests (ui_open_app), carried out here as Home + OK would ---- */
+#define APP_REQ_NONE (-1)
+static volatile int app_req = APP_REQ_NONE;
+
+static void open_requested(void)
+{
+    int a = app_req;
+    if (scr == SC_MENU) {
+        leave_menu(); /* its changes saved, as BACK would */
+    }
+    home_ask = -1;
+    if (a == UI_APP_HOME) {
+        go(SC_HOME);
+    } else {
+        if (app_info[a].mode) {
+            ui_run_app(a); /* the old app stops */
+        }
+        home_open(a);
+    }
+    app_req = APP_REQ_NONE;
+}
+
+bool ui_open_app(int id)
+{
+    if (id != UI_APP_HOME && (id < 0 || id >= APP_COUNT || !app_info[id].ready)) {
+        return false;
+    }
+    app_req = id;
+    for (int i = 0; i < 300 && app_req != APP_REQ_NONE; i++) { /* leaving WSPR waits for its decode: up to 30 s */
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    return app_req == APP_REQ_NONE;
+}
 
 static void ui_task(void *arg)
 {
@@ -2790,6 +2945,9 @@ static void ui_task(void *arg)
             band_save = -1;
             settings_save();
         }
+        if (app_req != APP_REQ_NONE) {
+            open_requested();
+        }
         key_ev_t e;
         if (keys_get(&e, 100)) {
             on_key(&e);
@@ -2806,10 +2964,17 @@ static void ui_task(void *arg)
 const char *ui_screen_name(void)
 {
     static const char *const n[] = {"rx",     "waterfall", "qso",   "detail", "menu", "status",
-                                    "help",   "about",     "clock", "log",    "log-qso", "home", "hfrx"};
+                                    "help",   "about",     "clock", "log",    "log-qso", "home", "hf",   "wspr"};
+    _Static_assert(sizeof n / sizeof n[0] == SC_WSPR + 1, "a name for every screen");
     return (unsigned)scr < sizeof n / sizeof n[0] ? n[scr] : "?";
 }
 
 const char *ui_app_name(void) { return apps_running() >= 0 ? app_info[apps_running()].label : "-"; }
 
-void ui_start(void) { xTaskCreate(ui_task, "ui", 768, NULL, PRIO_UI, NULL); }
+/* The app "Switch to X?" asks about (console names: spaces as _), or "-" */
+const char *ui_ask_name(void) { return home_ask >= 0 ? app_info[home_ask].label : "-"; }
+
+void ui_start(void)
+{
+    xTaskCreate(ui_task, "ui", 768, NULL, PRIO_UI, NULL);
+}

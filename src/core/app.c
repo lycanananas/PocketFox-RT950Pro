@@ -77,12 +77,14 @@ bandcal_t bandcal[NBAND_SEL];
 
 bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
 
-/* FT4's frequencies of the presets (160 m and 60 m have none: FT8's) */
+/* the presets' frequencies in FT4 (160 m and 60 m have none: FT8's) and WSPR (the dial: signals at 1400-1600 Hz) */
 static const uint32_t ft4_dial[NBANDS] = {18104000u, 21140000u, 24919000u, 28180000u, 1840000u,
                                           3575000u,  5357000u,  7047500u,  10140000u, 14080000u};
-static bool dial_ft4;
+static const uint32_t wspr_dial[NBANDS] = {18104600u, 21094600u, 24924600u, 28124600u, 1836600u,
+                                           3568600u,  5287200u,  7038600u,  10138700u, 14095600u};
+static uint8_t dial_mode;
 
-void band_set_ft4(bool on) { dial_ft4 = on; }
+void band_set_mode(int m) { dial_mode = (uint8_t)m; }
 
 uint32_t band_dial(int b)
 {
@@ -93,7 +95,7 @@ uint32_t band_dial(int b)
         return cfg.custom_hz[b - BAND_QRG - 1];
     }
     int i = b >= 0 && b < NBANDS ? b : NBANDS - 1;
-    return dial_ft4 ? ft4_dial[i] : bands[i].dial;
+    return dial_mode == BAND_FT4 ? ft4_dial[i] : dial_mode == BAND_WSPR ? wspr_dial[i] : bands[i].dial;
 }
 
 const char *band_name(int b)
@@ -137,6 +139,28 @@ int settings_region(void) { return cfg.region < REGIONS ? cfg.region : REGION_1;
 bool dial_tx_ok(uint32_t d) { return bandplan_tx_ok(d + 200u, d + 3000u, (region_t)settings_region()); }
 
 bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
+
+const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
+
+static const int16_t cw_filter_w[CWF_TYPES] = {500, 1000, 1200, 2200, 3000};
+
+int cw_filter_by_hz(int hz)
+{
+    for (int i = 0; i < CWF_TYPES; i++) {
+        if (cw_filter_w[i] == hz) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int cw_filter_hz(void) { return cw_filter_w[cfg.cw_filter < CWF_TYPES ? cfg.cw_filter : 0]; }
+
+int cw_pitch_hz(void)
+{
+    int p = cfg.cw_pitch10 * 10;
+    return p >= CW_PITCH_MIN && p <= CW_PITCH_MAX ? p : CW_PITCH_DEFAULT;
+}
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
@@ -261,6 +285,12 @@ bool settings_load(void)
     }
     if (cfg.region >= REGIONS) {
         cfg.region = REGION_1;
+    }
+    if (cfg.cw_filter >= CWF_TYPES) {
+        cfg.cw_filter = CWF_500;
+    }
+    if (cfg.cw_pitch10 && (cfg.cw_pitch10 < CW_PITCH_MIN / 10 || cfg.cw_pitch10 > CW_PITCH_MAX / 10)) {
+        cfg.cw_pitch10 = 0;
     }
     for (int i = 0; i < NCUSTOM - 1; i++) {
         if (cfg.custom_hz[i] && !custom_ok(cfg.custom_hz[i])) {

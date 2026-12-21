@@ -15,6 +15,13 @@ address and undefined-behaviour sanitizers. CI runs it on every push. It needs f
 | `ftxmsg` | message encoding: the 79 tones of 22 messages against WSJT-X's (five pinned where PocketFox sends other bits that decode to the same text) |
 | `rx` | the FT8 receiver, `rx.c` as it is, on made-up slots (below) |
 | `qso` | the QSO sequencer and the QSO log on an emulated flash (below) |
+| `rx4` | the FT4 receiver, `rx.c` in its FT4 mode, on made-up 7.5 s slots (baseline `rx4_baseline.txt`) |
+| `cwkey` | the CW keyer: PARIS timing, gaps, weight, prosigns |
+| `hfrx` | the HF receiver: bands, steps, tuning |
+| `wsprcode` | WSPR coding: encoder, Fano decoder, unpacking (types 1-3), the call hash |
+| `wsprrx` | the WSPR receiver on 2-minute periods down to -26 dB: frequency, DT, SNR |
+
+On the radio: `tests/hil` (hardware-in-the-loop, README there).
 
 ## rx: the receiver
 

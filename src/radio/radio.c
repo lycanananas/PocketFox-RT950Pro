@@ -155,15 +155,22 @@ void radio_speaker(bool on)
 /* ---- tuning carrier ---- */
 static volatile bool tune_req, tune_on;
 static volatile uint32_t tune_left_ms;
+/* radio_halt() counts here; a tune or CW request keeps the count it was made at and is not keyed if a halt came
+ * after it (a halt between the request and the key would otherwise be lost: the key clears ftxtx_abort). */
+static volatile uint32_t halt_epoch, tune_epoch, cw_epoch;
+static volatile bool cw_req;
 
 void radio_tune(bool on)
 {
     if (on) {
+        tune_epoch = halt_epoch;
         tune_req = true;
     } else {
-        ftxtx_abort = true;
+        radio_halt();
     }
 }
+
+bool radio_tx_pending(void) { return tune_req || cw_req; }
 
 int32_t radio_tune_left_ms(void) { return tune_on ? (int32_t)tune_left_ms : -1; }
 
@@ -179,9 +186,18 @@ static void tune(void)
         radio_set_state(RS_RX, "Tune: wait, pause after TX");
         return;
     }
-    qso_halt(); /* the sequencer stays off while tuning */
+    if (rx_sink_active()) {
+        radio_set_state(RS_RX, "Tune: not while WSPR runs");
+        return;
+    }
+    uint32_t ep = tune_epoch;
+    qso_set_tx_quiet(false); /* the sequencer stays off while tuning (not radio_halt(): that would stop this) */
     rx_skip_slot(utc_slot());
-    ftxtx_abort = false;
+    ftxtx_abort = false; /* a halt from here on stops the key loop */
+    if (ep != halt_epoch) {
+        radio_set_state(RS_RX, "Tune: stopped");
+        return;
+    }
     radio_speaker(false);
     radio_tx_begin((uint16_t)(1500u - 56u));
     if (path_set(PATH_HF) != PATH_OK) {
@@ -272,6 +288,9 @@ const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12)
 
 void radio_halt(void)
 {
+    halt_epoch++;
+    tune_req = false;
+    cw_req = false;
     ftxtx_abort = true;
 }
 
@@ -293,8 +312,10 @@ int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bf
 
 void radio_hfrx(bool on)
 {
+    if (on != hf_want) {
+        qso_halt(); /* on: FT8 stops, no TX enable left behind; off: a CW message stops */
+    }
     if (on && !hf_want) {
-        qso_halt(); /* FT8 stops: no TX enable left behind */
         hf_new = true;
     }
     hf_want = on;
@@ -304,9 +325,22 @@ bool radio_hfrx_on(void) { return hf_want; }
 
 void radio_hfrx_set(const hfrx_t *s)
 {
+    hfrx_t c = *s;
+    if (c.rit > HFRX_RIT_MAX || c.rit < -HFRX_RIT_MAX) {
+        c.rit = c.rit > 0 ? HFRX_RIT_MAX : -HFRX_RIT_MAX;
+    }
     taskENTER_CRITICAL();
-    hf_set = *s;
+    hf_set = c;
     hf_new = true;
+    taskEXIT_CRITICAL();
+}
+
+void radio_cw_rx_changed(void)
+{
+    taskENTER_CRITICAL();
+    if (hf_set.mode == HFRX_CW) {
+        hf_new = true;
+    }
     taskEXIT_CRITICAL();
 }
 
@@ -364,11 +398,17 @@ static void hf_apply(void)
             si_ssb_sideband(usb); /* the next tune is a full one */
             si_vfo.khz = 0;
         }
-        uint32_t dial = s.mode == HFRX_CW ? s.hz - HFRX_CW_PITCH : s.hz;
+        static const uint8_t cw_bw[CWF_TYPES] = {SI_BW_500, SI_BW_1000, SI_BW_1200, SI_BW_2200, SI_BW_3000};
+        bool cw = s.mode == HFRX_CW;
+        e = si_ssb_bw(cw && cfg.cw_filter < CWF_TYPES ? cw_bw[cfg.cw_filter] : SI_BW_3000);
+        uint32_t dial = cw ? s.hz - (uint32_t)cw_pitch_hz() : s.hz;
         int32_t z = (int32_t)((int64_t)dial - (int64_t)dial * si_corr_ppb() / 1000000000);
+        si_vfo.rit = cw ? s.rit : 0; /* receive only: the CW key stays on s.hz */
         bool full = sivfo_set(&si_vfo, z) || up;
         /* USB and LSB alike: the chip's zero-beat is kHz * 1000 - BFO (measured with a carrier, 2026-12-20) */
-        e = si_ssb_set(si_vfo.khz, si_vfo.bfo, full);
+        if (e == SI_OK) {
+            e = si_ssb_set(si_vfo.khz, si_vfo.bfo, full);
+        }
         if (e != SI_OK) {
             si_vfo.khz = 0;
         }
@@ -384,7 +424,6 @@ static void hf_apply(void)
 /* ---- CW (test keyer): text sent on the HF receiver's frequency in CW mode, at cfg.power ---- */
 #define CW_RISE_US 5000u /* raised-cosine edges */
 static char cw_buf[64];
-static volatile bool cw_req;
 static int cw_wpm = 20, cw_weight = 50;
 static const char *cw_err;
 
@@ -394,6 +433,7 @@ bool radio_cw_send(const char *text)
         return false;
     }
     snprintf(cw_buf, sizeof cw_buf, "%s", text);
+    cw_epoch = halt_epoch;
     cw_req = true;
     return true;
 }
@@ -456,9 +496,15 @@ static void cw_send(void)
         radio_set_state(RS_RX, cw_err);
         return;
     }
-    ftxtx_abort = false;
+    ftxtx_abort = false; /* a halt from here on stops the elements (cw_put) */
+    if (cw_epoch != halt_epoch) {
+        cw_err = "CW: stopped";
+        radio_set_state(RS_RX, cw_err);
+        return;
+    }
     radio_speaker(false);
-    radio_tx_begin(HFRX_CW_PITCH);
+    int tone = cw_pitch_hz() - hf_now.rit; /* our key in the audio; off it (RIT far up): no blanking */
+    radio_tx_begin((uint16_t)(tone > 0 ? tone : 0));
     if (path_set(PATH_HF) != PATH_OK) {
         radio_tx_end();
         cw_err = "CW: relay";
@@ -512,6 +558,10 @@ static void hf_leave(void)
         if (e != SI_OK) {
             radio_set_state(RS_RX, si_strerror(e));
         }
+    }
+    si_err_t e = si_ssb_bw(SI_BW_3000); /* FT8 / FT4 / WSPR: the full width, not the CW filter */
+    if (e != SI_OK) {
+        radio_set_state(RS_RX, si_strerror(e));
     }
     si_ssb_sideband(true);
     pilot_reset();
@@ -1048,6 +1098,12 @@ static void radio_task(void *arg)
         uint32_t pos = (uint32_t)(now % RX_SLOT_MS);
         if (!rx_bk) {
             agc_poll(); /* the Si4732's gain */
+        }
+        if (rx_sink_active()) {
+            /* WSPR has the audio: no FT8 / FT4 key, and no calibration (it measures on FT8's waterfall) */
+            cal_band_wait = false;
+            cal_req = false;
+            continue;
         }
         if (ftxradio_poll(slot, pos)) {
             continue; /* the FT8 app transmitted */

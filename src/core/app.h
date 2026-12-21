@@ -32,7 +32,8 @@ typedef struct {
 } band_t;
 extern const band_t bands[NBANDS];
 uint32_t band_dial(int b);    /* dial of a preset, or of a Custom frequency (0: that one is not set) */
-void band_set_ft4(bool on);   /* the presets' FT4 frequencies (the FT4 app) instead of FT8's */
+enum { BAND_FT8 = 0, BAND_FT4, BAND_WSPR };
+void band_set_mode(int m);    /* the presets' frequencies of that mode (the app that runs) */
 const char *band_name(int b); /* "10m", ..., "Custom 1" ... "Custom 4" */
 /* The band d steps up or down: the presets in frequency order (160 m ... 10 m), then the Custom frequencies that
  * are set (Custom 1 always is). */
@@ -59,6 +60,17 @@ typedef enum { RX_SI4732 = 0, RX_BK4829, RX_CHIPS } rx_chip_t;
  * (the default), or the older segment methods, or off. */
 typedef enum { DRIFT_COSTAS = 0, DRIFT_LINE, DRIFT_PIECE, DRIFT_OFF, DRIFT_TYPES } drift_fix_t;
 extern const char *const pick_names[PICK_TYPES];
+
+/* CW receive filter (cfg.cw_filter): the Si4732's SSB audio filters (si4732.h); 500 Hz is the default. */
+typedef enum { CWF_500 = 0, CWF_1000, CWF_1200, CWF_2200, CWF_3000, CWF_TYPES } cw_filter_t;
+extern const char *const cw_filter_names[CWF_TYPES]; /* "500 Hz", "1.0 kHz", ... */
+/* CW pitch: a station on the frequency shown is heard at this tone. Inside the 500 Hz filter (300-850 Hz). */
+#define CW_PITCH_MIN     400
+#define CW_PITCH_MAX     800
+#define CW_PITCH_DEFAULT 600
+int cw_pitch_hz(void); /* cfg.cw_pitch10 checked */
+int cw_filter_by_hz(int hz); /* 500, 1000, 1200, 2200, 3000 -> cw_filter_t; -1 none */
+int cw_filter_hz(void);      /* cfg.cw_filter's width, Hz */
 
 typedef enum { PWR_LOW = 0, PWR_MED, PWR_HIGH, PWR_LEVELS } power_t;
 extern const char *const power_names[PWR_LEVELS];
@@ -94,7 +106,8 @@ typedef struct {
     uint8_t rx;        /* rx_chip_t (was reserved 0: old settings get the Si4732) */
     uint8_t drift;     /* drift_fix_t (v5) */
     uint8_t region;    /* region_t, the band plan (was reserved 0: old settings get region 1) */
-    uint8_t rsv[2];
+    uint8_t cw_pitch10; /* CW pitch, 10 Hz units, CW_PITCH_MIN..MAX / 10; 0 (was reserved 0): CW_PITCH_DEFAULT */
+    uint8_t cw_filter;  /* cw_filter_t (was reserved 0: old settings get 500 Hz) */
     uint32_t custom_hz[NCUSTOM - 1]; /* Custom 2-4 dial frequencies, Hz; 0 not set (v6) */
     uint32_t crc;
 } settings_t;

@@ -54,7 +54,7 @@ uint32_t hfrx_step_hz(const hfrx_t *s)
     return t[s->step < n ? s->step : n - 1];
 }
 
-hfrx_t hfrx_default(void) { return (hfrx_t){7100000u, HFRX_LSB, STEP_SSB}; }
+hfrx_t hfrx_default(void) { return (hfrx_t){7100000u, HFRX_LSB, STEP_SSB, 0}; }
 
 uint32_t hfrx_tune(const hfrx_t *s, int d)
 {

@@ -25,8 +25,12 @@ const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 2491
                               {"160m", 1840000},  {"80m", 3573000},   {"60m", 5357000},   {"40m", 7074000},
                               {"30m", 10136000},  {"20m", 14074000}};
 bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
+static int sim_mode; /* band_set_mode: 10 m's preset per mode, enough for the screens */
 uint32_t band_dial(int b)
 {
+    if (b == 3 && sim_mode != BAND_FT8) {
+        return sim_mode == BAND_FT4 ? 28180000u : 28124600u;
+    }
     return b == BAND_QRG ? cfg.qrg_hz : band_custom(b) ? cfg.custom_hz[b - BAND_QRG - 1] : bands[b].dial;
 }
 int band_step(int b, int d)
@@ -59,6 +63,8 @@ const char *band_name(int b)
 bool band_tx_ok(int b) { return !band_custom(b) || (band_dial(b) >= 28000000 && band_dial(b) < 29700000); }
 bool dial_tx_ok(uint32_t d) { return d >= 28000000u && d < 29700000u; }
 int settings_region(void) { return cfg.region < REGIONS ? cfg.region : REGION_1; }
+const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
+int cw_pitch_hz(void) { return cfg.cw_pitch10 ? cfg.cw_pitch10 * 10 : CW_PITCH_DEFAULT; }
 bool settings_save(void) { return true; }
 uint64_t utc_ms(void) { return T0 + sim_ms; }
 bool utc_valid(void) { return true; }
@@ -129,6 +135,7 @@ void radio_hfrx(bool on) { hf_sim_on = on; }
 bool radio_hfrx_on(void) { return hf_sim_on; }
 void radio_hfrx_set(const hfrx_t *h) { hf_sim = *h; }
 hfrx_t radio_hfrx_get(void) { return hf_sim; }
+void radio_cw_rx_changed(void) {}
 int radio_hfrx_err(void) { return 0; }
 bool radio_cw_send(const char *t) { (void)t; return true; }
 void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err)
@@ -159,6 +166,7 @@ void radio_calibrate(void) {}
 static int32_t tune_ms = -1;
 void radio_tune(bool on) { tune_ms = on ? 30000 : -1; }
 int32_t radio_tune_left_ms(void) { return tune_ms; }
+bool radio_tx_pending(void) { return false; }
 uint32_t ftxradio_tx_wait_ms(int parity)
 {
     uint64_t now = utc_ms();
@@ -210,7 +218,31 @@ uint32_t rx_wf_count(void) { return 4000; }
 uint32_t rx_slot_ms(void) { return 15000u; }
 bool rx_ft4(void) { return false; }
 void rx_set_ft4(bool on) { (void)on; }
-void band_set_ft4(bool on) { (void)on; }
+void band_set_mode(int m) { sim_mode = m; }
+static bool wspr_sim_on;
+void wspr_rx_start(void) { wspr_sim_on = true; }
+void wspr_rx_stop(void) { wspr_sim_on = false; }
+bool wspr_rx_on(void) { return wspr_sim_on; }
+static const wspr_msg_t wspr_sim[] = {
+    {0, -21, 3, 0, 1462, "K1ABC FN42 37"}, {0, -14, -1, 1, 1531, "SP9ABC KO02 23"},
+    {1, -26, 2, -1, 1497, "W1ABC FN31 33"}, {1, -8, 0, 0, 1588, "DL1ABC JO62 30"},
+    {2, -18, 1, 0, 1420, "G4ABC IO91 37"}, {2, -24, 4, 2, 1544, "<PJ4/K1ABC> FK52"},
+};
+uint32_t wspr_msg_count(void) { return 6; }
+bool wspr_msg_get(uint32_t seq, wspr_msg_t *out)
+{
+    if (seq >= 6u) {
+        return false;
+    }
+    *out = wspr_sim[seq];
+    out->period += (int32_t)(utc_ms() / WSPR_PERIOD_MS) - 3;
+    return true;
+}
+wspr_stat_t wspr_stats(void)
+{
+    int32_t p = (int32_t)(utc_ms() / WSPR_PERIOD_MS);
+    return (wspr_stat_t){.period = p, .rows = 120, .last_period = p - 1, .last_dec = 2, .last_cands = 9, .last_ms = 2140};
+}
 const char *const gps_mode_names[GPS_MODES] = {"off", "time", "time+locator"};
 gps_status_t gps_status(void) { return (gps_status_t){.on = true, .heard = true, .fix = true, .sats = 9, .grid = "JO90ab"}; }
 void gps_poll(void) {}
@@ -407,7 +439,12 @@ int main(int argc, char **argv)
     shot("home-hfrx");
     ui_run_app(APP_CW);
     go(SC_HFRX);
+    hf_sim.rit = 120; /* a station 120 Hz up, heard at the pitch */
     shot("cw");
+    hf_sim.rit = 0;
+    ui_run_app(APP_WSPR);
+    go(SC_WSPR);
+    shot("wspr");
     hfrx_t keep = hf_sim;
     ui_run_app(APP_FT8);
     hf_sim = keep;
@@ -420,6 +457,13 @@ int main(int argc, char **argv)
 
     go(SC_RX);
     shot("rx");
+    ui_run_app(APP_FT4); /* the same receive screen: the header names the mode */
+    hf_sim = keep;
+    shot("rx-ft4");
+    ui_run_app(APP_FT8);
+    hf_sim = keep;
+    hf_sim.mode = HFRX_USB;
+    hf_sim.hz = 14195000;
 
     /* a QSO answering our CQ */
     q_now = (qso_t){.active = true, .tx_enabled = true, .cq = false, .step = 2, .parity = 1, .hz = 1625, .repeats = 1,
@@ -448,6 +492,8 @@ int main(int argc, char **argv)
     shot("menu");
     menu_goto(ML_FT8, 0);
     shot("menu-ft8");
+    menu_goto(ML_CW, 0);
+    shot("menu-cw");
     menu_goto(ML_GEN, 0);
     shot("menu-general");
     menu_goto(ML_CUSTOM, 1);

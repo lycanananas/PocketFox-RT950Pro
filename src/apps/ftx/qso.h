@@ -41,6 +41,7 @@ void qso_call_cq(void);                 /* Tx6, our parity: the next slot */
 bool qso_reply(const rx_msg_t *m);      /* answer this message (CQ or one that calls us) */
 void qso_pick(uint8_t step);            /* 1-6 */
 void qso_set_tx(bool on);
+void qso_set_tx_quiet(bool on); /* the TX enable only (no radio_halt): for the radio's own tune key */
 void qso_toggle_tx(void);
 void qso_halt(void);                    /* TX off now (the radio stops a transmission) */
 void qso_clear(void);
