@@ -91,7 +91,6 @@ static settings_t sample(void)
     s.cw_wpm = 25;
     s.cw_weight = 55;
     s.cw_keyer = CWK_IAMBIC_A;
-    s.wspr_tx_pct = 20;
     return s;
 }
 
@@ -113,7 +112,7 @@ static void expect(const settings_t *s, size_t upto, const char *what)
         F(gps),    F(cq_slot),   F(agc),     F(rx),      F(drift),    F(region),   F(cw_pitch10), F(cw_filter), F(custom_hz[0]), F(custom_hz[1]),
         F(custom_hz[2]), F(mode_band[0]), F(mode_band[1]), F(mode_band[2]), F(hf_rx.hz), F(hf_rx.mode),
         F(hf_rx.step), F(hf_cw.hz), F(hf_cw.rit), F(fm.vfo[0].hz), F(fm.vfo[1].shift_hz), F(fm.vfo[1].tone_rx),
-        F(fm.vfo[1].state), F(fm.active), F(fm.vfo[0].squelch), F(fm.vfo[1].squelch), F(cw_wpm), F(cw_weight), F(cw_keyer), F(wspr_tx_pct),
+        F(fm.vfo[1].state), F(fm.active), F(fm.vfo[0].squelch), F(fm.vfo[1].squelch), F(cw_wpm), F(cw_weight), F(cw_keyer),
 #undef F
     };
     for (size_t i = 0; i < sizeof f / sizeof f[0]; i++) {

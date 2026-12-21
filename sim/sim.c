@@ -89,7 +89,6 @@ void radio_cw_calibrate(void) {}
 bool radio_cw_fix(int32_t *hz) { *hz = cw_fix_sim; return cw_fix_sim != 0; }
 void radio_cw_speed(int wpm, int weight) { (void)wpm; (void)weight; }
 void radio_halt(void) {}
-wsprtx_stat_t wsprtx_stats(void) { return (wsprtx_stat_t){-1, -100, NULL}; }
 static fm_stat_t fm_sim = {.dbm = {-93, -127}, .open = {true, false}, .ant = {true, true}, .heard = 0};
 void fm_changed(void) {}
 void fm_ptt(bool down) { (void)down; }
@@ -107,7 +106,6 @@ bool fmmem_get(int band, int i, fm_mem_t *m)
 }
 int fmmem_next(int band, int i, int d) { (void)i; (void)d; return band == FMB_70CM ? 4 : -1; }
 bool fmmem_put(int band, int i, const fm_mem_t *m) { (void)band; (void)i; (void)m; return true; }
-void wsprtx_poll(void) {}
 int cw_pitch_hz(void) { return cfg.cw_pitch10 ? cfg.cw_pitch10 * 10 : CW_PITCH_DEFAULT; }
 int cw_filter_hz(void)
 {

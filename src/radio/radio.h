@@ -76,13 +76,6 @@ void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err);
 void radio_cw_calibrate(void);
 bool radio_cw_fix(int32_t *hz);
 
-/* WSPR transmit (the WSPR app runs): the 162 symbols keyed 1 s into 2-minute period `period` (UTC minutes / 2) with
- * tone 0 at audio_hz over the band's dial, at cfg.power; amateur bands only. False: one is waiting, or WSPR does not run. radio_wspr_pending: the period of the one waiting or
- * being sent (false: none). */
-#define WSPR_TX_SYMS 162
-bool radio_wspr_send(const uint8_t *sym, uint16_t audio_hz, int32_t period);
-bool radio_wspr_pending(int32_t *period);
-
 /* For the console: run something that needs the radio's bus in the radio task. */
 typedef void (*radio_fn_t)(void *arg);
 bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms);

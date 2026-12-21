@@ -136,7 +136,7 @@
 - RF relay: switch only when muted, 10 ms settle, at most 10 switches per minute.
 - PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
   TX timeouts per mode (the maintainer, 2026-12-21): FT8 messages (key <= 15 s), FT4 (<= 7 s), the tuning carrier
-  (<= 30 s), WSPR (<= 112 s), all fixed; CW (one transmission, 1 minute by default) and FM voice (3 minutes by
+  (<= 30 s), all fixed (WSPR receives only: its transmitter was removed on 2026-12-21); CW (one transmission, 1 minute by default) and FM voice (3 minutes by
   default) set in Settings, 30 s to 10 minutes; the MCU temperature logged in every TX test (FM with TX asked for
   2026-12-21; `txleak_start_fm`, VHF / UHF TX selects PB1 / PE7 only there) only inside the amateur
   bands `bandplan.c` marks `tx_hw` (17/15/12/10 m, and 2 m / 70 cm since their spectrum measurement of 2026-12-21,

@@ -30,7 +30,6 @@
 #define TXPA_TUNE_MAX_MS 30000u /* PA stage: a steady carrier for tuning an antenna tuner, asked for 2026-12-10 */
 #define TXPA_CW_MAX_MS  600000u /* the longest CW timeout the settings offer (cw_tot_ms) */ /* PA stage: one CW transmission (the user: no CW TX limits, MCU temperature watched;
                                  * this only stops a stuck key) */
-#define TXPA_WSPR_MAX_MS 112000u /* PA stage: a WSPR transmission (110.6 s), approved by the maintainer 2026-12-21 */
 #define TXPA_FM_MAX_MS  600000u /* PA stage: one FM voice transmission, the longest timeout the settings offer
                                  * (fm_tot_ms; 3 minutes by default), the maintainer 2026-12-21 */
 #define TXPA_DRIVE_MAX  0xFAu /* PA drive (DAC2, 8 bits) ceiling: the factory HF High level (user: full power, 2026-12-10) */

@@ -164,7 +164,7 @@ typedef struct {
     fm_cfg_t fm;
     uint8_t cw_weight;    /* 0: 50 */
     uint8_t cw_keyer;     /* cw_keyer_t */
-    uint8_t wspr_tx_pct;  /* WSPR: percent of the 2-minute periods we transmit in; 0 receive only */
+    uint8_t spare_wspr;   /* unused (was the WSPR transmit share; WSPR receives only), kept 0 */
     uint8_t sidetone;     /* sidetone_t */
     uint8_t cw_tot;       /* CW TX timeout: tx_tot_s index + 1; 0: 1 minute */
     uint8_t fm_tot;       /* FM TX timeout: tx_tot_s index + 1; 0: 3 minutes */

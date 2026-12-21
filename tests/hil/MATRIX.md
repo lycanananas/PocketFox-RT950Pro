@@ -18,8 +18,8 @@ VFO B); on 2 m and 70 cm the BK4829. Transmit is always the BK4829 and the PA.
 |---|---|---|---|---|---|---|
 | 40 m (RX only, Si4732) | F | F | F | F | F (USB, LSB, AM) | - |
 | 10 m (Si4732) | Q | F | F | Q | F (USB, LSB, AM) | Q * |
-| 2 m (BK4829) | Q | F | F | Q  | - | Q |
-| 70 cm (BK4829) | F | F  | F | F  | - | F |
+| 2 m (BK4829) | Q | F | F | new | - | Q |
+| 70 cm (BK4829) | F | F  | F | new | - | F |
 
 \* FM on 10 m: the BK4829, VFO B.
 
@@ -42,16 +42,17 @@ Every transmit test keys at **High** power (the Power test alone steps Low, Medi
 callsign and locator for itself if the radio has none (`SP9ABC`, `JO90`: into the attenuators only) and sets them
 back afterwards.
 
-| Band | FT8 | FT4 | WSPR | CW | FM | Tune |
-|---|---|---|---|---|---|---|
-| 10 m | Q  | F | F | Q | F  | Q |
-| 2 m | Q | F | F | Q  | Q (CTCSS + DCS) | Q  |
-| 70 cm | F | F  | F | F  | F | F  |
+| Band | FT8 | FT4 | CW | FM | Tune |
+|---|---|---|---|---|---|
+| 10 m | Q  | F | Q | F  | Q |
+| 2 m | Q | F | new | Q (CTCSS + DCS) | Q  |
+| 70 cm | F | F  | new | F | F  |
+
+WSPR receives only (its transmitter was removed on 2026-12-21): no TX column.
 
 | Mode | What a cell checks |
 |---|---|
 | FT8 / FT4 | A CQ decoded by jt9: frequency +-25 Hz on HF, +-150 Hz on 2 m / 70 cm (the radio's crystal, uncorrected there), DT +-0.5 s, the key within its limit (FT8 15 s, FT4 7 s). |
-| WSPR | wsprd decodes "CALL LOC 30"; the key within 112 s. |
 | CW | The text's elements at the WPM asked (+-2 %); the key-up level well under the key-down level. |
 | FM | The carrier on frequency (+-2 kHz), the sub-tone (CTCSS or DCS), the repeater offset. |
 | Tune | The carrier at the dial + 1500 Hz; it stops by itself after 30 s. |

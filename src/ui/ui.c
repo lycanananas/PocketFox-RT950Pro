@@ -12,7 +12,6 @@
 #include "console.h"
 #include "cwdec.h"
 #include "cwrx.h"
-#include "wsprtx.h"
 #include "fmradio.h"
 #include "fmtone.h"
 #include "fmmem.h"
@@ -461,7 +460,7 @@ static void txbar(void)
             row(r, b, C_BLACK, C_YELLOW);
         }
     } else if (apps_running() == APP_WSPR) {
-        row(r, cfg.wspr_tx_pct ? " 0 TX %  A/B/C band  PTT stop" : " Receive only  0 TX  A/B/C", C_GRAY, C_DGRAY);
+        row(r, " Receive only  A/B/C band", C_GRAY, C_DGRAY);
     } else if (hf_app()) {
         if (rs.err && (radio_hfrx_err() || apps_running() == APP_CW)) {
             snprintf(b, sizeof b, " %s", rs.err);
@@ -2210,7 +2209,7 @@ static const help_t help_cw[] = {
     {"*", "zero on a signal"},  {"OK", "CW settings"},       {"1-4", "send a message"},
     {"5", "clear the text"},    {"0 0-9", "kHz, OK: go there"}, {"ABC", "next ham band"},
 };
-static const help_t help_wspr[] = {{"0", "TX share of periods"}, {"ABC *", "band up / down"}, {"BACK", "Home"}};
+static const help_t help_wspr[] = {{"ABC *", "band up / down"}, {"BACK", "Home"}};
 static const help_t help_fm[] = {
     {"PTT", "talk"},           {"knob", "tune / memory"},       {"LT RT", "VFO on / mute / off"},
     {"ABC", "VFO A / B"},      {"1-9", "MHz, then kHz"},        {"0", "VFO B: 10m / 70cm"},
@@ -2554,9 +2553,6 @@ static void state_poll(void)
     if (paddle != console_pins_lent()) {
         console_lend_pins(paddle);
     }
-    if (apps_running() == APP_WSPR) {
-        wsprtx_poll();
-    }
     state_keep();
     if (state_at && xTaskGetTickCount() - state_at >= pdMS_TO_TICKS(5000) && !radio_busy() && scr != SC_MENU) {
         state_at = 0;
@@ -2691,22 +2687,11 @@ static void screen_wspr(void)
     if (toast_on()) {
         row(1, toast_text, C_CY, C_DARK);
     } else {
-        if (cfg.wspr_tx_pct) {
-            rowf(1, C_YELLOW, C_DARK, " WSPR  TX %u %% of periods", cfg.wspr_tx_pct);
-        } else {
-            row(1, " WSPR  2-minute periods", C_YELLOW, C_DARK);
-        }
+        row(1, " WSPR  receive only (beta)", C_YELLOW, C_DARK);
     }
     uint64_t now = utc_ms();
     uint32_t pos = (uint32_t)(now % WSPR_PERIOD_MS) / 1000u;
-    wsprtx_stat_t ts = wsprtx_stats();
-    if (radio_status().state == RS_TX) {
-        rowf(2, C_WHITE, C_RED, " Transmitting  %lus left", (unsigned long)(pos < 112u ? 112u - pos : 0u));
-    } else if (ts.next >= 0) {
-        rowf(2, C_BLACK, C_YELLOW, " TX in the next period: %lus", (unsigned long)(120u - pos));
-    } else if (cfg.wspr_tx_pct && ts.why) {
-        rowf(2, C_LRED, C_BLACK, " No TX: %.21s", ts.why);
-    } else if (s.decoding) {
+    if (s.decoding) {
         row(2, " Decoding", C_CY, C_BLACK);
     } else if (pos < 114u) {
         rowf(2, C_WHITE, C_BLACK, " Receiving  decode in %lus", (unsigned long)(114u - pos));
@@ -2737,31 +2722,9 @@ static void screen_wspr(void)
     }
 }
 
-static const uint8_t wspr_pcts[] = {0, 10, 20, 33, 50};
-
-static void wspr_pct_step(int d)
-{
-    int k = 0;
-    for (int j = 0; j < (int)sizeof wspr_pcts; j++) {
-        if (wspr_pcts[j] == cfg.wspr_tx_pct) {
-            k = j;
-        }
-    }
-    cfg.wspr_tx_pct = wspr_pcts[(k + (int)sizeof wspr_pcts + d) % (int)sizeof wspr_pcts];
-}
-
 static void wspr_key(const key_ev_t *e)
 {
-    if (e->key == K_0) {
-        wspr_pct_step(1);
-        if (!cfg.wspr_tx_pct) {
-            radio_halt(); /* one waiting does not go out */
-        }
-        settings_save();
-        char t[COLS + 1];
-        snprintf(t, sizeof t, cfg.wspr_tx_pct ? "WSPR TX %u %% of periods" : "WSPR receive only", cfg.wspr_tx_pct);
-        toast(t);
-    } else if (e->key == K_BACK) {
+    if (e->key == K_BACK) {
         go(SC_HOME);
     } else if (e->key == K_ABC || e->key == K_STAR) {
         int b = band_step(cfg.band, e->key == K_ABC ? 1 : -1);

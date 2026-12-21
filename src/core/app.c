@@ -315,9 +315,7 @@ bool settings_load(void)
     if (cfg.cw_weight && (cfg.cw_weight < 30u || cfg.cw_weight > 70u)) {
         cfg.cw_weight = 0;
     }
-    if (cfg.wspr_tx_pct > 50u) {
-        cfg.wspr_tx_pct = 0;
-    }
+    cfg.spare_wspr = 0;
     for (int v = 0; v < 2; v++) {
         if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].step >= FM_STEPS || cfg.fm.vfo[v].squelch > 9u ||
             !fm_tone_valid(cfg.fm.vfo[v].tone_rx) || !fm_tone_valid(cfg.fm.vfo[v].tone_tx)) {

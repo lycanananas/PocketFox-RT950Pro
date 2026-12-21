@@ -1497,8 +1497,6 @@ def in_app(c, mode, band):
     finally:
         c.cmd("halt")
         c.cmd("qso clear")
-        if mode == "wspr":
-            c.cmd("wsprtx off")
         if info(c, "app") != mode.upper():
             c.cmd(f"app {mode}", timeout=35)
         set_value(c, "band", b0)
@@ -1759,33 +1757,6 @@ def ftx_tx(c, r, mode, band, hz_tol=25):
     return x
 
 
-def wsprd(audio, fa=12000):
-    """WSJT-X's wsprd on a 2-minute period's audio (period start at 0): [(snr, dt, MHz, text)]"""
-    import tempfile
-    import wave
-
-    import numpy as np
-    a = np.zeros(114 * fa)
-    a[:min(len(a), len(audio))] = audio[:len(a)]
-    a = (a / (np.max(np.abs(a)) + 1e-9) * 20000).astype(np.int16)
-    with tempfile.TemporaryDirectory() as d:
-        w = wave.open(f"{d}/w.wav", "wb")
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(fa)
-        w.writeframes(a.tobytes())
-        w.close()
-        out = subprocess.run(["wsprd", "-a", d, "-f", "28.1246", "w.wav"], capture_output=True, text=True,
-                             timeout=120, cwd=d).stdout
-    res = []
-    for line in out.splitlines():
-        # the first column is a piece of the file's name (its "date"): anchor on the MHz column instead
-        m = re.search(r"(-?\d+)\s+(-?[\d.]+)\s+(\d+\.\d{6})\s+-?\d+\s+(.*?)\s*$", line)
-        if m:
-            res.append((int(m.group(1)), float(m.group(2)), float(m.group(3)), " ".join(m.group(4).split())))
-    return res
-
-
 # CQ at High, decoded by jt9: the HackRF's reference is off by up to about 2 ppm (50 Hz at 28 MHz), the BK4829's
 # crystal about +10 Hz on 2 m and +45 Hz on 70 cm (inside jt9's search): +-25 Hz on 10 m, +-150 Hz above.
 @test("radio", "hackrf", "tx")
@@ -1825,57 +1796,6 @@ def tx_ft4_2m(c, r):
 def tx_ft4_70cm(c, r):
     """FT4 CQ on 70 cm (432.174 MHz) at High (ftx_tx)."""
     ftx_tx(c, r, "ft4", "70cm", hz_tol=150)
-
-
-def wspr_tx(c, r, band):
-    """WSPR transmit on `band` at High (`wsprtx 1500`): the HackRF records the 2-minute period and WSJT-X's wsprd
-    decodes "CALL LOC 30"; 110.6 s keyed (MCU temperature logged). Needs a callsign and a 4-character locator."""
-    import tempfile
-    sync_clock(c)
-    st = settings(c)
-    want = f"{st.get('call', '')} {st.get('grid', '')[:4]} 30"
-    with in_app(c, "wspr", band), changed(c, power="2"):
-        r["temp_key"] = field(c.cmd("temp"), "temp")
-        out = " ".join(c.cmd("wsprtx 1500"))
-        m = re.search(r"period (\d+) in (\d+) ms", out)
-        assert m, f"wsprtx: {out}"
-        p0 = int(m.group(1)) * 120.0
-        dial = DIALS["wspr"][band]
-        with tempfile.TemporaryDirectory() as d:
-            time.sleep(max(0, p0 - 0.5 - time.time()))
-            rec = RF.record(f"{d}/w.iq", dial - 250_000, 116.0)
-            lines = c.listen(max(0, p0 + 116 - time.time()), stop="K wspr tx period")
-            rec.wait(timeout=60)
-            skip = max(0.0, (p0 - rec.t0) - 0.30)
-            audio = RF.usb_audio(f"{d}/w.iq", 250_000, skip_s=skip)
-            import numpy as np
-            np.save(CACHE / "last_wspr_tx_audio.npy", audio.astype(np.float32))  # for a look when it fails
-            r["decoded"] = wsprd(audio)
-        r["key"] = [x for x in lines if x.startswith("K wspr")]
-        r["temp_after"] = field(c.cmd("temp"), "temp")
-    hit = [x for x in r["decoded"] if x[3] == want]
-    assert hit, f"{want!r} not decoded: {r['decoded']} ({r['key']})"
-    held = re.search(r"(\d+) ms rc 0", " ".join(r["key"]))
-    assert held and 109000 <= int(held.group(1)) <= 112000, f"keyed: {r['key']}"
-    r["cell"] = f"{hit[0][0]} dB, {int(held.group(1)) / 1000:.1f} s"
-
-
-@test("radio", "hackrf", "tx")
-def tx_wspr_10m(c, r):
-    """WSPR on 10 m (28.1246 MHz) at High (wspr_tx)."""
-    wspr_tx(c, r, "10m")
-
-
-@test("radio", "hackrf", "tx")
-def tx_wspr_2m(c, r):
-    """WSPR on 2 m (144.489 MHz) at High (wspr_tx)."""
-    wspr_tx(c, r, "2m")
-
-
-@test("radio", "hackrf", "tx")
-def tx_wspr_70cm(c, r):
-    """WSPR on 70 cm (432.300 MHz) at High (wspr_tx)."""
-    wspr_tx(c, r, "70cm")
 
 
 @test("radio", "hackrf", "tx")
@@ -2298,7 +2218,7 @@ def si_grid(c, r):
 # A cell: (suite, tests[, why none]) with suite "Q" (quick and full) or "F" (full only); "-": nothing applies; no
 # tests: the report says "no test yet".
 RX_COLS = ("FT8", "FT4", "WSPR", "CW", "SSB / AM", "FM")
-TX_COLS = ("FT8", "FT4", "WSPR", "CW", "FM", "Tune")
+TX_COLS = ("FT8", "FT4", "CW", "FM", "Tune")  # WSPR receives only (transmit removed 2026-12-21)
 NEED_CW_BK = "the firmware: CW on the BK4829 (2 m / 70 cm)"
 RX_ROWS = [
     ("40 m (RX only, Si4732)", [("F", ["rx_ft8_40m"]), ("F", ["rx_ft4_40m"]), ("F", ["rx_wspr_40m"]),
@@ -2311,11 +2231,11 @@ RX_ROWS = [
                         ("F", [], NEED_CW_BK), "-", ("F", ["rx_fm_70cm"])]),
 ]
 TX_ROWS = [
-    ("10 m", [("Q", ["tx_ft8_10m"]), ("F", ["tx_ft4_10m"]), ("F", ["tx_wspr_10m"]), ("Q", ["tx_cw_10m"]),
+    ("10 m", [("Q", ["tx_ft8_10m"]), ("F", ["tx_ft4_10m"]), ("Q", ["tx_cw_10m"]),
               ("F", ["tx_fm_10m", "tx_fm_shift_10m"]), ("Q", ["tx_tune_10m"])]),
-    ("2 m", [("Q", ["tx_ft8_2m"]), ("F", ["tx_ft4_2m"]), ("F", ["tx_wspr_2m"]), ("Q", [], NEED_CW_BK),
+    ("2 m", [("Q", ["tx_ft8_2m"]), ("F", ["tx_ft4_2m"]), ("Q", [], NEED_CW_BK),
              ("Q", ["tx_fm_2m"]), ("Q", ["tx_tune_2m"])]),
-    ("70 cm", [("F", ["tx_ft8_70cm"]), ("F", ["tx_ft4_70cm"]), ("F", ["tx_wspr_70cm"]), ("F", [], NEED_CW_BK),
+    ("70 cm", [("F", ["tx_ft8_70cm"]), ("F", ["tx_ft4_70cm"]), ("F", [], NEED_CW_BK),
                ("F", ["tx_fm_70cm"]), ("F", ["tx_tune_70cm"])]),
 ]
 RX_MORE = [("First slot after our TX (10 m)", ("F", [])), ("Strong next to weak (10 m)", ("F", []))]

@@ -60,6 +60,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes
   am|usb|lsb in the HF receiver and cw in the CW app, where it also keeps to the amateur bands as the screen does.
 - HF receiver: the key line fits the screen (BACK Home was cut off); # is still help.
+- WSPR receives only, marked beta: its transmitter is gone (key 0 in WSPR, the TX share setting, console `wsprtx`
+  and `set wsprtx`, WSPR TX on 10 m / 2 m / 70 cm and its HIL tests). WSPR needs a frequency held to well under
+  1 Hz for 2 minutes, more than the radio gives reliably.
 - One way to type text everywhere: callsign, locator, Custom frequencies, the clock and FM memory names all take
   letters from 0-9 as on a phone, the knob or UP/DOWN step the character under the cursor, LEFT/RIGHT move it and *
   deletes the character before it. The callsign and locator could only be stepped with the knob before, and LEFT

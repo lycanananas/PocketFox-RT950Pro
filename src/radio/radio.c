@@ -171,7 +171,6 @@ static volatile uint32_t tune_left_ms;
  * after it (a halt between the request and the key would otherwise be lost: the key clears ftxtx_abort). */
 static volatile uint32_t halt_epoch, tune_epoch, cw_epoch;
 static volatile bool cw_req;
-static volatile bool wspr_req; /* a WSPR transmission asked for (radio_wspr_send) */
 
 void radio_tune(bool on)
 {
@@ -183,7 +182,7 @@ void radio_tune(bool on)
     }
 }
 
-bool radio_tx_pending(void) { return tune_req || cw_req || wspr_req; }
+bool radio_tx_pending(void) { return tune_req || cw_req; }
 
 int32_t radio_tune_left_ms(void) { return tune_on ? (int32_t)tune_left_ms : -1; }
 
@@ -308,7 +307,6 @@ void radio_halt(void)
     halt_epoch++;
     tune_req = false;
     cw_req = false;
-    wspr_req = false;
     ftxtx_abort = true;
 }
 
@@ -782,107 +780,6 @@ static void cw_calibrate(void)
     }
     hf_now.mode = 0xFFu; /* tune again with the filter and the correction */
     hf_new = true;
-}
-
-/* ---- WSPR transmit ---- */
-#define WSPR_PERIOD_MS 120000u
-#define WSPR_KEY_AT_MS 1000u   /* into the period */
-#define WSPR_LATE_MS   1500u   /* later than this: not sent */
-static uint8_t wspr_sym[WSPR_TX_SYMS];
-static uint16_t wspr_audio;
-static volatile int32_t wspr_period;
-static volatile uint32_t wspr_epoch;
-
-bool radio_wspr_send(const uint8_t *sym, uint16_t audio_hz, int32_t period)
-{
-    if (wspr_req || mode_want != RM_FTX) {
-        return false;
-    }
-    memcpy(wspr_sym, sym, sizeof wspr_sym);
-    wspr_audio = audio_hz;
-    wspr_period = period;
-    wspr_epoch = halt_epoch;
-    wspr_req = true;
-    return true;
-}
-
-bool radio_wspr_pending(int32_t *period)
-{
-    *period = wspr_period;
-    return wspr_req;
-}
-
-static void wspr_send(void)
-{
-    uint64_t at = (uint64_t)wspr_period * WSPR_PERIOD_MS + WSPR_KEY_AT_MS, now = utc_ms();
-    if (now + 60u < at) {
-        return; /* not yet */
-    }
-    const char *err = NULL;
-    ftxtx_t p = {0};
-    uint32_t want = band_dial(cfg.band) + wspr_audio; /* tone 0 */
-    uint32_t c = (want - 56u) / 10u * 10u;             /* the carrier on a 10 Hz step: tone 0 = carrier + 56..65 Hz */
-    float m0 = ((float)(want - c) / FTXTX_TONE_B - 1.0f) * 256.0f;
-    float step = (12000.0f / 8192.0f) / FTXTX_TONE_B * 256.0f;
-    p.hz = c;
-    p.drive = power_drive(cfg.power, c);
-    p.exp = 2;
-    p.wspr = 1;
-    p.m0_x16 = (uint32_t)(m0 * 16.0f + 0.5f);
-    p.step_x16 = (uint32_t)(step * 16.0f + 0.5f);
-    p.sym = wspr_sym;
-    ftxtx_abort = false; /* a halt from here on stops it */
-    if (wspr_epoch != halt_epoch) {
-        err = "WSPR TX: stopped";
-    } else if (now > at + WSPR_LATE_MS) {
-        err = "WSPR TX: too late for the period";
-    } else if (!bandplan_tx_ok(c, c + 120u, (region_t)settings_region())) {
-        err = "WSPR TX: not in an amateur band we key";
-    } else if (txleak_pause_left_ms() > 0u) {
-        err = "WSPR TX: wait, pause after TX";
-    } else if (!p.drive) {
-        err = "WSPR TX: no power value for this frequency";
-    }
-    int rc = -1;
-    uint32_t held = 0;
-    if (!err) {
-        radio_speaker(false);
-        radio_tx_begin(wspr_audio);
-        if (path_set(radio_dial_path(band_dial(cfg.band))) != PATH_OK) {
-            err = "WSPR TX: relay";
-        } else {
-            vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
-            xSemaphoreTake(radio_lock, portMAX_DELAY);
-            radio_rs.state = RS_TX;
-            snprintf(radio_rs.tx_text, sizeof radio_rs.tx_text, "WSPR %u Hz", wspr_audio);
-            radio_rs.tx_slot = utc_slot();
-            xSemaphoreGive(radio_lock);
-            rc = ftxtx_run(&p, &held);
-            xSemaphoreTake(radio_lock, portMAX_DELAY);
-            radio_rs.tx_ms = held;
-            radio_rs.tx_rc = rc;
-            xSemaphoreGive(radio_lock);
-            if (rc == -50) {
-                err = "WSPR TX: stopped";
-            } else if (rc) {
-                err = "WSPR TX: cut";
-            }
-        }
-        radio_rx_path();
-        radio_rx_retune();
-        radio_tx_end();
-    }
-    ftxtx_abort = false;
-    wspr_req = false;
-    if (err) {
-        radio_set_state(RS_RX, err);
-    } else {
-        radio_clear_state(RS_RX);
-    }
-    if (cfg.uart_log) {
-        console_printf("K wspr tx period %ld %lu ms rc %d %s\r\n", (long)wspr_period, (unsigned long)held, rc,
-                       err ? err : "sent");
-    }
 }
 
 /* FT8 / FT4 / WSPR (from idle): the Si4732 in USB on the band's dial, decoding again from the next slot; calibrated
@@ -1466,9 +1363,6 @@ static void radio_task(void *arg)
             /* WSPR has the audio: no FT8 / FT4 key, and no calibration (it measures on FT8's waterfall) */
             cal_band_wait = false;
             cal_req = false;
-            if (wspr_req) {
-                wspr_send();
-            }
             continue;
         }
         if (ftxradio_poll(slot, pos)) {

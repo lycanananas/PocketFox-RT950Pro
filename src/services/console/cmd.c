@@ -587,13 +587,6 @@ static void cmd_set(const args_t *a)
                 return;
             }
             cfg.sidetone = (uint8_t)c;
-        } else if (!strcmp(k, "wsprtx")) {
-            int pc = atoi(v);
-            if (pc < 0 || pc > 50) {
-                cmd_err("wsprtx 0-50 (percent of the 2-minute periods; 0: receive only)");
-                return;
-            }
-            cfg.wspr_tx_pct = (uint8_t)pc;
         } else if (!strcmp(k, "cwtot") || !strcmp(k, "fmtot")) {
             int s = atoi(v), x = -1;
             for (int j = 0; j < TX_TOTS; j++) {
@@ -610,7 +603,7 @@ static void cmd_set(const args_t *a)
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|cwtot|fmtot|sidetone|wsprtx> <value>");
+            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|cwtot|fmtot|sidetone> <value>");
             return;
         }
     }
@@ -648,7 +641,7 @@ static void cmd_get(const args_t *a)
     bool busy;
     const char *e;
     radio_cw_get(&wpm, &weight, &busy, &e);
-    OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\nwsprtx=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone, cfg.wspr_tx_pct);
+    OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone);
     OUT("cwtot=%u\r\nfmtot=%u\r\n", tx_tot_s[tx_tot_index(cfg.cw_tot, 1)], tx_tot_s[tx_tot_index(cfg.fm_tot, 3)]);
     OUT("modeband=%u,%u,%u\r\n", cfg.mode_band[0], cfg.mode_band[1], cfg.mode_band[2]);
     cmd_ok();
