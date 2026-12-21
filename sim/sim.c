@@ -63,6 +63,8 @@ const char *band_name(int b)
 bool band_tx_ok(int b) { return !band_custom(b) || (band_dial(b) >= 28000000 && band_dial(b) < 29700000); }
 bool dial_tx_ok(uint32_t d) { return d >= 28000000u && d < 29700000u; }
 int settings_region(void) { return cfg.region < REGIONS ? cfg.region : REGION_1; }
+const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
+int cw_pitch_hz(void) { return cfg.cw_pitch10 ? cfg.cw_pitch10 * 10 : CW_PITCH_DEFAULT; }
 bool settings_save(void) { return true; }
 uint64_t utc_ms(void) { return T0 + sim_ms; }
 bool utc_valid(void) { return true; }
@@ -133,6 +135,7 @@ void radio_hfrx(bool on) { hf_sim_on = on; }
 bool radio_hfrx_on(void) { return hf_sim_on; }
 void radio_hfrx_set(const hfrx_t *h) { hf_sim = *h; }
 hfrx_t radio_hfrx_get(void) { return hf_sim; }
+void radio_cw_rx_changed(void) {}
 int radio_hfrx_err(void) { return 0; }
 bool radio_cw_send(const char *t) { (void)t; return true; }
 void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err)
@@ -436,7 +439,9 @@ int main(int argc, char **argv)
     shot("home-hfrx");
     ui_run_app(APP_CW);
     go(SC_HFRX);
+    hf_sim.rit = 120; /* a station 120 Hz up, heard at the pitch */
     shot("cw");
+    hf_sim.rit = 0;
     ui_run_app(APP_WSPR);
     go(SC_WSPR);
     shot("wspr");
@@ -487,6 +492,8 @@ int main(int argc, char **argv)
     shot("menu");
     menu_goto(ML_FT8, 0);
     shot("menu-ft8");
+    menu_goto(ML_CW, 0);
+    shot("menu-cw");
     menu_goto(ML_GEN, 0);
     shot("menu-general");
     menu_goto(ML_CUSTOM, 1);

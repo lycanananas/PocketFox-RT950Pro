@@ -399,15 +399,27 @@ static void cmd_cw(const args_t *a)
         radio_cw_speed(atoi(a->argv[2]), 0);
     } else if (a->argc > 2 && !strcmp(a->argv[1], "weight")) {
         radio_cw_speed(0, atoi(a->argv[2]));
+    } else if (a->argc > 2 && !strcmp(a->argv[1], "rit")) {
+        hfrx_t h = radio_hfrx_get();
+        if (h.mode != HFRX_CW) {
+            cmd_err("cw: run the CW app (app cw)");
+            return;
+        }
+        h.rit = (int16_t)(atoi(a->argv[2]) / HFRX_RIT_STEP * HFRX_RIT_STEP); /* clamped to +-HFRX_RIT_MAX */
+        radio_hfrx_set(&h);
+        vTaskDelay(pdMS_TO_TICKS(50)); /* the radio task retunes */
     } else if (a->argc > 1) {
-        cmd_err("cw send <text> | cw wpm <5-40> | cw weight <30-70>");
+        cmd_err("cw send <text> | wpm <5-40> | weight <30-70> | rit <Hz>  (pitch, filter: set cwpitch / cwfilter)");
         return;
     }
     int wpm, weight;
     bool busy;
     const char *e;
     radio_cw_get(&wpm, &weight, &busy, &e);
-    OUT("cw wpm %d weight %d %s last %s\r\n", wpm, weight, busy ? "sending" : "idle", e ? e : "ok");
+    hfrx_t h = radio_hfrx_get();
+    OUT("cw wpm %d weight %d %s last %s pitch %d filter %d rit %d\r\n", wpm, weight, busy ? "sending" : "idle",
+        e ? e : "ok", cw_pitch_hz(), cw_filter_hz(),
+        h.mode == HFRX_CW ? h.rit : 0);
     cmd_ok();
 }
 
@@ -417,7 +429,7 @@ static const cmd_t cmds[] = {
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"agc", cmd_agc, "[<index> [<volume>] | run]  receiver gain: state; (test) hold it, or the control on again"},
     {"hf", cmd_hf, "[<Hz> [am|usb|lsb|cw] [step Hz]]  the HF receiver / CW app (app hf | app cw): tune it, show it"},
-    {"cw", cmd_cw, "send <text> | wpm <n> | weight <n>  (test) CW keyer on the CW app's frequency (app cw)"},
+    {"cw", cmd_cw, "send <text> | wpm <n> | weight <n> | rit <Hz>  CW: keyer (test), receive offset; on the CW app's frequency (app cw)"},
     {"tone", cmd_tone, "<lo Hz> <hi Hz> <rows>  (test) strongest tone, mean and spread"},
     {"siv", cmd_siv, "<Hz> [rit Hz]  (test) smooth SSB tuning of the Si4732: BFO only, the kHz moves (28 kHz grid) at +-16 kHz"},
     {"sigrid", cmd_sigrid, "[clear | <lo kHz> <hi kHz>]  (test) Si4732 error per grid point (28 kHz): list, forget, measure with a calibration key (17-10 m)"},

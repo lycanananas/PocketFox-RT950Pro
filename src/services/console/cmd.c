@@ -507,11 +507,27 @@ static void cmd_set(const args_t *a)
                 return;
             }
             cfg.region = (uint8_t)c;
+        } else if (!strcmp(k, "cwpitch")) {
+            int hz = atoi(v);
+            if (hz < CW_PITCH_MIN || hz > CW_PITCH_MAX || hz % 10) {
+                cmd_err("cwpitch 400-800 (Hz, 10 Hz steps)");
+                return;
+            }
+            cfg.cw_pitch10 = (uint8_t)(hz / 10);
+            radio_cw_rx_changed();
+        } else if (!strcmp(k, "cwfilter")) {
+            int c = cw_filter_by_hz(atoi(v));
+            if (c < 0) {
+                cmd_err("cwfilter 500|1000|1200|2200|3000 (Hz)");
+                return;
+            }
+            cfg.cw_filter = (uint8_t)c;
+            radio_cw_rx_changed();
         } else if (!strcmp(k, "tot")) {
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region> <value>");
+            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter> <value>");
             return;
         }
     }
@@ -524,6 +540,7 @@ static void cmd_set(const args_t *a)
         cfg.gps == GPS_TIME ? "time" : cfg.gps == GPS_TIME_GRID ? "locator" : "off",
         cfg.agc == AGC_CHIP ? "chip" : "slot", cfg.rx == RX_BK4829 ? "bk" : "si",
         cfg.drift == DRIFT_LINE ? "line" : cfg.drift == DRIFT_PIECE ? "piecewise" : cfg.drift == DRIFT_OFF ? "off" : "costas", settings_region() + 1);
+    OUT("cwpitch %d cwfilter %d\r\n", cw_pitch_hz(), cw_filter_hz());
     cmd_ok();
 }
 
@@ -540,9 +557,10 @@ static void cmd_get(const args_t *a)
     OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
         cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
     OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\ncqslot=%u\r\nagc=%u\r\nrx=%u\r\ndrift=%u\r\nregion=%d\r\nlog=%lu\r\n"
-        "clock=%s\r\n",
+        "clock=%s\r\ncwpitch=%d\r\ncwfilter=%u\r\n",
         cfg.bat_volts, (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, cfg.cq_slot, cfg.agc, cfg.rx, cfg.drift,
-        settings_region() + 1, (unsigned long)qlog_count(), utc_date_known() ? "set" : utc_valid() ? "synced" : "unset");
+        settings_region() + 1, (unsigned long)qlog_count(), utc_date_known() ? "set" : utc_valid() ? "synced" : "unset",
+        cw_pitch_hz(), cw_filter_hz());
     cmd_ok();
 }
 
@@ -731,7 +749,7 @@ static const cmd_t cmds[] = {
     {"key", cmd_key, "<name> [long | knob steps]  press a key (ok back up down left right 0-9 * # abc vm ptt knob)"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region cwpitch cwfilter"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
     {"log", cmd_log, "[adif | del <no.> | clear yes]  QSO log; adif: for download"},
     {"halt", cmd_halt, "TX off now"},

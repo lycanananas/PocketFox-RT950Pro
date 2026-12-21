@@ -140,6 +140,28 @@ bool dial_tx_ok(uint32_t d) { return bandplan_tx_ok(d + 200u, d + 3000u, (region
 
 bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
 
+const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
+
+static const int16_t cw_filter_w[CWF_TYPES] = {500, 1000, 1200, 2200, 3000};
+
+int cw_filter_by_hz(int hz)
+{
+    for (int i = 0; i < CWF_TYPES; i++) {
+        if (cw_filter_w[i] == hz) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int cw_filter_hz(void) { return cw_filter_w[cfg.cw_filter < CWF_TYPES ? cfg.cw_filter : 0]; }
+
+int cw_pitch_hz(void)
+{
+    int p = cfg.cw_pitch10 * 10;
+    return p >= CW_PITCH_MIN && p <= CW_PITCH_MAX ? p : CW_PITCH_DEFAULT;
+}
+
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
 #define SETTINGS_MAGIC    0x46543806u /* "FT8" v6: v5 + Custom 2-4 */
@@ -263,6 +285,12 @@ bool settings_load(void)
     }
     if (cfg.region >= REGIONS) {
         cfg.region = REGION_1;
+    }
+    if (cfg.cw_filter >= CWF_TYPES) {
+        cfg.cw_filter = CWF_500;
+    }
+    if (cfg.cw_pitch10 && (cfg.cw_pitch10 < CW_PITCH_MIN / 10 || cfg.cw_pitch10 > CW_PITCH_MAX / 10)) {
+        cfg.cw_pitch10 = 0;
     }
     for (int i = 0; i < NCUSTOM - 1; i++) {
         if (cfg.custom_hz[i] && !custom_ok(cfg.custom_hz[i])) {

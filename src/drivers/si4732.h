@@ -75,6 +75,11 @@ si_err_t si_agc_set(bool manual, uint8_t idx);
 /* SSB AVC (the chip's automatic audio level, SSB_MODE bit 12): on by default; kept over a power-up. */
 si_err_t si_avc(bool on);
 bool si_avc_on(void);
+/* SSB audio filter (SSB_MODE AUDIOBW), kept over a power-up. Measured on this radio with a swept carrier (2026-12-21,
+ * agent-docs/si4732-ssb-filters.md): 3.0 / 2.2 / 1.2 kHz pass 300 Hz up to that; 1 kHz passes 500-1500 Hz, 0.5 kHz
+ * 300-850 Hz. */
+enum { SI_BW_1200 = 0, SI_BW_2200 = 1, SI_BW_3000 = 2, SI_BW_4000 = 3, SI_BW_500 = 4, SI_BW_1000 = 5 };
+si_err_t si_ssb_bw(uint8_t bw);
 
 /* Raw command: cmd bytes out, then wait for CTS and read `rn` reply bytes (reply[0] = status). */
 si_err_t si_command(const uint8_t *cmd, int n, uint8_t *reply, int rn, uint32_t timeout_ms);

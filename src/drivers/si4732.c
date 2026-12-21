@@ -42,6 +42,16 @@ static uint32_t half_us = 5u;
 static si_mode_t mode = SI_OFF;
 static uint32_t tuned_hz;
 static bool avc_on = true;
+static uint8_t ssb_bw = SI_BW_3000; /* SSB_MODE's AUDIOBW (si_ssb_bw) */
+
+/* SSB_MODE as set: the measured default (AFC off), AVC on or off, the audio filter. AUDIOBW 0-3 are low-pass
+ * (SBCUTFLT 1, as the default); 4 and 5 (0.5 / 1 kHz) are band-pass and need SBCUTFLT 0 (AN332). */
+static uint16_t ssb_mode_word(void)
+{
+    uint16_t w = (uint16_t)(SSB_MODE_DEFAULT & ~0x00FFu);
+    w |= ssb_bw >= SI_BW_500 ? ssb_bw : (uint16_t)(0x10u | ssb_bw);
+    return avc_on ? w : (uint16_t)(w & ~SSB_MODE_AVCEN);
+}
 static bool usb = true;
 static int32_t corr_ppb;
 static int32_t khz_ppb; /* picks the kHz (see si_set_khz_ppb) */
@@ -300,7 +310,7 @@ si_err_t si_power_up(si_mode_t m)
     sleep_ms(500); /* crystal oscillator settles (AN332) before tuning */
     mode = m;
     if (m == SI_SSB) {
-        e = si_set_prop(PROP_SSB_MODE, avc_on ? SSB_MODE_DEFAULT : SSB_MODE_DEFAULT & ~SSB_MODE_AVCEN);
+        e = si_set_prop(PROP_SSB_MODE, ssb_mode_word());
     }
     if (e == SI_OK) {
         e = si_volume(VOLUME_DEFAULT);
@@ -462,7 +472,19 @@ si_err_t si_avc(bool on)
     if (mode != SI_SSB) {
         return SI_OK;
     }
-    return si_set_prop(PROP_SSB_MODE, on ? SSB_MODE_DEFAULT : SSB_MODE_DEFAULT & ~SSB_MODE_AVCEN);
+    return si_set_prop(PROP_SSB_MODE, ssb_mode_word());
+}
+
+si_err_t si_ssb_bw(uint8_t bw)
+{
+    if (bw > SI_BW_1000) {
+        return SI_ERANGE;
+    }
+    if (bw == ssb_bw && mode == SI_SSB) {
+        return SI_OK;
+    }
+    ssb_bw = bw;
+    return mode == SI_SSB ? si_set_prop(PROP_SSB_MODE, ssb_mode_word()) : SI_OK;
 }
 
 bool si_avc_on(void) { return avc_on; }

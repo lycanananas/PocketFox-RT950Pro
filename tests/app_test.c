@@ -77,6 +77,8 @@ static settings_t sample(void)
     s.rx = RX_BK4829;
     s.drift = DRIFT_LINE;
     s.region = REGION_2;
+    s.cw_pitch10 = 75;
+    s.cw_filter = CWF_1200;
     s.custom_hz[0] = 24930000u;
     s.custom_hz[2] = 3573000u;
     return s;
@@ -97,7 +99,7 @@ static void expect(const settings_t *s, size_t upto, const char *what)
 #define F(x) {#x, offsetof(settings_t, x), (long)cfg.x, (long)s->x, (long)def.x}
         F(band),   F(power),     F(tx_hz),   F(cq_type), F(auto_seq), F(cal_auto), F(time_auto), F(backlight),
         F(uart_log), F(cq_pick), F(auto_cq), F(tot_min), F(bat_volts), F(spk_off), F(sig_s),     F(qrg_hz),
-        F(gps),    F(cq_slot),   F(agc),     F(rx),      F(drift),    F(region),   F(custom_hz[0]), F(custom_hz[1]),
+        F(gps),    F(cq_slot),   F(agc),     F(rx),      F(drift),    F(region),   F(cw_pitch10), F(cw_filter), F(custom_hz[0]), F(custom_hz[1]),
         F(custom_hz[2]),
 #undef F
     };
@@ -121,6 +123,22 @@ int main(void)
     put_page(&s, 0x46543806u, offsetof(settings_t, crc));
     CHECK(settings_load(), "v6 not read");
     expect(&s, sizeof s, "v6");
+
+    CHECK(cw_pitch_hz() == 750 && cw_filter_hz() == 1200, "v6: CW pitch %d filter %d", cw_pitch_hz(), cw_filter_hz());
+
+    /* CW pitch and filter (were reserved 0 in v5 and v6): 0 is the default 600 Hz / 500 Hz; out of range -> that */
+    settings_t c = s;
+    c.cw_pitch10 = 0;
+    c.cw_filter = 0;
+    put_page(&c, 0x46543806u, offsetof(settings_t, crc));
+    CHECK(settings_load() && cw_pitch_hz() == CW_PITCH_DEFAULT && cw_filter_hz() == 500, "CW defaults: %d %d",
+          cw_pitch_hz(), cw_filter_hz());
+    c.cw_pitch10 = 90;
+    c.cw_filter = CWF_TYPES;
+    put_page(&c, 0x46543806u, offsetof(settings_t, crc));
+    CHECK(settings_load() && cfg.cw_pitch10 == 0 && cfg.cw_filter == CWF_500, "CW out of range kept: %u %u",
+          cfg.cw_pitch10, cfg.cw_filter);
+    CHECK(cw_filter_by_hz(2200) == CWF_2200 && cw_filter_by_hz(2000) < 0, "cw_filter_by_hz");
 
     /* v5: up to region; Custom 2-4 not set */
     put_page(&s, 0x46543805u, offsetof(settings_t, custom_hz));

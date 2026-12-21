@@ -325,9 +325,22 @@ bool radio_hfrx_on(void) { return hf_want; }
 
 void radio_hfrx_set(const hfrx_t *s)
 {
+    hfrx_t c = *s;
+    if (c.rit > HFRX_RIT_MAX || c.rit < -HFRX_RIT_MAX) {
+        c.rit = c.rit > 0 ? HFRX_RIT_MAX : -HFRX_RIT_MAX;
+    }
     taskENTER_CRITICAL();
-    hf_set = *s;
+    hf_set = c;
     hf_new = true;
+    taskEXIT_CRITICAL();
+}
+
+void radio_cw_rx_changed(void)
+{
+    taskENTER_CRITICAL();
+    if (hf_set.mode == HFRX_CW) {
+        hf_new = true;
+    }
     taskEXIT_CRITICAL();
 }
 
@@ -385,11 +398,17 @@ static void hf_apply(void)
             si_ssb_sideband(usb); /* the next tune is a full one */
             si_vfo.khz = 0;
         }
-        uint32_t dial = s.mode == HFRX_CW ? s.hz - HFRX_CW_PITCH : s.hz;
+        static const uint8_t cw_bw[CWF_TYPES] = {SI_BW_500, SI_BW_1000, SI_BW_1200, SI_BW_2200, SI_BW_3000};
+        bool cw = s.mode == HFRX_CW;
+        e = si_ssb_bw(cw && cfg.cw_filter < CWF_TYPES ? cw_bw[cfg.cw_filter] : SI_BW_3000);
+        uint32_t dial = cw ? s.hz - (uint32_t)cw_pitch_hz() : s.hz;
         int32_t z = (int32_t)((int64_t)dial - (int64_t)dial * si_corr_ppb() / 1000000000);
+        si_vfo.rit = cw ? s.rit : 0; /* receive only: the CW key stays on s.hz */
         bool full = sivfo_set(&si_vfo, z) || up;
         /* USB and LSB alike: the chip's zero-beat is kHz * 1000 - BFO (measured with a carrier, 2026-12-20) */
-        e = si_ssb_set(si_vfo.khz, si_vfo.bfo, full);
+        if (e == SI_OK) {
+            e = si_ssb_set(si_vfo.khz, si_vfo.bfo, full);
+        }
         if (e != SI_OK) {
             si_vfo.khz = 0;
         }
@@ -484,7 +503,8 @@ static void cw_send(void)
         return;
     }
     radio_speaker(false);
-    radio_tx_begin(HFRX_CW_PITCH);
+    int tone = cw_pitch_hz() - hf_now.rit; /* our key in the audio; off it (RIT far up): no blanking */
+    radio_tx_begin((uint16_t)(tone > 0 ? tone : 0));
     if (path_set(PATH_HF) != PATH_OK) {
         radio_tx_end();
         cw_err = "CW: relay";

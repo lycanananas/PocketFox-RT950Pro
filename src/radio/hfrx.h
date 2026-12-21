@@ -11,15 +11,17 @@
 #define HFRX_MIN_HZ 150000u   /* the chip's AM / SSB range: 149-30000 kHz */
 #define HFRX_MAX_HZ 30000000u
 
-/* CW: received as USB HFRX_CW_PITCH Hz below the frequency shown, so a station on it is heard at the pitch; our CW
- * transmits on it. */
+/* CW: received as USB the pitch (cw_pitch_hz(), app.h) below the frequency shown, so a station on it is heard at the
+ * pitch; our CW transmits on it. The RIT moves the receiver only. */
 typedef enum { HFRX_AM = 0, HFRX_USB, HFRX_LSB, HFRX_CW, HFRX_MODES } hfrx_mode_t;
-#define HFRX_CW_PITCH 700
+#define HFRX_RIT_MAX  2000 /* Hz, CW */
+#define HFRX_RIT_STEP 10
 
 typedef struct {
     uint32_t hz;  /* AM, CW: the carrier; USB / LSB: the dial (zero-beat) */
     uint8_t mode; /* hfrx_mode_t */
     uint8_t step; /* index into hfrx_steps(mode) */
+    int16_t rit;  /* CW: Hz the receiver listens above the frequency shown (a station there sounds this much lower) */
 } hfrx_t;
 
 typedef struct {

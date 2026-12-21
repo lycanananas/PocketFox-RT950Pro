@@ -40,14 +40,15 @@ class FakeConsole:
                     "freq": "27265", "power": "2", "txhz": "0", "cq": "0", "custom2": "0", "custom3": "0",
                     "custom4": "0", "autoseq": "1", "calauto": "1", "timeauto": "1", "light": "1", "uart": "1",
                     "pick": "0", "autocq": "0", "tot": "6", "bat": "1", "speaker": "1", "signal": "0", "gps": "1",
-                    "cqslot": "1", "agc": "0", "rx": "0", "drift": "0", "region": "1", "log": "5", "clock": "unset"}
+                    "cqslot": "1", "agc": "0", "rx": "0", "drift": "0", "region": "1", "log": "5", "clock": "unset",
+                    "cwpitch": "600", "cwfilter": "500"}
         self.saved = dict(self.cfg)
         self.screen, self.app, self.ask = "home", "FT8", None
         self.dial = 28074000
         self.keyed = None  # what transmits: "tune", "cw", "ft8"
         self.cw_busy = False
         self.qso = {"active": 0, "tx": 0, "step": 6, "done": 0}
-        self.hf = {"hz": 28074000, "mode": "usb"}
+        self.hf = {"hz": 28074000, "mode": "usb", "rit": 0}
         self.heard = None  # the HackRF's carrier (Hz)
         self.played = []
         self.last_slot = 100
@@ -142,8 +143,8 @@ class FakeConsole:
             elif t in MODE_APPS:
                 self._run(t)
                 self.screen = MODE_APPS[t]
-                if t == "CW":
-                    self.hf["mode"] = "cw"
+                if t == "CW" and self.hf["mode"] != "cw":
+                    self.hf.update(mode="cw", hz=28050000, rit=0)
             else:
                 self.screen = OTHER[t]
         slot = {"FT8": " slot 15000 ms", "FT4": " slot 7500 ms"}.get(self.app, "")
@@ -154,7 +155,7 @@ class FakeConsole:
 
     def c_hf(self, a):
         if len(a) > 1:
-            self.hf = {"hz": int(a[1]), "mode": a[2] if len(a) > 2 else self.hf["mode"]}
+            self.hf = {"hz": int(a[1]), "mode": a[2] if len(a) > 2 else self.hf["mode"], "rit": self.hf["rit"]}
         on = self.heard is not None and abs(self.heard - self.hf["hz"]) < 5000
         return [f"hf {self.hf['hz']} {self.hf['mode']} rssi {40 if on else 2} snr 0"]
 
@@ -163,6 +164,12 @@ class FakeConsole:
             return ["tone 0 mHz std 0.00 Hz pk 0.0 dB"]
         off = self.heard - self.hf["hz"]
         hz = off if self.hf["mode"] != "lsb" else -off
+        if self.hf["mode"] == "cw":  # the pitch below, the RIT; the Si4732's filter (passes 300 Hz to its width)
+            hz += int(self.cfg["cwpitch"]) - self.hf["rit"]
+            w = int(self.cfg["cwfilter"])
+            top = {500: 850, 1000: 1500}.get(w, w + 100)
+            if not 300 <= hz <= top:
+                return ["tone 612000 mHz std 80.00 Hz pk 15.0 dB"]  # noise
         return [f"tone {int(hz * 1000)} mHz std 0.20 Hz pk 30.0 dB"]
 
     def c_tune(self, a):
@@ -183,7 +190,12 @@ class FakeConsole:
             busy, self.cw_busy = self.cw_busy, False  # done by the next look
             if not busy and self.keyed == "cw":
                 self.keyed = None
-            return [f"cw wpm 20 weight 50 {'sending' if busy else 'idle'} last ok"]
+            return [f"cw wpm 20 weight 50 {'sending' if busy else 'idle'} last ok pitch {self.cfg['cwpitch']} "
+                    f"filter {self.cfg['cwfilter']} rit {self.hf['rit']}"]
+        elif len(a) > 2 and a[1] == "rit":
+            if self.hf["mode"] != "cw":
+                _err("ERR cw: run the CW app (app cw)")
+            self.hf["rit"] = max(-2000, min(2000, int(a[2])))
 
     def c_key(self, a):
         k = a[1]

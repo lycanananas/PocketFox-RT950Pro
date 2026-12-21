@@ -61,6 +61,17 @@ typedef enum { RX_SI4732 = 0, RX_BK4829, RX_CHIPS } rx_chip_t;
 typedef enum { DRIFT_COSTAS = 0, DRIFT_LINE, DRIFT_PIECE, DRIFT_OFF, DRIFT_TYPES } drift_fix_t;
 extern const char *const pick_names[PICK_TYPES];
 
+/* CW receive filter (cfg.cw_filter): the Si4732's SSB audio filters (si4732.h); 500 Hz is the default. */
+typedef enum { CWF_500 = 0, CWF_1000, CWF_1200, CWF_2200, CWF_3000, CWF_TYPES } cw_filter_t;
+extern const char *const cw_filter_names[CWF_TYPES]; /* "500 Hz", "1.0 kHz", ... */
+/* CW pitch: a station on the frequency shown is heard at this tone. Inside the 500 Hz filter (300-850 Hz). */
+#define CW_PITCH_MIN     400
+#define CW_PITCH_MAX     800
+#define CW_PITCH_DEFAULT 600
+int cw_pitch_hz(void); /* cfg.cw_pitch10 checked */
+int cw_filter_by_hz(int hz); /* 500, 1000, 1200, 2200, 3000 -> cw_filter_t; -1 none */
+int cw_filter_hz(void);      /* cfg.cw_filter's width, Hz */
+
 typedef enum { PWR_LOW = 0, PWR_MED, PWR_HIGH, PWR_LEVELS } power_t;
 extern const char *const power_names[PWR_LEVELS];
 /* PA drive (DAC2) for a level at a frequency: the radio's own factory HF table (SPI flash 0xF190, read once by
@@ -95,7 +106,8 @@ typedef struct {
     uint8_t rx;        /* rx_chip_t (was reserved 0: old settings get the Si4732) */
     uint8_t drift;     /* drift_fix_t (v5) */
     uint8_t region;    /* region_t, the band plan (was reserved 0: old settings get region 1) */
-    uint8_t rsv[2];
+    uint8_t cw_pitch10; /* CW pitch, 10 Hz units, CW_PITCH_MIN..MAX / 10; 0 (was reserved 0): CW_PITCH_DEFAULT */
+    uint8_t cw_filter;  /* cw_filter_t (was reserved 0: old settings get 500 Hz) */
     uint32_t custom_hz[NCUSTOM - 1]; /* Custom 2-4 dial frequencies, Hz; 0 not set (v6) */
     uint32_t crc;
 } settings_t;

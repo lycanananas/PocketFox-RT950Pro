@@ -582,6 +582,56 @@ def hf_tune(c, r):
     assert r["ft8_back_s"] is not None, "FT8 did not decode again within 40 s"
 
 
+@test("radio", "hackrf")
+def cw_rx(c, r):
+    """CW app receiving a weak HackRF carrier: heard at the pitch (400 / 600 / 800 Hz) when on the frequency shown,
+    RIT +-200 Hz moves it by -+200 Hz (+-120 Hz: the Si4732's kHz grid); each filter passes the pitch, and the
+    narrow ones (500 Hz, 1.0 and 1.2 kHz) do not pass a carrier 1.2 kHz up (an 1800 Hz tone). Ends back on FT8."""
+    f = 28_050_000
+
+    def heard(off_hz, lo=200, hi=3000):
+        h = RF.carrier(f + off_hz, amp=8, vga=0)  # weak: the 6-bit waterfall does not saturate
+        try:
+            time.sleep(1.5)
+            return tone_hz(c, rows=8, lo=lo, hi=hi)
+        finally:
+            h.stop()
+            time.sleep(0.3)
+
+    tones, filt = [], []
+    with changed(c, cwpitch="600", cwfilter="500"):
+        try:
+            c.cmd("app cw")
+            time.sleep(2.0)
+            assert info(c, "app") == "CW", c.cmd("info")
+            c.cmd(f"hf {f} cw")
+            time.sleep(1.0)
+            for pitch, rit in ((600, 0), (400, 0), (800, 0), (600, 200), (600, -200)):
+                c.cmd(f"set cwpitch {pitch}")
+                c.cmd(f"cw rit {rit}")
+                time.sleep(0.5)
+                hz, std, pk = heard(0)
+                tones.append({"pitch": pitch, "rit": rit, "want": pitch - rit, "tone": hz, "pk_db": pk})
+            r["cw"] = c.cmd("cw")
+            c.cmd("cw rit 0")
+            c.cmd("set cwpitch 600")
+            for w in (500, 1000, 1200, 2200, 3000):
+                c.cmd(f"set cwfilter {w}")
+                time.sleep(0.5)
+                p_hz, _, p_pk = heard(0)
+                o_hz, _, o_pk = heard(1200)
+                filt.append({"filter": w, "pitch": [p_hz, p_pk], "off1800": [o_hz, o_pk]})
+        finally:
+            c.cmd("app ft8")
+    r["tones"], r["filters"] = tones, filt
+    assert info(c, "app") == "FT8"
+    bad = [x for x in tones if abs(x["tone"] - x["want"]) > 120 or x["pk_db"] < 18]
+    assert not bad, f"pitch / RIT off: {bad}"
+    passed = lambda hz_pk, want: abs(hz_pk[0] - want) <= 120 and hz_pk[1] >= 18  # noqa: E731
+    bad = [x for x in filt if not passed(x["pitch"], 600) or passed(x["off1800"], 1800) != (x["filter"] >= 2200)]
+    assert not bad, f"filters: {bad}"
+
+
 def cw_periods(text, wpm, weight=50):
     """cwkey.c's periods for text: [(on, ms)] (letters and spaces only)"""
     code = {"P": ".--.", "A": ".-", "R": ".-.", "I": "..", "S": "...", "E": ".", "T": "-", "K": "-.-", "C": "-.-.",
@@ -1139,7 +1189,7 @@ def si_grid(c, r):
 
 
 QUICK = ["version", "temp_sensor", "region", "home_nav", "ui_screens", "app_switch", "settings_persist",
-         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_tx", "ft8_tx_decode", "ft4_tx_decode",
+         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
 VOLATILE = {"fw", "clock", "grid"}
