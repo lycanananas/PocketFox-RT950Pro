@@ -103,7 +103,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Settings reorganised: the first page holds what every mode uses (Callsign, Locator, Region, TX power), then
   FT8 / FT4 (now with Frequency and Custom freqs), CW, FM, General (Clock, GPS, Tune signal, display) and Advanced.
   Gone: QSO log (the Log tile opens it), Speaker, Waterfall (key 1 in FT8 / FT4), Save now (leaving the menu saves),
-  WSPR TX (key 0 in WSPR) and FM power.
+  WSPR TX (WSPR receives only) and FM power.
 - One TX power for the whole radio: FM uses Settings > TX power too (the per-VFO FM power is gone; FM memories no
   longer keep a power). The settings are reset once (new layout).
 - "TX time limit" (CW, FM) is now "TOT", described as the longest single transmission; the FT8 / FT4 "TX timeout"
@@ -121,7 +121,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   keeps its name to edit (it was cleared). Deleting another memory no longer leaves memory mode.
 - Console `cw trace` / `cw blocks` (test): the CW decoder's last marks and spaces (10 ms blocks) and their level
   over the noise, or its last 512 blocks with the threshold (absolute dB).
-  A VFO shows RX and TX rows the same way (frequency, squelch or offset, sub-tone);
+- FM: a VFO shows RX and TX rows the same way (frequency, squelch or offset, sub-tone);
   a loaded memory shows its name big and the frequency small. Tones are named Sub-tone TX / RX and show as
   "88.5 Hz" or "DCS 023N". The settings are reset once (new layout).
 - Console: `set call -` / `set grid -` clear the callsign / locator; `info` shows the settings page on screen
@@ -131,28 +131,29 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   Every transmit test keys at High; a radio without a callsign gets SP9ABC for the run. New: 40 m receive (FT8,
   FT4, WSPR, CW, SSB / AM), FT4 / WSPR on 2 m and 70 cm, FM per band with DCS (receive and transmit), the tune
   signal per band, TOT, Low / Medium / High, quick menu and help, FM by its keys (`fm_keys`).
-- TX time limits per mode: FT8 15 s, FT4 7 s, tune 30 s, WSPR 112 s (fixed); CW 1 minute and FM 3 minutes by
-  default, set in Settings > CW / FM > TX time limit (30 s to 10 minutes; console `set cwtot` / `set fmtot`, seconds).
+- TX time limits per mode: FT8 15 s, FT4 7 s, tune 30 s (fixed); CW 1 minute and FM 3 minutes by default, set in
+  Settings > CW / FM > TOT (30 s to 10 minutes; console `set cwtot` / `set fmtot`, seconds).
 - FT8 and FT4 on 2 m (144.174 / 144.170 MHz) and FT8 on 70 cm (432.174 MHz), WSPR on 2 m (144.489) and 70 cm
   (432.300): the BK4829s receive (both sidebands) and transmit there, no calibration (one chip does both). The bands
-  follow 10 m in the band list. The settings are reset once (new layout). HIL tests `ftx_tx_vu`, `ftx_rx_vu`.
+  follow 10 m in the band list. The settings are reset once (new layout). HIL cells `rx_ft8_2m`, `tx_ft8_2m` and
+  their FT4 / 70 cm neighbours.
 - FM transmits on 2 m and 70 cm too (within your region's band), after a spectrum measurement of the VHF / UHF
   path into attenuators: harmonics 60-73 dB down (agent-docs/vhf-uhf-tx-spectrum.md). HIL test `vu_tx_spectrum`.
 - Settings > Advanced: "Receiver" is now "Chip preference" (Si4732 or BK4829 for 18-30 MHz).
 - About: the band hint (best on 12 m and 10 m) is gone.
 - CW Paddle is Iambic B by default (the cable console is off only while the CW app runs).
 - No forced pause after a transmission any more (it was as long as the transmission): each mode keeps its own
-  limit (FT8 15 s, tune 30 s, WSPR 112 s, FM 3 min, CW 10 min).
+  limit (FT8 15 s, FT4 7 s, tune 30 s; CW and FM their TOT). Calibration keys keep 2 s off.
 - The display font is now the Linux console's Terminus 8x16 (bold): easier to read than the old one.
 - One band plan (IARU regions 1, 2 and 3, 160 m to 70 cm) decides where the radio may transmit: inside an amateur
-  band of the region, only on the bands this firmware keys today (17, 15, 12 and 10 m), and never on CB
+  band of the region, only on the bands this firmware keys (17, 15, 12 and 10 m, and 2 m / 70 cm), and never on CB
   (26-28 MHz). On 17-10 m all three regions give the same result as before.
 - New setting Region (menu, under Locator; console `set region 1|2|3`, `get` shows `region=`): the IARU region whose
   band edges apply. Saved settings from older versions start with region 1.
 - ADIF export leaves out BAND for a frequency outside the amateur bands (it said `11m`).
-- The radio starts on a Home screen with app tiles (3 x 3): FT8 and Log ready; FT4, WSPR, CW, FM and HF receiver (the Si4732 as a plain receiver) for later versions
-  ("Coming later"), Settings and About. Knob or arrows choose, OK or the digit 1-9 opens. FT8 runs from the start
-  and keeps running on Home and in Settings (its tile shows the frequency, red while transmitting). BACK on the
+- The radio starts on a Home screen with app tiles (3 x 3): FT8, FT4, WSPR, CW, FM, HF receiver, Log, Settings and
+  About. Knob or arrows choose, OK or the digit 1-9 opens. Nothing runs at start; a mode app runs from its tile and
+  keeps running on Home and in Settings (its tile shows the frequency, red while transmitting). BACK on the
   receive screen clears the selection, then goes to Home; leaving Settings goes to Home.
 - Console `temp`: the MCU's temperature sensor (mV, about C, and the change since the first reading).
 - Console `siv <Hz> [rit Hz]` (test): smooth SSB tuning of the Si4732 (only the BFO moves; the kHz on a fixed
@@ -172,13 +173,13 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - HF receiver (Home tile 6): the Si4732 as a plain receiver, AM / USB / LSB from 150 kHz to 30 MHz, with long and
   medium wave, the short-wave broadcast bands, the amateur bands and CB as bands (A/B/C), tuning steps, the
   frequency typed in kHz, the signal level and the audio waterfall. FT8 stops while it runs (no decoding, TX or
-  calibration) and starts again when you switch back; switching asks first. Console `hfrx on|off`,
-  `hfrx <Hz> [am|usb|lsb] [step Hz]`. Receive only.
+  calibration) and starts again when you switch back; switching asks first. Console `app hf`,
+  `hf <Hz> [am|usb|lsb] [step Hz]`. Receive only.
 - The top line shows a Custom frequency as "Cust1 27.265" (the name did not fit).
 - CW (Home tile 4, a first version): the HF receiver in CW mode (a station on the frequency shown is heard at
   700 Hz) and a keyer: keys 1-4 send CQ, your call, TU 5NN, TU 73 SK; PTT stops. 17-10 m amateur bands only, at the
   TX power setting; raised-cosine keying (5 ms edges). Console `cw send <text>`, `cw wpm`, `cw weight`, and
-  `hfrx <Hz> cw`. No sidetone, paddle or decoder yet.
+  `hf <Hz> cw`. Sidetone, paddle and decoder came later (below).
 - FT4 (Home tile 2): the FT8 app with 7.5 s slots, on the FT4 frequencies (17 m 18.104, 15 m 21.140, 12 m 24.919,
   10 m 28.180 MHz; receive only 80 m 3.575, 40 m 7.0475, 30 m 10.140, 20 m 14.080). The same screens, QSOs, a-priori
   decoding and the drift correction after our own transmission (from FT4's four sync arrays, then from the decoded
@@ -188,7 +189,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - WSPR receive (Home tile 3): 2-minute periods starting at each even UTC minute, decoded about 114 s in (down to
   about -26 dB in 2500 Hz, drift up to 4 Hz). The screen lists the decodes, newest first (time, dB, audio Hz,
   message: callsign, locator, power in dBm, also the compound-callsign types); A/B/C changes band. The presets are
-  the WSPR frequencies (160 m 1.8366 to 10 m 28.1246 MHz). Receive only: no WSPR transmission yet. FT8 / FT4 and the
+  the WSPR frequencies (160 m 1.8366 to 10 m 28.1246 MHz). Receive only. FT8 / FT4 and the
   automatic calibration pause while WSPR runs. Console `mode wspr` (and the stats); a decode prints `W` lines.
 - Switching apps (Home or console) stops any transmission first: an FT8 / FT4 QSO, a CW message or the tuning
   carrier no longer goes on into the next app (FT8 to FT4 kept the QSO with the wrong slots).
@@ -201,7 +202,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   FT4 looked like FT8); a Custom frequency shows as `FT8 C1 27.265`.
 - Console: apps as on Home. `app ft8|ft4|wspr|cw|hf|log|settings|about|home` opens one (a mode app starts, the one
   before stops, its screen opens), `app` shows the one running; `mode` and `hfrx on|off` are gone. `hf <Hz>
-  [am|usb|lsb|cw] [step Hz]` tunes the HF receiver (was `hfrx`), `wspr [n]` shows the WSPR receiver and its last n
+  [am|usb|lsb|cw] [step Hz]` tunes the HF receiver or, with cw, the CW app (was `hfrx`), `wspr [n]` shows the WSPR receiver and its last n
   decodes. `help` lists the commands by group (System, FT8 / FT4, WSPR, Radio).
 - CW receive: the pitch is a setting (400-800 Hz, default 600; was a fixed 700), the receive filter is chosen from
   the Si4732's own (500 Hz, 1.0, 1.2, 2.2, 3.0 kHz; default 500 Hz; USB and LSB keep 3.0 kHz), and a RIT (±2 kHz in
