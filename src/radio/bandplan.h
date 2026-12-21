@@ -39,6 +39,16 @@ bool bandplan_tx_ok(uint32_t lo, uint32_t hi, region_t r);
 /* lo..hi touches the CB range. */
 bool bandplan_cb(uint32_t lo, uint32_t hi);
 
+/* The CW app: the HF amateur bands only (160 m to 10 m, the Si4732's range), with the usual CW segment start. */
+#define HB_HF_LAST HB_10M
+uint32_t bandplan_cw_start(int b, region_t r); /* where a band change lands: in the band's CW segment */
+/* The HF amateur band holding hz in the region, or -1. */
+int bandplan_hf_find(uint32_t hz, region_t r);
+/* The HF band after (d > 0) or before (d < 0) hz, wrapping: the band hz is in, else the next one above / below. */
+int bandplan_hf_next(uint32_t hz, int d, region_t r);
+/* hz held inside band b of the region (its edges). */
+uint32_t bandplan_clamp(uint32_t hz, int b, region_t r);
+
 /* Common FT8 / FT4 dial frequencies (USB). Users add their own in the settings later. */
 typedef enum { DIG_FT8 = 0, DIG_FT4, DIG_MODES } dig_mode_t;
 typedef struct {

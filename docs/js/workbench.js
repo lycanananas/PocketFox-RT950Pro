@@ -175,15 +175,15 @@ async function showLog() {
   const rows = (await radio.command('log', 30000)).filter((l) => l.startsWith('Q '));
   if (!rows.length) { $('logtable').innerHTML = '<p>The log is empty.</p>'; return []; }
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let h = '<table><tr><th>No.</th><th>Date</th><th>Time UTC</th><th>Call</th><th>Locator</th><th>Sent</th><th>Got</th><th>MHz</th><th></th></tr>';
+  let h = '<table><tr><th>No.</th><th>Date</th><th>Time UTC</th><th>Call</th><th>Locator</th><th>Sent</th><th>Got</th><th>MHz</th><th>Mode</th><th></th></tr>';
   const nos = [];
   for (const r of rows) {
-    const [, no, d, t, call, grid, sent, got, f] = r.split(/\s+/);
+    const [, no, d, t, call, grid, sent, got, f, mode] = r.split(/\s+/); // mode: 0.9.6 and later
     nos.push(no);
     const date = d === 'unknown' ? 'unknown' : `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
     const time = /^\d{6}$/.test(t) ? `${t.slice(0, 2)}:${t.slice(2, 4)}` : '';
     h += `<tr><td>${esc(no)}</td><td>${date}</td><td>${time}</td><td><b>${esc(call)}</b></td><td>${esc(grid)}</td>` +
-      `<td>${esc(sent)}</td><td>${esc(got)}</td><td>${esc(f || '')}</td>` +
+      `<td>${esc(sent)}</td><td>${esc(got)}</td><td>${esc(f || '')}</td><td>${esc(mode || 'FT8')}</td>` +
       `<td><button class="btn danger small" data-del="${esc(no)}" data-call="${esc(call)}">Delete</button></td></tr>`;
   }
   $('logtable').innerHTML = h + '</table>';

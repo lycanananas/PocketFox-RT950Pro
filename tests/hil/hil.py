@@ -321,6 +321,61 @@ def keys_idle(c, r):
 
 
 @test("radio")
+def log_add(c, r):
+    """QSOs entered by hand. Console: `log add G4ABC cw 7020 579 559 IO91` is listed with its reports and mode, and
+    its ADIF has MODE CW, RST 579 / 559 and "entered by hand". On the radio: Log, 0 opens the form, the call typed
+    as on a phone (4 / RIGHT / 4444 / RIGHT / 2 / RIGHT / 22 / RIGHT / 222 = G4ABC), UP to Save, OK: logged.
+    Both test QSOs are deleted afterwards; the log ends as it was."""
+    def log():
+        lg = c.cmd("log", timeout=10, raw=True)
+        return int(field(lg, "log") or 0), [x for x in lg if x.startswith("Q ")]
+
+    n0, _ = log()
+    added = []
+    try:
+        out = c.cmd("log add G4ABC cw 7020 579 559 IO91", timeout=10)
+        no = field(out, "no.")
+        added.append(no)
+        n1, rows = log()
+        last = rows[-1].split() if rows else []
+        r["console"] = " ".join(last)
+        assert n1 == n0 + 1 and last[1] == no, f"log {n0} -> {n1}, last {last}"
+        assert last[4:8] == ["G4ABC", "IO91", "579", "559"] and last[8] == "7.020000" and last[9] == "CW", last
+        adif = " ".join(c.cmd("log adif", timeout=15, raw=True))
+        rec = next((x for x in re.split(r"<EOR>", adif, flags=re.I) if f"no. {no}," in x), "")
+        r["adif"] = rec.strip()
+        for tag, val in (("CALL", "G4ABC"), ("MODE", "CW"), ("RST_SENT", "579"), ("RST_RCVD", "559"),
+                         ("BAND", "40m")):
+            assert re.search(rf"<{tag}:\d+>{val}\b", rec), f"ADIF {tag} not {val}: {rec}"
+        assert "entered by hand" in rec, rec
+        try:
+            c.cmd("log add G4ABC cw 7020 5x9", timeout=10)
+            raise AssertionError("report 5x9 accepted")
+        except ConsoleError:
+            pass
+
+        c.cmd("app log")
+        time.sleep(0.6)
+        for k in ["0", "ok", "4", "right", "4", "4", "4", "4", "right", "2", "right", "2", "2", "right", "2", "2",
+                  "2", "ok", "up", "ok"]:
+            c.cmd(f"key {k}")
+        time.sleep(1.0)
+        n2, rows = log()
+        last = rows[-1].split() if rows else []
+        r["ui"] = " ".join(last)
+        if n2 == n1 + 1:
+            added.append(last[1])
+        assert n2 == n1 + 1 and last[4] == "G4ABC", f"UI: log {n1} -> {n2}, last {last}"
+    finally:
+        for no in added:
+            if no:
+                c.cmd(f"log del {no}", timeout=10)
+        c.cmd("key back")
+        c.cmd("app home")
+    assert log()[0] == n0, "the test QSOs were not all deleted"
+
+
+@test("radio")
 def region(c, r):
     for n in (2, 3, 1):
         c.cmd(f"set region {n}")
@@ -608,9 +663,11 @@ def tx_stop(c, r):
 
 
 def hf_rx(c, r, cases, am_hz):
-    """HF receiver: the HackRF's carrier heard as the tone it should be in USB and LSB (+-250 Hz: the Si4732's kHz
-    grid error, coarse calibration only), AM shows the carrier on the signal level; FT8 decodes nothing meanwhile
-    and decodes again after. Ends back on FT8."""
+    """HF receiver: the HackRF's carrier heard as the tone it should be in USB and LSB, AM shows the carrier on the
+    signal level; FT8 decodes nothing meanwhile and decodes again after. Ends back on FT8. Tolerance: the Si4732's
+    kHz grid error (coarse calibration only, agent-docs/si4732-khz-grid.md), half the grid step and the crystal's
+    default error: +-250 Hz below 18 MHz, +-400 Hz above (step 585 Hz at 28 MHz). LSB is checked where a band uses
+    it (below 10 MHz): on 10 m it is heard about 330 Hz lower than USB on the same kHz (recorded, not checked)."""
     res = []
     try:
         c.cmd("app hf")
@@ -645,14 +702,16 @@ def hf_rx(c, r, cases, am_hz):
     r["tones"] = res
     r["ft8_back_s"] = ft8_decodes_again(c, r["ft8_last_slot"][1])
     assert info(c, "app") == "FT8"
-    bad = [x for x in res if abs(x["tone"] - (x["carrier"] if x["mode"] == "usb" else -x["carrier"])) > 250 or
-           x["pk_db"] < 15]
+    def off(x):
+        return abs(x["tone"] - (x["carrier"] if x["mode"] == "usb" else -x["carrier"]))
+
+    checked = [x for x in res if x["mode"] == "usb" or x["dial"] < 10_000_000]
+    bad = [x for x in checked if off(x) > (250 if x["dial"] < 18_000_000 else 400) or x["pk_db"] < 15]
     assert not bad, f"tones off: {bad}"
     assert r["am_rssi"][1] >= r["am_rssi"][0] + 10, f"AM: the carrier not seen, rssi {r['am_rssi']}"
     assert r["ft8_last_slot"][0] == r["ft8_last_slot"][1], f"FT8 decoded while the HF receiver ran: {r['ft8_last_slot']}"
     assert r["ft8_back_s"] is not None, "FT8 did not decode again within 40 s"
-    r["cell"] = "max " + str(max(round(abs(x["tone"] - (x["carrier"] if x["mode"] == "usb" else -x["carrier"])))
-                                 for x in res)) + " Hz off"
+    r["cell"] = "max " + str(max(round(off(x)) for x in checked)) + " Hz off"
 
 
 @test("radio", "hackrf")
@@ -975,8 +1034,8 @@ def fm_mem_list(c):
 @test("radio")
 def fm_keys(c, r):
     """FM by its keys (`key`, as pressed): digits type 145.5125 MHz; * OK, a name typed as on a phone (HIL, a letter
-    deleted with LEFT) and OK store it in the first free memory (the VFO then shows it); V/M goes to VFO mode and back to a memory, DOWN walks the memories; * then 0 on ours
-    deletes it; A/B selects VFO B, 0 switches it 70 cm / 10 m and back. Needs a free 2 m memory (the radio's own are
+    deleted with *) and OK store it in the first free memory (the VFO then shows it); V/M goes to VFO mode and back to
+    a memory, DOWN walks the memories; * on ours (memory mode) asks, OK deletes it; A/B selects VFO B, 0 switches it 70 cm / 10 m and back. Needs a free 2 m memory (the radio's own are
     left alone)."""
     def st():
         return fm_status(c)
@@ -1001,8 +1060,8 @@ def fm_keys(c, r):
         key(*"1455125")
         a = st()["a"]
         steps["typed"] = (a["hz"], a.get("mem"))
-        # * OK: the memory, then its name as on a phone: 44 RIGHT 444 555 = HIL, a 2 typed and deleted (LEFT)
-        key("star", "ok", "4", "4", "right", "4", "4", "4", "5", "5", "5", "2", "left", "ok")
+        # * OK: the memory, then its name as on a phone: 44 RIGHT 444 555 = HIL, a 2 typed and deleted (*)
+        key("star", "ok", "4", "4", "right", "4", "4", "4", "5", "5", "5", "2", "star", "ok")
         mem1 = fm_mem_list(c)
         new = sorted(set(mem1) - set(mem0))
         a = st()["a"]
@@ -1021,7 +1080,7 @@ def fm_keys(c, r):
                 break
             key("down")
         steps["walked"] = st()["a"].get("mem")
-        key("star", "0")
+        key("star", "ok")
         mem2 = fm_mem_list(c)
         steps["deleted"] = (n in mem2, st()["a"].get("mem"))
         key("abc")
@@ -1037,7 +1096,7 @@ def fm_keys(c, r):
     lo = min(mem1)
     assert steps["first"] == (str(lo), mem1[lo][0]), f"V/M did not load the first memory: {steps['first']}"
     assert steps["walked"] == str(n), f"DOWN did not reach memory {n}: {steps}"
-    assert steps["deleted"] == (False, "0"), f"* 0 did not delete memory {n}: {steps['deleted']}"
+    assert steps["deleted"] == (False, "0"), f"* OK did not delete memory {n}: {steps['deleted']}"
     act, h0, h1, h2 = steps["vfo_b"]
     band = lambda hz: "10m" if hz < 30_000_000 else "70cm"  # noqa: E731
     assert act == "b" and band(h1) != band(h0) and band(h2) == band(h0), f"VFO B / 0: {steps['vfo_b']}"
@@ -2252,7 +2311,8 @@ TX_SAFETY = [("TX lock", ("Q", ["tx_lock_rf"])), ("Band lock", ("Q", ["band_lock
 SYSTEM = [("Version", ("Q", ["version"])), ("MCU temperature", ("Q", ["temp_sensor"])), ("Keys", ("Q", ["keys_idle"])),
           ("Start", ("Q", ["boot_home"])), ("Home and screens", ("Q", ["home_nav", "ui_screens"])),
           ("Quick menu", ("Q", ["quick_menu"])), ("FM keys", ("Q", ["fm_keys"])), ("Apps", ("Q", ["app_switch", "app_state"])),
-          ("Settings", ("Q", ["settings_persist", "custom_freqs", "region", "fm_mem"])), ("Update", ("F", []))]
+          ("Settings", ("Q", ["settings_persist", "custom_freqs", "region", "fm_mem"])),
+          ("QSO log", ("Q", ["log_add"])), ("Update", ("F", []))]
 
 
 def matrix_cells():

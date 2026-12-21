@@ -113,8 +113,9 @@ static void cmd_cal(const args_t *a)
         radio_cal_mode(d);
     }
     for (int b = 0; b < NBAND_SEL; b++) {
-        OUT("cal %s valid %u ppb %ld hz %d when %lu\r\n", band_name(b), bandcal[b].valid, (long)bandcal[b].ppb,
-            bandcal[b].hz, (unsigned long)bandcal[b].when_s);
+        OUT("cal %s valid %u here %u dial %lu ppb %ld hz %d when %lu\r\n", band_name(b), bandcal[b].valid,
+            radio_cal_here(b), (unsigned long)bandcal[b].dial, (long)bandcal[b].ppb, bandcal[b].hz,
+            (unsigned long)bandcal[b].when_s);
     }
     radio_status_t rs = radio_status();
     OUT("cal last_err_hz %ld %ld %ld\r\n", (long)rs.cal_hz[0], (long)rs.cal_hz[1], (long)rs.cal_hz[2]);
@@ -436,10 +437,10 @@ static void cmd_cw(const args_t *a)
         int n = cwrx_trace(len, db, (int)CWDEC_TRACE, &dit);
         OUT("cwtrace %d dit %d.%d\r\n", n, (int)dit, (int)(dit * 10.0f) % 10);
         for (int i = 0; i < n; i += 12) {
-            char line[12 * 10 + 4];
-            int p = 0;
-            for (int j = i; j < n && j < i + 12; j++) {
-                p += snprintf(line + p, sizeof line - (size_t)p, " %+d/%d", len[j], db[j]);
+            char line[12 * 12 + 4]; /* " -32768/-128" at most */
+            size_t p = 0;
+            for (int j = i; j < n && j < i + 12 && p < sizeof line; j++) {
+                p += (size_t)snprintf(line + p, sizeof line - p, " %+d/%d", len[j], db[j]);
             }
             OUT("ct%s\r\n", line);
         }
@@ -450,10 +451,10 @@ static void cmd_cw(const args_t *a)
         int n = cwrx_blocks(db, thr, key, (int)CWDEC_BLOCKS);
         OUT("cwblocks %d\r\n", n);
         for (int i = 0; i < n; i += 16) {
-            char line[16 * 9 + 4];
-            int p = 0;
-            for (int j = i; j < n && j < i + 16; j++) {
-                p += snprintf(line + p, sizeof line - (size_t)p, " %d/%d%s", db[j], thr[j], key[j] ? "+" : "");
+            char line[16 * 11 + 4]; /* " -126/-126+" at most */
+            size_t p = 0;
+            for (int j = i; j < n && j < i + 16 && p < sizeof line; j++) {
+                p += (size_t)snprintf(line + p, sizeof line - p, " %d/%d%s", db[j], thr[j], key[j] ? "+" : "");
             }
             OUT("cb%s\r\n", line);
         }

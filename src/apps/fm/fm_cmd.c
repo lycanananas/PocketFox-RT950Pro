@@ -8,6 +8,7 @@
 #include "fmmem.h"
 #include "fmradio.h"
 #include "fmtone.h"
+#include "radio.h"
 #include "ui.h"
 
 #include <stdlib.h>
@@ -67,6 +68,7 @@ static void cmd_fm(const args_t *a)
             }
             c->hz = hz;
             c->shift_hz = fm_shift_dflt(hz, settings_region());
+            ui_fm_mem_set(v, 0); /* VFO mode: the screen shows the frequency, not a memory's name */
         } else if (!strcmp(k, "active") || !strcmp(k, "mute") || !strcmp(k, "off")) {
             c->state = (uint8_t)(k[0] == 'a' ? FMV_ACTIVE : k[0] == 'm' ? FMV_MUTE : FMV_OFF);
         } else if (!strcmp(k, "shift")) {
@@ -134,12 +136,18 @@ static void cmd_fm(const args_t *a)
         } else if (i < 0 || i >= FMMEM_PER_BAND) {
             cmd_err("fm mem store|load|del <1-16>");
             return;
+        } else if ((!strcmp(k, "store") || !strcmp(k, "del")) && radio_busy()) {
+            cmd_err("fm mem: not while transmitting");
+            return;
         } else if (!strcmp(k, "store") || !strcmp(k, "del")) {
             fm_mem_t n = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}};
             strncpy(n.name, cmd_arg(a, 4), sizeof n.name);
             if (!fmmem_put(b, i, k[0] == 's' ? &n : NULL)) {
                 cmd_err("fm mem: flash write failed");
                 return;
+            }
+            if (k[0] == 'd' && ui_fm_mem(cfg.fm.active & 1) == i + 1) {
+                ui_fm_mem_set(cfg.fm.active & 1, 0);
             }
         } else if (!strcmp(k, "load")) {
             if (!fmmem_get(b, i, &m)) {
@@ -151,7 +159,8 @@ static void cmd_fm(const args_t *a)
             c->tone_rx = m.tone_rx;
             c->tone_tx = m.tone_tx;
             c->wide = m.wide;
-            c->step = m.step;
+            c->step = m.step % FM_STEPS;
+            ui_fm_mem_set(cfg.fm.active & 1, i + 1);
             fm_changed();
         } else {
             cmd_err("fm mem list|store|load|del <1-16> [name]");

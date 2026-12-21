@@ -33,6 +33,7 @@ radio_status_t radio_status(void);
 
 void radio_set_band(int band);  /* retune now (and calibrate at the next free slot if cal_auto) */
 void radio_calibrate(void);     /* at the next slot with no TX */
+bool radio_cal_here(int band); /* that band calibrated at the dial it has now (bandcal_t) */
 bool radio_band_pending(void);  /* a band asked for and not yet in cfg.band */
 void radio_set_qrg(uint32_t hz); /* Custom 1's dial frequency (QRG_MIN_HZ..QRG_MAX_HZ), and switch to it */
 /* Custom i (0-3): its dial frequency (0 clears Custom 2-4, not the one in use); use: switch to it. The one in use

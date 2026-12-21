@@ -37,6 +37,15 @@ typedef struct {
 } wspr_stat_t;
 wspr_stat_t wspr_stats(void);
 
+/* The waterfall (GUI): the rows of the period being received so far (0 when none; a row is half a symbol, 0.34 s),
+ * and row r squeezed into n columns over 1390-1610 Hz: the strongest bin of each, 0.5 dB over the row's median
+ * (0 at or under it, 255 at most). */
+#define WSPR_WF_LO_HZ 1390u
+#define WSPR_WF_HI_HZ 1610u
+#define WSPR_ROW_MS   341u
+uint16_t wspr_wf_rows(void);
+bool wspr_wf_row(uint32_t r, uint8_t *out, int n);
+
 /* (test) the decoder on the spectrogram in the pool */
 void wspr_decode_now(void);
 

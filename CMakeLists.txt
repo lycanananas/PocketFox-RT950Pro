@@ -60,8 +60,10 @@ set(APP_SRC
   src/apps/ftx/ftx_cmd.c
   src/drivers/keys.c
   src/ui/ui.c
+  src/ui/textedit.c
   src/ui/logo.c
   src/services/qlog/qlog.c
+  src/services/qlog/qlogfmt.c
   src/apps/ftx/ftxmsg.c
   src/drivers/battery.c
   src/drivers/spiflash.c

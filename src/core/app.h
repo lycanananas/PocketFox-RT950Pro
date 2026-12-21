@@ -199,9 +199,12 @@ uint32_t utc_tick_of(uint64_t ms);       /* the tick at which UTC is ms */
 uint64_t utc_at_tick(uint32_t tick);
 void utc_hms(uint64_t ms, char out[9]);  /* "hh:mm:ss" */
 
-/* Per-band receive correction (Si4732 against the BK4829 reference): ppb, and when it was measured. */
+/* Per-band receive correction (Si4732 against the BK4829 reference): ppb, and where and when it was measured. It
+ * holds only at that dial (radio_cal_here): it takes in the error of the chip's kHz there, up to about +-10 ppm
+ * (agent-docs/si4732-khz-grid.md), which is wrong for every other kHz (FT8 / FT4 / WSPR use other dials). */
 typedef struct {
     int32_t ppb;
+    uint32_t dial;   /* Hz */
     int16_t hz;      /* the same as Hz at the dial */
     uint8_t valid;
     uint32_t when_s; /* UTC seconds of the day */

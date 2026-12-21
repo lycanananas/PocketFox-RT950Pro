@@ -52,6 +52,55 @@ const char *bandplan_name(uint32_t hz)
     return NULL;
 }
 
+/* the usual CW segment's start (IARU band plans), clamped into the region's band */
+static const uint32_t cw_start[HB_HF_LAST + 1] = {1830000u, 3530000u, 5354000u,  7020000u,  10116000u,
+                                                  14030000u, 18080000u, 21030000u, 24900000u, 28030000u};
+
+uint32_t bandplan_clamp(uint32_t hz, int b, region_t r)
+{
+    if (b < 0 || b >= HAM_BANDS || (unsigned)r >= REGIONS) {
+        return hz;
+    }
+    return hz < ham_bands[b].lo[r] ? ham_bands[b].lo[r] : hz > ham_bands[b].hi[r] ? ham_bands[b].hi[r] : hz;
+}
+
+uint32_t bandplan_cw_start(int b, region_t r)
+{
+    return b >= 0 && b <= HB_HF_LAST ? bandplan_clamp(cw_start[b], b, r) : 0u;
+}
+
+int bandplan_hf_find(uint32_t hz, region_t r)
+{
+    int b = bandplan_find(hz, r);
+    return b <= HB_HF_LAST ? b : -1;
+}
+
+int bandplan_hf_next(uint32_t hz, int d, region_t r)
+{
+    const int n = HB_HF_LAST + 1;
+    int b = bandplan_hf_find(hz, r);
+    if (b >= 0) {
+        return (b + (d > 0 ? 1 : n - 1)) % n;
+    }
+    if ((unsigned)r >= REGIONS) {
+        r = REGION_1;
+    }
+    if (d > 0) {
+        for (int i = 0; i < n; i++) {
+            if (ham_bands[i].lo[r] > hz) {
+                return i;
+            }
+        }
+        return 0;
+    }
+    for (int i = n - 1; i >= 0; i--) {
+        if (ham_bands[i].hi[r] < hz) {
+            return i;
+        }
+    }
+    return n - 1;
+}
+
 bool bandplan_cb(uint32_t lo, uint32_t hi) { return lo <= CB_HI_HZ && hi >= CB_LO_HZ; }
 
 bool bandplan_tx_ok(uint32_t lo, uint32_t hi, region_t r)

@@ -25,6 +25,8 @@ static bool on;              /* fm_enter .. fm_leave */
 static bool run[2], ant[2];  /* the chip receives; has an antenna */
 static int8_t heard = -1;
 static bool keyed;
+static int key_v;          /* the VFO keyed and its sub-tone (the selection or the tone may change while PTT */
+static uint16_t key_tone;  /* is held) */
 static TickType_t key_t0, poll_t;
 static uint8_t dev_ctcss = 0x46, dev_dcs = 0x3E; /* sub-tone deviation (REG_51 6:0), the radio's own from SPI */
 static fm_stat_t st = {.dbm = {-200, -200}, .heard = -1};
@@ -164,6 +166,8 @@ void fm_leave(void)
     }
     on = false;
     heard = -1;
+    ptt_down = false; /* PTT and monitor reach the FM app only while it runs: their release may never come */
+    mon_on = false;
     for (int n = 0; n < BK_CHIPS; n++) {
         bk_off(n);
     }
@@ -229,6 +233,8 @@ static void key(void)
                                        : txleak_strerror(e);
         } else {
             keyed = true;
+            key_v = v;
+            key_tone = t;
             key_t0 = xTaskGetTickCount();
         }
     }
@@ -250,8 +256,8 @@ static void key(void)
 
 static void unkey(void)
 {
-    int chip = chip_of(cfg.fm.active & 1);
-    uint16_t t = cfg.fm.vfo[cfg.fm.active & 1].tone_tx;
+    int chip = chip_of(key_v);
+    uint16_t t = key_tone;
     if (txleak_keyed() && t) {
         /* the tail: CTCSS turned 180 degrees, DCS the 134.4 Hz turn-off code; the receivers close first */
         uint16_t r52 = bk_read(chip, 0x52);

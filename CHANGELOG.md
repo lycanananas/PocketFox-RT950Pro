@@ -9,6 +9,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.6 (unreleased)
 
 ### Fixed
+- WSPR on 10 m decoded nothing after FT8 had calibrated the band: the calibration takes in the Si4732's error at
+  FT8's frequency, and WSPR, on another kHz, heard 270 Hz off, outside its window. A calibration now holds only
+  where it was measured: FT8 and FT4 calibrate at their own frequencies, WSPR uses the default correction
+  (agent-docs/si4732-calibration.md). The Status screen shows the calibration of the frequency in use only.
+- CW: the waterfall was yellow on a quiet band. Its colours started from the noise of the whole 200-3000 Hz, most
+  of which the CW filter cuts away; they now start from the noise inside the filter's window.
 - The keypad read one key as a whole column: 3 came as 2, 3 and Up, 6 as 5, 6 and Down. On Home, 6 opened FM and
   Back and OK did the wrong thing. The scan now waits for each row to come back up before it reads the next one,
   and throws away readings that cannot be right (two rows in one column). Console test `kscan` shows the raw
@@ -18,7 +24,27 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   is keyed from 9 dB over it (it had to be 12 dB) (agent-docs/cw-decoder-agc.md). The first character after a long
   pause can still be misread.
 
+### Added
+- WSPR: a waterfall of 1390-1610 Hz (the decoder's own spectrogram) for the period being received, over the list.
+- QSO log: QSOs added by hand, in FT8, FT4, CW, SSB, FM, AM, RTTY, PSK31, JT65 or SSTV: 0 on the Log list opens
+  a form (call, mode, frequency, reports, locator, UTC; your call and locator shown read only; it starts from the
+  app last used and the time now), and the console has `log add <call> <mode> <kHz> [sent] [rcvd] [locator]`.
+  Reports are RST (599 CW / RTTY / PSK31, 59 phone / SSTV) or dB (FT8, FT4, JT65). The log, the ADIF export (MODE
+  and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
+
 ### Changed
+- One way to type text everywhere: callsign, locator, Custom frequencies, the clock and FM memory names all take
+  letters from 0-9 as on a phone, the knob or UP/DOWN step the character under the cursor, LEFT/RIGHT move it and *
+  deletes the character before it. The callsign and locator could only be stepped with the knob before, and LEFT
+  deleted in an FM name. Typing a frequency on the HF, CW and FM screens: * deletes a digit. Manual: "Typing text".
+- CW: amateur bands only (160 m to 10 m, the region's edges). A/B/C goes to the next one at the start of its CW
+  segment (it went through broadcast bands and CB), the knob stops at the band edge, a typed frequency outside one
+  is refused.
+- CW: the waterfall's scale counts Hz from the frequency shown (-250 ... 0 ... +250 with the 500 Hz filter; 0 is
+  where you transmit, the RIT added), not the audio frequency.
+- HF receiver and CW: no SNR on the screen (the chip's figure said nothing useful there).
+- FM: * in memory mode deletes the memory shown (asks first). In VFO mode * stores, starting on the memory V/M
+  left (to store it back after changing its tones or shift) unless a new frequency was set since.
 - One way to reach settings in every app: OK held opens the settings of the app on screen (FT8 / FT4, CW, FM;
   elsewhere all of them), and BACK returns to the app. OK alone does the same on the CW and FM screens, and on the
   FT8 / FT4 list with nothing selected. # is help on every screen, Home and the apps included.

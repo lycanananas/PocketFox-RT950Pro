@@ -394,6 +394,24 @@ static void hf_enter(void)
     hf_new = true;
 }
 
+bool radio_cal_here(int band)
+{
+    return band >= 0 && band < NBAND_SEL && bandcal[band].valid && bandcal[band].dial == band_dial(band);
+}
+
+/* The receiver that tunes anywhere (HF, CW): the crystal's error as well as it is known, this band's calibration or
+ * another band's (each off by its own kHz's error, up to +-10 ppm), else the default. */
+static int32_t cal_crystal_ppb(void)
+{
+    const bandcal_t *c = &bandcal[cfg.band];
+    for (int b = 0; !c->valid && b < NBAND_SEL; b++) {
+        if (bandcal[b].valid) {
+            c = &bandcal[b];
+        }
+    }
+    return c->valid ? c->ppb : SI_CORR_DEFAULT;
+}
+
 /* Tune the Si4732 to hf_set: a mode change powers the chip up again (SSB loads the patch, about 1 s). SSB tunes
  * smoothly (sivfo: only the BFO, the kHz on a fixed grid), corrected by the crystal's error from calibration. */
 static void hf_apply(void)
@@ -405,6 +423,7 @@ static void hf_apply(void)
     si_mode_t want = s.mode == HFRX_AM ? SI_AM : SI_SSB;
     si_err_t e = SI_OK;
     bool up = si_mode() != want;
+    si_set_corr_ppb(cal_crystal_ppb()); /* anywhere: not radio_rx_retune's (only at its own dial) */
     if (up) {
         radio_speaker(false); /* the power-up clicks */
         e = si_power_up(want);
@@ -880,7 +899,7 @@ static void ftx_enter(void)
     pilot_reset();
     radio_rx_retune();
     rx_pause(false);
-    cal_req = cfg.cal_auto != CAL_OFF && !bandcal[cfg.band].valid && band_dial(cfg.band) >= QRG_TX_MIN_HZ &&
+    cal_req = cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band) && band_dial(cfg.band) >= QRG_TX_MIN_HZ &&
               band_dial(cfg.band) < BAND_VU_HZ;
 }
 
@@ -923,13 +942,9 @@ void radio_rx_retune(void)
         bkrx_stop(); /* path si-am */
     }
     radio_rx_path();
-    const bandcal_t *c = &bandcal[cfg.band];
-    for (int b = 0; !c->valid && b < NBAND_SEL; b++) {
-        if (bandcal[b].valid) {
-            c = &bandcal[b]; /* the crystal's error in ppb: the same on every band */
-        }
-    }
-    si_set_corr_ppb(c->valid ? c->ppb : SI_CORR_DEFAULT);
+    /* a calibration only where it was measured: borrowed by another dial it would add that kHz's error (up to
+     * +-300 Hz at 28 MHz: WSPR on 10 m heard FT8's calibration 270 Hz off, out of its 220 Hz window) */
+    si_set_corr_ppb(radio_cal_here(cfg.band) ? bandcal[cfg.band].ppb : SI_CORR_DEFAULT);
     si_vfo.khz = 0; /* a plain tune: the smooth tuning starts again */
     si_tune(band_dial(cfg.band));
     agc_apply(); /* a tune may restart the chip's AGC; sets the volume */
@@ -1145,7 +1160,7 @@ static void calibrate(int32_t slot)
         return; /* it measures the Si4732 against our transmitter; the BK4829 is both */
     }
     if (dial < QRG_TX_MIN_HZ) {
-        return; /* receive only: the correction of another band is used (si_retune) */
+        return; /* receive only: the default correction (radio_rx_retune) */
     }
     uint32_t fref = dial + CAL_OFFSET_HZ;
     if (fref + 100u > QRG_MAX_HZ) {
@@ -1185,11 +1200,12 @@ static void calibrate(int32_t slot)
         qsort(err_mhz, (size_t)good, sizeof err_mhz[0], cmp_i32);
         int32_t e = err_mhz[good / 2];
         /* zero-beat low by e: the Si runs fast by e/dial more than corrected */
-        int32_t ppb_old = bandcal[b].valid ? bandcal[b].ppb : SI_CORR_DEFAULT;
+        int32_t ppb_old = si_corr_ppb(); /* the correction the key was heard with */
         int64_t resid = -(int64_t)e * 1000000 / (int64_t)dial;
         bandcal[b].ppb = (int32_t)(ppb_old + resid);
         int64_t total_hz = ((int64_t)bandcal[b].ppb - SI_CORR_DEFAULT) * dial / 1000000000; /* vs the default */
         bandcal[b].hz = (int16_t)total_hz;
+        bandcal[b].dial = dial;
         bandcal[b].valid = 1;
         pilot_reset(); /* measured with the trim in: the new correction includes it */
         bandcal[b].when_s = (uint32_t)((utc_ms() / 1000u) % 86400u);
@@ -1429,7 +1445,7 @@ static void radio_task(void *arg)
             pilot_reset();
             radio_rx_retune();
             /* 10 s after the last change: someone stepping through the bands is not keyed on every one */
-            cal_band_wait = cfg.cal_auto != CAL_OFF && !bandcal[cfg.band].valid && band_dial(cfg.band) < BAND_VU_HZ;
+            cal_band_wait = cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band) && band_dial(cfg.band) < BAND_VU_HZ;
             cal_band_at = xTaskGetTickCount() + pdMS_TO_TICKS(CAL_BAND_MS);
         }
         uint64_t now = utc_ms();
@@ -1465,10 +1481,10 @@ static void radio_task(void *arg)
         }
         if (cal_band_wait && (int32_t)(tk - cal_band_at) >= 0) {
             cal_band_wait = false;
-            cal_req = cal_req || !bandcal[cfg.band].valid;
+            cal_req = cal_req || !radio_cal_here(cfg.band);
         }
         uint32_t every = cal_every_min();
-        bool due = every && bandcal[cfg.band].valid && !cal_band_wait &&
+        bool due = every && radio_cal_here(cfg.band) && !cal_band_wait &&
                    (uint32_t)(tk - cal_tick[cfg.band]) > pdMS_TO_TICKS(every * 60u * 1000u);
         if (cal_req || due) {
             bool tx_here;

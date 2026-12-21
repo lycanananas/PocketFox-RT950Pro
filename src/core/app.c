@@ -97,7 +97,7 @@ uint8_t power_drive(int level, uint32_t hz)
 }
 
 settings_t cfg;
-bandcal_t bandcal[NBAND_SEL];
+bandcal_t bandcal[NBAND_SEL] __attribute__((section(".ram2"))); /* zero at start (mem_init) */
 
 bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
 

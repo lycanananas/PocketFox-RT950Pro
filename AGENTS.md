@@ -27,6 +27,19 @@
   CMakeLists.txt; builds add the commit and `-dirty` (cmake/version.cmake).
 - After a UI change run `sim/build.sh` and commit the new `docs/img/screens/*.png`; text must fit 30 columns.
 
+## Typing text on the radio (the maintainer, 2026-12-21)
+
+- **Every text field in the whole UI is typed the same way**, through `src/ui/textedit.c` (`tedit_*`, and
+  `tedit_key()` in ui.c for the key mapping): callsign, locator, Custom frequencies, the clock, FM memory names, the
+  Log app's form, and any field added later. Never write a field's own key handling.
+- The keys, everywhere: **0-9** letters as on a phone (the same key again within 1 s takes its next letter; only the
+  characters the field allows are offered), **knob / UP / DOWN** step the character under the cursor, **LEFT /
+  RIGHT** move the cursor (RIGHT also closes a letter), **\*** deletes the character before the cursor (in a fixed
+  layout like the clock it only moves back), **OK** done, **BACK** back. The cursor is the underlined character.
+- The chips while typing say so (`0-9 Letters`, `UD Char`, `LR Move`, `* Delete`). Quick number entry (the HF and FM
+  frequency typed straight on their screens) keeps its digits and also takes `*` as delete.
+- The manual's "Typing text" section describes it once; other sections link to it.
+
 ## Source layout
 
 - `src/` folders by layer (README, Layout): platform, drivers, radio, services, apps, ui, core, memtool. New code

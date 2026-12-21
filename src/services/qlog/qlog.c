@@ -178,15 +178,3 @@ bool qlog_clear(void)
     xSemaphoreGive(lock);
     return ok;
 }
-
-const char *qlog_adif_mode(uint8_t mode, const char **submode)
-{
-    *submode = NULL;
-    if (mode == QLOG_FT4) {
-        *submode = "FT4"; /* ADIF: FT4 is a submode of MFSK */
-        return "MFSK";
-    }
-    return "FT8";
-}
-
-const char *qlog_mode_name(uint8_t mode) { return mode == QLOG_FT4 ? "FT4" : "FT8"; }

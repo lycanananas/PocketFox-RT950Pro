@@ -441,6 +441,25 @@ bool wspr_msg_get(uint32_t seq, wspr_msg_t *out)
     return ok;
 }
 
+uint16_t wspr_wf_rows(void) { return on && collecting ? rows : 0u; }
+
+bool wspr_wf_row(uint32_t r, uint8_t *out, int n)
+{
+    if (!on || !collecting || r >= rows || n <= 0) {
+        return false;
+    }
+    const uint8_t *v = row_at(r); /* a finished row: the audio task writes only later ones */
+    for (int c = 0; c < n; c++) {
+        uint32_t b0 = (uint32_t)c * NBIN / (uint32_t)n, b1 = (uint32_t)(c + 1) * NBIN / (uint32_t)n;
+        unsigned m = 0;
+        for (uint32_t b = b0; b < b1 || b == b0; b++) {
+            m = v[b] > m ? v[b] : m;
+        }
+        out[c] = (uint8_t)(m > V0 ? m - V0 : 0u);
+    }
+    return true;
+}
+
 wspr_stat_t wspr_stats(void)
 {
     wspr_stat_t s = st;

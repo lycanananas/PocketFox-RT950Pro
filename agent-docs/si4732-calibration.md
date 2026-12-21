@@ -44,3 +44,19 @@ correction moves only the BFO (range ±16383 Hz). The same four runs on 10 m aft
   Si4732's 32.768 kHz crystal is the likely cause; not measured yet.
 - A correction taken over from another band (`si_retune` uses any calibrated band) does not carry the per-kHz error
   of the new frequency, which is why each band calibrates on its own.
+
+## A calibration holds only at its dial (2026-12-21)
+
+The ppb a calibration finds takes in the error of the kHz it was measured at (up to about ±10 ppm, half a grid step:
+[si4732-khz-grid.md](si4732-khz-grid.md)). Reused at another kHz it adds that error. HIL `rx_wspr_10m` decoded
+nothing: FT8's calibration on 10 m (28.074 MHz) gave 58449 ppb against the default 51000, and WSPR (28.1246 MHz,
+same band entry) heard with it 268 Hz high (58 Hz with the default), its signals out of the decoder's 1390-1610 Hz.
+Now `bandcal_t` keeps the dial it was measured at and `radio_cal_here()` uses it only there: FT8 and FT4 calibrate
+at their own dials; WSPR (no calibration: it has the audio) and every band below 18 MHz use `SI_CORR_DEFAULT` (this
+radio's crystal; another radio needs its own). The HF receiver and CW tune anywhere and keep the old estimate (this
+band's calibration or another's): any single correction is a guess at another kHz. Measured at 10 m, one radio:
+with FT8's calibration CW at 28.050 MHz was within 30 Hz and WSPR 268 Hz high; with the default CW was 228 Hz low
+and WSPR 58-79 Hz high. Only a per-kHz correction (the `sigrid` table) or a calibration at the dial fixes both.
+
+The HF receiver at 28.500 MHz (one radio, HackRF carrier): LSB is heard about 330 Hz lower than USB on the same kHz. At 7.100 MHz LSB was 84 Hz lower than USB: about 11.5 ppm of the frequency in both
+cases (two points only, not explained). LSB is used below 10 MHz only.

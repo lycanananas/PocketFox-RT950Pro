@@ -53,6 +53,8 @@ class FakeConsole:
         self.played = []
         self.last_slot = 100
         self.log_n = 5
+        self.hand = []  # QSOs entered by hand: [no., call, sent, rcvd, kHz, mode, grid]
+        self.form = None  # the Log app's "Add a QSO" form: {"sel", "edit", "call", "last"}
         self.boot = time.time()
 
     # -- the console --
@@ -203,8 +205,53 @@ class FakeConsole:
                 _err("ERR cw: run the CW app (app cw)")
             self.hf["rit"] = max(-2000, min(2000, int(a[2])))
 
+    TAPS = {"1": "1/", "2": "ABC2", "3": "DEF3", "4": "GHI4", "5": "JKL5", "6": "MNO6", "7": "PQRS7", "8": "TUV8",
+            "9": "WXYZ9", "0": "0"}
+
+    def _form_key(self, k):
+        """the Add-a-QSO form: the call typed as on a phone (a key again = its next letter), UP / DOWN choose the
+        row (8 rows, the last Save), OK edits / ends / saves, BACK closes"""
+        f = self.form
+        if f["edit"]:
+            if k in self.TAPS:
+                t = self.TAPS[k]
+                if f["last"] == k:
+                    f["call"] = f["call"][:-1] + t[(t.index(f["call"][-1]) + 1) % len(t)]
+                else:
+                    f["call"] += t[0]
+                f["last"] = k
+            elif k == "right":
+                f["last"] = None
+            elif k == "star":
+                f["call"], f["last"] = f["call"][:-1], None
+            elif k in ("ok", "back"):
+                f["edit"] = False
+        elif k in ("up", "down"):
+            f["sel"] = (f["sel"] + (7 if k == "up" else 1)) % 8
+        elif k == "ok" and f["sel"] == 7:
+            if f["call"]:
+                self._hand_add(f["call"], "", "", "28074", "FT8", "")
+                self.form = None
+        elif k == "ok" and f["sel"] == 0:
+            f["edit"], f["last"] = True, None
+        elif k == "back":
+            self.form = None
+
+    def _hand_add(self, call, sent, rcvd, khz, mode, grid):
+        self.log_n += 1
+        self.cfg["log"] = str(self.log_n)
+        no = 100 + len(self.hand)
+        self.hand.append([str(no), call, sent, rcvd, khz, mode, grid])
+        return no
+
     def c_key(self, a):
         k = a[1]
+        if self.screen == "log" and self.form is not None:
+            self._form_key(k)
+            return
+        if self.screen == "log" and k == "0":
+            self.form = {"sel": 0, "edit": False, "call": "", "last": None}
+            return
         if len(a) > 2 and a[2] == "long" and k == "ok":
             self.screen = "menu"
         elif self.screen != "home":
@@ -253,13 +300,31 @@ class FakeConsole:
             return [f"qso active {q['active']} tx {q['tx']} cq 1 step {step} done {q['done']}", "qso from_cq 1"] + tx
 
     def c_log(self, a):
+        if len(a) > 1 and a[1] == "add":
+            modes = {"ft8": "FT8", "ft4": "FT4", "cw": "CW", "ssb": "SSB", "fm": "FM", "am": "AM"}
+            if len(a) < 5 or a[3].lower() not in modes:
+                _err("ERR log add <call> <mode> <kHz> [sent|-] [rcvd|-] [locator]")
+            mode = modes[a[3].lower()]
+            rep = [x if x != "-" else "" for x in (a[5:7] + ["", ""])[:2]]
+            for x in rep:
+                if x and not (x.isdigit() and 2 <= len(x) <= 3 and "1" <= x[0] <= "5"):
+                    _err("ERR report: RST (599) or RS (59)")
+            return [f"log added no. {self._hand_add(a[2], rep[0], rep[1], a[4], mode, (a[7:8] or [''])[0])}"]
         if len(a) > 1 and a[1] == "adif":
+            hand = [f"<CALL:{len(h[1])}>{h[1]} <MODE:{len(h[5])}>{h[5]} <BAND:3>40m <RST_SENT:{len(h[2])}>{h[2]} "
+                    f"<RST_RCVD:{len(h[3])}>{h[3]} <COMMENT:40>PocketFox-RT950Pro no. {h[0]}, entered by hand <EOR>"
+                    for h in self.hand]
             return ["<CALL:6>DL1ABC <GRIDSQUARE:4>JO62 <MODE:3>FT8 <BAND:3>10m <RST_SENT:3>-07 <RST_RCVD:3>-07 "
-                    "<QSO_DATE:8>20261221 <TIME_ON:6>120000 <EOR>"]
+                    "<QSO_DATE:8>20261221 <TIME_ON:6>120000 <EOR>"] + hand
         if len(a) > 2 and a[1] == "del":
             self.log_n -= 1
             self.cfg["log"] = str(self.log_n)
+            self.hand = [h for h in self.hand if h[0] != a[2]]
             return []
+        if self.hand:
+            return [f"log {self.log_n}"] + [
+                f"Q {h[0]} 20261221 120000 {h[1]} {h[6] or '-'} {h[2] or '--'} {h[3] or '--'} "
+                f"{int(h[4]) // 1000}.{int(h[4]) % 1000:03d}000 {h[5]}" for h in self.hand]
         if getattr(self, "sent", 0) >= 3 and self.log_n == 5:
             self.log_n = 6
             self.cfg["log"] = "6"

@@ -6,6 +6,8 @@
  *
  * The radio, decoder, QSO sequencer and clock are stand-ins below; the drawing code is the firmware's own. */
 #include "../src/ui/ui.c"
+#include "../src/ui/textedit.c"
+#include "../src/services/qlog/qlogfmt.c"
 #include "../src/radio/bandplan.c"
 #include "../src/core/apps.c"
 #include "../src/radio/hfrx.c"
@@ -53,7 +55,7 @@ int band_step(int b, int d)
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
 const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
 const char *const power_names[PWR_LEVELS] = {"Low", "Medium", "High"};
-bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {48000, 12, 1, 43200}, {55375, -122, 1, 45120}};
+bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}, {48000, 0, 12, 1, 43200}, {55375, 0, -122, 1, 45120}};
 static const uint64_t T0 = 1796990096000ull; /* 12:34:56 UTC */
 
 const char *band_name(int b)
@@ -168,7 +170,7 @@ bool qlog_get(uint32_t i, qlog_rec_t *r)
 }
 bool qlog_clear(void) { return true; }
 bool qlog_delete(uint32_t seq) { (void)seq; return true; }
-const char *qlog_mode_name(uint8_t mode) { return mode == QLOG_FT4 ? "FT4" : "FT8"; }
+bool qlog_add(qlog_rec_t *r) { r->seq = 38; return true; }
 bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 
 /* ---- radio ---- */
@@ -212,6 +214,7 @@ bool radio_set_custom(int i, uint32_t hz, bool use)
 }
 void radio_set_qrg(uint32_t hz) { radio_set_custom(0, hz, true); }
 void radio_calibrate(void) {}
+bool radio_cal_here(int band) { return band >= 0 && band < NBAND_SEL && bandcal[band].valid; }
 static int32_t tune_ms = -1;
 void radio_tune(bool on) { tune_ms = on ? 30000 : -1; }
 int32_t radio_tune_left_ms(void) { return tune_ms; }
@@ -287,6 +290,26 @@ bool wspr_msg_get(uint32_t seq, wspr_msg_t *out)
     out->period += (int32_t)(utc_ms() / WSPR_PERIOD_MS) - 3;
     return true;
 }
+/* WSPR's waterfall: noise and three slow signals at 1462, 1531, 1588 Hz */
+uint16_t wspr_wf_rows(void) { return 200; }
+bool wspr_wf_row(uint32_t r, uint8_t *out, int n)
+{
+    static const int sig_hz[3] = {1462, 1531, 1588}, sig_db[3] = {10, 16, 22};
+    for (int c = 0; c < n; c++) {
+        uint32_t h = (uint32_t)(r * 7919u + (uint32_t)c * 104729u) * 2654435761u;
+        int v = (int)((h >> 24) % 10u);
+        int hz = 1390 + c * 220 / n;
+        for (int k = 0; k < 3; k++) {
+            int f = sig_hz[k] + (int)((r / 2u) % 4u) * 1 - 2; /* 4-FSK, 1.46 Hz apart */
+            if (hz >= f - 1 && hz <= f + 1) {
+                v += sig_db[k] * 2;
+            }
+        }
+        out[c] = (uint8_t)v;
+    }
+    return r < 200u;
+}
+void rx_wf_floor_band(uint16_t lo_hz, uint16_t hi_hz) { (void)lo_hz; (void)hi_hz; }
 wspr_stat_t wspr_stats(void)
 {
     int32_t p = (int32_t)(utc_ms() / WSPR_PERIOD_MS);
@@ -632,6 +655,21 @@ int main(int argc, char **argv)
     key(K_BACK);
     key(K_STAR);
     shot("log-delete");
+    key(K_BACK);
+    /* a QSO by hand (0): the call typed as on a phone, DL1ABC, then the mode */
+    key(K_0);
+    key(K_MENU);
+    static const key_id_t lc[] = {K_3, K_5, K_5, K_5, K_1, K_2, K_RIGHT, K_2, K_2, K_RIGHT, K_2, K_2, K_2};
+    for (size_t i = 0; i < sizeof lc / sizeof lc[0]; i++) {
+        key(lc[i]);
+    }
+    shot("log-add-typing");
+    key(K_MENU);
+    key(K_DOWN);
+    while (la_mode != QLOG_CW) {
+        key(K_RIGHT);
+    }
+    shot("log-add");
     key(K_BACK);
     menu_goto(ML_MAIN, 0);
 

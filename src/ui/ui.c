@@ -19,6 +19,7 @@
 #include "bandplan.h"
 #include "lcd.h"
 #include "logo.h"
+#include "textedit.h"
 #include "qlog.h"
 #include "qso.h"
 #include "radio.h"
@@ -742,9 +743,12 @@ static int shown_band(void) { return menu_band >= 0 ? menu_band : cfg.band; }
 static uint32_t shown_dial(void) { return band_dial(shown_band()); }
 static void toast(const char *t);
 static int custom_of(int item) { return item >= MI_CUST1 && item <= MI_CUST4 ? item - MI_CUST1 : -1; }
-static int edit_pos = -1; /* text edit cursor (callsign / grid), -1 not editing */
-static const char call_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
-static const char grid_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+static int edit_pos = -1; /* text edit cursor (callsign / grid / Custom kHz), -1 not editing */
+/* RAM2 (PocketFox runs only with 224 KB, src/platform/mem.h): editor state, zeroed at start */
+#define UI_RAM2 __attribute__((section(".ram2")))
+static tedit_t menu_te UI_RAM2; /* that field's editor (textedit.h: the same keys as every text field) */
+static const char call_chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
+static const char grid_chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 static const uint8_t *menu_list(int *n)
 {
@@ -1112,34 +1116,42 @@ static char *edit_buf(int i, size_t *cap, const char **set)
     return cfg.grid;
 }
 
-static void edit_key(const key_ev_t *e)
+/* the keys every text field shares (textedit.h); false: not one of them */
+static bool tedit_key(tedit_t *t, const key_ev_t *e)
+{
+    if (e->key <= K_9) {
+        tedit_digit(t, e->key - K_0, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS));
+    } else if (e->key == K_KNOB) {
+        tedit_turn(t, e->value);
+    } else if (e->key == K_UP || e->key == K_DOWN) {
+        tedit_turn(t, e->key == K_UP ? 1 : -1);
+    } else if (e->key == K_LEFT) {
+        tedit_left(t);
+    } else if (e->key == K_RIGHT) {
+        tedit_right(t);
+    } else if (e->key == K_STAR) {
+        tedit_del(t);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+static void edit_start(void)
 {
     size_t cap;
     const char *set;
     char *s = edit_buf(menu_sel, &cap, &set);
-    size_t len = strlen(s);
-    int d = 0;
-    if (e->key == K_KNOB) {
-        d = e->value;
-    } else if (e->key == K_UP) {
-        d = 1;
-    } else if (e->key == K_DOWN) {
-        d = -1;
-    }
-    if (d) {
-        while ((size_t)edit_pos >= len) {
-            s[len++] = ' ';
-            s[len] = 0;
-        }
-        const char *p = strchr(set, s[edit_pos]);
-        int k = p ? (int)(p - set) : 0;
-        int n = (int)strlen(set);
-        k = (k + n + d) % n;
-        s[edit_pos] = set[k];
-    } else if (e->key == K_RIGHT && (size_t)edit_pos + 1u < cap) {
-        edit_pos++;
-    } else if (e->key == K_LEFT && edit_pos > 0) {
-        edit_pos--;
+    /* text: the cursor after it, to add or delete; a frequency (fixed digits): on its first digit, to overwrite */
+    tedit_start(&menu_te, s, cap, set, custom_of(menu_sel) >= 0 ? 0 : cap);
+    edit_pos = menu_te.pos;
+}
+
+static void edit_key(const key_ev_t *e)
+{
+    char *s = menu_te.s;
+    if (tedit_key(&menu_te, e)) {
+        edit_pos = menu_te.pos;
     } else if (e->key == K_MENU || e->key == K_BACK) {
         /* trim spaces */
         size_t w = 0;
@@ -1188,14 +1200,14 @@ static const chip_t ch_list2[] = {{"BACK", "List"}, {"#", "Help"}};
 static const chip_t ch_det1[] = {{"OK", "Reply"}};
 static const chip_t ch_menu1[] = {{"UD", "Choose"}, {"LR", "Value"}};
 static const chip_t ch_menu2[] = {{"OK", "Open/change"}, {"BACK", "Back"}};
-static const chip_t ch_edit1[] = {{"UD", "Char"}, {"LR", "Move"}};
-static const chip_t ch_edit2[] = {{"OK", "Done"}};
+static const chip_t ch_edit1[] = {{"0-9", "Letters"}, {"UD", "Char"}, {"LR", "Move"}};
+static const chip_t ch_edit2[] = {{"*", "Delete"}, {"OK", "Done"}};
 static const chip_t ch_stat1[] = {{"OK", "Calibrate"}};
 static const chip_t ch_clk1[] = {{"UD", "Choose"}, {"OK", "Set/change"}};
-static const chip_t ch_clke1[] = {{"UD", "Digit"}, {"LR", "Move"}};
+static const chip_t ch_clke1[] = {{"0-9", "Digits"}, {"UD", "Digit"}, {"LR", "Move"}};
 static const chip_t ch_clke2[] = {{"OK", "Start clock"}, {"BACK", "Cancel"}};
 static const chip_t ch_help[] = {{"BACK", "Close"}};
-static const chip_t ch_log1[] = {{"UD", "Choose"}, {"OK", "Details"}};
+static const chip_t ch_log1[] = {{"UD", "Choose"}, {"OK", "Details"}, {"0", "Add"}};
 static const chip_t ch_log2[] = {{"*", "Delete all"}, {"BACK", "Back"}};
 static const chip_t ch_logd1[] = {{"UD", "Newer/older"}, {"*", "Delete"}};
 static const chip_t ch_logx1[] = {{"OK", "Delete it"}};
@@ -1225,7 +1237,7 @@ static void screen_rx(void)
     radio_status_t rs = radio_status();
     qso_t q = qso_get();
     char cal[16];
-    if (bandcal[cfg.band].valid) {
+    if (radio_cal_here(cfg.band)) {
         snprintf(cal, sizeof cal, "Cal %+dHz", bandcal[cfg.band].hz);
     } else {
         snprintf(cal, sizeof cal, "Cal --");
@@ -1465,6 +1477,8 @@ static void screen_menu(void)
 static int clk_sel;           /* 0 set the time, 1 follow signals */
 static int clk_edit = -1;     /* digit being edited, -1 not editing */
 static char clk_buf[15];
+static char clk_date0[9];     /* the date digits it started with: changed means the date was set */
+static tedit_t clk_te UI_RAM2; /* typed like every text field (textedit.h), a fixed layout */
 static bool clk_date_edited;
 static TickType_t clk_err_until;
 
@@ -1520,7 +1534,11 @@ static void clk_begin(void)
     memcpy(clk_buf, t, 14);
     clk_buf[14] = 0;
     clk_date_edited = false;
-    clk_edit = 8; /* the hours */
+    memcpy(clk_date0, clk_buf, 8);
+    clk_date0[8] = 0;
+    tedit_start(&clk_te, clk_buf, 14, digit_chars, 8); /* on the hours */
+    clk_te.fixed = true;
+    clk_edit = clk_te.pos;
 }
 
 static int clk_num(int at, int n)
@@ -1569,18 +1587,10 @@ static void clk_key(const key_ev_t *e, int d)
         }
         return;
     }
-    if (d) {
-        int inc = e->key == K_KNOB ? e->value : e->key == K_UP ? 1 : -1; /* UP and the knob clockwise count up */
-        int v = clk_buf[clk_edit] - '0';
-        v = (v + (inc > 0 ? 1 : 9)) % 10;
-        clk_buf[clk_edit] = (char)('0' + v);
-        if (clk_edit < 8) {
-            clk_date_edited = true;
-        }
-    } else if (e->key == K_LEFT && clk_edit > 0) {
-        clk_edit--;
-    } else if (e->key == K_RIGHT && clk_edit < 13) {
-        clk_edit++;
+    (void)d;
+    if (tedit_key(&clk_te, e)) {
+        clk_edit = clk_te.pos < 14 ? clk_te.pos : 13;
+        clk_date_edited = memcmp(clk_buf, clk_date0, 8) != 0;
     } else if (e->key == K_MENU) {
         if (clk_apply()) {
             clk_edit = -1;
@@ -1664,6 +1674,8 @@ static void quick_menu(int pos);
  * Read from flash for every redraw (qlog_get scans the ring), so it redraws only when something changed. */
 static int log_n, log_sel, log_top; /* QSOs held; the selected and the top row, 0 = the newest */
 static bool log_confirm, log_dirty, log_del_one;
+static bool log_add; /* the form for a QSO by hand is open (log_add_open) */
+static void screen_log_add(void);
 #define LOG_ROWS 14 /* list rows 3..16 */
 
 static screen_t log_from = SC_MENU; /* where BACK goes from the list */
@@ -1673,7 +1685,7 @@ static void log_open(screen_t from)
     log_from = from;
     log_n = (int)qlog_count();
     log_sel = log_top = 0;
-    log_confirm = log_del_one = false;
+    log_confirm = log_del_one = log_add = false;
     log_dirty = true;
     go(SC_LOG);
 }
@@ -1701,6 +1713,10 @@ static void screen_log(void)
         return;
     }
     log_dirty = false;
+    if (log_add) {
+        screen_log_add();
+        return;
+    }
     rowf(1, C_YELLOW, C_DARK, " QSO log  %d QSO%s", log_n, log_n == 1 ? "" : "s");
     if (log_confirm) {
         row(2, "", C_WHITE, C_BLACK);
@@ -1733,7 +1749,7 @@ static void screen_log(void)
             snprintf(t, sizeof t, " %-5.5s %-5s %-10.10s %s", (q.flags & QLOG_F_TIME) ? d + 5 : d, hm, q.call,
                      band_of(q.dial));
         } else if (i == 0) {
-            snprintf(t, sizeof t, " No QSOs yet.");
+            snprintf(t, sizeof t, " No QSOs yet. 0: add one.");
         }
         uint16_t bg = (i == log_sel && log_n) ? C_SEL : C_BLACK;
         row(3 + k, t, i == log_sel && log_n ? C_CY : C_WHITE, bg);
@@ -1785,13 +1801,17 @@ static void screen_logd(void)
     }
     rowf(7, C_WHITE, C_BLACK, " Band     %s  %lu.%03lu MHz", band_of(q.dial), (unsigned long)(q.dial / 1000000u),
          (unsigned long)(q.dial / 1000u % 1000u));
-    rowf(8, C_WHITE, C_BLACK, " TX freq  %u Hz", q.tx_hz);
-    rowf(9, C_WHITE, C_BLACK, " Sent     %+d dB", q.rst_sent);
-    if (q.flags & QLOG_F_RCVD) {
-        rowf(10, C_WHITE, C_BLACK, " Received %+d dB", q.rst_rcvd);
+    if (qlog_digital(q.mode) && !(q.flags & QLOG_F_HAND)) {
+        rowf(8, C_WHITE, C_BLACK, " TX freq  %u Hz", q.tx_hz);
     } else {
-        row(10, " Received -", C_WHITE, C_BLACK);
+        row(8, q.flags & QLOG_F_HAND ? " Entered by hand" : "", C_GRAY, C_BLACK);
     }
+    char rs[8], rr[8];
+    const char *unit = qlog_digital(q.mode) ? " dB" : "";
+    qlog_report(&q, false, rs);
+    qlog_report(&q, true, rr);
+    rowf(9, C_WHITE, C_BLACK, " Sent     %s%s", rs[0] ? rs : "-", rs[0] ? unit : "");
+    rowf(10, C_WHITE, C_BLACK, " Received %s%s", rr[0] ? rr : "-", rr[0] ? unit : "");
     rowf(11, C_WHITE, C_BLACK, " Mode     %s", qlog_mode_name(q.mode));
     rowf(12, C_GRAY, C_BLACK, " Me       %s %.4s", q.my_call, q.my_grid);
     for (int r = 13; r < 17; r++) {
@@ -1801,9 +1821,223 @@ static void screen_logd(void)
     CHIPS(ch_logd1, ch_logd2);
 }
 
+/* A QSO entered by hand (0 on the list): a form of fields, each typed like every text field (textedit.h). */
+enum { LA_CALL, LA_MODE, LA_FREQ, LA_SENT, LA_RCVD, LA_GRID, LA_TIME, LA_SAVE, LA_N };
+static int la_sel;            /* its selected row */
+static bool la_editing;       /* the selected field is being typed */
+static tedit_t la_te UI_RAM2;
+static uint8_t la_mode;
+static char la_call[12] UI_RAM2, la_freq[8] UI_RAM2, la_sent[5] UI_RAM2, la_rcvd[5] UI_RAM2, la_grid[7] UI_RAM2,
+    la_time[13] UI_RAM2; /* kHz; "YYYYMMDDhhmm" */
+static const char report_chars[] = "-+0123456789";
+static const char *const la_names[LA_N] = {"Call", "Mode", "Freq kHz", "Sent", "Received", "Locator", "UTC", ""};
+
+/* the app on screen last gives the mode and frequency to start from */
+static void log_add_open(void)
+{
+    uint32_t hz = band_dial(cfg.band);
+    la_mode = rx_ft4() ? QLOG_FT4 : QLOG_FT8;
+    int a = apps_running();
+    if (a == APP_FM) {
+        la_mode = QLOG_FM;
+        hz = cfg.fm.vfo[cfg.fm.active & 1].hz;
+    } else if (a == APP_CW || a == APP_HFRX) {
+        la_mode = a == APP_CW ? QLOG_CW : QLOG_SSB;
+        hz = radio_hfrx_get().hz;
+    }
+    snprintf(la_freq, sizeof la_freq, "%lu", (unsigned long)(hz / 1000u));
+    snprintf(la_sent, sizeof la_sent, "%s", qlog_default_report(la_mode));
+    snprintf(la_rcvd, sizeof la_rcvd, "%s", qlog_default_report(la_mode));
+    la_call[0] = la_grid[0] = la_time[0] = 0;
+    if (utc_date_known()) {
+        uint32_t t = (uint32_t)(utc_ms() / 1000u);
+        char d[11], hm[9];
+        log_date(t, d, hm);
+        snprintf(la_time, sizeof la_time, "%.4s%.2s%.2s%.2s%.2s", d, d + 5, d + 8, hm, hm + 3);
+    }
+    la_sel = LA_CALL;
+    la_editing = false;
+    log_add = true;
+}
+
+static char *la_field(int f, size_t *cap, const char **set)
+{
+    switch (f) {
+    case LA_CALL:
+        *cap = sizeof la_call - 1u, *set = call_chars;
+        return la_call;
+    case LA_FREQ:
+        *cap = sizeof la_freq - 1u, *set = digit_chars;
+        return la_freq;
+    case LA_SENT:
+    case LA_RCVD:
+        *cap = 3, *set = report_chars;
+        return f == LA_SENT ? la_sent : la_rcvd;
+    case LA_GRID:
+        *cap = sizeof la_grid - 1u, *set = grid_chars;
+        return la_grid;
+    case LA_TIME:
+        *cap = sizeof la_time - 1u, *set = digit_chars;
+        return la_time;
+    default:
+        *cap = 0, *set = "";
+        return NULL;
+    }
+}
+
+/* the form into a record and the log; false (and a toast) if something is not right */
+static bool log_add_save(void)
+{
+    qlog_rec_t r;
+    uint32_t t = 0;
+    if (la_time[0]) {
+        int y, mo, d, h, mi;
+        static const uint8_t mdays[12] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+        if (strlen(la_time) != 12 || sscanf(la_time, "%4d%2d%2d%2d%2d", &y, &mo, &d, &h, &mi) != 5 || y < 2000 ||
+            mo < 1 || mo > 12 || d < 1 || d > mdays[mo - 1] || h > 23 || mi > 59) {
+            toast("UTC: YYYY MM DD hh mm");
+            la_sel = LA_TIME;
+            return false;
+        }
+        t = (uint32_t)days_civil(y, mo, d) * 86400u + (uint32_t)(h * 3600 + mi * 60);
+    }
+    unsigned long khz = strtoul(la_freq, NULL, 10);
+    if (!la_call[0]) {
+        toast("Type the call");
+        la_sel = LA_CALL;
+        return false;
+    }
+    if (!cfg.call[0]) {
+        toast("Set your callsign first");
+        return false;
+    }
+    if (khz < 100u) {
+        toast("Frequency in kHz");
+        la_sel = LA_FREQ;
+        return false;
+    }
+    qlog_hand(&r, la_mode, (uint32_t)khz * 1000u, t, cfg.call, cfg.grid);
+    if (!qlog_set_report(&r, false, la_sent) || !qlog_set_report(&r, true, la_rcvd)) {
+        toast(qlog_digital(la_mode) ? "Report: dB, -50 to +49" : "Report: RST (599) or RS");
+        la_sel = qlog_set_report(&r, false, la_sent) ? LA_RCVD : LA_SENT;
+        return false;
+    }
+    snprintf(r.call, sizeof r.call, "%s", la_call);
+    snprintf(r.grid, sizeof r.grid, "%s", la_grid);
+    if (!qlog_add(&r)) {
+        toast("Log write failed");
+        return false;
+    }
+    toast("QSO added");
+    return true;
+}
+
+static void log_add_key(const key_ev_t *e, int d)
+{
+    if (la_editing) {
+        if (tedit_key(&la_te, e)) {
+            return;
+        }
+        if (e->key == K_MENU || e->key == K_BACK) {
+            size_t w = 0; /* no spaces */
+            for (size_t r = 0; la_te.s[r]; r++) {
+                if (la_te.s[r] != ' ') {
+                    la_te.s[w++] = la_te.s[r];
+                }
+            }
+            la_te.s[w] = 0;
+            la_editing = false;
+        }
+        return;
+    }
+    if (d) {
+        la_sel = (la_sel + LA_N + d) % LA_N;
+    } else if (la_sel == LA_MODE && (e->key == K_LEFT || e->key == K_RIGHT || e->key == K_MENU)) {
+        const char *old = qlog_default_report(la_mode);
+        la_mode = (uint8_t)((la_mode + (e->key == K_LEFT ? QLOG_MODES - 1 : 1)) % QLOG_MODES);
+        /* reports still as the mode began them follow the new mode */
+        if (!strcmp(la_sent, old)) {
+            snprintf(la_sent, sizeof la_sent, "%s", qlog_default_report(la_mode));
+        }
+        if (!strcmp(la_rcvd, old)) {
+            snprintf(la_rcvd, sizeof la_rcvd, "%s", qlog_default_report(la_mode));
+        }
+    } else if (e->key == K_MENU && la_sel == LA_SAVE) {
+        if (log_add_save()) {
+            log_add = false;
+            log_n = (int)qlog_count();
+            log_sel = log_top = 0;
+        }
+    } else if (e->key == K_MENU) {
+        size_t cap;
+        const char *set;
+        char *f = la_field(la_sel, &cap, &set);
+        tedit_start(&la_te, f, cap, set, cap);
+        la_te.fixed = la_sel == LA_TIME && strlen(f) == cap;
+        if (la_te.fixed) {
+            la_te.pos = 8; /* the time: hours */
+        }
+        la_editing = true;
+    } else if (e->key == K_BACK) {
+        log_add = false;
+    }
+}
+
+static const chip_t ch_la1[] = {{"UD", "Choose"}, {"OK", "Edit/Save"}};
+static const chip_t ch_la2[] = {{"LR", "Mode"}, {"BACK", "Cancel"}};
+
+static void screen_log_add(void)
+{
+    rowf(1, C_YELLOW, C_DARK, " Add a QSO");
+    row(2, qlog_digital(la_mode) ? " Reports in dB, e.g. -12" : " Reports RST, e.g. 599 or 59", C_GRAY, C_BLACK);
+    for (int f = 0; f < LA_N; f++) {
+        char v[24] = "";
+        size_t cap;
+        const char *set;
+        const char *b = la_field(f, &cap, &set);
+        if (f == LA_MODE) {
+            snprintf(v, sizeof v, "< %s >", qlog_mode_name(la_mode));
+        } else if (f == LA_TIME && !(la_editing && la_sel == f)) {
+            if (strlen(la_time) == 12) {
+                snprintf(v, sizeof v, "%.4s-%.2s-%.2s %.2s:%.2s", la_time, la_time + 4, la_time + 6, la_time + 8,
+                         la_time + 10);
+            } else {
+                snprintf(v, sizeof v, "%s", la_time[0] ? la_time : "unknown");
+            }
+        } else if (b) {
+            snprintf(v, sizeof v, "%s", b);
+        }
+        bool s = f == la_sel;
+        int r = 3 + f + (f == LA_SAVE);
+        if (f == LA_SAVE) {
+            /* our side, as it goes into the record: read only (Settings: Callsign, Locator) */
+            rowf(r - 1, C_GRAY, C_BLACK, " %-10s %s %.4s", "My call", cfg.call[0] ? cfg.call : "-", cfg.grid);
+            row(r, "      Save the QSO", s ? C_CY : C_LGREEN, s ? C_SEL : C_BLACK);
+        } else if (s && la_editing) {
+            rowf(r, C_YELLOW, C_SEL, " %-10s %s", la_names[f], v);
+            lcd_fill((uint16_t)((12 + la_te.pos) * CW), (uint16_t)(r * CH + 14), CW, 2, C_YELLOW);
+            rc[r].valid = false;
+        } else {
+            rowf(r, s ? C_CY : C_WHITE, s ? C_SEL : C_BLACK, " %-10s %s", la_names[f], v);
+        }
+    }
+    for (int r = 3 + LA_N + 1; r < 17; r++) {
+        row(r, "", C_WHITE, C_BLACK);
+    }
+    if (la_editing) {
+        CHIPS(ch_edit1, ch_edit2);
+    } else {
+        CHIPS(ch_la1, ch_la2);
+    }
+}
+
 static void log_key(const key_ev_t *e, int d)
 {
     log_dirty = true;
+    if (scr == SC_LOG && log_add) {
+        log_add_key(e, d);
+        return;
+    }
     if (scr == SC_LOGD && log_del_one) {
         if (e->key == K_MENU) {
             qlog_rec_t q;
@@ -1862,6 +2096,8 @@ static void log_key(const key_ev_t *e, int d)
         go(SC_LOGD);
     } else if (e->key == K_STAR && log_n) {
         log_confirm = true;
+    } else if (e->key == K_0) {
+        log_add_open();
     } else if (e->key == K_BACK || e->key == K_LEFT) {
         go(log_from);
     }
@@ -1876,7 +2112,7 @@ static void screen_status(void)
     for (int k = 0; k < (int)sizeof cal_rows; k++) {
         int b = cal_rows[k];
         uint32_t dial = band_dial(b);
-        if (bandcal[b].valid) {
+        if (radio_cal_here(b)) {
             uint32_t s = bandcal[b].when_s;
             rowf(3 + k, C_WHITE, C_BLACK, " %-8s %2lu.%03lu %+5dHz %02lu:%02lu", band_name(b),
                  (unsigned long)(dial / 1000000u), (unsigned long)(dial / 1000u % 1000u), bandcal[b].hz,
@@ -1942,7 +2178,8 @@ static const help_t help_menu[] = {
 };
 static const help_t help_stat[] = {{"OK", "calibrate now"}, {"BACK", "back"}};
 static const help_t help_log[] = {
-    {"UP DN", "choose (knob too)"}, {"OK RT", "the QSO in full"}, {"*", "delete all (asks)"}, {"BACK", "back"},
+    {"UP DN", "choose (knob too)"}, {"OK RT", "the QSO in full"}, {"0", "add a QSO by hand"},
+    {"*", "delete all (asks)"}, {"BACK", "back"},
 };
 static const help_t help_logd[] = {{"UP DN", "newer / older QSO"}, {"*", "delete it (asks)"}, {"BACK", "the list"}};
 static const help_t help_clock[] = {
@@ -1959,13 +2196,13 @@ static const help_t help_hf[] = {
 static const help_t help_cw[] = {
     {"knob", "tune"},           {"LT RT", "step"},           {"UP DN", "RIT"},
     {"*", "zero on a signal"},  {"OK", "CW settings"},       {"1-4", "send a message"},
-    {"5", "clear the text"},    {"0 0-9", "kHz, OK: go there"}, {"ABC", "next band"},
+    {"5", "clear the text"},    {"0 0-9", "kHz, OK: go there"}, {"ABC", "next ham band"},
 };
 static const help_t help_wspr[] = {{"0", "TX share of periods"}, {"ABC *", "band up / down"}, {"BACK", "Home"}};
 static const help_t help_fm[] = {
     {"PTT", "talk"},           {"knob", "tune / memory"},       {"LT RT", "VFO on / mute / off"},
     {"ABC", "VFO A / B"},      {"1-9", "MHz, then kHz"},        {"0", "VFO B: 10m / 70cm"},
-    {"V/M", "memory / VFO"},   {"*", "store, name it"},        {"OK", "FM settings"},
+    {"V/M", "memory / VFO"},   {"*", "store; memory: delete"}, {"OK", "FM settings"},
 };
 static const help_t help_all[] = {
     {"PTT", "TX off (stop, cancel)"}, {"OK long", "this mode's settings"}, {"V/M", "status"}, {"#", "this help"},
@@ -2264,8 +2501,8 @@ static void screen_home(void)
 static char hf_entry[6]; /* kHz typed, "" when not typing */
 static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"OK", "Mode"}};
 static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"#", "Help"}, {"BACK", "Home"}};
-static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"BACK", "Cancel"}};
-static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}};
+static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"*", "Delete"}};
+static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}, {"BACK", "Cancel"}};
 static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"UD", "RIT"}, {"*", "Zero"}};
 static const chip_t ch_cw2[] = {{"OK", "Setup"}, {"#", "Help"}, {"BACK", "Home"}};
 
@@ -2332,6 +2569,7 @@ void ui_run_app(int id)
     if (was == APP_CW) {
         cwrx_stop();
     }
+    rx_wf_floor_band(0, 0); /* the whole band; the CW screen narrows it to its window */
     if (ftx_app(now)) {
         /* the digital modes share the receive path: its mode, the presets' frequencies, the band last used */
         band_set_mode(ftx_mode_of(now));
@@ -2350,6 +2588,9 @@ void ui_run_app(int id)
                 hfrx_set_mode(&h, HFRX_CW);
                 h.hz = 28050000u; /* 10 m: where we may transmit */
             }
+        }
+        if (cw && bandplan_hf_find(h.hz, (region_t)settings_region()) < 0) {
+            h.hz = bandplan_cw_start(HB_10M, (region_t)settings_region()); /* CW: amateur bands only */
         }
         radio_hfrx_set(&h);
         radio_mode(RM_HF);
@@ -2371,6 +2612,67 @@ void ui_run_app(int id)
 }
 
 /* ---- WSPR ---- */
+/* WSPR's waterfall: 1390-1610 Hz (its decoder's spectrogram) of the period so far, newest on top, a line per three
+ * rows (1 s), `lines` pixels from text row r0; its scale on the row under it. */
+static void wspr_waterfall(int r0, int height, bool force)
+{
+    enum { AGG = 3, X0 = 5, W = 230 };
+    static const uint8_t lv[16] = {0, 4, 8, 12, 16, 20, 24, 28, 34, 40, 48, 56, 68, 84, 106, 134}; /* 0.5 dB, as FT8 */
+    static uint16_t drawn = UINT16_MAX;
+    uint16_t nr = wspr_wf_rows(), top = nr / AGG;
+    int ra = r0 + (height + CH - 1) / CH; /* the scale's row */
+    if (force || !rc[ra].valid) {
+        lcd_fill(0, (uint16_t)(ra * CH), LCD_W, CH, C_BLACK);
+        for (int f = 1400; f <= 1600; f += 50) { /* each label centred on its frequency */
+            char t[6];
+            snprintf(t, sizeof t, "%d", f);
+            int x = X0 + (f - (int)WSPR_WF_LO_HZ) * W / (int)(WSPR_WF_HI_HZ - WSPR_WF_LO_HZ);
+            lcd_fill((uint16_t)x, (uint16_t)(ra * CH), 1, 3, C_GRAY);
+            x -= 2 * CW;
+            lcd_text((uint16_t)(x < 0 ? 0 : x > (int)LCD_W - 4 * CW ? (int)LCD_W - 4 * CW : x), (uint16_t)(ra * CH + 2),
+                     t, C_GRAY, C_BLACK, 1);
+        }
+        rc[ra].valid = true;
+    }
+    if (!force && top == drawn) {
+        return;
+    }
+    static uint16_t px[LCD_W] UI_RAM2;
+    static uint8_t v[W] UI_RAM2, m[W] UI_RAM2;
+    for (int l = 0; l < height; l++) {
+        bool any = false;
+        memset(m, 0, sizeof m);
+        if (top > (uint16_t)l) {
+            uint32_t g = (uint32_t)(top - 1u - (uint16_t)l);
+            for (uint32_t a = 0; a < AGG; a++) {
+                if (wspr_wf_row(g * AGG + a, v, W)) {
+                    any = true;
+                    for (int x = 0; x < W; x++) {
+                        m[x] = v[x] > m[x] ? v[x] : m[x];
+                    }
+                }
+            }
+        }
+        for (int x = 0; x < (int)LCD_W; x++) {
+            int c = x - X0;
+            unsigned g = 0;
+            if (any && c >= 0 && c < W) {
+                while (g < 15u && m[c] >= lv[g + 1u]) {
+                    g++;
+                }
+            }
+            px[x] = any && c >= 0 && c < W ? pal[g] : C_BLACK;
+        }
+        lcd_begin(0, (uint16_t)(r0 * CH + l), LCD_W, 1);
+        lcd_pixels(px, LCD_W);
+        lcd_end();
+    }
+    for (int r = r0; r < ra; r++) {
+        rc[r].valid = true;
+    }
+    drawn = top;
+}
+
 static void screen_wspr(void)
 {
     wspr_stat_t s = wspr_stats();
@@ -2406,11 +2708,12 @@ static void screen_wspr(void)
     } else {
         row(3, " No period decoded yet", C_GRAY, C_BLACK);
     }
-    row(4, " UTC   dB   Hz Message", C_GRAY, C_DARK);
+    wspr_waterfall(4, 64, scr_drawn != SC_WSPR);
+    row(9, " UTC   dB   Hz Message", C_GRAY, C_DARK);
     /* newest first */
     uint32_t n = wspr_msg_count();
-    for (int r = 5; r < 17; r++) {
-        uint32_t k = (uint32_t)(r - 5);
+    for (int r = 10; r < 17; r++) {
+        uint32_t k = (uint32_t)(r - 10);
         wspr_msg_t m;
         if (k < n && wspr_msg_get(n - 1u - k, &m)) {
             char hms[9];
@@ -2461,19 +2764,25 @@ static void wspr_key(const key_ev_t *e)
 
 /* ---- FM ---- */
 static int8_t fm_mem[2] = {-1, -1}; /* memory shown on the VFO, -1: VFO mode */
+/* the memory V/M left for VFO mode, and its band: * stores back to it (load, V/M, change tones or shift, store back);
+ * a new frequency forgets it */
+static int8_t fm_last[2] = {-1, -1}, fm_last_b[2] = {-1, -1};
+static bool fm_del_ask; /* * in memory mode: delete the memory shown? (OK yes, BACK no) */
 
 int ui_fm_mem(int v) { return v == 0 || v == 1 ? fm_mem[v] + 1 : 0; }
+void ui_fm_mem_set(int v, int m)
+{
+    if ((v == 0 || v == 1) && m >= 0 && m <= FMMEM_PER_BAND) {
+        fm_mem[v] = (int8_t)(m - 1);
+    }
+}
 static int8_t fm_store = -1;         /* storing the selected VFO: the slot chosen, -1 not storing */
-/* Then its name, typed as on a phone: a key again within FM_TAP_MS takes its next letter, RIGHT or another key
- * keeps the letter. fm_naming: the name being typed (false: still choosing the memory). */
+/* Then its name, typed like every text field (textedit.h). fm_naming: the name being typed (false: still choosing
+ * the memory). */
 static bool fm_naming;
 static char fm_name[FMMEM_NAME + 1];
-static int8_t fm_tap_key = -1; /* the key whose letter is still open, -1 none */
-static uint8_t fm_tap_n;       /* how many times it was pressed */
-static TickType_t fm_tap_t;
-#define FM_TAP_MS 1000u
-static const char *const fm_tap_chars[10] = {" 0", "1-/.", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7", "TUV8",
-                                             "WXYZ9"};
+static tedit_t fm_te UI_RAM2;
+static const char fm_name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/.";
 static char fm_entry[8];             /* digits typed */
 
 static fm_vfo_cfg_t *fm_sel(void) { return &cfg.fm.vfo[cfg.fm.active & 1]; }
@@ -2512,9 +2821,11 @@ static int32_t fm_shift_step(const fm_vfo_cfg_t *c, int d)
 
 static void fm_set_hz(fm_vfo_cfg_t *c, uint32_t hz)
 {
+    int v = cfg.fm.active & 1;
+    fm_mem[v] = -1;
+    fm_last[v] = -1; /* a new frequency: a new channel, * stores it in a free memory */
     c->hz = hz;
     c->shift_hz = fm_shift_dflt(hz, settings_region()); /* the band plan's repeater offset (Settings > FM > Shift) */
-    fm_mem[cfg.fm.active & 1] = -1;
 }
 
 /* a sub-tone on the FM screen: "88.5 Hz" (CTCSS), "DCS 023N", nothing when none */
@@ -2610,11 +2921,12 @@ static void fm_item_change(int i, int d)
 static const chip_t ch_fm1[] = {{"PTT", "Talk"}, {"knob", "Tune"}, {"ABC", "A/B"}};
 static const chip_t ch_fm2[] = {{"OK", "Setup"}, {"V/M", "Memory"}, {"BACK", "Home"}};
 static const chip_t ch_fm_entry1[] = {{"0-9", "MHz"}, {"OK", "Go there"}};
-static const chip_t ch_fm_entry2[] = {{"BACK", "Cancel"}};
+static const chip_t ch_fm_entry2[] = {{"*", "Delete"}, {"BACK", "Cancel"}};
 static const chip_t ch_fm_store1[] = {{"knob", "Memory"}, {"OK", "Name"}, {"0", "Delete"}};
+static const chip_t ch_fm_del1[] = {{"OK", "Delete it"}};
 static const chip_t ch_fm_store2[] = {{"BACK", "Cancel"}};
-static const chip_t ch_fm_name1[] = {{"0-9", "Letters"}, {"LT", "Delete"}, {"RT", "Next"}};
-static const chip_t ch_fm_name2[] = {{"OK", "Store"}, {"BACK", "Back"}};
+static const chip_t ch_fm_name1[] = {{"0-9", "Letters"}, {"UD", "Char"}, {"LR", "Move"}};
+static const chip_t ch_fm_name2[] = {{"*", "Delete"}, {"OK", "Store"}, {"BACK", "Back"}};
 
 static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
 {
@@ -2726,7 +3038,15 @@ static void screen_fm(void)
         lcd_fill(0, (uint16_t)((2 + 7 * v) * CH), 4, 6 * CH, (cfg.fm.active & 1) == v ? C_YELLOW : C_BLACK);
     }
     int sr = 16; /* the status row */
-    if (fm_store >= 0) {
+    if (fm_del_ask) {
+        int v = cfg.fm.active & 1;
+        fm_mem_t m;
+        char nm[FMMEM_NAME + 1] = "";
+        if (fm_mem[v] >= 0 && fmmem_get(fm_band_of(fm_sel()->hz), fm_mem[v], &m)) {
+            snprintf(nm, sizeof nm, "%.*s", FMMEM_NAME, m.name);
+        }
+        rowf(sr, C_BLACK, C_ORANGE, " Delete M%02d %s?", fm_mem[v] + 1, nm);
+    } else if (fm_store >= 0) {
         int b = fm_band_of(fm_sel()->hz);
         fm_mem_t m;
         char f[16] = "empty";
@@ -2734,7 +3054,10 @@ static void screen_fm(void)
             fm_hz_text(m.hz, f, sizeof f);
         }
         if (fm_naming) {
-            rowf(sr, C_BLACK, C_YELLOW, " Name for M%02d: %s_", fm_store + 1, fm_name);
+            rowf(sr, C_BLACK, C_YELLOW, " Name for M%02d: %s", fm_store + 1, fm_name);
+            /* cursor: the letter it is on underlined, as in the menu */
+            lcd_fill((uint16_t)((15 + fm_te.pos) * CW), (uint16_t)(sr * CH + 14), CW, 2, C_BLACK);
+            rc[sr].valid = false;
         } else {
             rowf(sr, C_BLACK, C_YELLOW, " Store to %s M%02d (%s)", b >= 0 ? fm_bands[b].name : "", fm_store + 1, f);
         }
@@ -2743,7 +3066,9 @@ static void screen_fm(void)
     } else {
         row(sr, " Side 1 monitor  side 2 SQL", C_GRAY, C_BLACK);
     }
-    if (fm_store >= 0 && fm_naming) {
+    if (fm_del_ask) {
+        CHIPS(ch_fm_del1, ch_fm_store2);
+    } else if (fm_store >= 0 && fm_naming) {
         CHIPS(ch_fm_name1, ch_fm_name2);
     } else if (fm_store >= 0) {
         CHIPS(ch_fm_store1, ch_fm_store2);
@@ -2787,29 +3112,26 @@ static void fm_key(const key_ev_t *e)
     fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
     int b = fm_band_of(c->hz);
     size_t n = strlen(fm_entry);
+    if (fm_del_ask) {
+        if (e->key == K_MENU) {
+            if (radio_busy()) {
+                toast("Not while transmitting");
+            } else if (fm_mem[v] >= 0 && fmmem_put(b, fm_mem[v], NULL)) {
+                toast("Deleted");
+                fm_last[v] = -1;
+                fm_mem[v] = -1; /* the VFO stays on that frequency */
+            } else {
+                toast("Memory write failed");
+            }
+            fm_del_ask = false;
+        } else if (e->key == K_BACK) {
+            fm_del_ask = false;
+        }
+        return;
+    }
     if (fm_store >= 0 && fm_naming) {
-        size_t nl = strlen(fm_name);
-        if (e->key <= K_9) {
-            int k = e->key - K_0;
-            bool again = k == fm_tap_key && xTaskGetTickCount() - fm_tap_t < pdMS_TO_TICKS(FM_TAP_MS) && nl > 0;
-            const char *cs = fm_tap_chars[k];
-            if (again) {
-                fm_tap_n = (uint8_t)((fm_tap_n + 1u) % strlen(cs));
-                fm_name[nl - 1] = cs[fm_tap_n];
-            } else if (nl < FMMEM_NAME) {
-                fm_tap_n = 0;
-                fm_name[nl] = cs[0];
-                fm_name[nl + 1] = 0;
-            }
-            fm_tap_key = (int8_t)k;
-            fm_tap_t = xTaskGetTickCount();
-        } else if (e->key == K_LEFT) {
-            if (nl) {
-                fm_name[nl - 1] = 0;
-            }
-            fm_tap_key = -1;
-        } else if (e->key == K_RIGHT) {
-            fm_tap_key = -1; /* the letter stays: the same key starts a new one */
+        if (tedit_key(&fm_te, e)) {
+            /* typed */
         } else if (e->key == K_MENU) {
             fm_mem_t m = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}};
             size_t k = strlen(fm_name);
@@ -2840,10 +3162,10 @@ static void fm_key(const key_ev_t *e)
             /* the name: the memory's own when it is stored back to where it came from, else empty */
             fm_mem_t old;
             fm_name[0] = 0;
-            if (fm_store == fm_mem[v] && fmmem_get(b, fm_store, &old)) {
+            if ((fm_store == fm_mem[v] || fm_store == fm_last[v]) && fmmem_get(b, fm_store, &old)) {
                 snprintf(fm_name, sizeof fm_name, "%.*s", FMMEM_NAME, old.name);
             }
-            fm_tap_key = -1;
+            tedit_start(&fm_te, fm_name, FMMEM_NAME, fm_name_chars, FMMEM_NAME);
             fm_naming = true;
         } else if (e->key == K_0) {
             if (radio_busy()) {
@@ -2896,6 +3218,8 @@ static void fm_key(const key_ev_t *e)
                 fm_touch();
             }
             fm_entry[0] = 0;
+        } else if (e->key == K_STAR) {
+            fm_entry[n - 1] = 0; /* delete the last digit, as in every text field */
         } else if (e->key == K_BACK) {
             fm_entry[0] = 0;
         }
@@ -2935,6 +3259,8 @@ static void fm_key(const key_ev_t *e)
         fm_touch();
     } else if (e->key == K_VM) {
         if (fm_mem[v] >= 0) {
+            fm_last[v] = fm_mem[v];
+            fm_last_b[v] = (int8_t)b;
             fm_mem[v] = -1;
             toast("VFO");
         } else {
@@ -2946,13 +3272,16 @@ static void fm_key(const key_ev_t *e)
                 fm_touch();
             }
         }
+    } else if (e->key == K_STAR && fm_mem[v] >= 0) {
+        fm_del_ask = true; /* memory mode: * deletes the memory shown (asks) */
     } else if (e->key == K_STAR) {
         int i = 0;
         fm_mem_t m;
         while (i < FMMEM_PER_BAND - 1 && fmmem_get(b, i, &m)) {
             i++; /* the first free one */
         }
-        fm_store = (int8_t)(fm_mem[v] >= 0 ? fm_mem[v] : i);
+        /* the memory last loaded, to store it back; else the first free one */
+        fm_store = (int8_t)(fm_last[v] >= 0 && fm_last_b[v] == b ? fm_last[v] : i);
     } else if (e->key == K_MENU) {
         quick_menu(0);
     } else if (e->key == K_BACK) {
@@ -2988,18 +3317,22 @@ static int cw_window(int *lo)
 }
 
 /* Its scale: the edges and the pitch in Hz, the filter's pass band marked (cyan) and the pitch (white). */
+/* The labels: Hz from the frequency shown (where we transmit): a trace at the pitch is 0 with the RIT off, the RIT's
+ * offset with it on; a station at +120 is 120 Hz above us. */
+static void off_text(char *b, size_t n, int hz) { snprintf(b, n, hz ? "%+d" : "0", hz); }
+
 static void cw_axis(int r, int lo, int nch, bool force)
 {
-    static int last_lo = -1, last_nch, last_p, last_f;
-    int p = cw_pitch_hz(), f = cw_filter_hz();
-    if (!force && rc[r].valid && lo == last_lo && nch == last_nch && p == last_p && f == last_f) {
+    static int last_lo = -1, last_nch, last_p, last_f, last_rit;
+    int p = cw_pitch_hz(), f = cw_filter_hz(), rit = radio_hfrx_get().rit;
+    if (!force && rc[r].valid && lo == last_lo && nch == last_nch && p == last_p && f == last_f && rit == last_rit) {
         return;
     }
     int hz0 = (int)RX_HZ_MIN + lo * 25, hz1 = hz0 + nch * 25;
     char t[COLS + 1], a[12], b[12], c[12];
-    snprintf(a, sizeof a, "%d", hz0);
-    snprintf(b, sizeof b, "%d", p);
-    snprintf(c, sizeof c, "%d", hz1);
+    off_text(a, sizeof a, hz0 - p + rit);
+    off_text(b, sizeof b, rit);
+    off_text(c, sizeof c, hz1 - p + rit);
     int pc = (5 + (p - hz0) * 230 / (hz1 - hz0)) / CW - (int)strlen(b) / 2; /* the pitch's label under it */
     int lc = (int)strlen(a), rc0 = COLS - (int)strlen(c);
     pc = pc <= lc ? lc + 1 : pc + (int)strlen(b) >= rc0 ? rc0 - 1 - (int)strlen(b) : pc;
@@ -3018,7 +3351,7 @@ static void cw_axis(int r, int lo, int nch, bool force)
         lcd_fill((uint16_t)x0, y, (uint16_t)(x1 - x0), 2, C_CY);
     }
     lcd_fill((uint16_t)(5 + (p - hz0) * 230 / (hz1 - hz0)), y, 2, 4, C_WHITE);
-    last_lo = lo, last_nch = nch, last_p = p, last_f = f;
+    last_lo = lo, last_nch = nch, last_p = p, last_f = f, last_rit = rit;
     rc[r].valid = true;
 }
 
@@ -3106,7 +3439,8 @@ static void screen_hfrx(void)
     if (cw) { /* the RIT stands out while it is on */
         char rit[12];
         snprintf(rit, sizeof rit, h.rit ? "RIT %+d" : "RIT off", h.rit);
-        rowf(4, h.rit ? C_YELLOW : C_WHITE, C_BLACK, " Step %-7s %-10s %s", st, rit, b >= 0 ? hfrx_bands[b].name : "");
+        int hb = bandplan_hf_find(h.hz, (region_t)settings_region());
+        rowf(4, h.rit ? C_YELLOW : C_WHITE, C_BLACK, " Step %-7s %-10s %s", st, rit, hb >= 0 ? ham_bands[hb].name : "");
     } else {
         rowf(4, C_WHITE, C_BLACK, " %-3s  Step %-7s %s", hfrx_mode_name(h.mode), st, b >= 0 ? hfrx_bands[b].name : "");
     }
@@ -3114,12 +3448,13 @@ static void screen_hfrx(void)
     char sig[12], t[56];
     sig_text(sig, sizeof sig, rs.rssi);
     int32_t fix;
+    /* no SNR: the chip's figure says nothing useful about a signal in the pass band */
     if (cw && radio_cw_fix(&fix)) {
-        snprintf(t, sizeof t, " %s  SNR %u dB  Cal %+ld", sig, rs.rx_snr, (long)fix);
+        snprintf(t, sizeof t, " %s  Cal %+ld", sig, (long)fix);
     } else if (cw && cwrx_wpm()) {
-        snprintf(t, sizeof t, " %s  SNR %u dB  RX %d WPM", sig, rs.rx_snr, cwrx_wpm());
+        snprintf(t, sizeof t, " %s  RX %d WPM", sig, cwrx_wpm());
     } else {
-        snprintf(t, sizeof t, " %s  SNR %u dB", sig, rs.rx_snr);
+        snprintf(t, sizeof t, " %s", sig);
     }
     row_seg(5, t, C_GRAY, C_BLACK, 1, (int)strlen(sig), sig_colour(rs.rssi));
     static int drawn_bar = -1;
@@ -3141,6 +3476,8 @@ static void screen_hfrx(void)
     } else {
         /* CW: the filter's neighbourhood, about 5 s, its scale; the decoded text under it, newest line last */
         int lo, nch = cw_window(&lo);
+        /* the colours from the noise in the window (the filter cuts the rest away) */
+        rx_wf_floor_band((uint16_t)(RX_HZ_MIN + lo * 25), (uint16_t)(RX_HZ_MIN + (lo + nch) * 25));
         waterfall(7 * CH, 32, 2, 1, -1, all, lo, nch);
         for (int r = 7; r < 11; r++) {
             rc[r].valid = true;
@@ -3226,25 +3563,40 @@ static void hfrx_key(const key_ev_t *e)
         }
         return;
     }
+    region_t reg = (region_t)settings_region();
+    bool cwapp = apps_running() == APP_CW;
     if (n) {
         if (e->key == K_MENU) {
             unsigned long khz = strtoul(hf_entry, NULL, 10);
             if (khz * 1000u < HFRX_MIN_HZ || khz * 1000u > HFRX_MAX_HZ) {
                 toast("150-30000 kHz");
+            } else if (cwapp && bandplan_hf_find((uint32_t)khz * 1000u, reg) < 0) {
+                toast("CW: amateur bands only");
             } else {
                 h.hz = (uint32_t)khz * 1000u;
                 radio_hfrx_set(&h);
             }
             hf_entry[0] = 0;
+        } else if (e->key == K_STAR) {
+            hf_entry[n - 1] = 0; /* delete the last digit, as in every text field */
         } else if (e->key == K_BACK) {
             hf_entry[0] = 0;
         }
         return;
     }
-    bool cw = apps_running() == APP_CW;
+    bool cw = cwapp;
     int d = e->key == K_KNOB ? e->value : !cw && e->key == K_UP ? 1 : !cw && e->key == K_DOWN ? -1 : 0;
-    if (d) {
+    if (d && cw) {
+        /* CW: inside the amateur band (held at its edges); from outside one, to the next band's CW segment */
+        int hb = bandplan_hf_find(h.hz, reg);
+        h.hz = hb >= 0 ? bandplan_clamp(hfrx_tune(&h, d), hb, reg)
+                       : bandplan_cw_start(bandplan_hf_next(h.hz, d, reg), reg);
+    } else if (d) {
         h.hz = hfrx_tune(&h, d);
+    } else if (cw && e->key == K_ABC) {
+        int hb = bandplan_hf_next(h.hz, 1, reg);
+        h.hz = bandplan_cw_start(hb, reg);
+        toast(ham_bands[hb].name);
     } else if (e->key == K_LEFT || e->key == K_RIGHT) {
         int ns;
         hfrx_steps(h.mode, &ns);
@@ -3480,6 +3832,13 @@ static void txhz_auto(void)
 
 static bool ok_swallow; /* OK acts on release; not after a long press or when it stopped tuning */
 
+/* text being typed or a question asked somewhere: OK held and # do not leave it */
+static bool typing(void)
+{
+    return edit_pos >= 0 || clk_edit >= 0 || fm_store >= 0 || fm_del_ask || hf_entry[0] || fm_entry[0] ||
+           (log_add && la_editing);
+}
+
 static void on_key(const key_ev_t *e)
 {
     radio_status_t rs = radio_status();
@@ -3567,7 +3926,7 @@ static void on_key(const key_ev_t *e)
             ok_swallow = true;
             if (scr == SC_MENU && edit_pos < 0) {
                 leave_menu();
-            } else if (scr != SC_MENU && clk_edit < 0) {
+            } else if (scr != SC_MENU && !typing()) {
                 quick_menu(0);
             }
             return;
@@ -3589,7 +3948,7 @@ static void on_key(const key_ev_t *e)
     if (e->key == K_HASH) {
         if (scr == SC_HELP) {
             go(help_from);
-        } else if (scr != SC_ABOUT && clk_edit < 0 && !hf_entry[0] && !fm_entry[0] && fm_store < 0) {
+        } else if (scr != SC_ABOUT && !typing()) {
             help_from = scr;
             go(SC_HELP);
         }
@@ -3706,11 +4065,11 @@ static void on_key(const key_ev_t *e)
             menu_sel = l[menu_pos];
         } else if (e->key == K_MENU) {
             if (menu_sel == MI_CALL || menu_sel == MI_GRID) {
-                edit_pos = 0;
+                edit_start();
             } else if (custom_of(menu_sel) >= 0) {
                 snprintf(qrg_buf, sizeof qrg_buf, "%05lu",
                          (unsigned long)(band_dial(BAND_QRG + custom_of(menu_sel)) / 1000u % 100000u));
-                edit_pos = 0;
+                edit_start();
             } else if (menu_sel == MI_QRG) {
                 menu_goto(ML_CUSTOM, 0);
             } else if (menu_sel == MI_FT8) {

@@ -532,14 +532,9 @@ static void do_row(uint32_t t)
     }
 }
 
-/* median - 8 (4 dB) of n 8-bit values */
-static int floor_of(const uint8_t *v, uint32_t n)
+/* median - 8 (4 dB) of the n values counted in h */
+static int floor_hist(const uint16_t *h, uint32_t n)
 {
-    static uint16_t h[256];
-    memset(h, 0, sizeof h);
-    for (uint32_t i = 0; i < n; i++) {
-        h[v[i]]++;
-    }
     uint32_t acc = 0, med = 0;
     while (med < 255u && (acc += h[med]) <= n / 2u) {
         med++;
@@ -547,9 +542,52 @@ static int floor_of(const uint8_t *v, uint32_t n)
     return med < 8u ? 0 : (int)med - 8;
 }
 
+/* median - 8 (4 dB) of n 8-bit values */
+static uint16_t hist[256]; /* floor_of, floor_view_of: the audio task only */
+
+static int floor_of(const uint8_t *v, uint32_t n)
+{
+    uint16_t *h = hist;
+    memset(hist, 0, sizeof hist);
+    for (uint32_t i = 0; i < n; i++) {
+        h[v[i]]++;
+    }
+    return floor_hist(h, n);
+}
+
+/* The GUI's colours start from the noise between these audio frequencies (rx_wf_floor_band; 0: the whole band). */
+static volatile uint16_t view_lo_hz, view_hi_hz;
+
+void rx_wf_floor_band(uint16_t lo_hz, uint16_t hi_hz)
+{
+    view_lo_hz = lo_hz;
+    view_hi_hz = hi_hz;
+}
+
+/* the 6.25 Hz view's floor: the median - 4 dB of ws.row, over the band asked for */
+static int floor_view_of(void)
+{
+    uint32_t lo = view_lo_hz, hi = view_hi_hz;
+    uint32_t k0 = lo * 1000u / md->bin_mhz, k1 = hi * 1000u / md->bin_mhz;
+    k0 = k0 > MIN_BIN ? k0 - MIN_BIN : 0u;
+    k1 = k1 > MIN_BIN ? k1 - MIN_BIN : 0u;
+    k1 = k1 > NUM_BINS ? NUM_BINS : k1;
+    if (!hi || k1 < k0 + 8u) { /* the whole band, or too few bins for a median */
+        return floor_of(ws.row, ROW);
+    }
+    uint16_t *h = hist;
+    memset(hist, 0, sizeof hist);
+    for (uint32_t t = 0; t < TSUB; t++) {
+        for (uint32_t k = k0; k < k1; k++) {
+            h[ws.row[t * NUM_BINS + k]]++;
+        }
+    }
+    return floor_hist(h, TSUB * (k1 - k0));
+}
+
 static void store_block(uint32_t phys)
 {
-    floor_view[phys] = (uint8_t)floor_of(ws.row, ROW);
+    floor_view[phys] = (uint8_t)floor_view_of();
     int lo = floor_of(ws2.row, ROW2);
     ws2.floor_[phys] = (uint8_t)lo;
     for (uint32_t i = 0; i < ROW2; i++) {

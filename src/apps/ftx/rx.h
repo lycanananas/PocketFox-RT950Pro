@@ -89,6 +89,9 @@ void rx_tx_hold(bool on, uint16_t hz);
 /* GUI waterfall: line n (0 = first since start); values 0-15 */
 uint32_t rx_wf_count(void);
 bool rx_wf_line(uint32_t n, uint8_t out[RX_WF_CH]);
+/* The waterfall's colours start from the noise between lo_hz and hi_hz (audio): the CW app shows only its filter's
+ * pass band, and the noise outside it (filtered away) must not count. 0, 0: the whole band (FT8 / FT4, HF). */
+void rx_wf_floor_band(uint16_t lo_hz, uint16_t hi_hz);
 
 /* Busy map from the last slot of this parity: level 0-7 per 25 Hz channel. Free = the middle of the widest quiet
  * gap (advice only). */

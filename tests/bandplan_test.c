@@ -69,6 +69,26 @@ int main(void)
             fails++;
         }
     }
+    /* the CW app's HF bands: every CW start inside its band in every region, 6 m and up not HF */
+    for (int r = 0; r < REGIONS; r++) {
+        for (int b = 0; b <= HB_HF_LAST; b++) {
+            uint32_t f = bandplan_cw_start(b, (region_t)r);
+            CHECK(bandplan_hf_find(f, (region_t)r) == b);
+        }
+    }
+    CHECK(bandplan_hf_find(50100000u, REGION_1) < 0 && bandplan_hf_find(145000000u, REGION_1) < 0);
+    CHECK(bandplan_hf_find(27185000u, REGION_1) < 0 && bandplan_hf_find(9600000u, REGION_1) < 0);
+    CHECK(bandplan_cw_start(HB_40M, REGION_1) == 7020000u && bandplan_cw_start(HB_160M, REGION_1) == 1830000u);
+    /* next / previous: in a band, between bands (CB, broadcast), wrapping 10 m <-> 160 m */
+    CHECK(bandplan_hf_next(7020000u, 1, REGION_1) == HB_30M && bandplan_hf_next(7020000u, -1, REGION_1) == HB_60M);
+    CHECK(bandplan_hf_next(28030000u, 1, REGION_1) == HB_160M && bandplan_hf_next(1830000u, -1, REGION_1) == HB_10M);
+    CHECK(bandplan_hf_next(27185000u, 1, REGION_1) == HB_10M && bandplan_hf_next(27185000u, -1, REGION_1) == HB_12M);
+    CHECK(bandplan_hf_next(9600000u, 1, REGION_1) == HB_30M && bandplan_hf_next(500000u, -1, REGION_1) == HB_10M);
+    CHECK(bandplan_hf_next(3900000u, 1, REGION_1) == HB_60M); /* 80 m ends at 3.8 MHz in region 1 */
+    CHECK(bandplan_hf_find(3900000u, REGION_2) == HB_80M);
+    /* held at the edges */
+    CHECK(bandplan_clamp(6990000u, HB_40M, REGION_1) == 7000000u && bandplan_clamp(7250000u, HB_40M, REGION_1) == 7200000u);
+    CHECK(bandplan_clamp(7250000u, HB_40M, REGION_2) == 7250000u);
     printf("bandplan: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

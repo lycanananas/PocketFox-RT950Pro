@@ -668,10 +668,44 @@ static void ymd_hms(uint32_t t, char d[16], char h[12])
 
 #define ADIF(tag, val) OUT("<%s:%u>%s ", tag, (unsigned)strlen(val), val)
 
-/* log | log adif | log del <no.> | log clear yes */
+/* log add <call> <mode> <kHz> [sent|-] [rcvd|-] [locator]: a QSO by hand, now (UTC) if the date is known */
+static void cmd_log_add(const args_t *a)
+{
+    int m = qlog_mode_parse(cmd_arg(a, 3));
+    double khz = atof(cmd_arg(a, 4));
+    const char *call = cmd_arg(a, 2);
+    if (a->argc < 5 || m < 0 || khz < 100.0 || khz > 3000000.0 || !call[0] || strlen(call) > 11u) {
+        cmd_err("log add <call> <ft8|ft4|cw|ssb|fm|am|rtty|psk31|jt65|sstv> <kHz> [sent|-] [rcvd|-] [locator]");
+        return;
+    }
+    qlog_rec_t r;
+    qlog_hand(&r, (uint8_t)m, (uint32_t)(khz * 1000.0 + 0.5), utc_date_known() ? (uint32_t)(utc_ms() / 1000u) : 0u,
+              cfg.call, cfg.grid);
+    snprintf(r.call, sizeof r.call, "%s", call);
+    for (int i = 0; i < 2; i++) {
+        const char *v = cmd_arg(a, 5 + i);
+        if (v[0] && !qlog_set_report(&r, i == 1, strcmp(v, "-") ? v : "")) {
+            cmd_err(qlog_digital((uint8_t)m) ? "report: dB, -50..+49" : "report: RST (599) or RS (59)");
+            return;
+        }
+    }
+    snprintf(r.grid, sizeof r.grid, "%s", cmd_arg(a, 7));
+    if (!qlog_add(&r)) {
+        cmd_err("flash");
+        return;
+    }
+    OUT("log added no. %lu\r\n", (unsigned long)r.seq);
+    cmd_ok();
+}
+
+/* log | log adif | log add ... | log del <no.> | log clear yes */
 static void cmd_log(const args_t *a)
 {
     const char *s = cmd_arg(a, 1);
+    if (!strcmp(s, "add")) {
+        cmd_log_add(a);
+        return;
+    }
     if (!strcmp(s, "clear")) {
         if (strcmp(cmd_arg(a, 2), "yes") != 0) {
             cmd_err("log clear yes  (erases the whole QSO log)");
@@ -713,17 +747,15 @@ static void cmd_log(const args_t *a)
             ymd_hms(r.t_on, d, h);
             ymd_hms(r.t_off, d2, h2);
         }
-        snprintf(rs, sizeof rs, "%+03d", r.rst_sent);
-        if (r.flags & QLOG_F_RCVD) {
-            snprintf(rr, sizeof rr, "%+03d", r.rst_rcvd);
-        }
+        qlog_report(&r, false, rs);
+        qlog_report(&r, true, rr);
         uint32_t f = r.dial + r.tx_hz;
         snprintf(fq, sizeof fq, "%lu.%06lu", (unsigned long)(f / 1000000u), (unsigned long)(f % 1000000u));
         snprintf(mg, sizeof mg, "%.4s", r.my_grid);
         snprintf(no, sizeof no, "%lu", (unsigned long)r.seq);
         if (!adif) {
-            OUT("Q %lu %s %s %-10s %-4s %s %s %s\r\n", (unsigned long)r.seq, d, tk ? h : "------", r.call,
-                r.grid[0] ? r.grid : "-", rs, rr[0] ? rr : "--", fq);
+            OUT("Q %lu %s %s %-10s %-4s %s %s %s %s\r\n", (unsigned long)r.seq, d, tk ? h : "------", r.call,
+                r.grid[0] ? r.grid : "-", rs[0] ? rs : "--", rr[0] ? rr : "--", fq, qlog_mode_name(r.mode));
             continue;
         }
         ADIF("CALL", r.call);
@@ -745,7 +777,9 @@ static void cmd_log(const args_t *a)
             ADIF("QSO_DATE_OFF", d2);
             ADIF("TIME_OFF", h2);
         }
-        ADIF("RST_SENT", rs);
+        if (rs[0]) {
+            ADIF("RST_SENT", rs);
+        }
         if (rr[0]) {
             ADIF("RST_RCVD", rr);
         }
@@ -753,8 +787,9 @@ static void cmd_log(const args_t *a)
         if (mg[0]) {
             ADIF("MY_GRIDSQUARE", mg);
         }
-        char cm[64];
-        snprintf(cm, sizeof cm, "%s no. %s%s", FW_NAME, no, tk ? "" : ", time unknown");
+        char cm[96];
+        snprintf(cm, sizeof cm, "%s no. %s%s%s", FW_NAME, no, r.flags & QLOG_F_HAND ? ", entered by hand" : "",
+                 tk ? "" : ", time unknown");
         ADIF("COMMENT", cm);
         OUT("<EOR>\r\n");
     }
@@ -825,7 +860,7 @@ static const cmd_t cmds[] = {
     {"get", cmd_get, "all settings as key=value"},
     {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region cwpitch cwfilter"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
-    {"log", cmd_log, "[adif | del <no.> | clear yes]  QSO log; adif: for download"},
+    {"log", cmd_log, "[adif | add <call> <mode> <kHz> [sent] [rcvd] [loc] | del <no.> | clear yes]  QSO log"},
     {"halt", cmd_halt, "TX off now"},
     {"ram", cmd_ram, "[96 yes]  RAM size (PocketFox needs 224 KB; 96: a test at the next start, then back)"},
     {"usd", cmd_usd, "(test) MCU option bytes and flash protection status (read only)"},
