@@ -2202,7 +2202,7 @@ static const help_t help_home[] = {
     {"knob LR", "choose a tile"}, {"UP DN", "row up / down"}, {"OK", "open it"}, {"1-9", "open that tile"},
 };
 static const help_t help_hf[] = {
-    {"knob", "tune (UP DN too)"}, {"LT RT", "step"},           {"OK", "AM / USB / LSB / CW"},
+    {"knob", "tune (UP DN too)"}, {"LT RT", "step"},           {"OK", "AM / USB / LSB"},
     {"ABC *", "band up / down"},  {"0-9", "kHz, OK: go there"}, {"BACK", "Home"},
 };
 static const help_t help_cw[] = {
@@ -2512,7 +2512,7 @@ static void screen_home(void)
 /* ---- HF receiver (src/radio/hfrx.h): the Si4732 alone, AM / USB / LSB; FT8 stops while it runs ---- */
 static char hf_entry[6]; /* kHz typed, "" when not typing */
 static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"OK", "Mode"}};
-static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"#", "Help"}, {"BACK", "Home"}};
+static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"BACK", "Home"}}; /* # (help) as everywhere */
 static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"*", "Delete"}};
 static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}, {"BACK", "Cancel"}};
 static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"UD", "RIT"}, {"*", "Zero"}};
@@ -3622,7 +3622,7 @@ static void hfrx_key(const key_ev_t *e)
         quick_menu(0); /* CW stays CW: OK opens its settings */
         return;
     } else if (e->key == K_MENU) {
-        hfrx_set_mode(&h, (h.mode + 1) % HFRX_MODES);
+        hfrx_set_mode(&h, (h.mode + 1) % HFRX_RX_MODES); /* AM, USB, LSB: CW is the CW app's */
     } else if (e->key == K_ABC || e->key == K_STAR) {
         int b = hfrx_band_next(h.hz, e->key == K_ABC ? 1 : -1);
         hfrx_goto_band(&h, b);

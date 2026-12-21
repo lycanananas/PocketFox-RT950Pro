@@ -354,19 +354,28 @@ static void cmd_bkst(const args_t *a)
     cmd_ok();
 }
 
-/* hf <Hz> [am|usb|lsb|cw] [step Hz]: tune the HF receiver (src/radio/hfrx.h), which `app hf` or `app cw` runs;
- * hf: show it */
+/* hf <Hz> [am|usb|lsb|cw] [step Hz]: tune the HF receiver (am|usb|lsb, `app hf`) or the CW app (cw, amateur bands
+ * only, `app cw`), as their screens do; hf: show it */
 static void cmd_hf(const args_t *a)
 {
     hfrx_t s = radio_hfrx_get();
     if (a->argc > 1) {
+        bool cwapp = apps_running() == APP_CW;
         unsigned long hz = strtoul(a->argv[1], NULL, 10);
         if (hz < HFRX_MIN_HZ || hz > HFRX_MAX_HZ) {
             cmd_err("hf <150000-30000000 Hz> [am|usb|lsb|cw] [step Hz]");
             return;
         }
+        if (cwapp && bandplan_hf_find((uint32_t)hz, (region_t)settings_region()) < 0) {
+            cmd_err("hf: CW in the amateur bands only");
+            return;
+        }
         for (int m = 0; a->argc > 2 && m < HFRX_MODES; m++) {
             if (!strcasecmp(a->argv[2], hfrx_mode_name(m))) {
+                if ((m == HFRX_CW) != cwapp) {
+                    cmd_err(cwapp ? "hf: the CW app is CW only" : "hf: am|usb|lsb (CW: app cw)");
+                    return;
+                }
                 hfrx_set_mode(&s, m);
             }
         }
@@ -491,7 +500,7 @@ static const cmd_t cmds[] = {
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"agc", cmd_agc, "[<index> [<volume>] | run]  receiver gain: state; (test) hold it, or the control on again"},
-    {"hf", cmd_hf, "[<Hz> [am|usb|lsb|cw] [step Hz]]  the HF receiver / CW app (app hf | app cw): tune it, show it"},
+    {"hf", cmd_hf, "[<Hz> [am|usb|lsb|cw] [step Hz]]  the HF receiver (am|usb|lsb) / CW app (cw): tune it, show it"},
     {"cw", cmd_cw, "send <text> | wpm <n> | weight <n> | rit <Hz>  CW: keyer (test), receive offset; on the CW app's frequency (app cw)"},
     {"tone", cmd_tone, "<lo Hz> <hi Hz> <rows>  (test) strongest tone, mean and spread"},
     {"siv", cmd_siv, "<Hz> [rit Hz]  (test) smooth SSB tuning of the Si4732: BFO only, the kHz moves (28 kHz grid) at +-16 kHz"},

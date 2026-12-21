@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* HF receiver: the Si4732 as a plain receiver (AM, USB, LSB) from long wave to 30 MHz, no transmitting. This file
+/* HF receiver: the Si4732 as a plain receiver (AM, USB, LSB) from long wave to 30 MHz, no transmitting; the CW app
+ * uses the same logic in CW. This file
  * is its logic only (bands, steps, tuning by steps); the radio task tunes the chip (radio_hfrx_*), the UI shows it.
  * No dependencies (tests/hfrx_test.c). */
 #ifndef HFRX_H
@@ -14,6 +15,7 @@
 /* CW: received as USB the pitch (cw_pitch_hz(), app.h) below the frequency shown, so a station on it is heard at the
  * pitch; our CW transmits on it. The RIT moves the receiver only. */
 typedef enum { HFRX_AM = 0, HFRX_USB, HFRX_LSB, HFRX_CW, HFRX_MODES } hfrx_mode_t;
+#define HFRX_RX_MODES 3 /* the HF receiver app's modes: AM, USB, LSB (CW belongs to the CW app) */
 #define HFRX_RIT_MAX  2000 /* Hz, CW */
 #define HFRX_RIT_STEP 10
 

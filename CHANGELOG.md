@@ -57,6 +57,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ### Changed
 - The battery shows in volts on the top line by default (Settings, General, Battery: percent still there).
+- HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes
+  am|usb|lsb in the HF receiver and cw in the CW app, where it also keeps to the amateur bands as the screen does.
+- HF receiver: the key line fits the screen (BACK Home was cut off); # is still help.
 - One way to type text everywhere: callsign, locator, Custom frequencies, the clock and FM memory names all take
   letters from 0-9 as on a phone, the knob or UP/DOWN step the character under the cursor, LEFT/RIGHT move it and *
   deletes the character before it. The callsign and locator could only be stepped with the knob before, and LEFT
