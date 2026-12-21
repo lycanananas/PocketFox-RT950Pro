@@ -2292,7 +2292,8 @@ static void screen_help(void)
     }
     row(r++, " Everywhere", C_CY, C_BLACK);
     for (int i = 0; i < (int)(sizeof help_all / sizeof help_all[0]); i++) {
-        rowf(r++, C_WHITE, C_BLACK, " %-7s %s", help_all[i].key, help_all[i].what);
+        bool fm_side = apps_running() == APP_FM && !strcmp(help_all[i].key, "Side1/2"); /* FM's own side keys */
+        rowf(r++, C_WHITE, C_BLACK, " %-7s %s", help_all[i].key, fm_side ? "monitor / squelch" : help_all[i].what);
     }
     while (r < 17) {
         row(r++, "", C_WHITE, C_BLACK);
