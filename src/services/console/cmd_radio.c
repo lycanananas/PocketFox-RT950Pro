@@ -428,8 +428,37 @@ static void cmd_cw(const args_t *a)
         }
     } else if (a->argc > 1 && !strcmp(a->argv[1], "clear")) {
         cwrx_clear();
+    } else if (a->argc > 1 && !strcmp(a->argv[1], "trace")) {
+        /* the decoder's last elements: blocks of 10 ms (+ mark, - space) / dB over the noise, 12 a line */
+        static int16_t len[CWDEC_TRACE];
+        static int8_t db[CWDEC_TRACE];
+        float dit;
+        int n = cwrx_trace(len, db, (int)CWDEC_TRACE, &dit);
+        OUT("cwtrace %d dit %d.%d\r\n", n, (int)dit, (int)(dit * 10.0f) % 10);
+        for (int i = 0; i < n; i += 12) {
+            char line[12 * 10 + 4];
+            int p = 0;
+            for (int j = i; j < n && j < i + 12; j++) {
+                p += snprintf(line + p, sizeof line - (size_t)p, " %+d/%d", len[j], db[j]);
+            }
+            OUT("ct%s\r\n", line);
+        }
+    } else if (a->argc > 1 && !strcmp(a->argv[1], "blocks")) {
+        /* the decoder's last blocks (10 ms): power / threshold dB over the noise, + key down, 16 a line */
+        static int8_t db[CWDEC_BLOCKS], thr[CWDEC_BLOCKS];
+        static bool key[CWDEC_BLOCKS];
+        int n = cwrx_blocks(db, thr, key, (int)CWDEC_BLOCKS);
+        OUT("cwblocks %d\r\n", n);
+        for (int i = 0; i < n; i += 16) {
+            char line[16 * 9 + 4];
+            int p = 0;
+            for (int j = i; j < n && j < i + 16; j++) {
+                p += snprintf(line + p, sizeof line - (size_t)p, " %d/%d%s", db[j], thr[j], key[j] ? "+" : "");
+            }
+            OUT("cb%s\r\n", line);
+        }
     } else if (a->argc > 1) {
-        cmd_err("cw send <text> | wpm <5-40> | weight <30-70> | rit <Hz> | cal | clear  (set cwpitch / cwfilter / "
+        cmd_err("cw send <text> | wpm <5-40> | weight <30-70> | rit <Hz> | cal | clear | trace | blocks  (set cwpitch / cwfilter / "
                 "cwkeyer / sidetone)");
         return;
     }

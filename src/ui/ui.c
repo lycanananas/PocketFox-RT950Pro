@@ -1965,7 +1965,7 @@ static const help_t help_wspr[] = {{"0", "TX share of periods"}, {"ABC *", "band
 static const help_t help_fm[] = {
     {"PTT", "talk"},           {"knob", "tune / memory"},       {"LT RT", "VFO on / mute / off"},
     {"ABC", "VFO A / B"},      {"1-9", "MHz, then kHz"},        {"0", "VFO B: 10m / 70cm"},
-    {"V/M", "memory / VFO"},   {"*", "store in memory"},        {"OK", "FM settings"},
+    {"V/M", "memory / VFO"},   {"*", "store, name it"},        {"OK", "FM settings"},
 };
 static const help_t help_all[] = {
     {"PTT", "TX off (stop, cancel)"}, {"OK long", "this mode's settings"}, {"V/M", "status"}, {"#", "this help"},
@@ -2464,6 +2464,16 @@ static int8_t fm_mem[2] = {-1, -1}; /* memory shown on the VFO, -1: VFO mode */
 
 int ui_fm_mem(int v) { return v == 0 || v == 1 ? fm_mem[v] + 1 : 0; }
 static int8_t fm_store = -1;         /* storing the selected VFO: the slot chosen, -1 not storing */
+/* Then its name, typed as on a phone: a key again within FM_TAP_MS takes its next letter, RIGHT or another key
+ * keeps the letter. fm_naming: the name being typed (false: still choosing the memory). */
+static bool fm_naming;
+static char fm_name[FMMEM_NAME + 1];
+static int8_t fm_tap_key = -1; /* the key whose letter is still open, -1 none */
+static uint8_t fm_tap_n;       /* how many times it was pressed */
+static TickType_t fm_tap_t;
+#define FM_TAP_MS 1000u
+static const char *const fm_tap_chars[10] = {" 0", "1-/.", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7", "TUV8",
+                                             "WXYZ9"};
 static char fm_entry[8];             /* digits typed */
 
 static fm_vfo_cfg_t *fm_sel(void) { return &cfg.fm.vfo[cfg.fm.active & 1]; }
@@ -2601,8 +2611,10 @@ static const chip_t ch_fm1[] = {{"PTT", "Talk"}, {"knob", "Tune"}, {"ABC", "A/B"
 static const chip_t ch_fm2[] = {{"OK", "Setup"}, {"V/M", "Memory"}, {"BACK", "Home"}};
 static const chip_t ch_fm_entry1[] = {{"0-9", "MHz"}, {"OK", "Go there"}};
 static const chip_t ch_fm_entry2[] = {{"BACK", "Cancel"}};
-static const chip_t ch_fm_store1[] = {{"knob", "Memory"}, {"OK", "Store"}, {"0", "Delete"}};
+static const chip_t ch_fm_store1[] = {{"knob", "Memory"}, {"OK", "Name"}, {"0", "Delete"}};
 static const chip_t ch_fm_store2[] = {{"BACK", "Cancel"}};
+static const chip_t ch_fm_name1[] = {{"0-9", "Letters"}, {"LT", "Delete"}, {"RT", "Next"}};
+static const chip_t ch_fm_name2[] = {{"OK", "Store"}, {"BACK", "Back"}};
 
 static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
 {
@@ -2721,13 +2733,19 @@ static void screen_fm(void)
         if (fmmem_get(b, fm_store, &m)) {
             fm_hz_text(m.hz, f, sizeof f);
         }
-        rowf(sr, C_BLACK, C_YELLOW, " Store to %s M%02d (%s)", b >= 0 ? fm_bands[b].name : "", fm_store + 1, f);
+        if (fm_naming) {
+            rowf(sr, C_BLACK, C_YELLOW, " Name for M%02d: %s_", fm_store + 1, fm_name);
+        } else {
+            rowf(sr, C_BLACK, C_YELLOW, " Store to %s M%02d (%s)", b >= 0 ? fm_bands[b].name : "", fm_store + 1, f);
+        }
     } else if (s.err) {
         rowf(sr, C_LRED, C_BLACK, " %.29s", s.err);
     } else {
         row(sr, " Side 1 monitor  side 2 SQL", C_GRAY, C_BLACK);
     }
-    if (fm_store >= 0) {
+    if (fm_store >= 0 && fm_naming) {
+        CHIPS(ch_fm_name1, ch_fm_name2);
+    } else if (fm_store >= 0) {
         CHIPS(ch_fm_store1, ch_fm_store2);
     } else if (fm_entry[0]) {
         CHIPS(ch_fm_entry1, ch_fm_entry2);
@@ -2769,20 +2787,72 @@ static void fm_key(const key_ev_t *e)
     fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
     int b = fm_band_of(c->hz);
     size_t n = strlen(fm_entry);
+    if (fm_store >= 0 && fm_naming) {
+        size_t nl = strlen(fm_name);
+        if (e->key <= K_9) {
+            int k = e->key - K_0;
+            bool again = k == fm_tap_key && xTaskGetTickCount() - fm_tap_t < pdMS_TO_TICKS(FM_TAP_MS) && nl > 0;
+            const char *cs = fm_tap_chars[k];
+            if (again) {
+                fm_tap_n = (uint8_t)((fm_tap_n + 1u) % strlen(cs));
+                fm_name[nl - 1] = cs[fm_tap_n];
+            } else if (nl < FMMEM_NAME) {
+                fm_tap_n = 0;
+                fm_name[nl] = cs[0];
+                fm_name[nl + 1] = 0;
+            }
+            fm_tap_key = (int8_t)k;
+            fm_tap_t = xTaskGetTickCount();
+        } else if (e->key == K_LEFT) {
+            if (nl) {
+                fm_name[nl - 1] = 0;
+            }
+            fm_tap_key = -1;
+        } else if (e->key == K_RIGHT) {
+            fm_tap_key = -1; /* the letter stays: the same key starts a new one */
+        } else if (e->key == K_MENU) {
+            fm_mem_t m = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}};
+            size_t k = strlen(fm_name);
+            while (k && fm_name[k - 1] == ' ') {
+                fm_name[--k] = 0; /* no trailing spaces */
+            }
+            memcpy(m.name, fm_name, k);
+            if (radio_busy()) {
+                toast("Not while transmitting");
+            } else if (fmmem_put(b, fm_store, &m)) {
+                toast("Stored");
+                fm_mem[v] = fm_store;
+            } else {
+                toast("Memory write failed");
+            }
+            fm_store = -1;
+            fm_naming = false;
+        } else if (e->key == K_BACK) {
+            fm_naming = false; /* back to choosing the memory */
+        }
+        return;
+    }
     if (fm_store >= 0) {
         if (e->key == K_KNOB || e->key == K_UP || e->key == K_DOWN) {
             int d = e->key == K_KNOB ? e->value : e->key == K_UP ? -1 : 1;
             fm_store = (int8_t)(((fm_store + d) % FMMEM_PER_BAND + FMMEM_PER_BAND) % FMMEM_PER_BAND);
-        } else if (e->key == K_MENU || e->key == K_0) {
-            fm_mem_t m = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}}, old;
+        } else if (e->key == K_MENU) {
+            /* the name: the memory's own when it is stored back to where it came from, else empty */
+            fm_mem_t old;
+            fm_name[0] = 0;
             if (fm_store == fm_mem[v] && fmmem_get(b, fm_store, &old)) {
-                memcpy(m.name, old.name, sizeof m.name); /* stored back to the memory it came from: its name stays */
+                snprintf(fm_name, sizeof fm_name, "%.*s", FMMEM_NAME, old.name);
             }
+            fm_tap_key = -1;
+            fm_naming = true;
+        } else if (e->key == K_0) {
             if (radio_busy()) {
                 toast("Not while transmitting");
-            } else if (fmmem_put(b, fm_store, e->key == K_MENU ? &m : NULL)) {
-                toast(e->key == K_MENU ? "Stored" : "Deleted");
-                fm_mem[v] = e->key == K_MENU ? fm_store : (int8_t)-1;
+            } else if (fmmem_put(b, fm_store, NULL)) {
+                toast("Deleted");
+                if (fm_mem[v] == fm_store) {
+                    fm_mem[v] = -1;
+                }
             } else {
                 toast("Memory write failed");
             }

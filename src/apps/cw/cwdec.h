@@ -9,7 +9,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define CWDEC_TEXT 160u /* characters kept (a ring): five lines on the CW screen */
+#define CWDEC_TEXT  160u /* characters kept (a ring): five lines on the CW screen */
+#define CWDEC_TRACE 96u  /* elements kept for `cw trace` (a ring) */
+#define CWDEC_BLOCKS 512u /* blocks kept for `cw blocks` (a ring) */
 
 typedef struct {
     /* the tone measurement */
@@ -26,6 +28,14 @@ typedef struct {
     char sym[8];      /* the dots and dashes of the letter under way */
     uint8_t nsym;
     bool word_sent;   /* the space after the last word is written */
+    /* the last elements (a test aid): blocks, + mark / - space, and the strongest block over the noise (dB) */
+    int16_t tr_len[CWDEC_TRACE];
+    int8_t tr_db[CWDEC_TRACE];
+    uint32_t tr_n;
+    float peak;       /* the strongest block of the current mark or space */
+    /* every block (a test aid): its power and the threshold, dB over the noise; bit 0 of thr: key down */
+    int8_t bl_db[CWDEC_BLOCKS], bl_thr[CWDEC_BLOCKS];
+    uint32_t bl_n;
     /* the text */
     char text[CWDEC_TEXT];
     volatile uint32_t count; /* characters written since start */
@@ -37,5 +47,10 @@ void cwdec_feed(cwdec_t *d, const int16_t *x, uint32_t n);
 int cwdec_wpm(const cwdec_t *d); /* the speed learned */
 /* the last n characters (n < CWDEC_TEXT) into out, NUL-terminated; returns how many */
 int cwdec_tail(const cwdec_t *d, char *out, int n);
+/* the last elements, oldest first: len (blocks of 10 ms, + mark, - space) and db (the strongest block over the
+ * noise); returns how many (at most max) */
+int cwdec_trace(const cwdec_t *d, int16_t *len, int8_t *db, int max);
+/* the last blocks, oldest first: power and threshold over the noise (dB), key down; returns how many */
+int cwdec_blocks(const cwdec_t *d, int8_t *db, int8_t *thr, bool *key, int max);
 
 #endif

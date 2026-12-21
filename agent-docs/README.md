@@ -19,3 +19,4 @@ Measured facts about the RT-950 Pro hardware and this firmware, written down as 
 | Si4732 drift after our own transmission | [si4732-drift-after-tx.md](si4732-drift-after-tx.md) |
 | Si4732: the frequency error of each tuned kHz (a grid) | [si4732-khz-grid.md](si4732-khz-grid.md) |
 | Si4732 SSB audio filters (CW receive) | [si4732-ssb-filters.md](si4732-ssb-filters.md) |
+| CW decoder and the receiver's gain after a pause | [cw-decoder-agc.md](cw-decoder-agc.md) |

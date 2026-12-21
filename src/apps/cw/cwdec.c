@@ -44,6 +44,40 @@ int cwdec_tail(const cwdec_t *d, char *out, int n)
     return (int)k;
 }
 
+int cwdec_trace(const cwdec_t *d, int16_t *len, int8_t *db, int max)
+{
+    uint32_t c = d->tr_n, k = c < CWDEC_TRACE ? c : CWDEC_TRACE;
+    if (k > (uint32_t)max) {
+        k = (uint32_t)max;
+    }
+    for (uint32_t i = 0; i < k; i++) {
+        len[i] = d->tr_len[(c - k + i) % CWDEC_TRACE];
+        db[i] = d->tr_db[(c - k + i) % CWDEC_TRACE];
+    }
+    return (int)k;
+}
+
+int cwdec_blocks(const cwdec_t *d, int8_t *db, int8_t *thr, bool *key, int max)
+{
+    uint32_t c = d->bl_n, k = c < CWDEC_BLOCKS ? c : CWDEC_BLOCKS;
+    if (k > (uint32_t)max) {
+        k = (uint32_t)max;
+    }
+    for (uint32_t i = 0; i < k; i++) {
+        uint32_t j = (c - k + i) % CWDEC_BLOCKS;
+        db[i] = d->bl_db[j];
+        thr[i] = (int8_t)(d->bl_thr[j] & ~1);
+        key[i] = d->bl_thr[j] & 1;
+    }
+    return (int)k;
+}
+
+static int8_t db_of(float x)
+{
+    float v = x > 0.0f ? 10.0f * log10f(x) : -127.0f;
+    return (int8_t)(v > 126.0f ? 126.0f : v < -126.0f ? -126.0f : v);
+}
+
 /* the letter of the dots and dashes so far */
 static void letter(cwdec_t *d)
 {
@@ -75,15 +109,28 @@ static void block(cwdec_t *d, float p)
         p = -1.0f;
     }
     if (p >= 0.0f) {
-        /* the threshold: halfway (in dB) between the noise and the signal; before any signal, well over the noise */
+        /* the threshold: halfway (in dB) between the noise and the signal, but never more than SIG_MIN over the
+         * noise. A receiver's AGC lifts the noise in every gap and brings it down over seconds while the tone stays
+         * where it was: a threshold kept near the signal then misses the start of the next mark (measured: 38 dB
+         * over the noise, 18 dB after a word gap; a dah read as a dit, "FQ" for "CQ"). */
         float thr = d->sig > SIG_MIN * d->noise ? sqrtf(d->sig * d->noise) : SIG_MIN * d->noise;
+        if (thr > SIG_MIN * d->noise) {
+            thr = SIG_MIN * d->noise;
+        }
         on = d->key ? p > thr / HYST : p > thr * HYST;
+        d->bl_db[d->bl_n % CWDEC_BLOCKS] = db_of(p / d->noise);
+        d->bl_thr[d->bl_n % CWDEC_BLOCKS] = (int8_t)((db_of((d->key ? thr / HYST : thr * HYST) / d->noise) & ~1) |
+                                                     (d->key ? 1 : 0));
+        d->bl_n++;
         if (on) {
             d->sig = d->sig > 0.0f && d->key ? d->sig + 0.2f * (p - d->sig) : (p > d->sig ? p : d->sig);
         } else {
             d->noise += 0.05f * (p - d->noise);
             d->sig += 0.002f * (d->noise - d->sig); /* a signal gone: its level falls back in some seconds */
         }
+    }
+    if (p > d->peak) {
+        d->peak = p;
     }
     /* a change counts when two blocks agree (one block of noise or fading is no element) */
     bool raw = on;
@@ -104,6 +151,11 @@ static void block(cwdec_t *d, float p)
         return;
     }
     float len = (float)d->run;
+    float db = d->noise > 0.0f && d->peak > 0.0f ? 10.0f * log10f(d->peak / d->noise) : 0.0f;
+    d->tr_len[d->tr_n % CWDEC_TRACE] = (int16_t)(d->key ? d->run : -(int)d->run);
+    d->tr_db[d->tr_n % CWDEC_TRACE] = (int8_t)(db > 127.0f ? 127.0f : db < -127.0f ? -127.0f : db);
+    d->tr_n++;
+    d->peak = 0.0f;
     if (d->key) {
         /* a mark ended: a dit or a dah; the dit learned from both */
         bool dah = len >= 2.0f * d->dit;

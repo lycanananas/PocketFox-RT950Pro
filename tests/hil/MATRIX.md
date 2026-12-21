@@ -75,7 +75,7 @@ back afterwards.
 | Start | Q | After a restart: Home, nothing runs; `app ft8` decodes within 40 s. |
 | Home and screens | Q | Every tile by its key, "Switch to X?", BACK; # opens help on every screen. |
 | Quick menu | Q | OK held opens the app's settings (FT8 / FT4, CW, FM), BACK returns to the app. |
-| FM keys | Q | By its keys: a frequency typed, * OK stores it in a free memory, V/M to VFO and back, DOWN to the next memory, * 0 deletes it; A/B, 0 switches VFO B 70 cm / 10 m. |
+| FM keys | Q | By its keys: a frequency typed, * OK, a name typed as on a phone, OK stores it in a free memory, V/M to VFO and back, DOWN to the next memory, * 0 deletes it; A/B, 0 switches VFO B 70 cm / 10 m. |
 | Apps | Q | Each app starts and opens its screen; each comes back as left (after switching and after a restart). |
 | Settings | Q | Every setting back after a restart; Custom freqs; region; FM memories. |
 | Update | F | 0.9.5, then this build: the log stays; settings as the layout rule says. |

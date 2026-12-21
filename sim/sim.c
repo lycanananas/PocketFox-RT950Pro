@@ -480,6 +480,15 @@ int main(int argc, char **argv)
     key(K_6);
     shot("fm-entry");
     key(K_BACK);
+    key(K_STAR); /* store in a memory, then its name typed as on a phone: RPT2 */
+    key(K_MENU);
+    static const key_id_t nm[] = {K_7, K_7, K_7, K_RIGHT, K_7, K_8, K_2, K_2, K_2, K_2};
+    for (size_t i = 0; i < sizeof nm / sizeof nm[0]; i++) {
+        key(nm[i]);
+    }
+    shot("fm-name");
+    key(K_BACK);
+    key(K_BACK);
     fm_sim.tx = true;
     fm_sim.tx_ms = 4000;
     fm_sim.heard = -1;

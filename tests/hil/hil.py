@@ -974,8 +974,8 @@ def fm_mem_list(c):
 
 @test("radio")
 def fm_keys(c, r):
-    """FM by its keys (`key`, as pressed): digits type 145.5125 MHz; * then OK stores it in the first free memory
-    (the VFO then shows it); V/M goes to VFO mode and back to a memory, DOWN walks the memories; * then 0 on ours
+    """FM by its keys (`key`, as pressed): digits type 145.5125 MHz; * OK, a name typed as on a phone (HIL, a letter
+    deleted with LEFT) and OK store it in the first free memory (the VFO then shows it); V/M goes to VFO mode and back to a memory, DOWN walks the memories; * then 0 on ours
     deletes it; A/B selects VFO B, 0 switches it 70 cm / 10 m and back. Needs a free 2 m memory (the radio's own are
     left alone)."""
     def st():
@@ -1001,13 +1001,14 @@ def fm_keys(c, r):
         key(*"1455125")
         a = st()["a"]
         steps["typed"] = (a["hz"], a.get("mem"))
-        key("star", "ok")
+        # * OK: the memory, then its name as on a phone: 44 RIGHT 444 555 = HIL, a 2 typed and deleted (LEFT)
+        key("star", "ok", "4", "4", "right", "4", "4", "4", "5", "5", "5", "2", "left", "ok")
         mem1 = fm_mem_list(c)
         new = sorted(set(mem1) - set(mem0))
         a = st()["a"]
         steps["stored"] = (new, a.get("mem"))
         assert steps["typed"] == (145_512_500, "0"), f"typed: {steps['typed']}"
-        assert len(new) == 1 and mem1[new[0]][0] == 145_512_500 and a.get("mem") == str(new[0]), \
+        assert len(new) == 1 and mem1[new[0]] == (145_512_500, "HIL") and a.get("mem") == str(new[0]), \
             f"stored: new {new}, {mem1}, shows mem {a.get('mem')}"
         n = new[0]
         key("vm")

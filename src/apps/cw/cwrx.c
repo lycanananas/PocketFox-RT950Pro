@@ -61,4 +61,12 @@ int cwrx_text(char *out, int n, uint32_t *count)
     return cwdec_tail(&dec, out, n);
 }
 
+int cwrx_trace(int16_t *len, int8_t *db, int max, float *dit)
+{
+    *dit = dec.dit;
+    return on ? cwdec_trace(&dec, len, db, max) : 0;
+}
+
+int cwrx_blocks(int8_t *db, int8_t *thr, bool *key, int max) { return on ? cwdec_blocks(&dec, db, thr, key, max) : 0; }
+
 int cwrx_wpm(void) { return on && dec.count ? cwdec_wpm(&dec) : 0; }

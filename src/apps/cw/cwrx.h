@@ -12,5 +12,8 @@ void cwrx_clear(void);
 /* the last n characters (NUL-terminated); returns how many; *count: characters since start (for redraws) */
 int cwrx_text(char *out, int n, uint32_t *count);
 int cwrx_wpm(void); /* the speed it reads, 0 when not running */
+/* the decoder's last elements (cwdec_trace), 0 when not running */
+int cwrx_trace(int16_t *len, int8_t *db, int max, float *dit);
+int cwrx_blocks(int8_t *db, int8_t *thr, bool *key, int max); /* cwdec_blocks, 0 when not running */
 
 #endif
