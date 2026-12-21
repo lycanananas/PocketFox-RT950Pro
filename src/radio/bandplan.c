@@ -10,7 +10,7 @@ const char *const region_names[REGIONS] = {"Region 1", "Region 2", "Region 3"};
 #define ALL(lo, hi) {MHZ(lo), MHZ(lo), MHZ(lo)}, {MHZ(hi), MHZ(hi), MHZ(hi)}
 
 /* IARU allocations (lo, hi inclusive). tx_hw: the HF path is built and tested for 17-10 m only (AGENTS.md,
- * hardware safety); 2 m / 70 cm wait for the BK4829 TX spectrum measurement. */
+ * hardware safety); 2 m / 70 cm since their TX spectrum measurement (agent-docs/vhf-uhf-tx-spectrum.md). */
 const ham_band_info_t ham_bands[HAM_BANDS] = {
     [HB_160M] = {"160m", {MHZ(1.810), MHZ(1.800), MHZ(1.800)}, {MHZ(2.000), MHZ(2.000), MHZ(2.000)}, 0},
     [HB_80M] = {"80m", {MHZ(3.500), MHZ(3.500), MHZ(3.500)}, {MHZ(3.800), MHZ(4.000), MHZ(3.900)}, 0},
@@ -23,8 +23,8 @@ const ham_band_info_t ham_bands[HAM_BANDS] = {
     [HB_12M] = {"12m", ALL(24.890, 24.990), 1},
     [HB_10M] = {"10m", ALL(28.000, 29.700), 1},
     [HB_6M] = {"6m", {MHZ(50.0), MHZ(50.0), MHZ(50.0)}, {MHZ(52.0), MHZ(54.0), MHZ(54.0)}, 0},
-    [HB_2M] = {"2m", {MHZ(144.0), MHZ(144.0), MHZ(144.0)}, {MHZ(146.0), MHZ(148.0), MHZ(148.0)}, 0},
-    [HB_70CM] = {"70cm", {MHZ(430.0), MHZ(420.0), MHZ(430.0)}, {MHZ(440.0), MHZ(450.0), MHZ(440.0)}, 0},
+    [HB_2M] = {"2m", {MHZ(144.0), MHZ(144.0), MHZ(144.0)}, {MHZ(146.0), MHZ(148.0), MHZ(148.0)}, 1},
+    [HB_70CM] = {"70cm", {MHZ(430.0), MHZ(420.0), MHZ(430.0)}, {MHZ(440.0), MHZ(450.0), MHZ(440.0)}, 1},
 };
 
 int bandplan_find(uint32_t hz, region_t r)

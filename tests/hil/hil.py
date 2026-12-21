@@ -921,6 +921,43 @@ def fm_tx(c, r):
 
 
 @test("radio", "hackrf", "tx")
+def fm_tx_vu(c, r):
+    """FM TX on 2 m (VFO A 145.500 MHz) and 70 cm (VFO B 433.500 MHz), CTCSS 88.5, narrow, Low, 2 s each: the
+    HackRF hears the carrier within +-2 kHz (the BK4829's crystal, not corrected) and the sub-tone at 88.5 +-1 Hz;
+    MCU temperature before and after."""
+    import tempfile
+    r["temp_before"] = None
+    with fm_kept(c):
+        r["temp_before"] = field(c.cmd("temp"), "temp")
+        time.sleep(2.5)  # a calibration key (the runner's check) leaves a 2 s gap
+        for v, f in (("a", 145_500_000), ("b", 433_500_000)):
+            c.cmd(f"fm {v} {f}")
+            c.cmd(f"fm {v} shift 0")
+            c.cmd(f"fm {v} txtone 88.5")
+            c.cmd(f"fm {v} narrow")
+            c.cmd(f"fm {v} power 0")
+            c.cmd(f"fm {v} active")
+            with tempfile.TemporaryDirectory() as d:
+                rec = RF.record(f"{d}/fm.iq", f - 250_000, 4.0)
+                time.sleep(0.8)
+                c.cmd("fm ptt on")
+                lines = c.listen(2.0)
+                c.cmd("fm ptt off")
+                lines += c.listen(1.5, stop="K fm tx off")
+                rec.wait(timeout=30)
+                x = {"key": [y for y in lines if y.startswith("K fm")]}
+                x["off_hz"], x["sub_hz"], x["sub_dev"] = fm_demod(f"{d}/fm.iq", 250_000, 1.4, 1.2)
+            r[str(f)] = x
+            time.sleep(1.0)
+        r["temp_after"] = field(c.cmd("temp"), "temp")
+    for f in ("145500000", "433500000"):
+        x = r[f]
+        assert any("K fm tx on" in y for y in x["key"]), f"{f}: not keyed: {x['key']}"
+        assert abs(x["off_hz"]) <= 2000, f"{f}: carrier {x['off_hz']:+.0f} Hz off"
+        assert abs(x["sub_hz"] - 88.5) <= 1.0, f"{f}: sub-tone at {x['sub_hz']:.1f} Hz"
+
+
+@test("radio", "hackrf", "tx")
 def fm_shift(c, r):
     """FM TX through a 10 m repeater offset: VFO B 29.640 MHz with -100 kHz transmits on 29.540 MHz (the HackRF
     finds the carrier there, nothing on 29.640); 2 s at Low."""
@@ -1549,6 +1586,90 @@ def fw_version_of_build():
     return f"PocketFox-RT950Pro {m.group(1).decode()}" if m else None
 
 
+# ---- research: the VHF / UHF transmit spectrum (the gate for 2 m / 70 cm TX, AGENTS.md hardware safety) ----
+
+def vu_line(iq, f_off, span=20_000):
+    """(peak dBFS within +-span of f_off from the capture's centre, its offset Hz) in 1 kHz bins"""
+    import numpy as np
+    fs, nfft = RF.FS, 2000
+    m = len(iq) // nfft
+    w = np.hanning(nfft)
+    p = np.mean(np.abs(np.fft.fftshift(np.fft.fft(iq[:m * nfft].reshape(m, nfft) * w, axis=1), axes=1)) ** 2, axis=0)
+    db = 10 * np.log10(p / (nfft * np.sum(w ** 2)) + 1e-20)
+    f = (np.arange(nfft) - nfft // 2) * fs / nfft
+    sel = np.abs(f - f_off) <= span
+    i = np.argmax(np.where(sel, db, -999))
+    return float(db[i]), float(f[i] - f_off), db, f
+
+
+@test("radio", "hackrf", "tx", "research")
+def vu_tx_spectrum(c, r):
+    """FM carrier (no tone, narrow, no microphone) on 145.500 and 433.500 MHz into the attenuators, about 1.5 s
+    per key: the HackRF measures the carrier, the strongest line within -1.25..+0.75 MHz of it (dBc) and the 2nd and
+    3rd harmonics (dBc; captured with 20 dB more HackRF gain, taken off by its nominal step: +-3 dB). Low, then
+    High (short keys). PASS: harmonics <= -40 dBc and nearby lines <= -35 dBc, the gate the 10 m FT8 test uses (the
+    same +-40 kHz lines at about -40 dBc show there). A bench gate, not a type approval."""
+    import numpy as np
+    G0, G1 = dict(lna=8, vga=8), dict(lna=24, vga=12)  # +16 + 4 dB
+    gain = 20.0
+    res = {}
+
+    def keyed(hz, **g):
+        c.cmd("fm ptt on")
+        try:
+            time.sleep(0.4)
+            return RF.capture(hz, 0.5, **g)
+        finally:
+            c.cmd("fm ptt off")
+            time.sleep(0.3)
+
+    with fm_kept(c):
+        time.sleep(2.5)  # a calibration key (the runner's check) leaves a 2 s gap
+        for v, band, f in (("a", "2m", 145_500_000), ("b", "70cm", 433_500_000)):
+            c.cmd(f"fm {v} {f}")
+            c.cmd(f"fm {v} shift 0")
+            c.cmd(f"fm {v} txtone off")
+            c.cmd(f"fm {v} narrow")
+            c.cmd(f"fm {v} active")
+            for power, pname in (("0", "Low"), ("2", "High")):
+                c.cmd(f"fm {v} power {power}")
+                x = {"temp_before": field(c.cmd("temp"), "temp")}
+                iq = keyed(f, **G0)
+                x["clip"] = round(float(np.mean((np.abs(iq.real) > 0.99) | (np.abs(iq.imag) > 0.99))), 4)
+                pk, off, db, fr = vu_line(iq, RF.OFFSET)
+                x["carrier_dbfs"], x["carrier_off_hz"] = round(pk, 1), round(off)
+                # the HackRF's own lines sit on a 250 kHz grid from its centre (steady in dBFS whatever the carrier)
+                grid = np.abs(fr - 250_000 * np.round(fr / 250_000)) > 3_000
+                near = (np.abs(fr - RF.OFFSET) > 25_000) & grid & (np.abs(fr) < 0.95 * RF.FS / 2)
+                i = np.argmax(np.where(near, db, -999))
+                x["near_dbc"], x["near_at_khz"] = round(float(db[i] - pk), 1), round(float(fr[i] - RF.OFFSET) / 1e3, 1)
+                x["floor_dbc"] = round(float(np.median(db[near]) - pk), 1)
+                lines = []  # the strongest lines 5 kHz apart: (kHz from the carrier, dBc)
+                for j in np.argsort(np.where(near, db, -999))[::-1]:
+                    k = round(float(fr[j] - RF.OFFSET) / 1e3, 1)
+                    if all(abs(k - q) > 5 for q, _ in lines):
+                        lines.append((k, round(float(db[j] - pk), 1)))
+                    if len(lines) == 6:
+                        break
+                x["lines"] = lines
+                x["fm"] = [w for w in c.cmd("fm") if " tx " in w or "err" in w]
+                for n in (2, 3):
+                    h, hoff, hdb, hfr = vu_line(keyed(n * f, **G1), RF.OFFSET, span=50_000)
+                    x[f"h{n}_dbc"] = round(h - gain - pk, 1)
+                    x[f"h{n}_floor_dbc"] = round(float(np.median(hdb)) - gain - pk, 1)
+                x["temp_after"] = field(c.cmd("temp"), "temp")
+                res[f"{band} {pname}"] = x
+                print(f"  {band} {pname}: {x}", flush=True)
+                time.sleep(1.0)
+    r["runs"] = res
+    for k, x in res.items():
+        assert x["clip"] < 0.001, f"{k}: the HackRF clips ({x['clip']}): more attenuation"
+        assert abs(x["carrier_off_hz"]) <= 2000, f"{k}: carrier {x['carrier_off_hz']:+} Hz off"
+        for n in (2, 3):
+            assert x[f"h{n}_dbc"] <= -40, f"{k}: harmonic {n} at {x[f'h{n}_dbc']} dBc"
+        assert x["near_dbc"] <= -35, f"{k}: a line at {x['near_at_khz']} kHz, {x['near_dbc']} dBc"
+
+
 # ---- research (the Si4732 kHz grid: coarse calibration decided 2026-12-20, kept for measurements only) ----
 
 @test("radio", "hackrf", "research")
@@ -1651,7 +1772,7 @@ def si_grid(c, r):
 
 QUICK = ["version", "temp_sensor", "boot_home", "region", "home_nav", "ui_screens", "app_switch", "app_state", "settings_persist",
          "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "cw_cal_decode", "fm_rx", "fm_ctcss", "fm_mem", "fm_tx",
-         "fm_shift", "ft8_tx_decode", "ft4_tx_decode",
+         "fm_tx_vu", "fm_shift", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
 VOLATILE = {"fw", "clock", "grid", "modeband"}

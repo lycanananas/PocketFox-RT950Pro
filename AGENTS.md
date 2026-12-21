@@ -126,8 +126,8 @@
   maintainer's decision of 2026-12-20, a 10-minute guard against a stuck key; the MCU temperature logged in every
   CW TX test), WSPR (key <= 112 s, approved by the maintainer 2026-12-21) and FM voice (key <= 180 s, FM with TX
   asked for 2026-12-21; `txleak_start_fm`, VHF / UHF TX selects PB1 / PE7 only there) only inside the amateur
-  bands `bandplan.c` marks `tx_hw` (17/15/12/10 m today; 2 m / 70 cm only after a spectrum measurement into the
-  attenuators); short calibration keys (<= 2 s) anywhere 18-30 MHz, then 2 s off. No pause after a PA key: the
+  bands `bandplan.c` marks `tx_hw` (17/15/12/10 m, and 2 m / 70 cm since their spectrum measurement of 2026-12-21,
+  agent-docs/vhf-uhf-tx-spectrum.md); short calibration keys (<= 2 s) anywhere 18-30 MHz, then 2 s off. No pause after a PA key: the
   "off at least as long as on" rule was dropped by the maintainer on 2026-12-21; the per-mode key limits stay.
 
 ## What must not be committed

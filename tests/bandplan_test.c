@@ -47,8 +47,11 @@ int main(void)
     CHECK(!bandplan_tx_ok(28075000u, 28074000u, REGION_1)); /* lo > hi */
     /* bands not keyed yet: receive only */
     CHECK(!bandplan_tx_ok(14074200u, 14077000u, REGION_1));
-    CHECK(!bandplan_tx_ok(144174200u, 144177000u, REGION_1));
-    CHECK(!bandplan_tx_ok(432174200u, 432177000u, REGION_1));
+    /* 2 m / 70 cm (measured 2026-12-21), inside the region's band */
+    CHECK(bandplan_tx_ok(144174200u, 144177000u, REGION_1));
+    CHECK(bandplan_tx_ok(432174200u, 432177000u, REGION_1));
+    CHECK(!bandplan_tx_ok(147000000u, 147010000u, REGION_1) && bandplan_tx_ok(147000000u, 147010000u, REGION_2));
+    CHECK(!bandplan_tx_ok(145990000u, 146010000u, REGION_1));
     /* region edges */
     CHECK(bandplan_find(7250000u, REGION_1) < 0 && bandplan_find(7250000u, REGION_2) == HB_40M);
     CHECK(bandplan_find(147000000u, REGION_1) < 0 && bandplan_find(147000000u, REGION_2) == HB_2M);

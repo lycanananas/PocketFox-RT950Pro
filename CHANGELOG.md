@@ -9,6 +9,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.6 (unreleased)
 
 ### Changed
+- FM transmits on 2 m and 70 cm too (within your region's band), after a spectrum measurement of the VHF / UHF
+  path into attenuators: harmonics 60-73 dB down (agent-docs/vhf-uhf-tx-spectrum.md). HIL test `vu_tx_spectrum`.
 - Settings > Advanced: "Receiver" is now "Chip preference" (Si4732 or BK4829 for 18-30 MHz).
 - About: the band hint (best on 12 m and 10 m) is gone.
 - CW Paddle is Iambic B by default (the cable console is off only while the CW app runs).
@@ -122,8 +124,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   from the band plan, width 12.5 / 25 kHz, step, power, microphone gain; S-meter with a scale (S units and dBm);
   frequency typed in MHz; monitor on side key 1, squelch on side key 2;
   16 memories per band (10 m, 2 m, 70 cm) in their own flash page. PTT talks on the selected VFO (the radio's
-  microphone), from any screen while FM runs; at most 3 minutes per transmission. TX on 10 m only for now: 2 m and
-  70 cm receive until the transmitter is measured there. Settings > FM; console `fm`. HIL tests `fm_rx`, `fm_ctcss`,
+  microphone), from any screen while FM runs; at most 3 minutes per transmission. Settings > FM; console `fm`. HIL tests `fm_rx`, `fm_ctcss`,
   `fm_mem`, `fm_tx`, `fm_shift`.
 - WSPR transmit: in the WSPR app key 0 (or Settings > FT8 > WSPR TX, console `set wsprtx`) chooses the share of
   2-minute periods sent: off, 10, 20, 33 or 50 %; never two periods in a row. "CALL LOC4 dBm" (power: Low 30,
