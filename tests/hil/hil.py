@@ -2028,6 +2028,20 @@ def hf_state(c):
     return (int(m.group(1)), m.group(2).lower()) if m else None
 
 
+def settled_band(c, secs=20):
+    """`info band` once it holds for 2 s: an app opened takes its band back only when the radio is free (after a
+    calibration, a slot)."""
+    t_end = time.time() + secs
+    b = info(c, "band")
+    while time.time() < t_end:
+        time.sleep(2)
+        n = info(c, "band")
+        if n == b:
+            return b
+        b = n
+    return b
+
+
 @test("radio")
 def app_state(c, r):
     """Each app comes back as it was left: the HF receiver's frequency and mode, the CW app's frequency, FT4's band
@@ -2040,7 +2054,7 @@ def app_state(c, r):
     c.cmd("app ft4", timeout=35)
     ft4_0 = info(c, "band")
     c.cmd("app ft8", timeout=35)
-    ft8_0 = info(c, "band")
+    ft8_0 = settled_band(c)
     want = {"hf": (14205500, "usb"), "cw": (28023000, "cw"), "ft4": "2"}
     try:
         c.cmd("app hf", timeout=35)
@@ -2055,8 +2069,7 @@ def app_state(c, r):
             if how == "restart":
                 restart(c, "reboot")
             c.cmd("app ft8", timeout=35)
-            time.sleep(1)
-            g = {"ft8": info(c, "band")}
+            g = {"ft8": settled_band(c)}
             c.cmd("app hf", timeout=35)
             g["hf"] = hf_state(c)
             c.cmd("app cw", timeout=35)

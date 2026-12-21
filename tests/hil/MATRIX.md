@@ -50,7 +50,7 @@ back afterwards.
 
 | Mode | What a cell checks |
 |---|---|
-| FT8 / FT4 | A CQ decoded by jt9: frequency +-25 Hz, DT +-0.5 s, the key within its limit (FT8 15 s, FT4 7 s). |
+| FT8 / FT4 | A CQ decoded by jt9: frequency +-25 Hz on HF, +-150 Hz on 2 m / 70 cm (the radio's crystal, uncorrected there), DT +-0.5 s, the key within its limit (FT8 15 s, FT4 7 s). |
 | WSPR | wsprd decodes "CALL LOC 30"; the key within 112 s. |
 | CW | The text's elements at the WPM asked (+-2 %); the key-up level well under the key-down level. |
 | FM | The carrier on frequency (+-2 kHz), the sub-tone (CTCSS or DCS), the repeater offset. |
