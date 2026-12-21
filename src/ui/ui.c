@@ -4228,7 +4228,8 @@ volatile bool ui_hold; /* debug: no drawing */
 
 /* ---- the console's app requests (ui_open_app), carried out here as Home + OK would ---- */
 #define APP_REQ_NONE (-1)
-#define APP_REQ_BUSY (-2) /* taken by the UI task, being carried out */
+#define APP_REQ_BUSY (-3) /* taken by the UI task, being carried out (not an app_id_t, not UI_APP_HOME) */
+_Static_assert(APP_REQ_BUSY != UI_APP_HOME && APP_REQ_NONE != UI_APP_HOME, "app request values");
 static volatile int app_req = APP_REQ_NONE;
 
 static void open_requested(void)
