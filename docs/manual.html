@@ -318,7 +318,7 @@ when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</
   <tr><td>TOT</td><td>30 s - 10 min</td><td>The longest single transmission (1 minute by default).</td></tr>
 </table>
 <div class="side"><img class="screen" src="img/screens/menu-fm.png" alt="FM settings"><div>
-<p><b>FM</b>: the selected VFO's channel, and the FM app's squelch and microphone (see <a href="#fm">FM</a>).</p>
+<p><b>FM</b>: the selected VFO's channel and squelch, and the microphone (see <a href="#fm">FM</a>).</p>
 </div></div>
 <div class="side"><img class="screen" src="img/screens/menu-general.png" alt="General settings"><div>
 <p><b>General</b>: the clock, the tune signal and the display.</p>
@@ -547,10 +547,14 @@ cwfilter 500|1000|1200|2200|3000</code>, <code>set cwwpm</code>, <code>set cwkey
 <div class="side"><img class="screen" src="img/screens/fm.png" alt="FM screen"><div>
 <p>The Home tile <b>FM</b> (key <kbd>5</kbd>) is a voice FM radio with two VFOs. <b>VFO A</b> is on 2 m (receive
 136-174 MHz), <b>VFO B</b> on 70 cm (400-480 MHz) or on 10 m (28-29.7 MHz). Both receive at the same time when B is
-on 70 cm; with B on 10 m only the selected VFO has the antenna. The selected VFO (bright header) is the one you
-tune, change in the settings and talk on. Each VFO shows its frequency, the transmit frequency or Simplex, the
-channel width (12.5k or 25k), the TX power (Settings, TX power: one for all modes), the sub-tones and the signal: S units (S9 = -93 dBm, 6 dB per unit) and
-dBm, with a bar over the scale S1 to S9+40 (green while the squelch is open).</p>
+on 70 cm; with B on 10 m only the selected VFO has the antenna. The selected VFO (yellow header and a yellow bar
+on the left) is the one you tune, change in the settings and talk on. Each VFO shows in its header the band, the
+state, the channel width (12.5k or 25k) and its squelch (SQL 0-9); then, big, its frequency, or the memory's name
+when one is loaded; then two rows the same way: <b>RX</b> with the receive frequency and the sub-tone the squelch
+waits for, <b>TX</b> with the transmit frequency, the repeater offset (-600k, -7.6M) and the sub-tone sent. A
+sub-tone shows as a CTCSS tone (88.5 Hz) or a DCS code (DCS 023N); none: empty. Then the signal: S units (S9 = -93
+dBm, 6 dB per unit) and dBm, with a bar over the scale S1 to S9+40 (green while the squelch is open). The title
+shows the TX power (Settings, TX power: one for all modes) and the mic gain.</p>
 </div></div>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
@@ -567,22 +571,24 @@ dBm, with a bar over the scale S1 to S9+40 (green while the squelch is open).</p
   <tr><td><kbd>*</kbd></td><td>Store the selected VFO in a memory: the knob chooses 1-16, <kbd>OK</kbd> stores,
     <kbd>0</kbd> deletes that memory, <kbd>BACK</kbd> cancels.</td></tr>
   <tr><td>Side key 1 held</td><td>Monitor: the selected VFO's squelch open.</td></tr>
-  <tr><td>Side key 2</td><td>Squelch: Settings &gt; FM on Squelch, open (0) to 9 (strong signals only).</td></tr>
+  <tr><td>Side key 2</td><td>The selected VFO's squelch: Settings &gt; FM on Squelch, open (0) to 9 (strong signals
+    only).</td></tr>
   <tr><td><kbd>OK</kbd></td><td>Settings &gt; FM (<kbd>BACK</kbd> returns).</td></tr>
 </table>
 <p>When both VFOs are Active, the selected one is heard first and the other while the selected one is quiet.
 A frequency typed or tuned takes the band plan's repeater offset (2 m in Region 1: 145.600-145.800 MHz -600 kHz;
 70 cm: 438.650-439.425 MHz -7.6 MHz; 10 m: 29.620-29.690 MHz -100 kHz); <b>Settings &gt; FM &gt; Shift</b> changes
 it.</p>
-<p><b>Settings &gt; FM</b> (for the selected VFO): Squelch, Shift, Tone TX and Tone RX (Off, 50 CTCSS tones, 104 DCS
-codes normal N or inverted I; with Tone RX set the squelch opens only when that tone is heard), Width (Narrow 12.5k or
+<p><b>Settings &gt; FM</b> (for the selected VFO): Squelch (each VFO its own), Shift, Sub-tone TX and Sub-tone RX
+(Off, 50 CTCSS tones, 104 DCS codes normal N or inverted I; with Sub-tone RX set the squelch opens only when that
+tone or code is heard), Width (Narrow 12.5k or
 Wide 25k), Step (1k, 2.5k, 5k, 6.25k, 10k, 12.5k, 20k, 25k), Mic gain (1-9) and TOT (the longest single
 transmission, 30 s to 10 minutes, 3 minutes by default). The TX power is the radio's one setting (Settings, TX
-power). 16 memories per band (10 m, 2 m, 70 cm) keep the frequency, the offset, the tones, the width and the
-step.</p>
+power). 16 memories per band (10 m, 2 m, 70 cm) keep the frequency, the offset, the sub-tones, the width, the step
+and a name.</p>
 <p>The radio transmits FM only inside an amateur band of your region on a band this firmware may key: <b>10 m</b>, <b>2 m</b> and <b>70 cm</b>. The line under the VFOs says why a key was refused. A transmission stops by itself after the TOT (Settings &gt; FM, 3 minutes by default, 30 s to 10
 minutes); release PTT and press it again to go on. From the console: <code>fm</code> (state), <code>fm a 145500000</code>, <code>fm b shift
--7600000</code>, <code>fm b txtone 88.5</code>, <code>fm a rxtone D023N</code>, <code>fm squelch 3</code>,
+-7600000</code>, <code>fm b txtone 88.5</code>, <code>fm a rxtone D023N</code>, <code>fm a squelch 3</code> (<code>fm squelch 3</code>: both),
 <code>fm ptt on|off</code>, <code>fm mem list|store|load|del &lt;n&gt; [name]</code>.</p>
 
 <h2 id="safety">12. Transmitting safely</h2>

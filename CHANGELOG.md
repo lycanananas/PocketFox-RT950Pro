@@ -31,6 +31,17 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   filter and the pitch; five rows of decoded text, wrapped at words. LEFT / RIGHT choose the step (10 Hz to 5k),
   * zeroes on the strongest signal in the filter (and turns the RIT off), OK opens Settings > CW.
 - FM: 0 switches VFO B between 70 cm and 10 m (was #), and deletes a memory while storing.
+- FM: each VFO has its own squelch (Settings > FM, SQL in the VFO's header; console `fm a|b squelch N`). The
+  selected VFO has a yellow header and bar. A VFO shows RX and TX rows the same way (frequency, offset, sub-tone);
+  a loaded memory shows its name big and the frequency small. Tones are named Sub-tone TX / RX and show as
+  "88.5 Hz" or "DCS 023N". The settings are reset once (new layout).
+- Console: `set call -` / `set grid -` clear the callsign / locator; `info` shows the settings page on screen
+  (`menu ft8`, `menu cw`, ...; `-` off the menu).
+- HIL tests follow tests/hil/MATRIX.md (RX and TX by band and mode, plus system tests): one test per cell
+  (`rx_ft8_10m`, `tx_fm_2m`, ...), quick and full made from the cells, `report.md` starts with the same tables.
+  Every transmit test keys at High; a radio without a callsign gets SP9ABC for the run. New: 40 m receive (FT8,
+  FT4, WSPR, CW, SSB / AM), FT4 / WSPR on 2 m and 70 cm, FM per band with DCS (receive and transmit), the tune
+  signal per band, TOT, Low / Medium / High, quick menu and help.
 - TX time limits per mode: FT8 15 s, FT4 7 s, tune 30 s, WSPR 112 s (fixed); CW 1 minute and FM 3 minutes by
   default, set in Settings > CW / FM > TX time limit (30 s to 10 minutes; console `set cwtot` / `set fmtot`, seconds).
 - FT8 and FT4 on 2 m (144.174 / 144.170 MHz) and FT8 on 70 cm (432.174 MHz), WSPR on 2 m (144.489) and 70 cm

@@ -105,13 +105,13 @@ typedef struct {
     uint16_t tone_tx;
     uint8_t state;     /* fm_vfo_state_t */
     uint8_t step;      /* index into the FM steps */
-    uint8_t rsv;       /* (was the VFO's TX power: one TX power for the whole radio now, cfg.power) */
+    uint8_t squelch;   /* 0 open .. 9 (strong signals only) */
     uint8_t wide;      /* 1: 25 kHz channel (5 kHz deviation), 0: 12.5 kHz */
 } fm_vfo_cfg_t;
 typedef struct {
     fm_vfo_cfg_t vfo[2]; /* A, B */
     uint8_t active;      /* the VFO PTT keys */
-    uint8_t squelch;     /* 0 open .. 9 */
+    uint8_t rsv0;
     uint8_t mic;         /* microphone gain 1..9, 0: 8 */
     uint8_t rsv;
 } fm_cfg_t;

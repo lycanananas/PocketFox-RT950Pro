@@ -465,13 +465,15 @@ int main(int argc, char **argv)
     go(SC_HOME);
     shot("home"); /* at start nothing runs */
     /* FM: A on a 2 m simplex channel, heard; B on a 70 cm repeater from memory 5 */
-    cfg.fm.vfo[0] = (fm_vfo_cfg_t){145500000u, 0, 0, 0, FMV_ACTIVE, 5, PWR_HIGH, 0};
-    cfg.fm.vfo[1] = (fm_vfo_cfg_t){439100000u, -7600000, 0, 9, FMV_ACTIVE, 5, PWR_LOW, 0};
-    cfg.fm.squelch = 3;
+    cfg.fm.vfo[0] = (fm_vfo_cfg_t){145500000u, 0, 0, 0, FMV_ACTIVE, 5, 3, 0};  /* squelch 3 */
+    cfg.fm.vfo[1] = (fm_vfo_cfg_t){439100000u, -7600000, FM_DCS | 023, 9, FMV_ACTIVE, 5, 1, 0}; /* squelch 1, DCS 023N in */
     ui_run_app(APP_FM);
     fm_mem[1] = 4;
     go(SC_FM);
     shot("fm");
+    cfg.fm.active = 1; /* B selected: its memory's name big */
+    shot("fm-b");
+    cfg.fm.active = 0;
     key(K_1);
     key(K_4);
     key(K_5);

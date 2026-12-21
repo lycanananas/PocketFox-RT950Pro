@@ -202,7 +202,8 @@ static void cmd_info(const args_t *a)
     char app[16], ask[16];
     word_of(app, sizeof app, ui_app_name());
     word_of(ask, sizeof ask, ui_ask_name());
-    OUT("ui screen %s app %s ask %s region %d\r\n", ui_screen_name(), app, ask, settings_region() + 1);
+    OUT("ui screen %s app %s ask %s region %d menu %s\r\n", ui_screen_name(), app, ask, settings_region() + 1,
+        ui_menu_name());
     cmd_ok();
 }
 
@@ -386,9 +387,9 @@ static void cmd_set(const args_t *a)
     const char *k = cmd_arg(a, 1), *v = cmd_arg(a, 2);
     if (a->argc >= 3) {
         if (!strcmp(k, "call") && strlen(v) < sizeof cfg.call) {
-            strcpy(cfg.call, v);
+            strcpy(cfg.call, strcmp(v, "-") ? v : ""); /* "-": none */
         } else if (!strcmp(k, "grid") && strlen(v) < sizeof cfg.grid) {
-            strcpy(cfg.grid, v);
+            strcpy(cfg.grid, strcmp(v, "-") ? v : "");
         } else if (!strcmp(k, "power")) {
             int c = cmd_choice(v, PWR_LEVELS, "low|Low medium|Medium high|High");
             if (c < 0) {

@@ -21,16 +21,16 @@ static void show(void)
 {
     fm_stat_t s = fm_stat();
     OUT("fm %s active %c squelch %u mic %u heard %c tx %s %lu Hz %lu ms%s%s\r\n", apps_running() == APP_FM ? "on" : "off",
-        'a' + (cfg.fm.active & 1), cfg.fm.squelch, cfg.fm.mic ? cfg.fm.mic : 8u, s.heard < 0 ? '-' : 'a' + s.heard,
+        'a' + (cfg.fm.active & 1), cfg.fm.vfo[cfg.fm.active & 1].squelch, cfg.fm.mic ? cfg.fm.mic : 8u, s.heard < 0 ? '-' : 'a' + s.heard,
         s.tx ? "on" : "off", (unsigned long)s.tx_hz, (unsigned long)s.tx_ms, s.err ? " err " : "", s.err ? s.err : "");
     static const char *const stn[FMV_STATES] = {"active", "mute", "off"};
     for (int v = 0; v < 2; v++) {
         const fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
         char t1[12], t2[12];
-        OUT("fm %c %lu shift %ld txtone %s rxtone %s %s power %u step %lu %s dbm %d noise %u open %u ant %u\r\n",
+        OUT("fm %c %lu shift %ld txtone %s rxtone %s %s power %u step %lu squelch %u %s dbm %d noise %u open %u ant %u\r\n",
             'a' + v, (unsigned long)c->hz, (long)c->shift_hz, fm_tone_name(c->tone_tx, t1, sizeof t1),
             fm_tone_name(c->tone_rx, t2, sizeof t2), c->wide ? "wide" : "narrow", cfg.power,
-            (unsigned long)fm_steps[c->step % FM_STEPS], stn[c->state % FMV_STATES], s.dbm[v], s.noise[v], s.open[v],
+            (unsigned long)fm_steps[c->step % FM_STEPS], c->squelch, stn[c->state % FMV_STATES], s.dbm[v], s.noise[v], s.open[v],
             s.ant[v]);
     }
 }
@@ -40,7 +40,7 @@ static void show(void)
  * fm a|b active|mute|off     its state
  * fm a|b shift <hz>          repeater offset (signed, 0 simplex)
  * fm a|b txtone|rxtone <t>   88.5 | D023N | D023I | off
- * fm a|b wide|narrow, fm a|b power 0-2, fm squelch 0-9, fm mic 1-9
+ * fm a|b wide|narrow, fm a|b squelch 0-9, fm a|b power 0-2, fm squelch 0-9 (both), fm mic 1-9
  * fm ptt on|off, fm monitor on|off
  * fm mem [list] | mem store <1-16> | mem load <1-16> | mem del <1-16>  (the selected VFO's band) */
 static void cmd_fm(const args_t *a)
@@ -84,10 +84,12 @@ static void cmd_fm(const args_t *a)
             *(k[0] == 't' ? &c->tone_tx : &c->tone_rx) = t;
         } else if (!strcmp(k, "wide") || !strcmp(k, "narrow")) {
             c->wide = k[0] == 'w';
+        } else if (!strcmp(k, "squelch") && x[0] >= '0' && x[0] <= '9' && !x[1]) {
+            c->squelch = (uint8_t)(x[0] - '0');
         } else if (!strcmp(k, "power") && x[0] >= '0' && x[0] <= '2') {
             cfg.power = (uint8_t)(x[0] - '0'); /* one TX power for the whole radio (Settings > TX power) */
         } else {
-            cmd_err("fm a|b <hz> | active|mute|off | shift <hz> | txtone|rxtone <t> | wide|narrow | power 0-2");
+            cmd_err("fm a|b <hz> | active|mute|off | shift <hz> | txtone|rxtone <t> | wide|narrow | squelch 0-9 | power 0-2");
             return;
         }
         fm_changed();
@@ -97,7 +99,11 @@ static void cmd_fm(const args_t *a)
             cmd_err("fm: squelch 0-9, mic 1-9");
             return;
         }
-        *(w[0] == 's' ? &cfg.fm.squelch : &cfg.fm.mic) = (uint8_t)n;
+        if (w[0] == 's') {
+            cfg.fm.vfo[0].squelch = cfg.fm.vfo[1].squelch = (uint8_t)n; /* both VFOs (fm a|b squelch: one) */
+        } else {
+            cfg.fm.mic = (uint8_t)n;
+        }
         fm_changed();
     } else if (!strcmp(w, "ptt") || !strcmp(w, "monitor")) {
         bool on = !strcmp(cmd_arg(a, 2), "on");
@@ -158,7 +164,7 @@ static void cmd_fm(const args_t *a)
 }
 
 static const cmd_t cmds[] = {
-    {"fm", cmd_fm, "[a|b <hz>|active|mute|off|shift <hz>|txtone|rxtone <t>|wide|narrow|power <0-2>] | squelch <0-9> | "
+    {"fm", cmd_fm, "[a|b <hz>|active|mute|off|shift <hz>|txtone|rxtone <t>|wide|narrow|squelch <0-9>|power <0-2>] | squelch <0-9> | "
                    "mic <1-9> | ptt on|off | monitor on|off | mem list|store|load|del <n> [name]  the FM app"},
 };
 CMD_GROUP(cmd_group_fm, "FM", cmds);

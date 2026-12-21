@@ -6,6 +6,12 @@
 attenuators (at least 60 dB, the first one rated for the radio's full power). The HackRF plays generated signals
 (FT8, FT4, WSPR slots, carriers) and records what the radio sends; WSJT-X's `jt9` decodes the recordings.
 
+What the tests cover, band by band and mode by mode: [MATRIX.md](MATRIX.md). `hil.py` holds the same tables
+(`RX_ROWS`, `TX_ROWS`, `RX_MORE`, `TX_SAFETY`, `SYSTEM`): each cell names its tests and its suite, the suites are
+made from them, and `report.md` starts with the tables, a result in every cell. A new test goes into its cell (the
+runner refuses a test that is in no cell, except `--research` ones). Test names say the cell: `rx_ft8_10m`,
+`tx_fm_2m`.
+
 Needs: Python 3 with numpy, scipy, pyserial; `hackrf_transfer`; WSJT-X's `jt9`, `ft8code` (and `wsprd` to check new
 WSPR files); `tools.sh` once (builds `ft4tones` and `wsprtones`).
 
@@ -17,8 +23,8 @@ WSPR files); `tools.sh` once (builds `ft4tones` and `wsprtones`).
 | --- | --- |
 | `--hackrf` | tests where the HackRF transmits to the radio |
 | `--tx --atten-db 60` | tests where the radio transmits into the HackRF (refused below 60 dB) |
-| `--suite quick` | after every change (about 15 min) |
-| `--suite full` | everything: also WSPR (5 min) |
+| `--suite quick` | the Q cells, after every change (FT8 / FT4 receive: 4 slots) |
+| `--suite full` | every cell, before a merge to `dev` (8 slots; WSPR, 40 m, 70 cm, TOT, power, QSO) |
 | `--research` | the Si4732 tuning measurements (`si_smooth`, `si_grid`) |
 | `--only a,b` | some tests |
 | `--update-baseline` | store this run's numbers in `baseline.json` (commit it with the change that moved them) |
@@ -26,6 +32,9 @@ WSPR files); `tools.sh` once (builds `ft4tones` and `wsprtones`).
 
 Flash the build under test first: `tools/pack.sh && python3 tools/flash.py /dev/ttyUSB0 build/pocketfox-rt950pro.btf`
 (the build alone does not remake the `.btf`; the runner's warning about HEAD catches a stale one).
+
+Every transmit test keys at High. With `--tx`, a radio without a callsign gets `SP9ABC` (and `JO90` without a
+locator) for the run; both are cleared again at the end.
 
 Rules the runner keeps: before each test TX off, FT8 running, Home; after it `halt`, and every setting compared with
 the one before the test (a test that leaves one changed fails, and the value is set back). The MCU temperature is

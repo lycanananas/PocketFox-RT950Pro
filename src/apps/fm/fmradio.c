@@ -91,7 +91,7 @@ static void tune_vfo(int v)
     const fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
     int chip = chip_of(v);
     bk_rx_tune(chip, c->hz / 10u * 10u, BK_FM, !c->wide);
-    int l = cfg.fm.squelch;
+    int l = c->squelch;
     if (l >= 1 && l <= 9) {
         bk_write(chip, 0x78, (uint16_t)(sq_open[l - 1] << 8 | sq_close[l - 1]));
     }
@@ -288,7 +288,7 @@ static void listen(void)
         bk_status_t s = bk_status(chip);
         uint16_t r0c = bk_read(chip, 0x0C);
         uint16_t t = cfg.fm.vfo[v].tone_rx;
-        bool sq = cfg.fm.squelch == 0 || (r0c & 2u) || (v == sel && mon_on);
+        bool sq = cfg.fm.vfo[v].squelch == 0 || (r0c & 2u) || (v == sel && mon_on);
         bool tone = !t || (v == sel && mon_on) ||
                     ((t & FM_DCS) ? (r0c & ((t & FM_DCS_INV) ? 0x8000u : 0x4000u)) != 0 : (r0c & 0x0400u) != 0);
         open[v] = sq && tone;

@@ -664,7 +664,7 @@ static const char *const menu_names[MI_COUNT] = {
     "Backlight", "Battery", "Console log", "Tune signal", "GPS", "CQ slot", "RX gain",
     "Chip preference", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
     "CW", "Pitch", "Filter", "Speed", "Weight", "Paddle", "Sidetone",
-    "FM", "Squelch", "Shift", "Tone TX", "Tone RX", "Width", "Step", "Mic gain", "TOT", "TOT"};
+    "FM", "Squelch", "Shift", "Sub-tone TX", "Sub-tone RX", "Width", "Step", "Mic gain", "TOT", "TOT"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Band preset or Custom 1-4",
@@ -683,8 +683,8 @@ static const char *const menu_hints[MI_COUNT] = {
     " Speed, paddle, filter, pitch",   " Tone a station is heard at",  " Receive filter; waterfall too",
     " Keyer speed, words a minute",    " Dit length, 50 % standard",   " Off: cable console stays on",
     " Your key heard while sending",
-    " Squelch, tones, shift, step",    " 0 open, 9 strong signals only", " Repeater offset (selected VFO)",
-    " Sub-tone sent: CTCSS or DCS",    " Squelch opens only with it",  " Channel width (selected VFO)",
+    " Squelch, sub-tones, shift, step", " 0 open .. 9 (selected VFO)",  " Repeater offset (selected VFO)",
+    " Sent with your voice: CTCSS/DCS", " Squelch opens only with it",  " Channel width (selected VFO)",
     " Knob step (selected VFO)",       " Microphone level 1-9",
     " Longest single transmission",    " Longest single transmission"};
 /* More about the selected item, at the bottom of the screen when the list leaves room (30 columns). */
@@ -2505,13 +2505,40 @@ static void fm_set_hz(fm_vfo_cfg_t *c, uint32_t hz)
     fm_mem[cfg.fm.active & 1] = -1;
 }
 
+/* a sub-tone on the FM screen: "88.5 Hz" (CTCSS), "DCS 023N", nothing when none */
+static void fm_tone_short(uint16_t t, char *b, size_t n)
+{
+    char x[12];
+    fm_tone_name(t, x, sizeof x);
+    if (!t) {
+        b[0] = 0;
+    } else if (t & FM_DCS) {
+        snprintf(b, n, "DCS %s", x + 1);
+    } else {
+        snprintf(b, n, "%s Hz", x);
+    }
+}
+
+/* a sub-tone in full (the menu): "CTCSS 88.5", "DCS 023N", "Off" */
+static void fm_tone_long(uint16_t t, char *b, size_t n)
+{
+    char x[12];
+    fm_tone_name(t, x, sizeof x);
+    if (!t) {
+        snprintf(b, n, "Off");
+    } else if (t & FM_DCS) {
+        snprintf(b, n, "DCS %s", x + 1);
+    } else {
+        snprintf(b, n, "CTCSS %s", x);
+    }
+}
+
 static void fm_item_value(int i, char *b, size_t n)
 {
     const fm_vfo_cfg_t *c = fm_sel();
-    char t[12];
     switch (i) {
     case MI_FMSQL:
-        snprintf(b, n, cfg.fm.squelch ? "%u" : "Open", cfg.fm.squelch);
+        snprintf(b, n, c->squelch ? "%u" : "Open", c->squelch);
         break;
     case MI_FMSHIFT:
         if (c->shift_hz) {
@@ -2523,7 +2550,7 @@ static void fm_item_value(int i, char *b, size_t n)
         break;
     case MI_FMTTX:
     case MI_FMTRX:
-        snprintf(b, n, "%s", fm_tone_name(i == MI_FMTTX ? c->tone_tx : c->tone_rx, t, sizeof t));
+        fm_tone_long(i == MI_FMTTX ? c->tone_tx : c->tone_rx, b, n);
         break;
     case MI_FMWIDE:
         snprintf(b, n, c->wide ? "Wide (25k)" : "Narrow (12.5k)");
@@ -2542,7 +2569,7 @@ static void fm_item_change(int i, int d)
     fm_vfo_cfg_t *c = fm_sel();
     switch (i) {
     case MI_FMSQL:
-        cfg.fm.squelch = (uint8_t)((cfg.fm.squelch + 10 + d) % 10);
+        c->squelch = (uint8_t)((c->squelch + 10 + d) % 10);
         break;
     case MI_FMSHIFT:
         c->shift_hz = fm_shift_step(c, d);
@@ -2581,47 +2608,55 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     const fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
     bool is_sel = (cfg.fm.active & 1) == v, tx = s->tx && is_sel;
     int b = fm_band_of(c->hz);
-    static const char *const stn[FMV_STATES] = {"", "Muted", "Off"};
-    char m[20] = "";
+    static const char *const stn[FMV_STATES] = {"", "Mute", "Off"};
+    char m[8] = "", name[FMMEM_NAME + 1] = "", fq[16];
+    fm_hz_text(c->hz, fq, sizeof fq);
     if (fm_mem[v] >= 0) {
         fm_mem_t mm;
         snprintf(m, sizeof m, "M%02d", fm_mem[v] + 1);
         if (fmmem_get(b, fm_mem[v], &mm) && mm.name[0]) {
-            snprintf(m, sizeof m, "M%02d %.6s", fm_mem[v] + 1, mm.name);
+            snprintf(name, sizeof name, "%.*s", FMMEM_NAME, mm.name);
         }
     }
-    uint16_t hb = is_sel ? C_SEL : C_DGRAY;
-    rowf(r0, is_sel ? C_YELLOW : C_GRAY, hb, " %c  %-5s %-10s %s", 'A' + v, b >= 0 ? fm_bands[b].name : "?", m,
+    /* header: VFO, band, memory, channel width, squelch, state. The selected VFO stands out: a yellow header and a
+     * yellow bar down its left edge (screen_fm); the other one is grey. */
+    rowf(r0, is_sel ? C_BLACK : C_GRAY, is_sel ? C_YELLOW : C_DGRAY, " %c %-4s %-3s %-5s SQL %u %s", 'A' + v,
+         b >= 0 ? fm_bands[b].name : "?", m, c->wide ? "25k" : "12.5k", c->squelch,
          tx ? "TX" : s->heard == v ? "RX" : stn[c->state % FMV_STATES]);
-    /* the frequency, big (rows r0+1, r0+2) */
+    /* big (rows r0+1, r0+2): a memory's name, or the receive frequency */
     char f[24];
     if (is_sel && fm_entry[0]) {
         snprintf(f, sizeof f, "%s_", fm_entry);
     } else {
-        fm_hz_text(c->hz, f, sizeof f);
+        snprintf(f, sizeof f, "%s", name[0] ? name : fq);
     }
-    uint16_t fg = tx ? C_LRED : c->state == FMV_OFF ? C_GRAY : is_sel && fm_entry[0] ? C_YELLOW : C_WHITE;
+    uint16_t fg = tx ? C_LRED : c->state == FMV_OFF || !is_sel ? C_GRAY : fm_entry[0] ? C_YELLOW : C_WHITE;
     char key[40];
     snprintf(key, sizeof key, "%s%x", f, fg);
     if (all || strcmp(key, drawn[v]) || !rc[r0 + 1].valid) {
         row_gfx(r0 + 1);
         row_gfx(r0 + 2);
         lcd_fill(0, (uint16_t)((r0 + 1) * CH), LCD_W, 2 * CH, C_BLACK);
-        lcd_text(8, (uint16_t)((r0 + 1) * CH), f, fg, C_BLACK, 2);
+        lcd_text(10, (uint16_t)((r0 + 1) * CH), f, fg, C_BLACK, 2);
         snprintf(drawn[v], sizeof drawn[v], "%s", key);
         rc[r0 + 1].valid = rc[r0 + 2].valid = true;
     }
-    char t1[12], t2[12], sh[28];
-    if (c->shift_hz) {
-        char tx_f[16];
-        fm_hz_text((uint32_t)((int32_t)c->hz + c->shift_hz), tx_f, sizeof tx_f);
-        snprintf(sh, sizeof sh, "TX %s", tx_f);
-    } else {
-        snprintf(sh, sizeof sh, "Simplex");
+    /* RX and TX, the same two lines always: the frequency, the TX offset, each one's sub-tone */
+    char tf[16], off[12] = "", t1[16], t2[16];
+    fm_hz_text((uint32_t)((int32_t)c->hz + c->shift_hz), tf, sizeof tf);
+    long sh = c->shift_hz;
+    if (sh && (labs(sh) % 1000000L == 0)) {
+        snprintf(off, sizeof off, "%+ldM", sh / 1000000L);
+    } else if (sh && labs(sh) >= 1000000L) {
+        snprintf(off, sizeof off, "%c%ld.%ldM", sh < 0 ? '-' : '+', labs(sh) / 1000000L, labs(sh) / 100000L % 10L);
+    } else if (sh) {
+        snprintf(off, sizeof off, "%+ldk", sh / 1000L);
     }
-    rowf(r0 + 3, C_WHITE, C_BLACK, " %-14s %-5s %s", sh, c->wide ? "25k" : "12.5k", power_names[cfg.power % PWR_LEVELS]);
-    rowf(r0 + 4, C_GRAY, C_BLACK, " Tone TX %-6s RX %s", fm_tone_name(c->tone_tx, t1, sizeof t1),
-         fm_tone_name(c->tone_rx, t2, sizeof t2));
+    fm_tone_short(c->tone_rx, t1, sizeof t1);
+    fm_tone_short(c->tone_tx, t2, sizeof t2);
+    uint16_t tc = is_sel ? C_WHITE : C_GRAY;
+    rowf(r0 + 3, tc, C_BLACK, " RX %-8s %-5s %s", fq, "", t1);
+    rowf(r0 + 4, tc, C_BLACK, " TX %-8s %-5s %s", tf, off, t2);
     /* the signal: S units (VHF / UHF: S9 = -93 dBm, 6 dB per unit) and dBm, a bar S1 (-141 dBm) to S9+40 (-53)
      * under the text, green while the squelch is open; the scale on the next row */
     int dbm = s->dbm[v];
@@ -2665,11 +2700,14 @@ static void screen_fm(void)
     if (toast_on()) {
         row(1, toast_text, C_CY, C_DARK);
     } else {
-        rowf(1, C_YELLOW, C_DARK, " FM  Squelch %s  Mic %u", cfg.fm.squelch ? (char[2]){(char)('0' + cfg.fm.squelch), 0} : "open",
+        rowf(1, C_YELLOW, C_DARK, " FM  TX power %s  Mic %u", power_names[cfg.power % PWR_LEVELS],
              cfg.fm.mic ? cfg.fm.mic : 8u);
     }
     fm_vfo_rows(0, 2, &s, all);
     fm_vfo_rows(1, 9, &s, all);
+    for (int v = 0; v < 2; v++) { /* the selected VFO's bar over the rows just drawn: header to signal, not the scale */
+        lcd_fill(0, (uint16_t)((2 + 7 * v) * CH), 4, 6 * CH, (cfg.fm.active & 1) == v ? C_YELLOW : C_BLACK);
+    }
     int sr = 16; /* the status row */
     if (fm_store >= 0) {
         int b = fm_band_of(fm_sel()->hz);
@@ -2682,7 +2720,7 @@ static void screen_fm(void)
     } else if (s.err) {
         rowf(sr, C_LRED, C_BLACK, " %.29s", s.err);
     } else {
-        row(sr, " 1-9 MHz  * store  side 2 SQL", C_GRAY, C_BLACK);
+        row(sr, " Side 1 monitor  side 2 SQL", C_GRAY, C_BLACK);
     }
     if (fm_store >= 0) {
         CHIPS(ch_fm_store1, ch_fm_store2);
@@ -3812,6 +3850,14 @@ const char *ui_screen_name(void)
                                     "help",   "about",     "clock", "log",    "log-qso", "home", "hf",   "wspr", "fm"};
     _Static_assert(sizeof n / sizeof n[0] == SC_FM + 1, "a name for every screen");
     return (unsigned)scr < sizeof n / sizeof n[0] ? n[scr] : "?";
+}
+
+/* The settings level shown (the console's `info`, for the quick menu test): "main", "ft8", ...; "-" off the menu */
+const char *ui_menu_name(void)
+{
+    static const char *const n[] = {"main", "custom", "ft8", "cw", "general", "advanced", "fm"};
+    _Static_assert(sizeof n / sizeof n[0] == ML_COUNT, "a name for every level");
+    return scr == SC_MENU && (unsigned)menu_lvl < ML_COUNT ? n[menu_lvl] : "-";
 }
 
 const char *ui_app_name(void) { return apps_running() >= 0 ? app_info[apps_running()].label : "-"; }

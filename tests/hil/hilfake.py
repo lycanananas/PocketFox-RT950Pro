@@ -76,7 +76,8 @@ class FakeConsole:
         s = time.time() - self.boot + 1000
         return [f"fw {self.cfg['fw']}", f"utc 12:00:00 set s {s:.3f} slot 1 pos 0",
                 f"band {self.cfg['band']} 10m {self.dial} path hf relay_sw 0", "radio rx last_err - si_corr 0",
-                f"ui screen {self.screen} app {self.app} ask {self.ask or '-'} region {self.cfg['region']}"]
+                f"ui screen {self.screen} app {self.app} ask {self.ask or '-'} region {self.cfg['region']} "
+                f"menu {'ft8' if self.screen == 'menu' else '-'}"]
 
     def c_temp(self, a):
         self.mv -= 1
@@ -273,6 +274,9 @@ class FakeConsole:
     def listen(self, seconds, stop=None):
         """the slot the fake HackRF played, all decoded at once"""
         time.sleep(1.0)
+        if stop == "K tune " and self.keyed == "tune":  # the tune signal's 30 s limit
+            self.keyed = None
+            return ["K tune 30000 ms"]
         t = stop.split(" ", 1)[1] if stop else time.strftime("%H:%M:%S", time.gmtime(int(time.time())))
         if stop and stop.startswith("WS "):
             out = [f"W {t} {m['db']} 0.5 {1500} 0 {m['msg']}" for m in self.played]

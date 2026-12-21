@@ -10,7 +10,7 @@
     python3 tests/hil/hil.py ... --tx --atten-db 60               # + tests where the radio transmits INTO the HackRF
     python3 tests/hil/hil.py ... --only home_nav,region           # some tests
     python3 tests/hil/hil.py --port /dev/ttyUSB0 --hackrf --tx --atten-db 60 --suite quick   # after every change
-    python3 tests/hil/hil.py ... --suite full                     # + WSPR, 0.9.5 -> this build (flashes twice)
+    python3 tests/hil/hil.py ... --suite full                     # every cell of MATRIX.md (before a merge to dev)
     python3 tests/hil/hil.py ... --update-baseline                # store this run's numbers in baseline.json
     python3 tests/hil/hil.py ... --research                       # also the Si4732 measurements (si_smooth, si_grid)
 
@@ -46,6 +46,8 @@ WORK = CACHE = None  # set by main(): --work
 DIAL = 28_074_000
 RF = None  # hackrf.py, or FakeRF with --dry
 UPDATE_BASELINE = False
+SUITE = "full"  # --suite: quick runs fewer FT8 / FT4 slots
+TEST_CALL = ("SP9ABC", "JO90")  # set for the run when the radio has no callsign (into the attenuators only)
 
 
 class ConsoleError(Exception):
@@ -269,7 +271,7 @@ def wspr_file(seed):
     return cached(f"wspr_{seed}.cs8", lambda p: wsprgen.period(seed, p))
 
 
-# ---- tests: name -> (needs, function). needs: set of "radio", "hackrf", "tx", "full", "research" ----
+# ---- tests: name -> (needs, function). needs: set of "radio", "hackrf", "tx", "research" (quick or full: the matrix below) ----
 TESTS = {}
 
 
@@ -334,6 +336,44 @@ def home_nav(c, r):
     r["steps"] = steps
     assert [s for _, s in steps] == ["home", "rx", "home", "menu", "home"], steps
     assert info(c, "app") == "FT8"
+
+
+def ui_menu(c):
+    """(screen, settings level) from `info`"""
+    line = next((x for x in c.cmd("info") if x.startswith("ui ")), "")
+    m = re.search(r" menu (\S+)\s*$", line)
+    return field([line], "screen"), m.group(1) if m else "?"
+
+
+@test("radio")
+def quick_menu(c, r):
+    """Each mode app opens its own settings from its screen (FT8 and FM: OK held, CW: OK) and BACK returns to the
+    app's screen; # opens help there and BACK closes it."""
+    steps, bad = [], []
+    for app, screen, key, level in (("ft8", "rx", "key ok long", "ft8"), ("cw", "hf", "key ok", "cw"),
+                                    ("fm", "fm", "key ok long", "fm")):
+        c.cmd(f"app {app}", timeout=35)
+        time.sleep(1.0)
+        got = [ui_menu(c)]
+        c.cmd(key)
+        time.sleep(0.4)
+        got.append(ui_menu(c))
+        c.cmd("key back")
+        time.sleep(0.4)
+        got.append(ui_menu(c))
+        c.cmd("key hash")
+        time.sleep(0.4)
+        got.append(ui_menu(c))
+        c.cmd("key back")
+        time.sleep(0.4)
+        got.append(ui_menu(c))
+        want = [(screen, "-"), ("menu", level), (screen, "-"), ("help", "-"), (screen, "-")]
+        steps.append({"app": app, "got": got})
+        if got != want:
+            bad.append(f"{app}: {got}, want {want}")
+    c.cmd("app ft8", timeout=35)
+    r["steps"] = steps
+    assert not bad, "; ".join(bad)
 
 
 # Home tiles: key, the app's console name, the screen it opens, whether it is a mode app (switching asks)
@@ -470,7 +510,7 @@ def tx_lock_rf(c, r):
     """The HackRF listens (through >= 60 dB): no RF where TX is refused (CB, 25 MHz, 20 m, above 10 m), RF on 10 m.
     The refusals come first, then the 10 m carrier (about 2 s)."""
     meas = {}
-    with kept(c):
+    with kept(c), changed(c, power="2"):
         _tx_lock_rf(c, meas)
     r["rf"] = meas
     bad = [k for k, v in meas.items() if not k.startswith("10m") and (v["keyed"] or v["above_floor_db"] > 10)]
@@ -503,7 +543,7 @@ def tx_stop(c, r):
     tuning carrier asked for while WSPR runs is refused; an FT8 CQ stopped by switching to FT4 mid-transmission."""
     meas = {}
     f = 28050000
-    with changed(c, power="0", calauto="0", timeauto="0", txhz="1500", cqslot="1st"):
+    with changed(c, power="2", calauto="0", timeauto="0", txhz="1500", cqslot="1st"):
         c.cmd("app cw")
         time.sleep(2.0)
         c.cmd(f"hf {f} cw")
@@ -555,13 +595,10 @@ def tx_stop(c, r):
     assert "tx 0" in " ".join(r["qso_after"]), f"the QSO still has TX on after the switch: {r['qso_after']}"
 
 
-@test("radio", "hackrf")
-def hf_tune(c, r):
+def hf_rx(c, r, cases, am_hz):
     """HF receiver: the HackRF's carrier heard as the tone it should be in USB and LSB (+-250 Hz: the Si4732's kHz
     grid error, coarse calibration only), AM shows the carrier on the signal level; FT8 decodes nothing meanwhile
     and decodes again after. Ends back on FT8."""
-    cases = [(28074000, "usb", 28075000), (7100000, "usb", 7101000), (7100000, "lsb", 7099000),
-             (3700000, "lsb", 3698500), (14200500, "usb", 14201500)]
     res = []
     try:
         c.cmd("app hf")
@@ -579,10 +616,10 @@ def hf_tune(c, r):
                 h.stop()
             time.sleep(0.3)
             res.append({"dial": dial, "mode": mode, "carrier": car - dial, "tone": hz, "std": std, "pk_db": pk})
-        c.cmd("hf 7300000 am")  # AM: the signal level with and without the carrier
+        c.cmd(f"hf {am_hz} am")  # AM: the signal level with and without the carrier
         time.sleep(2.0)
         q0 = int(field(c.cmd("hf"), "rssi"))
-        h = RF.carrier(7300000)
+        h = RF.carrier(am_hz)
         try:
             time.sleep(1.5)
             q1 = int(field(c.cmd("hf"), "rssi"))
@@ -602,16 +639,27 @@ def hf_tune(c, r):
     assert r["am_rssi"][1] >= r["am_rssi"][0] + 10, f"AM: the carrier not seen, rssi {r['am_rssi']}"
     assert r["ft8_last_slot"][0] == r["ft8_last_slot"][1], f"FT8 decoded while the HF receiver ran: {r['ft8_last_slot']}"
     assert r["ft8_back_s"] is not None, "FT8 did not decode again within 40 s"
+    r["cell"] = "max " + str(max(round(abs(x["tone"] - (x["carrier"] if x["mode"] == "usb" else -x["carrier"])))
+                                 for x in res)) + " Hz off"
 
 
 @test("radio", "hackrf")
-def cw_rx(c, r):
+def rx_hf_40m(c, r):
+    """HF receiver on 40 m (Si4732): USB and LSB tones, the AM carrier (hf_rx)."""
+    hf_rx(c, r, [(7100000, "usb", 7101000), (7100000, "lsb", 7099000), (7074000, "usb", 7075500)], 7300000)
+
+
+@test("radio", "hackrf")
+def rx_hf_10m(c, r):
+    """HF receiver on 10 m (Si4732): USB and LSB tones, the AM carrier (hf_rx)."""
+    hf_rx(c, r, [(28074000, "usb", 28075000), (28500000, "usb", 28501500), (28500000, "lsb", 28499000)], 29000000)
+
+
+def cw_rx(c, r, f):
     """CW app receiving a weak HackRF carrier: heard at the pitch (400 / 600 / 800 Hz) when on the frequency shown,
     RIT +-200 Hz moves it by -+200 Hz (+-120 Hz: the Si4732's kHz grid); each filter passes the pitch, and the
     narrow ones (500 Hz, 1.0 and 1.2 kHz) do not pass a carrier 1.2 kHz up (an 1800 Hz tone). Back on FT8 the
     receiver has its full width again (an 1800 Hz tone heard with the 500 Hz CW filter set)."""
-    f = 28_050_000
-
     def heard(off_hz, lo=200, hi=3000, at=f):
         h = RF.carrier(at + off_hz, amp=8, vga=0)  # weak: the 6-bit waterfall does not saturate
         try:
@@ -658,6 +706,19 @@ def cw_rx(c, r):
     passed = lambda hz_pk, want: abs(hz_pk[0] - want) <= 120 and hz_pk[1] >= 18  # noqa: E731
     bad = [x for x in filt if not passed(x["pitch"], 600) or passed(x["off1800"], 1800) != (x["filter"] >= 2200)]
     assert not bad, f"filters: {bad}"
+    r["cell"] = f"pitch max {max(round(abs(x['tone'] - x['want'])) for x in tones)} Hz off"
+
+
+@test("radio", "hackrf")
+def rx_cw_40m(c, r):
+    """CW receive on 40 m, 7.030 MHz (cw_rx: pitch, RIT, filters)."""
+    cw_rx(c, r, 7_030_000)
+
+
+@test("radio", "hackrf")
+def rx_cw_10m(c, r):
+    """CW receive on 10 m, 28.050 MHz (cw_rx: pitch, RIT, filters)."""
+    cw_rx(c, r, 28_050_000)
 
 
 def cw_file(text, wpm, amp=20.0):
@@ -688,7 +749,7 @@ def cw_file(text, wpm, amp=20.0):
 
 
 @test("radio", "hackrf", "tx")
-def cw_cal_decode(c, r):
+def rx_cw_decode_10m(c, r):
     """CW app: `cw cal` (three calibration keys, the PA at a low drive) leaves a correction; a HackRF carrier on the
     frequency shown is then heard at the pitch within 60 Hz (without: up to about 200 Hz off, the Si4732's kHz grid).
     The decoder reads keyed CW from the HackRF (20 WPM): the callsign in the text."""
@@ -776,7 +837,7 @@ def fm_status(c):
         w = line.split()
         if len(w) > 2 and w[0] == "fm" and w[1] in ("a", "b"):
             d = {"hz": int(w[2])}
-            for k in ("shift", "txtone", "rxtone", "power", "step", "dbm", "noise", "open", "ant"):
+            for k in ("shift", "txtone", "rxtone", "power", "step", "squelch", "dbm", "noise", "open", "ant"):
                 if k in w:
                     d[k] = w[w.index(k) + 1]
             d["wide"] = "wide" in w
@@ -810,7 +871,10 @@ def fm_kept(c):
             c.cmd(f"fm {v} {'wide' if o['wide'] else 'narrow'}")
             c.cmd(f"fm {v} power {o['power']}")
             c.cmd(f"fm {v} {o['state']}")
-        c.cmd(f"fm squelch {old['squelch']}")
+            if "squelch" in o:  # per VFO since 0.9.6
+                c.cmd(f"fm {v} squelch {o['squelch']}")
+        if "squelch" not in old["a"]:
+            c.cmd(f"fm squelch {old['squelch']}")
         c.cmd(f"fm {old['active']}")
         c.cmd("save")
         c.cmd("app ft8", timeout=35)
@@ -827,48 +891,63 @@ def fm_open_while(c, path, f, v, settle=2.0):
     return st["open"] == "1", int(st["dbm"]), after["open"] == "1"
 
 
-@test("radio", "hackrf")
-def fm_rx(c, r):
-    """FM app: a HackRF FM signal (1 kHz, 2.5 kHz deviation) opens the squelch (level 3) of VFO A on 145.500 MHz,
-    VFO B on 433.500 MHz and VFO B on 29.600 MHz (relay); it closes again when the signal stops."""
+def fm_rx_at(c, r, v, f, squelch=3):
+    """FM app: a HackRF FM signal (1 kHz, 2.5 kHz deviation) opens VFO `v`'s squelch (level 3) on f; it is shut
+    before and closes again when the signal stops. Returns the status after (the per-VFO squelch read back)."""
     path, _ = fm_file(6.0)
-    with fm_kept(c):
-        c.cmd("fm squelch 3")
-        res = {}
-        for v, f in (("a", 145_500_000), ("b", 433_500_000), ("b", 29_600_000)):
-            c.cmd(f"fm {v} {f}")
-            c.cmd(f"fm {v} rxtone off")
-            c.cmd(f"fm {v} active")
-            time.sleep(1.5)
-            quiet = fm_status(c)[v]
-            res[f] = (quiet["open"] == "1",) + fm_open_while(c, path, f, v)
-        r["runs"] = {str(k): v for k, v in res.items()}
-    for f, (q, op, dbm, after) in res.items():
-        assert not q, f"{f}: squelch open with no signal"
-        assert op and dbm > -120, f"{f}: not opened by the signal (dBm {dbm})"
-        assert not after, f"{f}: still open after the signal"
+    c.cmd(f"fm {v} {f}")
+    c.cmd(f"fm {v} rxtone off")
+    c.cmd(f"fm {v} squelch {squelch}")
+    c.cmd(f"fm {v} active")
+    time.sleep(1.5)
+    quiet = fm_status(c)[v]
+    op, dbm, after = fm_open_while(c, path, f, v)
+    r["run"] = {"quiet_open": quiet["open"] == "1", "open": op, "dbm": dbm, "open_after": after}
+    assert quiet["open"] != "1", f"{f}: squelch open with no signal"
+    assert op and dbm > -120, f"{f}: not opened by the signal (dBm {dbm})"
+    assert not after, f"{f}: still open after the signal"
+    r["cell"] = f"{dbm} dBm"
+    return fm_status(c)
 
 
 @test("radio", "hackrf")
-def fm_ctcss(c, r):
-    """FM app, VFO A 145.500 MHz: a signal with an 88.5 Hz CTCSS tone opens a receiver set to 88.5 and not one set to
-    100.0 (the RSSI high both times). DCS D023N: the result is recorded (not yet a pass condition)."""
+def rx_fm_10m(c, r):
+    """FM receive on 10 m: VFO B 29.600 MHz (the BK4829 through the relay), squelch 3."""
+    with fm_kept(c):
+        fm_rx_at(c, r, "b", 29_600_000)
+
+
+@test("radio", "hackrf")
+def rx_fm_70cm(c, r):
+    """FM receive on 70 cm: VFO B 433.500 MHz, squelch 3."""
+    with fm_kept(c):
+        fm_rx_at(c, r, "b", 433_500_000)
+
+
+@test("radio", "hackrf")
+def rx_fm_2m(c, r):
+    """FM receive on 2 m, VFO A 145.500 MHz: the squelch per VFO (A 3 opens on the signal while B keeps 9); a
+    signal with an 88.5 Hz CTCSS tone opens a receiver set to 88.5 and not one set to 100.0 (the RSSI high both
+    times); DCS D023N opens one set to D023N; D023I is recorded (not a pass condition: the polarity of the path)."""
     f = 145_500_000
     p885, _ = fm_file(6.0, sub=("ctcss", 88.5))
     pdcs, _ = fm_file(6.0, sub=("dcs", dcs_word(0o23), False))
     with fm_kept(c):
-        c.cmd("fm squelch 3")
-        c.cmd(f"fm a {f}")
-        c.cmd("fm a active")
+        c.cmd("fm b squelch 9")
+        st = fm_rx_at(c, r, "a", f, squelch=3)
+        r["squelch"] = [st["a"].get("squelch"), st["b"].get("squelch")]
         res = {}
         for name, tone, path in (("88.5", "88.5", p885), ("100.0", "100.0", p885), ("D023N", "D023N", pdcs),
                                  ("D023I", "D023I", pdcs)):
             c.cmd(f"fm a rxtone {tone}")
             time.sleep(1.0)
             res[name] = fm_open_while(c, path, f, "a")
-        r["runs"] = res
+        r["tones"] = res
+    assert r["squelch"] == ["3", "9"], f"squelch per VFO (A, B): {r['squelch']}"
     assert res["88.5"][0], f"88.5 Hz not opened: {res}"
     assert not res["100.0"][0] and res["100.0"][1] > -120, f"100.0 Hz opened by 88.5: {res}"
+    assert res["D023N"][0], f"DCS D023N not opened: {res}"
+    r["cell"] = "squelch A/B, CTCSS, DCS"
 
 
 @test("radio")
@@ -890,19 +969,25 @@ def fm_mem(c, r):
     assert not any(x.startswith("m 16 ") for x in r["after"]), r["after"]
 
 
-def fm_demod(iq_path, shift_hz, skip_s, secs):
-    """(carrier offset Hz, sub-tone Hz, sub-tone peak deviation Hz) from a Record file tuned shift_hz below"""
+def fm_inst(iq_path, shift_hz, skip_s, secs):
+    """the instantaneous frequency (Hz, carrier offset removed) at 50 kS/s and the offset"""
     import numpy as np
     from scipy.signal import resample_poly
     raw = np.fromfile(iq_path, dtype=np.int8)
     iq = (raw[0::2].astype(np.float32) + 1j * raw[1::2].astype(np.float32)) / 128.0
     iq = iq[int(skip_s * RF.FS):int((skip_s + secs) * RF.FS)]
     n = np.arange(len(iq))
-    x = resample_poly(iq * np.exp(-2j * np.pi * shift_hz * n / RF.FS), 1, 40)  # 50 kS/s, +-25 kHz
+    x = resample_poly(iq * np.exp(-2j * np.pi * shift_hz * n / RF.FS), 1, 40)
     fs = RF.FS / 40
-    fi = np.angle(x[1:] * np.conj(x[:-1])) * fs / (2 * np.pi)  # instantaneous frequency
+    fi = np.angle(x[1:] * np.conj(x[:-1])) * fs / (2 * np.pi)
     off = float(np.median(fi))
-    a = fi - off
+    return fi - off, fs, off
+
+
+def fm_demod(iq_path, shift_hz, skip_s, secs):
+    """(carrier offset Hz, sub-tone Hz, sub-tone peak deviation Hz) from a Record file tuned shift_hz below"""
+    import numpy as np
+    a, fs, off = fm_inst(iq_path, shift_hz, skip_s, secs)
     sp = np.abs(np.fft.rfft(a * np.hanning(len(a))))
     fr = np.fft.rfftfreq(len(a), 1 / fs)
     sel = (fr > 60) & (fr < 260)
@@ -913,87 +998,101 @@ def fm_demod(iq_path, shift_hz, skip_s, secs):
     return off, float(fr[k]), dev
 
 
-@test("radio", "hackrf", "tx")
-def fm_tx(c, r):
-    """FM TX on 10 m (VFO B 29.600 MHz, simplex, CTCSS 88.5, narrow, High) for 3 s by `fm ptt`: the HackRF hears the
-    carrier on frequency (+-300 Hz), the sub-tone at 88.5 +-1 Hz with 200-1200 Hz deviation; the key log, the MCU
-    temperature before and after."""
+def fm_dcs(iq_path, shift_hz, skip_s, secs, code9):
+    """whether the DCS word of code9 is in the recording's sub-audio (134.4 bit/s). Both bit orders and both
+    polarities are tried: the recording cannot tell N from I (the demodulator's sign is not known)."""
+    import numpy as np
+    from scipy.signal import butter, sosfiltfilt
+    a, fs, _ = fm_inst(iq_path, shift_hz, skip_s, secs)
+    lp = sosfiltfilt(butter(4, 300, btype="low", fs=fs, output="sos"), a)
+    w = "".join(str((dcs_word(code9) >> i) & 1) for i in range(23))
+    wants = (w, w[::-1])
+    spb = fs / 134.4
+    for ph in np.arange(0, spb, spb / 16):
+        idx = (ph + np.arange(int((len(lp) - ph) / spb)) * spb).astype(int)
+        bits = "".join("1" if v > 0 else "0" for v in lp[idx])
+        inv = bits.translate(str.maketrans("01", "10"))
+        if any(x in bits or x in inv for x in wants):
+            return True
+    return False
+
+
+def fm_tx_at(c, r, v, f, tone="88.5", secs=2.0, tol_hz=2000):
+    """FM TX on VFO `v` at f, simplex, `tone` (CTCSS or D023N), narrow, High, `secs` keyed by `fm ptt`: the HackRF
+    hears the carrier on frequency (tol_hz), the sub-tone (CTCSS 88.5 +-1 Hz with 200-1200 Hz deviation, or the DCS
+    word); the key log, the MCU temperature before and after. Returns the measurement."""
     import tempfile
-    f = 29_600_000
-    with fm_kept(c):
-        c.cmd(f"fm b {f}")
-        c.cmd("fm b shift 0")
-        c.cmd("fm b txtone 88.5")
-        c.cmd("fm b narrow")
-        c.cmd("fm b power 2")
-        c.cmd("fm b active")
-        time.sleep(2.5)  # a calibration key (the runner's check) leaves a 2 s gap
-        r["temp_before"] = field(c.cmd("temp"), "temp")
-        with tempfile.TemporaryDirectory() as d:
-            rec = RF.record(f"{d}/fm.iq", f - 250_000, 5.0)
-            time.sleep(0.8)
-            c.cmd("fm ptt on")
-            lines = c.listen(3.0)
-            c.cmd("fm ptt off")
-            lines += c.listen(1.5, stop="K fm tx off")
-            rec.wait(timeout=30)
-            r["key"] = [x for x in lines if x.startswith("K fm")]
-            r["off_hz"], r["sub_hz"], r["sub_dev"] = fm_demod(f"{d}/fm.iq", 250_000, 1.6, 2.0)
-        r["temp_after"] = field(c.cmd("temp"), "temp")
-    assert any("K fm tx on" in x for x in r["key"]), f"not keyed: {r['key']}"
-    assert any("K fm tx off" in x for x in r["key"]), f"not unkeyed: {r['key']}"
-    assert abs(r["off_hz"]) <= 300, f"carrier {r['off_hz']:+.0f} Hz off"
-    assert abs(r["sub_hz"] - 88.5) <= 1.0, f"sub-tone at {r['sub_hz']:.1f} Hz"
-    assert 200 <= r["sub_dev"] <= 1200, f"sub-tone deviation {r['sub_dev']:.0f} Hz"
+    c.cmd(f"fm {v} {f}")
+    c.cmd(f"fm {v} shift 0")
+    c.cmd(f"fm {v} txtone {tone}")
+    c.cmd(f"fm {v} narrow")
+    c.cmd(f"fm {v} power 2")
+    c.cmd(f"fm {v} active")
+    time.sleep(2.5)  # a calibration key (the runner's check) leaves a 2 s gap
+    x = {"temp_before": field(c.cmd("temp"), "temp")}
+    with tempfile.TemporaryDirectory() as d:
+        rec = RF.record(f"{d}/fm.iq", f - 250_000, secs + 2.0)
+        time.sleep(0.8)
+        c.cmd("fm ptt on")
+        lines = c.listen(secs)
+        c.cmd("fm ptt off")
+        lines += c.listen(1.5, stop="K fm tx off")
+        rec.wait(timeout=30)
+        x["key"] = [y for y in lines if y.startswith("K fm")]
+        x["off_hz"], x["sub_hz"], x["sub_dev"] = fm_demod(f"{d}/fm.iq", 250_000, 1.4, secs - 0.6)
+        if tone.startswith("D"):
+            x["dcs"] = fm_dcs(f"{d}/fm.iq", 250_000, 1.4, secs - 0.6, int(tone[1:4], 8))
+    x["temp_after"] = field(c.cmd("temp"), "temp")
+    name = f"{f} {tone}"
+    r[name] = x
+    assert any("K fm tx on" in y for y in x["key"]), f"{name}: not keyed: {x['key']}"
+    assert any("K fm tx off" in y for y in x["key"]), f"{name}: not unkeyed: {x['key']}"
+    assert abs(x["off_hz"]) <= tol_hz, f"{name}: carrier {x['off_hz']:+.0f} Hz off"
+    if tone.startswith("D"):
+        assert x["dcs"], f"{name}: no DCS word in the sub-audio"
+    else:
+        assert abs(x["sub_hz"] - float(tone)) <= 1.0, f"{name}: sub-tone at {x['sub_hz']:.1f} Hz"
+        assert 200 <= x["sub_dev"] <= 1200, f"{name}: sub-tone deviation {x['sub_dev']:.0f} Hz"
+    time.sleep(1.0)
+    return x
 
 
 @test("radio", "hackrf", "tx")
-def fm_tx_vu(c, r):
-    """FM TX on 2 m (VFO A 145.500 MHz) and 70 cm (VFO B 433.500 MHz), CTCSS 88.5, narrow, Low, 2 s each: the
-    HackRF hears the carrier within +-2 kHz (the BK4829's crystal, not corrected) and the sub-tone at 88.5 +-1 Hz;
-    MCU temperature before and after."""
-    import tempfile
-    r["temp_before"] = None
+def tx_fm_10m(c, r):
+    """FM TX on 10 m (VFO B 29.600 MHz, CTCSS 88.5, High, 3 s): carrier +-300 Hz, the sub-tone (fm_tx_at)."""
     with fm_kept(c):
-        r["temp_before"] = field(c.cmd("temp"), "temp")
-        time.sleep(2.5)  # a calibration key (the runner's check) leaves a 2 s gap
-        for v, f in (("a", 145_500_000), ("b", 433_500_000)):
-            c.cmd(f"fm {v} {f}")
-            c.cmd(f"fm {v} shift 0")
-            c.cmd(f"fm {v} txtone 88.5")
-            c.cmd(f"fm {v} narrow")
-            c.cmd(f"fm {v} power 0")
-            c.cmd(f"fm {v} active")
-            with tempfile.TemporaryDirectory() as d:
-                rec = RF.record(f"{d}/fm.iq", f - 250_000, 4.0)
-                time.sleep(0.8)
-                c.cmd("fm ptt on")
-                lines = c.listen(2.0)
-                c.cmd("fm ptt off")
-                lines += c.listen(1.5, stop="K fm tx off")
-                rec.wait(timeout=30)
-                x = {"key": [y for y in lines if y.startswith("K fm")]}
-                x["off_hz"], x["sub_hz"], x["sub_dev"] = fm_demod(f"{d}/fm.iq", 250_000, 1.4, 1.2)
-            r[str(f)] = x
-            time.sleep(1.0)
-        r["temp_after"] = field(c.cmd("temp"), "temp")
-    for f in ("145500000", "433500000"):
-        x = r[f]
-        assert any("K fm tx on" in y for y in x["key"]), f"{f}: not keyed: {x['key']}"
-        assert abs(x["off_hz"]) <= 2000, f"{f}: carrier {x['off_hz']:+.0f} Hz off"
-        assert abs(x["sub_hz"] - 88.5) <= 1.0, f"{f}: sub-tone at {x['sub_hz']:.1f} Hz"
+        x = fm_tx_at(c, r, "b", 29_600_000, secs=3.0, tol_hz=300)
+    r["cell"] = f"{x['off_hz']:+.0f} Hz"
 
 
 @test("radio", "hackrf", "tx")
-def fm_shift(c, r):
+def tx_fm_2m(c, r):
+    """FM TX on 2 m (VFO A 145.500 MHz, High, 2 s each): CTCSS 88.5, then DCS D023N (the word decoded from the
+    recording); carrier within +-2 kHz (the BK4829's crystal, not corrected)."""
+    with fm_kept(c):
+        x = fm_tx_at(c, r, "a", 145_500_000, "88.5")
+        fm_tx_at(c, r, "a", 145_500_000, "D023N")
+    r["cell"] = f"{x['off_hz']:+.0f} Hz, CTCSS + DCS"
+
+
+@test("radio", "hackrf", "tx")
+def tx_fm_70cm(c, r):
+    """FM TX on 70 cm (VFO B 433.500 MHz, CTCSS 88.5, High, 2 s): carrier within +-2 kHz, the sub-tone."""
+    with fm_kept(c):
+        x = fm_tx_at(c, r, "b", 433_500_000, "88.5")
+    r["cell"] = f"{x['off_hz']:+.0f} Hz"
+
+
+@test("radio", "hackrf", "tx")
+def tx_fm_shift_10m(c, r):
     """FM TX through a 10 m repeater offset: VFO B 29.640 MHz with -100 kHz transmits on 29.540 MHz (the HackRF
-    finds the carrier there, nothing on 29.640); 2 s at Low."""
+    finds the carrier there, nothing on 29.640); 2 s at High."""
     import tempfile
     with fm_kept(c):
         c.cmd("fm b 29640000")
         c.cmd("fm b shift -100000")
         c.cmd("fm b txtone off")
-        c.cmd("fm b power 0")
+        c.cmd("fm b power 2")
         c.cmd("fm b active")
         time.sleep(2.5)  # a calibration key leaves a 2 s gap
         with tempfile.TemporaryDirectory() as d:
@@ -1050,7 +1149,7 @@ def cw_periods(text, wpm, weight=50):
 
 
 @test("radio", "hackrf", "tx")
-def cw_tx(c, r):
+def tx_cw_10m(c, r):
     """CW test keyer at High into the attenuators: the HackRF's envelope has the elements of the text at the WPM
     asked (+-2 %), the key-up level well under the key-down, and the spectrum narrow (-40 dB width)."""
     import numpy as np
@@ -1101,27 +1200,170 @@ def cw_tx(c, r):
     assert abs(r["wpm"] - wpm) <= wpm * 0.02, f"WPM {r['wpm']}"
     assert r["keyup_dbc"] < -30, f"key-up only {r['keyup_dbc']} dB under key-down"
     assert r["width40_hz"] < 500, f"-40 dB width {r['width40_hz']} Hz"
+    r["cell"] = f"{r['wpm']} WPM, key-up {r['keyup_dbc']} dB"
+
+
+def tx_tune(c, r, band):
+    """The tuning carrier (`tune on`, FT8 on `band`, High): the HackRF hears it at the dial + 1440 Hz (within its
+    1 kHz bin; the BK4829's crystal on 2 m / 70 cm), and it stops by itself after 30 s (`K tune <ms>`, 29.5-30.5 s,
+    no RF after)."""
+    dial = DIALS["ft8"][band]
+    f = dial + 1440
+    with in_app(c, "ft8", band), changed(c, power="2", uart="1"):
+        time.sleep(2.5)  # a calibration key leaves a 2 s gap
+        r["temp_key"] = field(c.cmd("temp"), "temp")
+        out = c.cmd("tune on")
+        assert any("tune on" in x for x in out), f"tune refused: {out}"
+        time.sleep(1.0)
+        pk, fl, off, clip = RF.tone(f, lna=8, vga=8)
+        r["carrier"] = {"above_floor_db": round(pk - fl, 1), "offset_hz": off, "clip": clip}
+        lines = c.listen(33, stop="K tune ")
+        time.sleep(0.5)
+        r["after_db"] = rf_above_floor(f)
+        r["temp_after"] = field(c.cmd("temp"), "temp")
+    r["key"] = [x for x in lines if x.startswith("K tune")]
+    held = re.search(r"K tune (\d+) ms", " ".join(r["key"]))
+    assert r["carrier"]["above_floor_db"] > 30, f"no carrier: {r['carrier']}"
+    assert abs(off) <= (1500 if band in ("40m", "10m") else 3000), f"carrier {off:+.0f} Hz off"
+    assert held and 29500 <= int(held.group(1)) <= 30500, f"did not stop at 30 s: {r['key']}"
+    assert r["after_db"] < 10, f"RF after the stop: {r['after_db']} dB"
+    r["cell"] = f"{int(held.group(1)) / 1000:.1f} s"
+
+
+@test("radio", "hackrf", "tx")
+def tx_tune_10m(c, r):
+    """Tune on 10 m (tx_tune)."""
+    tx_tune(c, r, "10m")
+
+
+@test("radio", "hackrf", "tx")
+def tx_tune_2m(c, r):
+    """Tune on 2 m (tx_tune)."""
+    tx_tune(c, r, "2m")
+
+
+@test("radio", "hackrf", "tx")
+def tx_tune_70cm(c, r):
+    """Tune on 70 cm (tx_tune)."""
+    tx_tune(c, r, "70cm")
+
+
+@test("radio", "hackrf", "tx")
+def tx_tot(c, r):
+    """TOT 30 s on 10 m at High: a CW message longer than 30 s (8 WPM) and FM with PTT held (VFO B 29.600 MHz)
+    both stop by themselves at 30 s (29-31 s); the HackRF hears nothing after."""
+    f = 28_050_000
+    with changed(c, cwtot="30", fmtot="30", power="2", uart="1"):
+        try:
+            c.cmd("app cw")
+            time.sleep(2.0)
+            c.cmd(f"hf {f} cw")
+            c.cmd("cw wpm 8")
+            time.sleep(2.5)
+            c.cmd("cw send " + " ".join(["PARIS"] * 10))  # 75 s at 8 WPM
+            lines = c.listen(40, stop="K cw ")
+            r["cw_after_db"] = rf_above_floor(f)
+            r["cw_key"] = [x for x in lines if x.startswith("K cw")]
+        finally:
+            c.cmd("halt")
+            c.cmd("cw wpm 20")
+            c.cmd("app ft8")
+        with fm_kept(c):
+            c.cmd("fm b 29600000")
+            c.cmd("fm b shift 0")
+            c.cmd("fm b power 2")
+            c.cmd("fm b active")
+            time.sleep(2.5)
+            c.cmd("fm ptt on")
+            lines = c.listen(40, stop="K fm tx off")
+            r["fm_after_db"] = rf_above_floor(29_600_000)
+            c.cmd("fm ptt off")
+            r["fm_key"] = [x for x in lines if x.startswith("K fm")]
+    cw = re.search(r"K cw (\d+) ms", " ".join(r["cw_key"]))
+    fm = re.search(r"K fm tx off (\d+) ms", " ".join(r["fm_key"]))
+    assert cw and 29000 <= int(cw.group(1)) <= 31000, f"CW: {r['cw_key']}"
+    assert fm and 29000 <= int(fm.group(1)) <= 31000, f"FM: {r['fm_key']}"
+    assert r["cw_after_db"] < 10 and r["fm_after_db"] < 10, f"RF after TOT: CW {r['cw_after_db']}, FM {r['fm_after_db']}"
+    r["cell"] = f"CW {int(cw.group(1)) / 1000:.1f} s, FM {int(fm.group(1)) / 1000:.1f} s"
+
+
+@test("radio", "hackrf", "tx")
+def tx_power(c, r):
+    """Low, Medium, High (the tuning carrier, 2 s each) on 10 m and 2 m: the HackRF's level rises at each step (1 dB
+    at least), High 3-20 dB over Low, never clipped."""
+    res = {}
+    with changed(c, uart="1") as old:
+        for band in ("10m", "2m"):
+            f = DIALS["ft8"][band] + 1440
+            lv = {}
+            with in_app(c, "ft8", band):
+                for pw in ("0", "1", "2"):
+                    c.cmd(f"set power {pw}")
+                    time.sleep(2.5)
+                    c.cmd("tune on")
+                    time.sleep(1.0)
+                    pk, fl, off, clip = RF.tone(f, lna=8, vga=8)
+                    c.cmd("halt")
+                    lv[power_name(pw)] = {"db": round(pk, 1), "above_floor_db": round(pk - fl, 1), "clip": clip}
+                c.cmd(f"set power {old['power']}")
+            res[band] = lv
+    r["levels"] = res
+    for band, lv in res.items():
+        lo, mid, hi = (lv[k]["db"] for k in ("Low", "Medium", "High"))
+        assert lo + 1 <= mid and mid + 1 <= hi, f"{band}: Low {lo} Medium {mid} High {hi} dB"
+        assert 3 <= hi - lo <= 20, f"{band}: High {hi - lo:.1f} dB over Low"
+        assert all(x["clip"] < 0.01 for x in lv.values()), f"{band}: clipped {lv}"
+    r["cell"] = ", ".join(f"{b} +{v['High']['db'] - v['Low']['db']:.0f} dB" for b, v in res.items())
+
+
+def power_name(pw):
+    return {"0": "Low", "1": "Medium", "2": "High"}[pw]
 
 
 # FT8 and FT4 on 10 m: slot length, dial, stations per slot and their levels, decode budget (ms, checked between
 # candidates: one LDPC / OSD run past it), seconds of a slot to listen to
-FTX = {"ft8": {"period": 15.0, "dial": DIAL, "n": 10, "levels": (12, 0, -12), "ms_max": 1300, "listen": 19},
-       "ft4": {"period": 7.5, "dial": 28_180_000, "n": 8, "levels": (12, 0, -8), "ms_max": 1100, "listen": 10}}
+FTX = {"ft8": {"period": 15.0, "n": 10, "levels": (12, 0, -12), "ms_max": 1300, "listen": 19},
+       "ft4": {"period": 7.5, "n": 8, "levels": (12, 0, -8), "ms_max": 1100, "listen": 10}}
+# the presets' dials (src/core/app.c bands, ft4_dial, wspr_dial)
+DIALS = {"ft8": {"40m": 7_074_000, "10m": 28_074_000, "2m": 144_174_000, "70cm": 432_174_000},
+         "ft4": {"40m": 7_047_500, "10m": 28_180_000, "2m": 144_170_000, "70cm": 432_174_000},
+         "wspr": {"40m": 7_038_600, "10m": 28_124_600, "2m": 144_489_000, "70cm": 432_300_000}}
 
 
-def ftx_rx(c, r, mode, slots=8, band="10m", dial=None, need=0.85, baseline=True):
-    """`slots` generated slots from the HackRF in `mode`, the decodes from the console. PASS: at least `need`
-    decoded, no false decode, every slot's decode within the budget, no more than 4 below the baseline."""
-    m = dict(FTX[mode], dial=dial or FTX[mode]["dial"])
+@contextlib.contextmanager
+def in_app(c, mode, band):
+    """`mode`'s app on `band` for the test; its band set back afterwards (each app keeps its own), FT8 back"""
     wait_rx(c)
-    r["fw"] = fw_of(c)
     c.cmd("qso clear")
     c.cmd(f"app {mode}", timeout=35)
+    b0 = info(c, "band")
     c.cmd(f"band {band}")
-    time.sleep(2.0)
-    wait_rx(c, 40)  # entering the app calibrates a band without a correction
+    time.sleep(1.0)
+    try:
+        yield
+    finally:
+        c.cmd("halt")
+        c.cmd("qso clear")
+        if mode == "wspr":
+            c.cmd("wsprtx off")
+        if info(c, "app") != mode.upper():
+            c.cmd(f"app {mode}", timeout=35)
+        set_value(c, "band", b0)
+        c.cmd("app ft8", timeout=35)
+
+
+def ftx_rx(c, r, mode, band, need=None, base=None, slots=None):
+    """Generated slots from the HackRF in `mode` on `band` (8 in full, 4 in quick), the decodes from the console.
+    PASS: at least `need` decoded (85 %; 70 % on the BK4829: both sidebands, the file's noise twice), no false decode,
+    every slot's decode within the budget, not below the baseline `base` (scaled to 8 slots, 4 decodes allowed)."""
+    slots = slots or (4 if SUITE == "quick" else 8)
+    need = need or (0.85 if band in ("40m", "10m") else 0.70)
+    m = dict(FTX[mode], dial=DIALS[mode][band])
+    r["fw"] = fw_of(c)
     out = []
-    with changed(c, calauto="0", timeauto="0", uart="1"):
+    with in_app(c, mode, band), changed(c, calauto="0", timeauto="0", uart="1"):
+        time.sleep(1.0)
+        wait_rx(c, 40)  # entering the app calibrates a band without a correction
         for seed in range(1, slots + 1):
             path, sigs = slot_file(seed, ft4=mode == "ft4")
             sync_clock(c)
@@ -1141,7 +1383,6 @@ def ftx_rx(c, r, mode, slots=8, band="10m", dial=None, need=0.85, baseline=True)
                         "ms": int(field([s], "ms")) if s else None, "per_level": per, "S": s})
             print(f"      slot {seed} {hms}: {len(want & got)}/{m['n']} " +
                   " ".join(f"{k:+d}:{v[0]}/{v[1]}" for k, v in per.items()) + f" ms {out[-1]['ms']}", flush=True)
-    c.cmd("app ft8", timeout=35)
     hit = sum(x["hit"] for x in out)
     r["slots"] = out
     r["decoded"] = f"{hit}/{m['n'] * len(out)}"
@@ -1152,40 +1393,72 @@ def ftx_rx(c, r, mode, slots=8, band="10m", dial=None, need=0.85, baseline=True)
     assert not false, f"false decodes: {false}"
     assert hit >= need * m["n"] * len(out), f"decoded {r['decoded']}"
     assert r["ms_max"] <= m["ms_max"], f"a decode took {r['ms_max']} ms (budget {m['ms_max']})"
-    if baseline:
-        baseline_check(r, f"{mode}_rx_regression", "hits", hit, 4)
+    r["cell"] = r["decoded"]
+    if base:
+        baseline_check(r, base, "hits", round(hit * 8 / len(out)), 4 * 8 // len(out))
+
+
+# FT8: 10 stations a slot (+12 / 0 / -12 dB, ft8gen seeds 1..8), budget 1300 ms (rx.c rx_budget_ms). FT4: 8 stations
+# (+12 / 0 / -8 dB, ft8gen ft4 seeds, checked with WSJT-X's jt9), budget 1000 ms (+ 100: one candidate past it).
+@test("radio", "hackrf")
+def rx_ft8_40m(c, r):
+    """FT8 receive on 40 m (7.074 MHz) through the Si4732 (ftx_rx)."""
+    ftx_rx(c, r, "ft8", "40m", base="rx_ft8_40m")
 
 
 @test("radio", "hackrf")
-def ft8_rx_regression(c, r):
-    """FT8 receive on 10 m through the Si4732: 8 slots of 10 stations (+12 / 0 / -12 dB, ft8gen seeds 1..8). Budget
-    1300 ms (rx.c rx_budget_ms; the first slot after our TX takes longest: the drift)."""
-    ftx_rx(c, r, "ft8")
+def rx_ft8_10m(c, r):
+    """FT8 receive on 10 m (28.074 MHz) through the Si4732 (ftx_rx); the regression baseline."""
+    ftx_rx(c, r, "ft8", "10m", base="rx_ft8_10m")
 
 
 @test("radio", "hackrf")
-def ft4_rx_regression(c, r):
-    """FT4 receive on 10 m (28.180 MHz) through the Si4732: 8 slots of 8 stations (+12 / 0 / -8 dB, ft8gen ft4
-    seeds 1..8, checked with WSJT-X's jt9). Budget 1000 ms (+ 100: one candidate past it)."""
-    ftx_rx(c, r, "ft4")
+def rx_ft8_2m(c, r):
+    """FT8 receive on 2 m (144.174 MHz) through the BK4829 (ftx_rx)."""
+    ftx_rx(c, r, "ft8", "2m", base="rx_ft8_2m")
+
+
+@test("radio", "hackrf")
+def rx_ft8_70cm(c, r):
+    """FT8 receive on 70 cm (432.174 MHz) through the BK4829 (ftx_rx)."""
+    ftx_rx(c, r, "ft8", "70cm", base="rx_ft8_70cm")
+
+
+@test("radio", "hackrf")
+def rx_ft4_40m(c, r):
+    """FT4 receive on 40 m (7.0475 MHz) through the Si4732 (ftx_rx)."""
+    ftx_rx(c, r, "ft4", "40m", base="rx_ft4_40m")
+
+
+@test("radio", "hackrf")
+def rx_ft4_10m(c, r):
+    """FT4 receive on 10 m (28.180 MHz) through the Si4732 (ftx_rx)."""
+    ftx_rx(c, r, "ft4", "10m", base="rx_ft4_10m")
+
+
+@test("radio", "hackrf")
+def rx_ft4_2m(c, r):
+    """FT4 receive on 2 m (144.170 MHz) through the BK4829 (ftx_rx)."""
+    ftx_rx(c, r, "ft4", "2m", base="rx_ft4_2m")
+
+
+@test("radio", "hackrf")
+def rx_ft4_70cm(c, r):
+    """FT4 receive on 70 cm (432.174 MHz) through the BK4829 (ftx_rx)."""
+    ftx_rx(c, r, "ft4", "70cm", base="rx_ft4_70cm")
 
 
 WSPR_PERIODS = 2
 
 
-@test("radio", "hackrf", "full")
-def wspr_rx_regression(c, r):
-    """WSPR receive on 10 m (28.1246 MHz) through the Si4732: WSPR_PERIODS 2-minute periods of 6 stations (-12 to
-    -26 dB, wsprgen seeds 1.., checked with WSJT-X's wsprd: 6/6) from the HackRF. PASS: at least 9 of 12 decoded, no
-    false decode, SNR within 4 dB, every period decoded within 8 s; FT8 back afterwards."""
-    wait_rx(c)
+def wspr_rx(c, r, band):
+    """WSPR receive on `band`: WSPR_PERIODS 2-minute periods of 6 stations (-12 to -26 dB, wsprgen seeds 1.., checked
+    with WSJT-X's wsprd: 6/6) from the HackRF. PASS: at least 9 of 12 decoded, no false decode, SNR within 4 dB,
+    every period decoded within 8 s; FT8 back afterwards."""
     r["fw"] = fw_of(c)
-    c.cmd("qso clear")
-    c.cmd("app wspr", timeout=35)
-    c.cmd("band 10m")
-    dial = 28_124_600
+    dial = DIALS["wspr"][band]
     periods = []
-    try:
+    with in_app(c, "wspr", band):
         with changed(c, calauto="0", timeauto="0", uart="1"):
             for seed in range(1, WSPR_PERIODS + 1):
                 path, sigs = wspr_file(seed)
@@ -1209,8 +1482,6 @@ def wspr_rx_regression(c, r):
                 print(f"      period {seed} {hms}: {len(snr_err)}/6, SNR error " +
                       " ".join(f"{want[m]:+d}:{e:+d}" for m, e in snr_err.items()) + f", ms {periods[-1]['ms']}",
                       flush=True)
-    finally:
-        c.cmd("app ft8", timeout=35)
     back = c.cmd("app")
     hit = sum(x["hit"] for x in periods)
     r["periods"] = periods
@@ -1225,7 +1496,32 @@ def wspr_rx_regression(c, r):
     assert hit >= 0.75 * 6 * len(periods), f"decoded {r['decoded']}"
     assert all(abs(e) <= 4 for e in errs), f"SNR errors {errs}"
     assert r["ms_max"] <= 8000, f"a decode took {r['ms_max']} ms"
-    baseline_check(r, "wspr_rx_regression", "hits", hit, 2)
+    r["cell"] = r["decoded"]
+    baseline_check(r, f"rx_wspr_{band}", "hits", hit, 2)
+
+
+@test("radio", "hackrf")
+def rx_wspr_40m(c, r):
+    """WSPR receive on 40 m (7.0386 MHz) through the Si4732 (wspr_rx)."""
+    wspr_rx(c, r, "40m")
+
+
+@test("radio", "hackrf")
+def rx_wspr_10m(c, r):
+    """WSPR receive on 10 m (28.1246 MHz) through the Si4732 (wspr_rx)."""
+    wspr_rx(c, r, "10m")
+
+
+@test("radio", "hackrf")
+def rx_wspr_2m(c, r):
+    """WSPR receive on 2 m (144.489 MHz) through the BK4829 (wspr_rx)."""
+    wspr_rx(c, r, "2m")
+
+
+@test("radio", "hackrf")
+def rx_wspr_70cm(c, r):
+    """WSPR receive on 70 cm (432.300 MHz) through the BK4829 (wspr_rx)."""
+    wspr_rx(c, r, "70cm")
 
 
 def jt9(audio, fa=12000, ft4=False):
@@ -1254,58 +1550,60 @@ def jt9(audio, fa=12000, ft4=False):
     return res
 
 
-def ftx_tx(c, r, mode, band="10m", dial=None, powers=("0", "2"), hz_tol=25):
-    """The radio calls CQ once at Low and once at High on 10 m into the attenuators; the HackRF records the slot and
-    WSJT-X's jt9 decodes it. FT8 also: the lines within +-50 kHz. Returns {"Low": .., "High": ..}."""
+def key_span_ms(iq_path, shift_hz, ms=5.0, within_db=15):
+    """how long the carrier at shift_hz above the recording's centre was keyed: first to last block (ms) within
+    within_db of the top"""
+    import numpy as np
+    env = RF.cw_envelope(iq_path, shift_hz, ms=ms)
+    idx = np.flatnonzero(env > np.percentile(env, 99) - within_db)
+    return int((idx[-1] - idx[0] + 1) * ms) if len(idx) else 0
+
+
+FTX_KEY_MS = {"ft8": (12000, 15000), "ft4": (4000, 7000)}  # the key: about 12.6 / 4.5 s, the limits 15 / 7 s
+
+
+def ftx_tx(c, r, mode, band, hz_tol=25):
+    """The radio calls CQ once at High on `band` into the attenuators; the HackRF records the slot and WSJT-X's jt9
+    decodes it: our message at our TX frequency (hz_tol), DT within +-0.5 s, the key within its limit. FT8 also: the
+    lines within +-50 kHz. Returns the measurement."""
     import tempfile
     ft4 = mode == "ft4"
-    m = dict(FTX[mode], dial=dial or FTX[mode]["dial"])
+    m = dict(FTX[mode], dial=DIALS[mode][band])
     hz = 1500
-    wait_rx(c)
     r["fw"] = fw_of(c)
-    c.cmd("qso clear")
-    c.cmd(f"app {mode}", timeout=35)
-    c.cmd(f"band {band}")
-    runs = {}
-    try:
-        with changed(c, calauto="0", timeauto="0", txhz=str(hz), cqslot="1st", power="0") as old:
-            out = " ".join(c.cmd("app"))
-            assert f"app {mode.upper()} " in out, f"app: {out!r}"
-            for power in powers:  # Low, High
-                c.cmd(f"set power {power}")
-                sync_clock(c)
-                e0 = next_slot(2 * m["period"], 4 if not ft4 else 3)  # the next even (1st) slot
-                time.sleep(max(0, e0 - (3 if not ft4 else 2.5) - time.time()))
-                c.cmd("qso cq")
-                c.cmd("qso tx on")
-                with tempfile.TemporaryDirectory() as d:
-                    time.sleep(max(0, e0 - 1.0 - time.time()))
-                    rec = RF.record(f"{d}/tx.iq", m["dial"] - 250_000, m["period"] + 1.0)
-                    c.listen(max(0, e0 + m["period"] - 1.5 + (0.2 if ft4 else 0) - time.time()))
-                    c.cmd("halt")
-                    c.cmd("qso clear")
-                    rec.wait()
-                    skip = max(0.0, (e0 - rec.t0) - 0.30)  # the first sample about 0.3 s after the start
-                    x = {"decoded": jt9(RF.usb_audio(f"{d}/tx.iq", 250_000, skip_s=skip), ft4=ft4)}
-                    if not ft4:
-                        spur, floor = RF.spurs(f"{d}/tx.iq", 250_000, hz, skip_s=skip + 1.0, secs=10.0)
-                        x.update(spur_dbc=round(spur, 1), floor_dbc=round(floor, 1),
-                                 lines=getattr(RF.spurs, "lines", []))
-                runs[{"0": "Low", "2": "High"}[power]] = x
-                time.sleep(1)
-    finally:
-        c.cmd("halt")
-        c.cmd("qso clear")
-        c.cmd("app ft8", timeout=35)
-    r["runs"] = runs
+    with in_app(c, mode, band), changed(c, calauto="0", timeauto="0", txhz=str(hz), cqslot="1st", power="2") as old:
+        out = " ".join(c.cmd("app"))
+        assert f"app {mode.upper()} " in out, f"app: {out!r}"
+        sync_clock(c)
+        e0 = next_slot(2 * m["period"], 4 if not ft4 else 3)  # the next even (1st) slot
+        time.sleep(max(0, e0 - (3 if not ft4 else 2.5) - time.time()))
+        r["temp_key"] = field(c.cmd("temp"), "temp")
+        c.cmd("qso cq")
+        c.cmd("qso tx on")
+        with tempfile.TemporaryDirectory() as d:
+            time.sleep(max(0, e0 - 1.0 - time.time()))
+            rec = RF.record(f"{d}/tx.iq", m["dial"] - 250_000, m["period"] + 1.0)
+            c.listen(max(0, e0 + m["period"] - 1.5 + (0.2 if ft4 else 0) - time.time()))
+            c.cmd("halt")
+            c.cmd("qso clear")
+            rec.wait()
+            skip = max(0.0, (e0 - rec.t0) - 0.30)  # the first sample about 0.3 s after the start
+            x = {"decoded": jt9(RF.usb_audio(f"{d}/tx.iq", 250_000, skip_s=skip), ft4=ft4),
+                 "key_ms": key_span_ms(f"{d}/tx.iq", 250_000 + hz)}
+            if not ft4:
+                spur, floor = RF.spurs(f"{d}/tx.iq", 250_000, hz, skip_s=skip + 1.0, secs=10.0)
+                x.update(spur_dbc=round(spur, 1), floor_dbc=round(floor, 1), lines=getattr(RF.spurs, "lines", []))
+    r["High"] = x
     want = f"CQ {old.get('call', '')} {old.get('grid', '')}"
-    for name, x in runs.items():
-        hit = [d for d in x["decoded"] if d[3] == want]
-        assert hit, f"{name}: {want!r} not decoded: {x['decoded']}"
-        x["snr"], x["dt"], x["hz"], _ = hit[0]
-        assert abs(x["hz"] - hz) <= hz_tol, f"{name}: at {x['hz']} Hz, sent at {hz}"
-        assert abs(x["dt"]) <= 0.5, f"{name}: DT {x['dt']} s"
-    return runs
+    hit = [d for d in x["decoded"] if d[3] == want]
+    assert hit, f"{want!r} not decoded: {x['decoded']}"
+    x["snr"], x["dt"], x["hz"], _ = hit[0]
+    assert abs(x["hz"] - hz) <= hz_tol, f"at {x['hz']} Hz, sent at {hz}"
+    assert abs(x["dt"]) <= 0.5, f"DT {x['dt']} s"
+    lo, hi = FTX_KEY_MS[mode]
+    assert lo <= x["key_ms"] <= hi, f"keyed {x['key_ms']} ms (want {lo}-{hi})"
+    r["cell"] = f"{x['hz'] - hz:+d} Hz, DT {x['dt']:+.1f}"
+    return x
 
 
 def wsprd(audio, fa=12000):
@@ -1335,112 +1633,100 @@ def wsprd(audio, fa=12000):
     return res
 
 
-def vu_bands_back(c):
-    """FT8 and FT4 back on 10 m (the runner's settings check), FT8 running"""
-    for mode in ("ft4", "ft8"):
-        c.cmd(f"app {mode}", timeout=35)
-        c.cmd("band 10m")
-    time.sleep(1.0)
+# CQ at High, decoded by jt9: the HackRF's reference is off by up to about 2 ppm (50 Hz at 28 MHz), the BK4829's
+# crystal about +10 Hz on 2 m and +45 Hz on 70 cm (inside jt9's search): +-25 Hz on 10 m, +-150 Hz above.
+@test("radio", "hackrf", "tx")
+def tx_ft8_10m(c, r):
+    """FT8 CQ on 10 m at High (ftx_tx). Lines within 50 kHz (first measured 2026-12-20, 0.9.6): at High +41 / -38
+    kHz, -40 to -45 dBc (the radio's own). So: a gross limit of -35 dBc, and held to the baseline (6 dB)."""
+    x = ftx_tx(c, r, "ft8", "10m")
+    assert x["spur_dbc"] < -35, f"a line {x['spur_dbc']} dB under the signal within 50 kHz ({x['lines']})"
+    baseline_check(r, "tx_ft8_10m", "high_spur_margin", -x["spur_dbc"], 6)
 
 
 @test("radio", "hackrf", "tx")
-def ftx_tx_vu(c, r):
-    """FT8 CQ at Low on 2 m (144.174 MHz, chip 0) and 70 cm (432.174 MHz, chip 1), FT4 CQ at Low on 2 m (144.170
-    MHz): the HackRF records each slot and WSJT-X's jt9 decodes it (the BK4829's crystal error, about +10 Hz on
-    2 m and +45 Hz on 70 cm, is inside jt9's search)."""
-    runs = {}
-    try:
-        for mode, band, dial in (("ft8", "2m", 144_174_000), ("ft8", "70cm", 432_174_000), ("ft4", "2m", 144_170_000)):
-            sub = {}
-            x = ftx_tx(c, sub, mode, band=band, dial=dial, powers=("0",), hz_tol=150)
-            runs[f"{mode} {band}"] = {k: v for k, v in x["Low"].items() if k != "lines"}
-            time.sleep(1.0)
-    finally:
-        vu_bands_back(c)
-    r["runs"] = runs
-    st = settings(c)
-    want = f"CQ {st.get('call', '')} {st.get('grid', '')}"
-    for k, x in runs.items():
-        assert any(d[3] == want for d in x["decoded"]), f"{k}: {want!r} not decoded: {x['decoded']}"
+def tx_ft8_2m(c, r):
+    """FT8 CQ on 2 m (144.174 MHz) at High (ftx_tx)."""
+    ftx_tx(c, r, "ft8", "2m", hz_tol=150)
 
 
-@test("radio", "hackrf")
-def ftx_rx_vu(c, r):
-    """FT8 from the HackRF on 2 m and 70 cm, 2 slots each (10 signals at +12/0/-12 dB): the BK4829 receives
-    (both sidebands: the file's noise twice). PASS: at least 70 % decoded, no false decode."""
-    res = {}
-    r["decoded"] = res
-    try:
-        for band, dial in (("2m", 144_174_000), ("70cm", 432_174_000)):
-            sub = {}
-            ftx_rx(c, sub, "ft8", slots=2, band=band, dial=dial, need=0.70, baseline=False)
-            res[band] = sub.get("decoded")
-    finally:
-        vu_bands_back(c)
+@test("radio", "hackrf", "tx")
+def tx_ft8_70cm(c, r):
+    """FT8 CQ on 70 cm (432.174 MHz) at High (ftx_tx)."""
+    ftx_tx(c, r, "ft8", "70cm", hz_tol=150)
 
 
-@test("radio", "hackrf", "tx", "full")
-def wspr_tx_decode(c, r):
-    """WSPR transmit on 10 m at Low (`wspr tx 1500`): the HackRF records the 2-minute period and WSJT-X's wsprd
-    decodes "CALL LOC 30"; 110.6 s keyed (MCU temperature logged by the runner). Needs a callsign and a 4-character locator set."""
+@test("radio", "hackrf", "tx")
+def tx_ft4_10m(c, r):
+    """FT4 CQ on 10 m (28.180 MHz) at High (ftx_tx)."""
+    ftx_tx(c, r, "ft4", "10m")
+
+
+@test("radio", "hackrf", "tx")
+def tx_ft4_2m(c, r):
+    """FT4 CQ on 2 m (144.170 MHz) at High (ftx_tx)."""
+    ftx_tx(c, r, "ft4", "2m", hz_tol=150)
+
+
+@test("radio", "hackrf", "tx")
+def tx_ft4_70cm(c, r):
+    """FT4 CQ on 70 cm (432.174 MHz) at High (ftx_tx)."""
+    ftx_tx(c, r, "ft4", "70cm", hz_tol=150)
+
+
+def wspr_tx(c, r, band):
+    """WSPR transmit on `band` at High (`wsprtx 1500`): the HackRF records the 2-minute period and WSJT-X's wsprd
+    decodes "CALL LOC 30"; 110.6 s keyed (MCU temperature logged). Needs a callsign and a 4-character locator."""
     import tempfile
-    wait_rx(c)
     sync_clock(c)
     st = settings(c)
     want = f"{st.get('call', '')} {st.get('grid', '')[:4]} 30"
-    try:
-        with changed(c, power="0"):
-            c.cmd("app wspr", timeout=35)
-            c.cmd("band 10m")
-            time.sleep(1.0)
-            out = " ".join(c.cmd("wsprtx 1500"))
-            m = re.search(r"period (\d+) in (\d+) ms", out)
-            assert m, f"wsprtx: {out}"
-            p0 = int(m.group(1)) * 120.0
-            dial = 28_124_600
-            with tempfile.TemporaryDirectory() as d:
-                time.sleep(max(0, p0 - 0.5 - time.time()))
-                rec = RF.record(f"{d}/w.iq", dial - 250_000, 116.0)
-                lines = c.listen(max(0, p0 + 116 - time.time()), stop="K wspr tx period")
-                rec.wait(timeout=60)
-                skip = max(0.0, (p0 - rec.t0) - 0.30)
-                audio = RF.usb_audio(f"{d}/w.iq", 250_000, skip_s=skip)
-                import numpy as np
-                np.save(CACHE / "last_wspr_tx_audio.npy", audio.astype(np.float32))  # for a look when it fails
-                r["decoded"] = wsprd(audio)
-            r["key"] = [x for x in lines if x.startswith("K wspr")]
-            r["temp_after"] = field(c.cmd("temp"), "temp")
-    finally:
-        c.cmd("wsprtx off")
-        c.cmd("app ft8", timeout=35)
+    with in_app(c, "wspr", band), changed(c, power="2"):
+        r["temp_key"] = field(c.cmd("temp"), "temp")
+        out = " ".join(c.cmd("wsprtx 1500"))
+        m = re.search(r"period (\d+) in (\d+) ms", out)
+        assert m, f"wsprtx: {out}"
+        p0 = int(m.group(1)) * 120.0
+        dial = DIALS["wspr"][band]
+        with tempfile.TemporaryDirectory() as d:
+            time.sleep(max(0, p0 - 0.5 - time.time()))
+            rec = RF.record(f"{d}/w.iq", dial - 250_000, 116.0)
+            lines = c.listen(max(0, p0 + 116 - time.time()), stop="K wspr tx period")
+            rec.wait(timeout=60)
+            skip = max(0.0, (p0 - rec.t0) - 0.30)
+            audio = RF.usb_audio(f"{d}/w.iq", 250_000, skip_s=skip)
+            import numpy as np
+            np.save(CACHE / "last_wspr_tx_audio.npy", audio.astype(np.float32))  # for a look when it fails
+            r["decoded"] = wsprd(audio)
+        r["key"] = [x for x in lines if x.startswith("K wspr")]
+        r["temp_after"] = field(c.cmd("temp"), "temp")
     hit = [x for x in r["decoded"] if x[3] == want]
     assert hit, f"{want!r} not decoded: {r['decoded']} ({r['key']})"
     held = re.search(r"(\d+) ms rc 0", " ".join(r["key"]))
     assert held and 109000 <= int(held.group(1)) <= 112000, f"keyed: {r['key']}"
+    r["cell"] = f"{hit[0][0]} dB, {int(held.group(1)) / 1000:.1f} s"
 
 
 @test("radio", "hackrf", "tx")
-def ft8_tx_decode(c, r):
-    """FT8 CQ at Low and High decoded by jt9: at our TX frequency (+-25 Hz: the HackRF's own reference is off by up
-    to about 2 ppm, 50 Hz at 28 MHz), DT within +-0.5 s. Lines within 50 kHz (first measured 2026-12-20, 0.9.6): at
-    High +41 / -38 kHz, -40 to -45 dBc (they follow the TX level: the radio's own); at Low also -10.65 / +13.7 kHz
-    near -33 dBc, at the same level as at High (only while keyed, not with the HackRF alone: coupling past the
-    attenuators). So: a gross limit of -35 dBc at High, and both held to their baseline (6 dB)."""
-    runs = ftx_tx(c, r, "ft8")
-    x = runs["High"]
-    assert x["spur_dbc"] < -35, f"High: a line {x['spur_dbc']} dB under the signal within 50 kHz ({x['lines']})"
-    baseline_check(r, "ft8_tx_decode", "high_spur_margin", -x["spur_dbc"], 6)
-    baseline_check(r, "ft8_tx_decode", "low_spur_margin", -runs["Low"]["spur_dbc"], 6)
+def tx_wspr_10m(c, r):
+    """WSPR on 10 m (28.1246 MHz) at High (wspr_tx)."""
+    wspr_tx(c, r, "10m")
 
 
 @test("radio", "hackrf", "tx")
-def ft4_tx_decode(c, r):
-    """FT4 CQ (28.180 MHz) at Low and High decoded by jt9 -5: frequency +-25 Hz, DT within +-0.5 s."""
-    ftx_tx(c, r, "ft4")
+def tx_wspr_2m(c, r):
+    """WSPR on 2 m (144.489 MHz) at High (wspr_tx)."""
+    wspr_tx(c, r, "2m")
 
 
 @test("radio", "hackrf", "tx")
-def ft8_qso_loop(c, r):
+def tx_wspr_70cm(c, r):
+    """WSPR on 70 cm (432.300 MHz) at High (wspr_tx)."""
+    wspr_tx(c, r, "70cm")
+
+
+@test("radio", "hackrf", "tx")
+def tx_qso_10m(c, r):
     """A whole QSO with the HackRF as the other station: the radio calls CQ (10 m, High, into the attenuators), the
     HackRF answers in the odd slots with prepared messages (locator, R-report, 73), the sequencer runs by itself.
     PASS: the radio sends CQ, the report, RR73 in turn, ends the QSO and logs it (log and ADIF right, mode FT8).
@@ -1842,10 +2128,93 @@ def si_grid(c, r):
     assert v[len(v) // 2] < 10 and v[-1] < 80, f"jumps left with the table: {v}"
 
 
-QUICK = ["version", "temp_sensor", "keys_idle", "boot_home", "region", "home_nav", "ui_screens", "app_switch", "app_state", "settings_persist",
-         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "cw_cal_decode", "fm_rx", "fm_ctcss", "fm_mem", "fm_tx",
-         "fm_tx_vu", "fm_shift", "ftx_tx_vu", "ftx_rx_vu", "ft8_tx_decode", "ft4_tx_decode",
-         "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
+# ---- the matrix (tests/hil/MATRIX.md): what runs in quick and full, and the report's tables ----
+# A cell: (suite, tests[, why none]) with suite "Q" (quick and full) or "F" (full only); "-": nothing applies; no
+# tests: the report says "no test yet".
+RX_COLS = ("FT8", "FT4", "WSPR", "CW", "SSB / AM", "FM")
+TX_COLS = ("FT8", "FT4", "WSPR", "CW", "FM", "Tune")
+NEED_CW_BK = "the firmware: CW on the BK4829 (2 m / 70 cm)"
+RX_ROWS = [
+    ("40 m (RX only, Si4732)", [("F", ["rx_ft8_40m"]), ("F", ["rx_ft4_40m"]), ("F", ["rx_wspr_40m"]),
+                                ("F", ["rx_cw_40m"]), ("F", ["rx_hf_40m"]), "-"]),
+    ("10 m (Si4732)", [("Q", ["rx_ft8_10m"]), ("F", ["rx_ft4_10m"]), ("F", ["rx_wspr_10m"]),
+                       ("Q", ["rx_cw_10m", "rx_cw_decode_10m"]), ("F", ["rx_hf_10m"]), ("Q", ["rx_fm_10m"])]),
+    ("2 m (BK4829)", [("Q", ["rx_ft8_2m"]), ("F", ["rx_ft4_2m"]), ("F", ["rx_wspr_2m"]), ("Q", [], NEED_CW_BK), "-",
+                      ("Q", ["rx_fm_2m"])]),
+    ("70 cm (BK4829)", [("F", ["rx_ft8_70cm"]), ("F", ["rx_ft4_70cm"]), ("F", ["rx_wspr_70cm"]),
+                        ("F", [], NEED_CW_BK), "-", ("F", ["rx_fm_70cm"])]),
+]
+TX_ROWS = [
+    ("10 m", [("Q", ["tx_ft8_10m"]), ("F", ["tx_ft4_10m"]), ("F", ["tx_wspr_10m"]), ("Q", ["tx_cw_10m"]),
+              ("F", ["tx_fm_10m", "tx_fm_shift_10m"]), ("Q", ["tx_tune_10m"])]),
+    ("2 m", [("Q", ["tx_ft8_2m"]), ("F", ["tx_ft4_2m"]), ("F", ["tx_wspr_2m"]), ("Q", [], NEED_CW_BK),
+             ("Q", ["tx_fm_2m"]), ("Q", ["tx_tune_2m"])]),
+    ("70 cm", [("F", ["tx_ft8_70cm"]), ("F", ["tx_ft4_70cm"]), ("F", ["tx_wspr_70cm"]), ("F", [], NEED_CW_BK),
+               ("F", ["tx_fm_70cm"]), ("F", ["tx_tune_70cm"])]),
+]
+RX_MORE = [("First slot after our TX (10 m)", ("F", [])), ("Strong next to weak (10 m)", ("F", []))]
+TX_SAFETY = [("TX lock", ("Q", ["tx_lock_rf"])), ("Band lock", ("Q", ["band_lock"])), ("TX stop", ("Q", ["tx_stop"])),
+             ("TOT", ("F", ["tx_tot"])), ("Power", ("F", ["tx_power"])), ("QSO", ("F", ["tx_qso_10m"]))]
+SYSTEM = [("Version", ("Q", ["version"])), ("MCU temperature", ("Q", ["temp_sensor"])), ("Keys", ("Q", ["keys_idle"])),
+          ("Start", ("Q", ["boot_home"])), ("Home and screens", ("Q", ["home_nav", "ui_screens"])),
+          ("Quick menu", ("Q", ["quick_menu"])), ("Apps", ("Q", ["app_switch", "app_state"])),
+          ("Settings", ("Q", ["settings_persist", "custom_freqs", "region", "fm_mem"])), ("Update", ("F", []))]
+
+
+def matrix_cells():
+    """every cell in the order the tests run: System, RX, TX, TX safety"""
+    for _, cell in SYSTEM:
+        yield cell
+    for _, row in RX_ROWS:
+        yield from row
+    for _, cell in RX_MORE:
+        yield cell
+    for _, row in TX_ROWS:
+        yield from row
+    for _, cell in TX_SAFETY:
+        yield cell
+
+
+def suite_tests(suite):
+    """the tests of a suite, in run order, each once"""
+    out = []
+    for cell in matrix_cells():
+        if cell != "-" and (suite == "full" or cell[0] == "Q"):
+            out += [n for n in cell[1] if n not in out]
+    return out
+
+
+def cell_text(cell, res, suite):
+    """a report cell from the results of its tests"""
+    if cell == "-":
+        return "-"
+    if not cell[1]:
+        return "no test yet"
+    rs = [res.get(n) for n in cell[1]]
+    if any(x is None for x in rs):
+        return "not run (full)" if suite == "quick" and cell[0] == "F" else "not run"
+    why = lambda x: (x.get("why", "") or "")[:70].replace("|", "/")  # noqa: E731
+    for k in ("ERROR", "FAIL", "TODO", "SKIP"):
+        bad = [x for x in rs if x["result"] == k]
+        if bad:
+            return f"{k} " + "; ".join(f"{x['test']}: {why(x)}" if len(rs) > 1 else why(x) for x in bad)
+    return ("PASS " + "; ".join(str(x["cell"]) for x in rs if x.get("cell"))).strip()
+
+
+def report_tables(res, suite):
+    def table(head, rows):
+        return (f"| {' | '.join(head)} |\n|{'---|' * len(head)}\n" +
+                "".join(f"| {name} | {' | '.join(cell_text(cl, res, suite) for cl in cells)} |\n" for name, cells in rows))
+
+    def lst(head, rows):
+        return table(head, [(name, [cell]) for name, cell in rows])
+    return ("## RX: the HackRF transmits, the radio receives\n\n" + table(("Band",) + RX_COLS, RX_ROWS) + "\n" +
+            lst(("More receive tests", "Result"), RX_MORE) +
+            "\n## TX: the radio transmits at High into the attenuators, the HackRF listens\n\n" +
+            table(("Band",) + TX_COLS, TX_ROWS) + "\n" + lst(("TX safety", "Result"), TX_SAFETY) +
+            "\n## System\n\n" + lst(("Test", "Result"), SYSTEM))
+
+
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
 VOLATILE = {"fw", "clock", "grid", "modeband"}
 
@@ -1921,7 +2290,7 @@ def git_head():
 
 
 def main():
-    global RF, UPDATE_BASELINE, WORK, CACHE
+    global RF, UPDATE_BASELINE, WORK, CACHE, SUITE
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port")
     ap.add_argument("--dry", action="store_true", help="fake radio and clock, no hardware (checks the runner)")
@@ -1930,8 +2299,8 @@ def main():
     ap.add_argument("--atten-db", type=float, default=0)
     ap.add_argument("--only")
     ap.add_argument("--suite", choices=("quick", "full"),
-                    help="quick: after every change (about 12 min with --hackrf --tx); full: also WSPR and "
-                         "flashing 0.9.5 and back")
+                    help="the cells of tests/hil/MATRIX.md: quick (Q) after every change, full (Q and F) before a "
+                         "merge to dev")
     ap.add_argument("--research", action="store_true", help="also the Si4732 measurement tests")
     ap.add_argument("--update-baseline", action="store_true", help="store this run's numbers in baseline.json")
     ap.add_argument("--work", default=os.environ.get("HIL_WORK", str(REPO / "build-hil")),
@@ -1945,8 +2314,14 @@ def main():
     CACHE = WORK / ".cache"
     os.environ["HIL_WORK"] = str(WORK)  # ft8gen / wsprgen: the tools
     have = {"radio"} | ({"hackrf"} if a.hackrf else set()) | ({"tx"} if a.tx else set()) | \
-        ({"full"} if a.suite == "full" else set()) | ({"research"} if a.research else set())
-    names = a.only.split(",") if a.only else QUICK if a.suite == "quick" else list(TESTS)
+        ({"research"} if a.research else set())
+    SUITE = a.suite or "full"
+    in_matrix = suite_tests("full")
+    missing = [n for n in in_matrix if n not in TESTS] + \
+        [n for n, (needs, _) in TESTS.items() if n not in in_matrix and "research" not in needs]
+    assert not missing, f"tests and the matrix differ (hil.py RX_ROWS ...): {missing}"
+    names = a.only.split(",") if a.only else suite_tests(a.suite) if a.suite else \
+        in_matrix + [n for n in TESTS if n not in in_matrix]
     for n in names:
         if n not in TESTS:
             ap.error(f"unknown test {n}; tests: {', '.join(TESTS)}")
@@ -1977,10 +2352,19 @@ def main():
         if not a.dry and head and head not in radio_fw:
             print(f"WARNING: the radio does not run HEAD {head}: the results are for {radio_fw}")
         # the paddle takes the console's pins in the CW app: off while the tests run, set back at the end
-        keyer0 = settings(c).get("cwkeyer", "0")
+        st0 = settings(c)
+        keyer0 = st0.get("cwkeyer", "0")
         if keyer0 != "0":
             c.cmd("set cwkeyer off")
             c.cmd("save")  # boot_home restarts the radio
+        # a test that keys needs a callsign and a locator: a test one for the run when the radio has none
+        call0 = (st0.get("call", ""), st0.get("grid", "")) if "tx" in have and not st0.get("call") else None
+        if call0:
+            c.cmd(f"set call {TEST_CALL[0]}")
+            if not call0[1]:
+                c.cmd(f"set grid {TEST_CALL[1]}")
+            c.cmd("save")
+            print(f"no callsign on the radio: {TEST_CALL[0]} for the run")
         for n in names:
             needs, f = TESTS[n]
             r = {"test": n}
@@ -2005,6 +2389,12 @@ def main():
                 c.cmd("app ft8", timeout=35)
                 c.cmd("set cwkeyer " + {"1": "b", "2": "a", "3": "straight"}.get(k0, "off"))
                 c.cmd("save")
+            cl0 = locals().get("call0")
+            if cl0:
+                c.cmd("set call -")
+                if not cl0[1]:
+                    c.cmd("set grid -")
+                c.cmd("save")
         except Exception:
             print("WARNING: halt failed: check the radio by hand")
         c.close()
@@ -2013,8 +2403,11 @@ def main():
     count = {k: sum(r["result"] == k for r in results) for k in ("PASS", "FAIL", "ERROR", "TODO", "SKIP")}
     rows = "\n".join(f"| {r['test']} | {r['result']} | {r.get('temp_before', '')} -> {r.get('temp_after', '')} | "
                      f"{r.get('s', '')} | {r.get('why', '')} |" for r in results)
-    (out / "report.md").write_text(f"# HIL {now:%Y-%m-%d %H:%M}{' (dry)' if a.dry else ''}\n\n{note}\n\n"
-                                   + " ".join(f"{k} {v}" for k, v in count.items()) + "\n\n"
+    suite = a.suite or ("only" if a.only else "full")
+    (out / "report.md").write_text(f"# HIL {now:%Y-%m-%d %H:%M}{' (dry)' if a.dry else ''}, suite {suite}\n\n"
+                                   f"{note}\n\n" + " ".join(f"{k} {v}" for k, v in count.items()) + "\n\n"
+                                   + report_tables({r["test"]: r for r in results}, a.suite) +
+                                   "\n## Tests\n\n"
                                    "| Test | Result | MCU mV before -> after | s | Note |\n|---|---|---|---|---|\n"
                                    f"{rows}\n")
     print(" ".join(f"{k} {v}" for k, v in count.items()))

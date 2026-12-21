@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 /* The FM app in the radio task (radio mode RM_FM): two VFOs on the two BK4829s, A = chip 0 (2 m), B = chip 1
  * (70 cm, or 10 m with the relay). Both receive at once when B is on 70 cm (vhf and uhf selects together); with B
- * on 10 m only the selected VFO has an antenna. The squelch (cfg.fm.squelch: 0 open, 1-9 the chip's RSSI and
+ * on 10 m only the selected VFO has an antenna. The squelch (each VFO's, cfg.fm.vfo[].squelch: 0 open, 1-9 the chip's RSSI and
  * noise thresholds, stock's default table) and the sub-tone decide what is heard: the selected VFO first, the
  * other while the selected is quiet (dual watch); a muted VFO is received and shown but not heard. PTT keys the
  * selected VFO on RX + shift with its sub-tone, the radio's microphone (txleak_start_fm). */

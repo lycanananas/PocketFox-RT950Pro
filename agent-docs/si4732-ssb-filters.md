@@ -33,7 +33,7 @@ choosing a low-pass or a band-pass shape. This file has what each setting passes
 
 Below 300 Hz nothing passes with any setting (the chip's own high-pass). The 0.5 kHz filter is centred near 600 Hz,
 the 1.0 kHz one near 1000 Hz. The tones read 15-30 Hz above the carrier's offset (the receiver's coarse calibration;
-`hf_tune` allows 250 Hz).
+`rx_hf_40m` / `rx_hf_10m` allow 250 Hz).
 
 ## What PocketFox does
 

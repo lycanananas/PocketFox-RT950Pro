@@ -196,7 +196,7 @@ int cw_pitch_hz(void)
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
-#define SETTINGS_MAGIC    0x46543809u /* "FT8" v9 (older layouts are not read: development) */
+#define SETTINGS_MAGIC    0x4654380Au /* "FT8" v10 (older layouts are not read: development) */
 
 void settings_defaults(void)
 {
@@ -317,7 +317,7 @@ bool settings_load(void)
         cfg.wspr_tx_pct = 0;
     }
     for (int v = 0; v < 2; v++) {
-        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].step >= FM_STEPS ||
+        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].step >= FM_STEPS || cfg.fm.vfo[v].squelch > 9u ||
             !fm_tone_valid(cfg.fm.vfo[v].tone_rx) || !fm_tone_valid(cfg.fm.vfo[v].tone_tx)) {
             memset(&cfg.fm.vfo[v], 0, sizeof cfg.fm.vfo[v]); /* the FM app's default */
         }
@@ -325,9 +325,6 @@ bool settings_load(void)
     cfg.fm.active &= 1u;
     if (cfg.fm.mic > 9u) {
         cfg.fm.mic = 0;
-    }
-    if (cfg.fm.squelch > 9u) {
-        cfg.fm.squelch = 0;
     }
     cfg.call[sizeof cfg.call - 1] = 0;
     cfg.grid[sizeof cfg.grid - 1] = 0;
