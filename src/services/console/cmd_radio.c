@@ -17,7 +17,6 @@
 #include "si4732.h"
 #include "sivfo.h"
 #include "txleak.h"
-#include "ui.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
