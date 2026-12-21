@@ -8,7 +8,7 @@ address and undefined-behaviour sanitizers. CI runs it on every push. It needs f
 
 | Test | What it checks |
 | --- | --- |
-| `app` | the settings page: every older layout read, damaged pages refused, values mended, saves |
+| `app` | the settings page: every older layout read, damaged pages refused, values mended, saves; locators; dates |
 | `apps` | the Home grid: every app in one cell, the order |
 | `bandplan` | band limits, TX allowed only inside the amateur bands of the region, never CB |
 | `sivfo` | the Si4732 smooth tuning: chip kHz on a fixed grid, the BFO window, retunes per MHz |
@@ -20,6 +20,10 @@ address and undefined-behaviour sanitizers. CI runs it on every push. It needs f
 | `hfrx` | the HF receiver: bands, steps, tuning |
 | `wsprcode` | WSPR coding: encoder, Fano decoder, unpacking (types 1-3), the call hash |
 | `wsprrx` | the WSPR receiver on 2-minute periods down to -26 dB: frequency, DT, SNR |
+| `cwdec` | the CW decoder: keyed text at several speeds and levels read back |
+| `fmtone` | FM sub-tones: CTCSS and DCS codes, the FM bands and steps |
+| `qlogfmt` | QSO log formats: modes, reports, ADIF lines, QSOs entered by hand |
+| `textedit` | typing text: letters as on a phone, cursor, delete, fixed layouts |
 
 On the radio: `tests/hil` (hardware-in-the-loop, README there).
 

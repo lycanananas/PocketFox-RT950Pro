@@ -85,10 +85,10 @@ Type `help` for the full list. The usual ones:
 |---|---|
 | `get` | show all settings and the firmware version |
 | `set call SP9ABC` | your callsign; `help` lists the other names (`grid`, `power`, `txhz`, `cq`, ...) |
-| `band 10m` | change band (`17m`, `15m`, `12m`, `10m`, or `custom <kHz>`) |
+| `band 10m` | change band (`160m` ... `10m`, `2m`, `70cm`, `custom1`-`custom4`, or `custom <kHz>`) |
 | `save` | store the settings (nothing is kept until you save) |
 | `time <ms>` | set the clock (UTC, milliseconds since 1970; `date +%s%3N` prints it) |
-| `info` | battery, power table, calibration |
+| `info` | version, clock, band, battery, power table, SSB patch, GPS, radio and UI state |
 | `log adif` | print the QSO log as ADIF |
 | `tune on` / `tune off` | steady tune signal, 30 s at most |
 
@@ -96,7 +96,7 @@ Type `help` for the full list. The usual ones:
 
 | File | Purpose |
 |---|---|
-| `pack.py`, `pack.sh` | turn a built `.bin` into a `.btf` for the bootloader (done by the build) |
+| `pack.py`, `pack.sh` | turn a built `.bin` into a `.btf` for the bootloader (run it after a build; `flash.py` packs a `.bin` itself) |
 | `ssbpatch.py` | the SSB patch: `fetch` (download, for offline use), `add` (a firmware file with the patch), `check` |
 | `fetch_deps.sh` | the libraries the build needs, at pinned commits |
 | `release.sh` | make a release (maintainer only, see [CONTRIBUTING.md](../CONTRIBUTING.md)) |

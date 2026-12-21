@@ -12,7 +12,7 @@ extern const uint8_t _eimage[]; /* linker: end of the program's load image in fl
 #define PATCH_MIN    (500u * 8u)
 #define PATCH_MAX    (16u * 1024u)
 #ifndef FLASH_LIMIT
-#define FLASH_LIMIT 0x080F0000u /* the program area ends here (settings and log above) */
+#define FLASH_LIMIT 0x080EF800u /* the program area ends here (the RAM size counter, FM memories, log and settings above) */
 #endif
 
 static int state; /* 0 not looked yet, 1 valid, -1 none */
