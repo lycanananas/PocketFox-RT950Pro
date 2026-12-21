@@ -1,0 +1,293 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+"""A stand-in for the radio's console, the HackRF and the clock, for `hil.py --dry`: every test's own logic runs
+(parsing, timing, settings set back) in seconds, without hardware. It models the firmware only as far as the tests
+look at it; a test PASSing here says nothing about the radio. Recording tests (CW, TX decode) end as TODO."""
+import json
+import pathlib
+import time
+
+_now = [0.0]
+
+
+def install_clock():
+    """time.time / time.sleep on a fake clock that moves only when someone sleeps (the tests wait for slots)"""
+    _now[0] = time.time()
+    time.time = lambda: _now[0]
+    time.sleep = lambda s: _now.__setitem__(0, _now[0] + max(0.0, s))
+
+
+ConsoleError = Exception  # hil.py sets its own
+
+
+def _err(msg):
+    raise ConsoleError(msg)
+
+
+TILES = {"1": "FT8", "2": "FT4", "3": "WSPR", "4": "CW", "5": "FM", "6": "HF_receiver", "7": "Log", "8": "Settings",
+         "9": "About"}
+MODE_APPS = {"FT8": "rx", "FT4": "rx", "WSPR": "wspr", "CW": "hfrx", "HF_receiver": "hfrx"}
+OTHER = {"Log": "log", "Settings": "menu", "About": "about"}
+CUSTOM_BAND = {"custom2": 11, "custom3": 12, "custom4": 13}
+BANDS = {"17m": (0, 18100000), "15m": (1, 21074000), "12m": (2, 24915000), "10m": (3, 28074000)}
+
+
+class FakeConsole:
+    def __init__(self, log):
+        self.log = log
+        self.mv = 1290
+        self.cfg = {"fw": "PocketFox-RT950Pro 0.9.6-dry", "call": "SP9ABC", "grid": "JO90", "band": "3",
+                    "freq": "27265", "power": "2", "txhz": "0", "cq": "0", "custom2": "0", "custom3": "0",
+                    "custom4": "0", "autoseq": "1", "calauto": "1", "timeauto": "1", "light": "1", "uart": "1",
+                    "pick": "0", "autocq": "0", "tot": "6", "bat": "1", "speaker": "1", "signal": "0", "gps": "1",
+                    "cqslot": "1", "agc": "0", "rx": "0", "drift": "0", "region": "1", "log": "5", "clock": "unset"}
+        self.saved = dict(self.cfg)
+        self.screen, self.app, self.ask = "home", "FT8", None
+        self.dial = 28074000
+        self.keyed = None  # what transmits: "tune", "cw", "ft8"
+        self.cw_busy = False
+        self.qso = {"active": 0, "tx": 0, "step": 6, "done": 0}
+        self.hf = {"hz": 28074000, "mode": "usb"}
+        self.heard = None  # the HackRF's carrier (Hz)
+        self.played = []
+        self.last_slot = 100
+        self.log_n = 5
+        self.boot = time.time()
+
+    # -- the console --
+    def cmd(self, line, timeout=3.0, raw=False):
+        self.log.write(f"> {line}\n")
+        a = line.split()
+        out = getattr(self, "c_" + a[0], self.c_unknown)(a) or []
+        self.log.write("".join(f"< {s}\n" for s in out) + "< OK\n")
+        return out
+
+    def c_unknown(self, a):
+        _err(f"{a[0]}: ERR unknown command")
+
+    def _ft8_slot(self):
+        """FT8 decodes every slot while it runs (the last slot it decoded)"""
+        if self.app == "FT8":
+            self.last_slot = int(time.time() / 15) - 1
+        return self.last_slot
+
+    def c_info(self, a):
+        s = time.time() - self.boot + 1000
+        return [f"fw {self.cfg['fw']}", f"utc 12:00:00 set s {s:.3f} slot 1 pos 0",
+                f"band {self.cfg['band']} 10m {self.dial} path hf relay_sw 0", "radio rx last_err - si_corr 0",
+                f"ui screen {self.screen} app {self.app} ask {self.ask or '-'} region {self.cfg['region']}"]
+
+    def c_temp(self, a):
+        self.mv -= 1
+        return [f"temp {self.mv} mV, about 30 C (chips differ by up to 20 C), +0.4 C since 10 s ago"]
+
+    def c_get(self, a):
+        return [f"{k}={v}" for k, v in self.cfg.items()]
+
+    def c_set(self, a):
+        k, v = a[1], a[2]
+        if k == "region" and v not in ("1", "2", "3"):
+            _err("ERR region 1|2|3")
+        if k in ("custom1",) and v == "0":
+            _err("ERR Custom 1 is always set")
+        if k in CUSTOM_BAND and v == "0" and self.cfg["band"] == str(CUSTOM_BAND[k]):
+            _err("ERR in use")
+        if k == "cqslot":
+            v = {"1st": "1", "2nd": "2"}.get(v, v)
+        if k not in self.cfg and k != "custom1":
+            _err(f"ERR set {k}")
+        self.cfg["freq" if k == "custom1" else k] = v
+
+    def c_save(self, a):
+        self.saved = dict(self.cfg)
+
+    def c_time(self, a):
+        pass
+
+    def c_halt(self, a):
+        self.keyed, self.cw_busy, self.qso["tx"] = None, False, 0
+
+    def c_band(self, a):
+        if a[1] == "custom":
+            if len(a) == 4:
+                k = f"custom{a[2]}"
+                self.cfg[k] = a[3]
+                self.cfg["band"], self.dial = str(CUSTOM_BAND[k]), int(a[3]) * 1000
+            else:
+                self.cfg["band"], self.cfg["freq"], self.dial = "10", a[2], int(a[2]) * 1000
+        elif a[1] in CUSTOM_BAND:
+            if self.cfg[a[1]] == "0":
+                _err("ERR not set")
+            self.cfg["band"], self.dial = str(CUSTOM_BAND[a[1]]), int(self.cfg[a[1]]) * 1000
+        elif a[1] in BANDS:
+            self.cfg["band"], self.dial = str(BANDS[a[1]][0]), BANDS[a[1]][1]
+        elif a[1].isdigit():
+            self.cfg["band"] = a[1]
+
+    def _run(self, app):
+        if app != self.app:
+            self.c_halt(None)  # the firmware's ui_run_app: qso_halt on every switch
+            self.app = app
+
+    def c_mode(self, a):
+        if len(a) > 1:
+            self._run({"ft8": "FT8", "ft4": "FT4", "wspr": "WSPR"}[a[1]])
+        if self.app == "WSPR":
+            return ["mode wspr, period 1 rows 0, last 0 dec 0 cand 0 ms 0"]
+        return [f"mode {'ft4' if self.app == 'FT4' else 'ft8'}, slot {7500 if self.app == 'FT4' else 15000} ms"]
+
+    def c_hfrx(self, a):
+        if len(a) > 1 and a[1] in ("on", "off"):
+            self._run("HF_receiver" if a[1] == "on" else "FT8")
+        elif len(a) > 1:
+            self.hf = {"hz": int(a[1]), "mode": a[2] if len(a) > 2 else self.hf["mode"]}
+            if self.hf["mode"] == "cw" and self.app == "HF_receiver":
+                self.app = "HF_receiver"
+        on = self.heard is not None and abs(self.heard - self.hf["hz"]) < 5000
+        return [f"hfrx {self.hf['hz']} {self.hf['mode']} rssi {40 if on else 2} snr 0"]
+
+    def c_tone(self, a):
+        if self.heard is None:
+            return ["tone 0 mHz std 0.00 Hz pk 0.0 dB"]
+        off = self.heard - self.hf["hz"]
+        hz = off if self.hf["mode"] != "lsb" else -off
+        return [f"tone {int(hz * 1000)} mHz std 0.20 Hz pk 30.0 dB"]
+
+    def c_tune(self, a):
+        if a[1] == "on":
+            ok = 28000000 <= self.dial <= 29700000 or 18068000 <= self.dial <= 18168000
+            if ok and self.app == "FT8":
+                self.keyed = "tune"
+        elif a[1] == "off":
+            self.keyed = None
+        return ["tune on, 29700 ms left" if self.keyed == "tune" else "tune off"]
+
+    def c_cw(self, a):
+        if len(a) > 2 and a[1] == "send":
+            if self.app != "HF_receiver":
+                _err("ERR cw: run the HF receiver")
+            self.cw_busy, self.keyed = True, "cw"
+        elif len(a) == 1:
+            busy, self.cw_busy = self.cw_busy, False  # done by the next look
+            if not busy and self.keyed == "cw":
+                self.keyed = None
+            return [f"cw wpm 20 weight 50 {'sending' if busy else 'idle'} last ok"]
+
+    def c_key(self, a):
+        k = a[1]
+        if len(a) > 2 and a[2] == "long" and k == "ok":
+            self.screen = "menu"
+        elif self.screen != "home":
+            if k == "back":
+                self.screen = "home"
+        elif self.ask:
+            if k == "ok":
+                self._run(self.ask)
+                self.screen, self.ask = MODE_APPS[self.app], None
+            elif k == "back":
+                self.ask = None
+        elif k in TILES or k == "ok":
+            t = TILES.get(k, "FT8")
+            if t in MODE_APPS:
+                if t == self.app:
+                    self.screen = MODE_APPS[t]
+                else:
+                    self.ask = t
+            elif t in OTHER:
+                self.screen = OTHER[t]
+
+    def c_stat(self, a):
+        return [f"rx slots 10 last {self._ft8_slot()} dec 0 cand 0 ms 700", "stack ui free 400", "stack rx free 300",
+                "heap free 24000"]
+
+    def c_qso(self, a):
+        if len(a) > 1 and a[1] == "clear":
+            self.c_halt(None)
+            self.qso = {"active": 0, "tx": 0, "step": 6, "done": 0}
+        elif len(a) > 1 and a[1] == "cq":
+            self.qso.update(active=1, step=6, cq=1)
+            self.sent = 0
+        elif len(a) > 2 and a[1] == "tx":
+            self.qso["tx"] = 1 if a[2] == "on" else 0
+            self.keyed = "ft8" if self.qso["tx"] else None
+        else:
+            q = self.qso
+            c, g = self.cfg["call"], self.cfg["grid"]
+            n = getattr(self, "sent", 0)  # the sequence the QSO test plays: CQ, report, RR73, then done
+            self.sent = n + 1
+            q["done"] = int(n >= 3)
+            step = {0: 6, 1: 2, 2: 4}.get(n, 6)
+            dx = "DL1ABC " if n else ""
+            tx = [f"tx1 {dx}{c} {g}", f"tx2 {dx}{c} -07", f"tx3 {dx}{c} R-07", f"tx4 {dx}{c} RR73", f"tx5 {dx}{c} 73",
+                  f"tx6 CQ {c} {g}"]
+            return [f"qso active {q['active']} tx {q['tx']} cq 1 step {step} done {q['done']}", "qso from_cq 1"] + tx
+
+    def c_log(self, a):
+        if len(a) > 1 and a[1] == "adif":
+            return ["<CALL:6>DL1ABC <GRIDSQUARE:4>JO62 <MODE:3>FT8 <BAND:3>10m <RST_SENT:3>-07 <RST_RCVD:3>-07 "
+                    "<QSO_DATE:8>20261221 <TIME_ON:6>120000 <EOR>"]
+        if len(a) > 2 and a[1] == "del":
+            self.log_n -= 1
+            self.cfg["log"] = str(self.log_n)
+            return []
+        if getattr(self, "sent", 0) >= 3 and self.log_n == 5:
+            self.log_n = 6
+            self.cfg["log"] = "6"
+        return [f"log {self.log_n}"] + ([f"Q {self.log_n} 2026-12-21 12:00 DL1ABC JO62 -07 -07"]
+                                        if self.log_n == 6 else [])
+
+    def c_reboot(self, a):
+        self.cfg = dict(self.saved)
+        self.boot = time.time()
+
+    # -- the console's other side --
+    def listen(self, seconds, stop=None):
+        """the slot the fake HackRF played, all decoded at once"""
+        time.sleep(1.0)
+        t = stop.split(" ", 1)[1] if stop else time.strftime("%H:%M:%S", time.gmtime(int(time.time())))
+        if stop and stop.startswith("WS "):
+            out = [f"W {t} {m['db']} 0.5 {1500} 0 {m['msg']}" for m in self.played]
+            out.append(f"WS {t} dec {len(out)} cand 20 ms 4000")
+        else:
+            out = [f"D {t} {m['db']:3d} {m['dt']:+4.1f} {m['hz']:4d} {m['msg']}" for m in self.played]
+            out.append(f"S {t} dec {len(out)} cand 40 ms 700 search 160 drift 0/0/90ms dt 0")
+        self.played = []
+        return out
+
+    def reopen(self):
+        pass
+
+    def close(self):
+        pass
+
+
+class FakeRF:
+    """the HackRF: carriers the radio hears, slots it decodes, the radio's RF while something keys"""
+
+    def __init__(self, c):
+        self.c = c
+
+    def carrier(self, f_hz, **kw):
+        self.c.heard = f_hz
+        c = self.c
+
+        class H:
+            def stop(self):
+                c.heard = None
+        return H()
+
+    def play(self, path, f_hz, **kw):
+        j = pathlib.Path(str(path) + ".json")
+        self.c.played = json.loads(j.read_text()) if j.exists() else []
+
+        class H:
+            def wait(self, timeout=0):
+                pass
+        return H()
+
+    def tone(self, f_hz, **kw):
+        on = self.c.keyed is not None
+        return (-30.0 if on else -79.5), -80.0, 0.0, 0.0
+
+    def record(self, *a, **kw):
+        raise NotImplementedError("--dry: no recording (CW and TX decode need the HackRF)")

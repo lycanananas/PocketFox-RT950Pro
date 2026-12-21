@@ -7,3 +7,8 @@ version = 1
 path = ["docs/img/**", "tools/logo.txt"]
 SPDX-FileCopyrightText = "2026 Adrian Grzeca SQ5FOX (Lycanananas)"
 SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = ["tests/hil/baseline.json"]
+SPDX-FileCopyrightText = "2026 Adrian Grzeca SQ5FOX (Lycanananas)"
+SPDX-License-Identifier = "GPL-3.0-only"

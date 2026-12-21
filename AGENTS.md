@@ -88,6 +88,9 @@
      The next `tools/release.sh` still squashes `dev` on top of it.
 - Library versions are pinned in `tools/fetch_deps.sh`; change a pin only on purpose, in its own commit.
 - CI must stay green: no compiler warnings in our code, the simulator renders, `reuse lint` passes.
+- Every change that runs on the radio: `tests/run.sh`, then on the bench `tests/hil/hil.py --suite quick` (with
+  `--hackrf --tx --atten-db 60`) against the flashed build; `--suite full` before a merge to `dev`. A new feature
+  brings its own HIL test (`tests/hil/README.md`). A test sets back every setting it changes (the runner checks).
 
 ## Technical findings (agent-docs/)
 

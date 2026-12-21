@@ -55,6 +55,13 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   message: callsign, locator, power in dBm, also the compound-callsign types); A/B/C changes band. The presets are
   the WSPR frequencies (160 m 1.8366 to 10 m 28.1246 MHz). Receive only: no WSPR transmission yet. FT8 / FT4 and the
   automatic calibration pause while WSPR runs. Console `mode wspr` (and the stats); a decode prints `W` lines.
+- Switching apps (Home or console) stops any transmission first: an FT8 / FT4 QSO, a CW message or the tuning
+  carrier no longer goes on into the next app (FT8 to FT4 kept the QSO with the wrong slots).
+- A stop (PTT, `halt`, Tune off) also cancels a tuning carrier or CW message asked for but not keyed yet; before, a
+  stop in that moment was lost and the key went out. The tuning carrier is refused while WSPR runs.
+- Console `info`: the `ui` line also shows the app Home asks about (`ask FT4`, `-` for none); app names are one word
+  (`HF_receiver`). The WSPR screen is named `wspr` (was `?`).
+- Hardware-in-the-loop tests in `tests/hil` (radio on its console cable, a HackRF through attenuators).
 
 ## 0.9.5 (2026-12-12)
 

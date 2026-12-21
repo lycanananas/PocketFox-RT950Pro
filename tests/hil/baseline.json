@@ -1,0 +1,20 @@
+{
+ "ft8_rx_regression": {
+  "hits": 79,
+  "of": 80,
+  "ms_max": 874,
+  "fw": "PocketFox-RT950Pro 0.9.6-7ea2798-dirty",
+  "date": "2026-12-20"
+ },
+ "ft8_tx_decode": {
+  "low_spur_margin": 32.8,
+  "fw": "0.9.6-348b29f",
+  "date": "2026-12-20",
+  "high_spur_margin": 39.9
+ },
+ "ft4_rx_regression": {
+  "hits": 64,
+  "fw": "",
+  "date": "2026-12-20"
+ }
+}
