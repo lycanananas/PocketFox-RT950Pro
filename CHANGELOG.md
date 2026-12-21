@@ -78,6 +78,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- Console: the cable's bytes are received by DMA. With an interrupt per byte the UART overran now and then (about
+  one line in 300) and a command was lost without a reply (HIL saw `app ft4` after CW time out). `info` has a new
+  line `console lines N rx_err N`: the lines taken and the overruns seen.
 - The battery shows in volts on the top line by default (Settings, General, Battery: percent still there).
 - HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes
   am|usb|lsb in the HF receiver and cw in the CW app, where it also keeps to the amateur bands as the screen does.

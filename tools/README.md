@@ -88,7 +88,7 @@ Type `help` for the full list. The usual ones:
 | `band 10m` | change band (`160m` ... `10m`, `2m`, `70cm`, `custom1`-`custom4`, or `custom <kHz>`) |
 | `save` | store the settings (nothing is kept until you save) |
 | `time <ms>` | set the clock (UTC, milliseconds since 1970; `date +%s%3N` prints it) |
-| `info` | version, clock, band, battery, power table, SSB patch, GPS, radio and UI state |
+| `info` | version, clock, band, battery, power table, SSB patch, GPS, radio and UI state, console lines and overruns |
 | `log adif` | print the QSO log as ADIF |
 | `tune on` / `tune off` | steady tune signal, 30 s at most |
 

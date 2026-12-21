@@ -168,6 +168,8 @@ static void cmd_app(const args_t *a)
     cmd_ok();
 }
 
+static uint32_t con_lines; /* lines the console took (info): a lost line shows here */
+
 static void cmd_info(const args_t *a)
 {
     (void)a;
@@ -202,6 +204,7 @@ static void cmd_info(const args_t *a)
     word_of(ask, sizeof ask, ui_ask_name());
     OUT("ui screen %s app %s ask %s region %d menu %s\r\n", ui_screen_name(), app, ask, settings_region() + 1,
         ui_menu_name());
+    OUT("console lines %lu rx_err %lu\r\n", (unsigned long)con_lines, (unsigned long)console_rx_errors());
     cmd_ok();
 }
 
@@ -955,6 +958,7 @@ static void console_task(void *p)
                 cmd_err("line too long");
             } else if (len) {
                 line[len] = 0;
+                con_lines++;
                 run_line(line);
             }
             len = 0;
