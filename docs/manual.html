@@ -472,7 +472,7 @@ here too.</p>
 <p>USB and LSB tune smoothly (only the receiver's beat oscillator moves, with no break in the sound). The frequency
 is right to within about 250 Hz: the receiver is corrected with the FT8 calibration, coarsely, not at every
 frequency. The frequency is not kept over a restart, and the radio starts with FT8. From the console:
-<code>hfrx on</code>, <code>hfrx 7100000 lsb</code>, <code>hfrx off</code>.</p>
+<code>app hf</code>, <code>hf 7100000 lsb</code>, <code>app ft8</code>.</p>
 
 <h3 id="cw">CW</h3>
 <div class="side"><img class="screen" src="img/screens/cw.png" alt="CW"><div>
@@ -523,6 +523,9 @@ any serial terminal works too (see the <a href="https://github.com/lycanananas/P
 <table>
   <tr><th>Command</th><th>Does</th></tr>
   <tr><td><code>info</code></td><td>Firmware, clock, band, state</td></tr>
+  <tr><td><code>app</code>, <code>app ft8|ft4|wspr|cw|hf|log|settings|about|home</code></td><td>The app running; open
+    one as on Home (a mode app starts, the one before stops)</td></tr>
+  <tr><td><code>hf 7100000 lsb</code>, <code>wspr</code></td><td>Tune the HF receiver; the WSPR receiver's state</td></tr>
   <tr><td><code>time &lt;ms since 1970&gt;</code></td><td>Set the clock (UTC)</td></tr>
   <tr><td><code>get</code> / <code>set &lt;name&gt; &lt;value&gt;</code> / <code>save</code></td><td>Settings</td></tr>
   <tr><td><code>band 10m</code>, <code>band custom 27265</code></td><td>Change band</td></tr>

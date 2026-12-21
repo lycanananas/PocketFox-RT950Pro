@@ -20,7 +20,6 @@
 #include "wsprrx.h"
 
 #include "FreeRTOS.h"
-#include "semphr.h"
 #include "task.h"
 
 #include <math.h>
@@ -159,13 +158,17 @@ static void header(void)
         char k[12];
         hfrx_format_khz(h.hz, k, sizeof k);
         snprintf(t, sizeof t, "%s %s", k, hfrx_mode_name(h.mode));
-    } else if (band_custom(cfg.band)) {
-        /* 13 columns: "Custom 1" does not fit with the frequency */
-        snprintf(t, sizeof t, "Cust%d %2lu.%03lu", cfg.band - BAND_QRG + 1, (unsigned long)(dial / 1000000u),
-                 (unsigned long)(dial / 1000u % 1000u));
     } else {
-        snprintf(t, sizeof t, "%s %2lu.%03lu", band_name(cfg.band), (unsigned long)(dial / 1000000u),
-                 (unsigned long)(dial / 1000u % 1000u));
+        /* the mode that runs, so FT4 (the same receive screen as FT8) is told apart; 13 columns: "FT4 C1 28.180",
+         * "WSPR 28.124" (the frequency says the band) */
+        const char *m = apps_running() == APP_FT4 ? "FT4" : apps_running() == APP_WSPR ? "WSPR" : "FT8";
+        if (band_custom(cfg.band) && strlen(m) == 3u) {
+            snprintf(t, sizeof t, "%s C%d %2lu.%03lu", m, cfg.band - BAND_QRG + 1, (unsigned long)(dial / 1000000u),
+                     (unsigned long)(dial / 1000u % 1000u));
+        } else {
+            snprintf(t, sizeof t, "%s %2lu.%03lu", m, (unsigned long)(dial / 1000000u),
+                     (unsigned long)(dial / 1000u % 1000u));
+        }
     }
     /* one text row, then the TX tag and the clock over it in their colours: drawn as segments */
     static char last[64];
@@ -2086,11 +2089,9 @@ static const chip_t ch_cw2[] = {{"1-4", "Send"}, {"PTT", "Stop"}, {"BACK", "Home
 
 static bool hf_app(void) { return apps_running() == APP_HFRX || apps_running() == APP_CW; }
 
-static SemaphoreHandle_t run_lock; /* ui_run_app: made in ui_start, before the scheduler */
-
+/* Only the UI task switches apps (the console asks it: ui_open_app). */
 void ui_run_app(int id)
 {
-    xSemaphoreTake(run_lock, portMAX_DELAY); /* the UI task and the console both switch apps */
     int was = apps_running();
     apps_switch(id);
     int now = apps_running();
@@ -2118,7 +2119,6 @@ void ui_run_app(int id)
         }
     }
     radio_hfrx(hf_app());
-    xSemaphoreGive(run_lock);
 }
 
 /* ---- WSPR ---- */
@@ -2851,6 +2851,40 @@ static void draw(void)
 
 volatile bool ui_hold; /* debug: no drawing */
 
+/* ---- the console's app requests (ui_open_app), carried out here as Home + OK would ---- */
+#define APP_REQ_NONE (-1)
+static volatile int app_req = APP_REQ_NONE;
+
+static void open_requested(void)
+{
+    int a = app_req;
+    if (scr == SC_MENU) {
+        leave_menu(); /* its changes saved, as BACK would */
+    }
+    home_ask = -1;
+    if (a == UI_APP_HOME) {
+        go(SC_HOME);
+    } else {
+        if (app_info[a].mode) {
+            ui_run_app(a); /* the old app stops */
+        }
+        home_open(a);
+    }
+    app_req = APP_REQ_NONE;
+}
+
+bool ui_open_app(int id)
+{
+    if (id != UI_APP_HOME && (id < 0 || id >= APP_COUNT || !app_info[id].ready)) {
+        return false;
+    }
+    app_req = id;
+    for (int i = 0; i < 300 && app_req != APP_REQ_NONE; i++) { /* leaving WSPR waits for its decode: up to 30 s */
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    return app_req == APP_REQ_NONE;
+}
+
 static void ui_task(void *arg)
 {
     (void)arg;
@@ -2868,6 +2902,9 @@ static void ui_task(void *arg)
             band_save = -1;
             settings_save();
         }
+        if (app_req != APP_REQ_NONE) {
+            open_requested();
+        }
         key_ev_t e;
         if (keys_get(&e, 100)) {
             on_key(&e);
@@ -2884,7 +2921,7 @@ static void ui_task(void *arg)
 const char *ui_screen_name(void)
 {
     static const char *const n[] = {"rx",     "waterfall", "qso",   "detail", "menu", "status",
-                                    "help",   "about",     "clock", "log",    "log-qso", "home", "hfrx", "wspr"};
+                                    "help",   "about",     "clock", "log",    "log-qso", "home", "hf",   "wspr"};
     _Static_assert(sizeof n / sizeof n[0] == SC_WSPR + 1, "a name for every screen");
     return (unsigned)scr < sizeof n / sizeof n[0] ? n[scr] : "?";
 }
@@ -2896,7 +2933,5 @@ const char *ui_ask_name(void) { return home_ask >= 0 ? app_info[home_ask].label 
 
 void ui_start(void)
 {
-    run_lock = xSemaphoreCreateMutex(); /* at start: the heap has room (ld ASSERT) */
-    configASSERT(run_lock);
     xTaskCreate(ui_task, "ui", 768, NULL, PRIO_UI, NULL);
 }

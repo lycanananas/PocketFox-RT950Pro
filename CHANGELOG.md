@@ -62,6 +62,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Console `info`: the `ui` line also shows the app Home asks about (`ask FT4`, `-` for none); app names are one word
   (`HF_receiver`). The WSPR screen is named `wspr` (was `?`).
 - Hardware-in-the-loop tests in `tests/hil` (radio on its console cable, a HackRF through attenuators).
+- The receive screen's top line names the mode: `FT8 28.074`, `FT4 28.180`, `WSPR 28.124` (it showed the band, so
+  FT4 looked like FT8); a Custom frequency shows as `FT8 C1 27.265`.
+- Console: apps as on Home. `app ft8|ft4|wspr|cw|hf|log|settings|about|home` opens one (a mode app starts, the one
+  before stops, its screen opens), `app` shows the one running; `mode` and `hfrx on|off` are gone. `hf <Hz>
+  [am|usb|lsb|cw] [step Hz]` tunes the HF receiver (was `hfrx`), `wspr [n]` shows the WSPR receiver and its last n
+  decodes. `help` lists the commands by group (System, FT8 / FT4, WSPR, Radio).
 
 ## 0.9.5 (2026-12-12)
 

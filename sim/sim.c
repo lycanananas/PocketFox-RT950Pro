@@ -25,8 +25,12 @@ const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 2491
                               {"160m", 1840000},  {"80m", 3573000},   {"60m", 5357000},   {"40m", 7074000},
                               {"30m", 10136000},  {"20m", 14074000}};
 bool band_custom(int b) { return b >= BAND_QRG && b < NBAND_SEL; }
+static int sim_mode; /* band_set_mode: 10 m's preset per mode, enough for the screens */
 uint32_t band_dial(int b)
 {
+    if (b == 3 && sim_mode != BAND_FT8) {
+        return sim_mode == BAND_FT4 ? 28180000u : 28124600u;
+    }
     return b == BAND_QRG ? cfg.qrg_hz : band_custom(b) ? cfg.custom_hz[b - BAND_QRG - 1] : bands[b].dial;
 }
 int band_step(int b, int d)
@@ -211,7 +215,7 @@ uint32_t rx_wf_count(void) { return 4000; }
 uint32_t rx_slot_ms(void) { return 15000u; }
 bool rx_ft4(void) { return false; }
 void rx_set_ft4(bool on) { (void)on; }
-void band_set_mode(int m) { (void)m; }
+void band_set_mode(int m) { sim_mode = m; }
 static bool wspr_sim_on;
 void wspr_rx_start(void) { wspr_sim_on = true; }
 void wspr_rx_stop(void) { wspr_sim_on = false; }
@@ -448,6 +452,13 @@ int main(int argc, char **argv)
 
     go(SC_RX);
     shot("rx");
+    ui_run_app(APP_FT4); /* the same receive screen: the header names the mode */
+    hf_sim = keep;
+    shot("rx-ft4");
+    ui_run_app(APP_FT8);
+    hf_sim = keep;
+    hf_sim.mode = HFRX_USB;
+    hf_sim.hz = 14195000;
 
     /* a QSO answering our CQ */
     q_now = (qso_t){.active = true, .tx_enabled = true, .cq = false, .step = 2, .parity = 1, .hz = 1625, .repeats = 1,

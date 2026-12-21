@@ -35,8 +35,10 @@
 - `apps/ftx/` is the FT8 / FT4 app (one receiver, decoder, transmitter and sequencer for both: `ftx` names, the
   mode from `rx_ft4()`); a new mode app gets its own `apps/<name>/`.
 - `services/` holds system services any app or the UI may use, and that know no mode's rules: `qlog` (the QSO log:
-  mode apps write it, the Log app and the console read and delete) and `console` (the cable console; its command
-  table `cmd.c` reaches into every layer, as a debug tool may).
+  mode apps write it, the Log app and the console read and delete) and `console` (the cable console: `cmd.c` reads the
+  lines and has the system commands; an app's commands are its own group, `apps/<name>/<name>_cmd.c`, the radio's in
+  `console/cmd_radio.c`, all listed in `cmd.c`'s `groups`; the console reaches into every layer, as a debug tool
+  may). The console switches apps only through the UI task (`ui_open_app`), as Home does.
 - Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune
   signal (`ftxtx` keying, `rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
   runs its transmitter (`ftxradio_poll`); `drivers/gps.c` and `drivers/keys.c` read the settings (`app.h`), and

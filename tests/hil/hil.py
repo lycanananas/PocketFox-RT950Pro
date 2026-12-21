@@ -312,8 +312,8 @@ def home_nav(c, r):
 
 
 # Home tiles: key, the app's console name, the screen it opens, whether it is a mode app (switching asks)
-HOME = [("1", "FT8", "rx", True), ("2", "FT4", "rx", True), ("3", "WSPR", "wspr", True), ("4", "CW", "hfrx", True),
-        ("5", "FM", "home", False), ("6", "HF_receiver", "hfrx", True), ("7", "Log", "log", False),
+HOME = [("1", "FT8", "rx", True), ("2", "FT4", "rx", True), ("3", "WSPR", "wspr", True), ("4", "CW", "hf", True),
+        ("5", "FM", "home", False), ("6", "HF_receiver", "hf", True), ("7", "Log", "log", False),
         ("8", "Settings", "menu", False), ("9", "About", "about", False)]
 
 
@@ -359,21 +359,27 @@ def ui_screens(c, r):
 
 
 @test("radio")
-def mode_switch(c, r):
-    """FT8 -> FT4 -> WSPR -> HF receiver -> FT8 from the console: each mode as asked (`mode`, `info`), and FT8
-    decodes again within 40 s afterwards (the receive path comes back from every mode)."""
+def app_switch(c, r):
+    """FT8 -> FT4 -> WSPR -> HF receiver -> CW -> FT8 -> Home from the console (`app`): each app runs and its screen
+    opens, as Home + OK; FM (not in this version) refused; FT8 decodes again within 40 s afterwards (the receive path
+    comes back from every app)."""
     wait_rx(c)
     steps = []
-    for cmd, want_mode, want_app in (("mode ft4", "ft4", "FT4"), ("mode wspr", "wspr", "WSPR"),
-                                     ("hfrx on", None, "HF_receiver"), ("mode ft8", "ft8", "FT8")):
-        out = " ".join(c.cmd(cmd, timeout=15))
+    for name, want_app, want_screen, want_extra in (
+            ("ft4", "FT4", "rx", "slot 7500 ms"), ("wspr", "WSPR", "wspr", ""), ("hf", "HF_receiver", "hf", ""),
+            ("cw", "CW", "hf", ""), ("ft8", "FT8", "rx", "slot 15000 ms"), ("home", "FT8", "home", "")):
+        out = " ".join(c.cmd(f"app {name}", timeout=35))
+        steps.append({"app": name, "out": out, "info": [info(c, "app"), info(c, "screen")]})
+        assert f"app {want_app} screen {want_screen}" in out and want_extra in out, f"app {name}: {out!r}"
+        assert steps[-1]["info"] == [want_app, want_screen], f"app {name}: info {steps[-1]['info']}"
         time.sleep(1.0)
-        m = " ".join(c.cmd("mode"))
-        app = info(c, "app")
-        steps.append({"cmd": cmd, "mode": m, "app": app})
-        ok_mode = want_mode is None or f"mode {want_mode}" in m
-        assert ok_mode and app == want_app, f"{cmd}: mode {m!r}, app {app} ({out})"
     r["steps"] = steps
+    try:
+        c.cmd("app fm")
+        raise AssertionError("app fm accepted")
+    except ConsoleError:
+        pass
+    assert "wspr" in " ".join(c.cmd("wspr")), "no WSPR state (`wspr`)"
     r["ft8_back_s"] = ft8_decodes_again(c, rx_last_slot(c))
     assert r["ft8_back_s"] is not None, "FT8 did not decode again within 40 s"
 
@@ -471,38 +477,37 @@ def _tx_lock_rf(c, meas):
 @test("radio", "hackrf", "tx")
 def tx_stop(c, r):
     """Every way of stopping TX stops the RF (the HackRF listens 0.25 s, > 10 dB over its floor = RF):
-    a CW message stopped by leaving the app (`hfrx off`) and by `halt` right after `cw send` (before the key); a
+    a CW message stopped by leaving the app (`app ft8`) and by `halt` right after `cw send` (before the key); a
     tuning carrier asked for while WSPR runs is refused; an FT8 CQ stopped by switching to FT4 mid-transmission."""
     meas = {}
     f = 28050000
     with changed(c, power="0", calauto="0", timeauto="0", txhz="1500", cqslot="1st"):
-        c.cmd("hfrx on")
+        c.cmd("app cw")
         time.sleep(2.0)
-        c.cmd(f"hfrx {f} cw")
+        c.cmd(f"hf {f} cw")
         time.sleep(1.5)
         c.cmd("cw send PARIS PARIS PARIS PARIS")
         time.sleep(1.5)
         meas["cw keying"] = rf_above_floor(f)
-        c.cmd("hfrx off")  # FT8 runs: the message must stop
+        c.cmd("app ft8")  # FT8 runs: the message must stop
         time.sleep(0.5)
-        meas["cw after hfrx off"] = rf_above_floor(f)
+        meas["cw after app ft8"] = rf_above_floor(f)
         time.sleep(8)  # the pause after the key
-        c.cmd("hfrx on")
+        c.cmd("app cw")
         time.sleep(2.0)
-        c.cmd(f"hfrx {f} cw")
+        c.cmd(f"hf {f} cw")
         time.sleep(1.5)
         c.cmd("cw send PARIS PARIS PARIS PARIS")
         c.cmd("halt")
         time.sleep(0.5)
         meas["cw halted before the key"] = rf_above_floor(f)
         r["cw"] = c.cmd("cw")
-        c.cmd("hfrx off")
-        c.cmd("mode wspr", timeout=15)
+        c.cmd("app wspr", timeout=35)
         out = c.cmd("tune on")
         meas["tune in WSPR"] = rf_above_floor(28124600 + 1444)
         r["tune_in_wspr"] = out
         c.cmd("halt")
-        c.cmd("mode ft8", timeout=15)
+        c.cmd("app ft8", timeout=35)
         wait_rx(c)
         time.sleep(30)  # the pause after the CW keys (and the WSPR attempt, if it keyed)
         c.cmd("band 10m")
@@ -514,13 +519,13 @@ def tx_stop(c, r):
         c.cmd("qso tx on")
         time.sleep(max(0, e0 + 3 - time.time()))
         meas["ft8 keying"] = rf_above_floor(DIAL + 1500)
-        c.cmd("mode ft4")
+        c.cmd("app ft4")
         time.sleep(0.5)
-        meas["ft8 after mode ft4"] = rf_above_floor(DIAL + 1500)
+        meas["ft8 after app ft4"] = rf_above_floor(DIAL + 1500)
         r["qso_after"] = c.cmd("qso")[:1]
         c.cmd("halt")
         c.cmd("qso clear")
-        c.cmd("mode ft8")
+        c.cmd("app ft8")
     r["above_floor_db"] = meas
     assert meas["cw keying"] > 30 and meas["ft8 keying"] > 30, f"no RF where it should be: {meas}"
     bad = {k: v for k, v in meas.items() if "keying" not in k and v > 10}
@@ -529,7 +534,7 @@ def tx_stop(c, r):
 
 
 @test("radio", "hackrf")
-def hfrx_tune(c, r):
+def hf_tune(c, r):
     """HF receiver: the HackRF's carrier heard as the tone it should be in USB and LSB (+-250 Hz: the Si4732's kHz
     grid error, coarse calibration only), AM shows the carrier on the signal level; FT8 decodes nothing meanwhile
     and decodes again after. Ends back on FT8."""
@@ -537,12 +542,12 @@ def hfrx_tune(c, r):
              (3700000, "lsb", 3698500), (14200500, "usb", 14201500)]
     res = []
     try:
-        c.cmd("hfrx on")
+        c.cmd("app hf")
         time.sleep(2.0)
         assert info(c, "app") == "HF_receiver", c.cmd("info")
         last0 = rx_last_slot(c)
         for dial, mode, car in cases:
-            c.cmd(f"hfrx {dial} {mode}")
+            c.cmd(f"hf {dial} {mode}")
             time.sleep(1.5)
             h = RF.carrier(car)
             try:
@@ -552,20 +557,20 @@ def hfrx_tune(c, r):
                 h.stop()
             time.sleep(0.3)
             res.append({"dial": dial, "mode": mode, "carrier": car - dial, "tone": hz, "std": std, "pk_db": pk})
-        c.cmd("hfrx 7300000 am")  # AM: the signal level with and without the carrier
+        c.cmd("hf 7300000 am")  # AM: the signal level with and without the carrier
         time.sleep(2.0)
-        q0 = int(field(c.cmd("hfrx"), "rssi"))
+        q0 = int(field(c.cmd("hf"), "rssi"))
         h = RF.carrier(7300000)
         try:
             time.sleep(1.5)
-            q1 = int(field(c.cmd("hfrx"), "rssi"))
+            q1 = int(field(c.cmd("hf"), "rssi"))
         finally:
             h.stop()
         r["am_rssi"] = [q0, q1]
         time.sleep(16)  # a whole slot with the HF receiver: not decoded
         r["ft8_last_slot"] = [last0, rx_last_slot(c)]
     finally:
-        c.cmd("hfrx off")
+        c.cmd("app ft8")
     r["tones"] = res
     r["ft8_back_s"] = ft8_decodes_again(c, r["ft8_last_slot"][1])
     assert info(c, "app") == "FT8"
@@ -610,9 +615,9 @@ def cw_tx(c, r):
     total_s = sum(ms for _, ms in want) / 1000
     with changed(c, power="2"):
         try:
-            c.cmd("hfrx on")
+            c.cmd("app cw")
             time.sleep(2.0)
-            c.cmd(f"hfrx {f} cw")
+            c.cmd(f"hf {f} cw")
             c.cmd(f"cw wpm {wpm}")
             c.cmd("cw weight 50")
             time.sleep(1.5)
@@ -646,7 +651,7 @@ def cw_tx(c, r):
                 r["width40_hz"], r["peak_hz"] = RF.cw_width(f"{d}/cw.iq", 250_000, t_on, t_on + want_span / 1000)
         finally:
             c.cmd("halt")
-            c.cmd("hfrx off")
+            c.cmd("app ft8")
     assert r["elements"][0] == r["elements"][1], f"elements {r['elements']}"
     assert abs(r["wpm"] - wpm) <= wpm * 0.02, f"WPM {r['wpm']}"
     assert r["keyup_dbc"] < -30, f"key-up only {r['keyup_dbc']} dB under key-down"
@@ -666,7 +671,7 @@ def ftx_rx(c, r, mode, slots=8):
     wait_rx(c)
     r["fw"] = fw_of(c)
     c.cmd("qso clear")
-    c.cmd(f"mode {mode}", timeout=15)
+    c.cmd(f"app {mode}", timeout=35)
     c.cmd("band 10m")
     out = []
     with changed(c, calauto="0", timeauto="0", uart="1"):
@@ -689,7 +694,7 @@ def ftx_rx(c, r, mode, slots=8):
                         "ms": int(field([s], "ms")) if s else None, "per_level": per, "S": s})
             print(f"      slot {seed} {hms}: {len(want & got)}/{m['n']} " +
                   " ".join(f"{k:+d}:{v[0]}/{v[1]}" for k, v in per.items()) + f" ms {out[-1]['ms']}", flush=True)
-    c.cmd(f"mode ft8", timeout=15)
+    c.cmd("app ft8", timeout=35)
     hit = sum(x["hit"] for x in out)
     r["slots"] = out
     r["decoded"] = f"{hit}/{m['n'] * len(out)}"
@@ -728,7 +733,7 @@ def wspr_rx_regression(c, r):
     wait_rx(c)
     r["fw"] = fw_of(c)
     c.cmd("qso clear")
-    c.cmd("mode wspr", timeout=15)
+    c.cmd("app wspr", timeout=35)
     c.cmd("band 10m")
     dial = 28_124_600
     periods = []
@@ -757,12 +762,12 @@ def wspr_rx_regression(c, r):
                       " ".join(f"{want[m]:+d}:{e:+d}" for m, e in snr_err.items()) + f", ms {periods[-1]['ms']}",
                       flush=True)
     finally:
-        c.cmd("mode ft8", timeout=15)
-    back = c.cmd("mode")
+        c.cmd("app ft8", timeout=35)
+    back = c.cmd("app")
     hit = sum(x["hit"] for x in periods)
     r["periods"] = periods
     r["decoded"] = f"{hit}/{6 * len(periods)}"
-    assert any("mode ft8" in x for x in back), f"FT8 not back: {back}"
+    assert any("app FT8" in x for x in back), f"FT8 not back: {back}"
     missing = [x["hms"] for x in periods if x["WS"] is None]
     assert not missing, f"no period line (WS) for {missing}"
     r["ms_max"] = max(x["ms"] for x in periods)
@@ -811,13 +816,13 @@ def ftx_tx(c, r, mode):
     wait_rx(c)
     r["fw"] = fw_of(c)
     c.cmd("qso clear")
-    c.cmd(f"mode {mode}", timeout=15)
+    c.cmd(f"app {mode}", timeout=35)
     c.cmd("band 10m")
     runs = {}
     try:
         with changed(c, calauto="0", timeauto="0", txhz=str(hz), cqslot="1st", power="0") as old:
-            out = " ".join(c.cmd("mode"))
-            assert f"mode {mode}" in out, f"mode: {out!r}"
+            out = " ".join(c.cmd("app"))
+            assert f"app {mode.upper()} " in out, f"app: {out!r}"
             for power in ("0", "2"):  # Low, High
                 c.cmd(f"set power {power}")
                 sync_clock(c)
@@ -843,7 +848,7 @@ def ftx_tx(c, r, mode):
     finally:
         c.cmd("halt")
         c.cmd("qso clear")
-        c.cmd("mode ft8", timeout=15)
+        c.cmd("app ft8", timeout=35)
     r["runs"] = runs
     want = f"CQ {old.get('call', '')} {old.get('grid', '')}"
     for name, x in runs.items():
@@ -1133,8 +1138,8 @@ def si_grid(c, r):
     assert v[len(v) // 2] < 10 and v[-1] < 80, f"jumps left with the table: {v}"
 
 
-QUICK = ["version", "temp_sensor", "region", "home_nav", "ui_screens", "mode_switch", "settings_persist",
-         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hfrx_tune", "cw_tx", "ft8_tx_decode", "ft4_tx_decode",
+QUICK = ["version", "temp_sensor", "region", "home_nav", "ui_screens", "app_switch", "settings_persist",
+         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_tx", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
 VOLATILE = {"fw", "clock", "grid"}
@@ -1146,12 +1151,8 @@ def prep(c):
     """the state every test starts from: TX off, FT8 running, Home"""
     c.cmd("halt")
     if info(c, "app") != "FT8":
-        c.cmd("mode ft8", timeout=15)
-    for _ in range(3):
-        if info(c, "screen") == "home" and info(c, "ask") in ("-", None):
-            break
-        c.cmd("key back")
-        time.sleep(0.3)
+        c.cmd("app ft8", timeout=35)
+    c.cmd("app home")
 
 
 def settings_guard(c, before):

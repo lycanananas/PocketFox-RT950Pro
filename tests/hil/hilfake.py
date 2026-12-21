@@ -26,7 +26,7 @@ def _err(msg):
 
 TILES = {"1": "FT8", "2": "FT4", "3": "WSPR", "4": "CW", "5": "FM", "6": "HF_receiver", "7": "Log", "8": "Settings",
          "9": "About"}
-MODE_APPS = {"FT8": "rx", "FT4": "rx", "WSPR": "wspr", "CW": "hfrx", "HF_receiver": "hfrx"}
+MODE_APPS = {"FT8": "rx", "FT4": "rx", "WSPR": "wspr", "CW": "hf", "HF_receiver": "hf"}
 OTHER = {"Log": "log", "Settings": "menu", "About": "about"}
 CUSTOM_BAND = {"custom2": 11, "custom3": 12, "custom4": 13}
 BANDS = {"17m": (0, 18100000), "15m": (1, 21074000), "12m": (2, 24915000), "10m": (3, 28074000)}
@@ -129,22 +129,34 @@ class FakeConsole:
             self.c_halt(None)  # the firmware's ui_run_app: qso_halt on every switch
             self.app = app
 
-    def c_mode(self, a):
+    def c_app(self, a):
+        names = {"ft8": "FT8", "ft4": "FT4", "wspr": "WSPR", "cw": "CW", "hf": "HF_receiver", "log": "Log",
+                 "settings": "Settings", "about": "About", "home": "home"}
         if len(a) > 1:
-            self._run({"ft8": "FT8", "ft4": "FT4", "wspr": "WSPR"}[a[1]])
-        if self.app == "WSPR":
-            return ["mode wspr, period 1 rows 0, last 0 dec 0 cand 0 ms 0"]
-        return [f"mode {'ft4' if self.app == 'FT4' else 'ft8'}, slot {7500 if self.app == 'FT4' else 15000} ms"]
+            if a[1] not in names:
+                _err("ERR app: not in this version")
+            t = names[a[1]]
+            self.ask = None
+            if t == "home":
+                self.screen = "home"
+            elif t in MODE_APPS:
+                self._run(t)
+                self.screen = MODE_APPS[t]
+                if t == "CW":
+                    self.hf["mode"] = "cw"
+            else:
+                self.screen = OTHER[t]
+        slot = {"FT8": " slot 15000 ms", "FT4": " slot 7500 ms"}.get(self.app, "")
+        return [f"app {self.app} screen {self.screen}{slot}"]
 
-    def c_hfrx(self, a):
-        if len(a) > 1 and a[1] in ("on", "off"):
-            self._run("HF_receiver" if a[1] == "on" else "FT8")
-        elif len(a) > 1:
+    def c_wspr(self, a):
+        return [f"wspr {'on' if self.app == 'WSPR' else 'off'} period 1 rows 0, last 0 dec 0 cand 0 ms 0"]
+
+    def c_hf(self, a):
+        if len(a) > 1:
             self.hf = {"hz": int(a[1]), "mode": a[2] if len(a) > 2 else self.hf["mode"]}
-            if self.hf["mode"] == "cw" and self.app == "HF_receiver":
-                self.app = "HF_receiver"
         on = self.heard is not None and abs(self.heard - self.hf["hz"]) < 5000
-        return [f"hfrx {self.hf['hz']} {self.hf['mode']} rssi {40 if on else 2} snr 0"]
+        return [f"hf {self.hf['hz']} {self.hf['mode']} rssi {40 if on else 2} snr 0"]
 
     def c_tone(self, a):
         if self.heard is None:
@@ -164,8 +176,8 @@ class FakeConsole:
 
     def c_cw(self, a):
         if len(a) > 2 and a[1] == "send":
-            if self.app != "HF_receiver":
-                _err("ERR cw: run the HF receiver")
+            if self.app not in ("HF_receiver", "CW"):
+                _err("ERR cw: run the CW app (app cw)")
             self.cw_busy, self.keyed = True, "cw"
         elif len(a) == 1:
             busy, self.cw_busy = self.cw_busy, False  # done by the next look
