@@ -47,7 +47,7 @@ static const txmode_t *txm(void) { return rx_ft4() ? &tx4 : &tx8; }
 extern ftx_callsign_hash_interface_t rx_hash_if;
 
 /* The message's symbols; NULL if ready, else why not. Also called by the decode task (ftxradio_recheck). */
-static const char *tx_encode(const char *text, uint8_t *sym)
+static const char *tx_encode(const char *text, bool ft4, uint8_t *sym)
 {
     ftx_message_t msg;
     if (!cfg.call[0]) {
@@ -63,7 +63,7 @@ static const char *tx_encode(const char *text, uint8_t *sym)
     if (ftx_message_decode(&msg, &rx_hash_if, back, &offs) != FTX_MESSAGE_RC_OK || strcmp(back, text) != 0) {
         return "TX: message not encodable";
     }
-    if (rx_ft4()) {
+    if (ft4) {
         ft4_encode(msg.payload, sym);
     } else {
         ft8_encode(msg.payload, sym);
@@ -71,15 +71,14 @@ static const char *tx_encode(const char *text, uint8_t *sym)
     return NULL;
 }
 
-static const char *tx_params(const char *text, uint16_t hz, ftxtx_t *p, uint8_t *sym)
+static const char *tx_params(const char *text, uint16_t hz, bool ft4, ftxtx_t *p, uint8_t *sym)
 {
-    const char *why = tx_encode(text, sym);
+    const char *why = tx_encode(text, ft4, sym);
     if (why) {
         return why;
     }
     /* carrier on a 10 Hz step: tone 0 = carrier + 55.5..65.5 Hz. FT4's tones (3 x 20.83 Hz) need more than the
      * mantissa's 256 steps at exponent 2: exponent 3 (twice the deviation per step), tone 0 = carrier + 112..121 Hz */
-    bool ft4 = rx_ft4();
     float b = ft4 ? 2.0f * FTXTX_TONE_B : FTXTX_TONE_B;
     uint32_t lo = ft4 ? 112u : 56u;
     uint32_t want = band_dial(cfg.band) + hz; /* tone 0, Hz */
@@ -123,6 +122,7 @@ static uint32_t tx_first_sym(uint32_t pos, uint32_t *at_ms)
 static uint8_t swap_sym[FTX_SYMBOLS_MAX];
 static char swap_text[36];
 static volatile bool swap_posted;
+static volatile bool tx_ft4; /* the mode of the transmission on air (read once per transmission: a swap keeps it) */
 
 void ftxradio_recheck(int32_t decoded_slot)
 {
@@ -134,7 +134,7 @@ void ftxradio_recheck(int32_t decoded_slot)
     if (!qso_text_now(s.tx_slot, text) || !strcmp(text, s.tx_text)) {
         return;
     }
-    if (tx_encode(text, swap_sym) != NULL) {
+    if (tx_encode(text, tx_ft4, swap_sym) != NULL) {
         return;
     }
     /* post it only to the transmission it was made for: transmit() clears any swap when it starts the next one */
@@ -164,13 +164,14 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     ftxtx_swap_clear();
     swap_posted = false;
     ftxtx_abort = false;
+    tx_ft4 = rx_ft4();
     radio_rs.tx_slot = slot;
     strncpy(radio_rs.tx_text, text, sizeof radio_rs.tx_text - 1u);
     radio_rs.tx_ms = 0;
     radio_rs.tx_first = 0;
     radio_rs.state = RS_TX;
     xSemaphoreGive(radio_lock);
-    const char *why = tx_params(text, hz, &p, sym);
+    const char *why = tx_params(text, hz, tx_ft4, &p, sym);
     if (why) {
         radio_set_state(RS_RX, why);
         qso_tx_done(slot, text, -100, 0, false);

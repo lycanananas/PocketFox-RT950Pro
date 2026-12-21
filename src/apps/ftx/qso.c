@@ -530,6 +530,13 @@ void qso_pick(uint8_t step)
     xSemaphoreGive(lock);
 }
 
+void qso_set_tx_quiet(bool on)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    q.tx_enabled = on && q.active;
+    xSemaphoreGive(lock);
+}
+
 void qso_set_tx(bool on)
 {
     xSemaphoreTake(lock, portMAX_DELAY);

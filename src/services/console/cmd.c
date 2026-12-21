@@ -220,6 +220,17 @@ static void cmd_cw(const args_t *a)
     ok();
 }
 
+/* a name as one console word: spaces as _ (the HIL tests read "app HF_receiver") */
+static void word_of(char *out, size_t n, const char *s)
+{
+    snprintf(out, n, "%s", s);
+    for (char *c = out; *c; c++) {
+        if (*c == ' ') {
+            *c = '_';
+        }
+    }
+}
+
 static void cmd_info(const args_t *a)
 {
     (void)a;
@@ -249,7 +260,10 @@ static void cmd_info(const args_t *a)
         gs.on ? (gs.fix ? "fix" : gs.heard ? "searching" : "no data") : "off", "", gs.sats, gs.grid[0] ? gs.grid : "-",
         (unsigned long)gs.sets, (long)gs.last_ms, utc_source_name());
     OUT("radio %s last_err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
-    OUT("ui screen %s app %s region %d\r\n", ui_screen_name(), ui_app_name(), settings_region() + 1);
+    char app[16], ask[16];
+    word_of(app, sizeof app, ui_app_name());
+    word_of(ask, sizeof ask, ui_ask_name());
+    OUT("ui screen %s app %s ask %s region %d\r\n", ui_screen_name(), app, ask, settings_region() + 1);
     ok();
 }
 

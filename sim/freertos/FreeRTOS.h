@@ -10,6 +10,7 @@ typedef long BaseType_t;
 typedef unsigned long UBaseType_t;
 typedef void *TaskHandle_t;
 typedef void *SemaphoreHandle_t;
+#define configASSERT(x) ((void)(x))
 #define pdMS_TO_TICKS(ms) ((TickType_t)(ms))
 #define portTICK_PERIOD_MS 1u
 #define portMAX_DELAY 0xFFFFFFFFu

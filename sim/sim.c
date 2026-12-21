@@ -159,6 +159,7 @@ void radio_calibrate(void) {}
 static int32_t tune_ms = -1;
 void radio_tune(bool on) { tune_ms = on ? 30000 : -1; }
 int32_t radio_tune_left_ms(void) { return tune_ms; }
+bool radio_tx_pending(void) { return false; }
 uint32_t ftxradio_tx_wait_ms(int parity)
 {
     uint64_t now = utc_ms();

@@ -20,6 +20,7 @@
 #include "wsprrx.h"
 
 #include "FreeRTOS.h"
+#include "semphr.h"
 #include "task.h"
 
 #include <math.h>
@@ -2085,12 +2086,16 @@ static const chip_t ch_cw2[] = {{"1-4", "Send"}, {"PTT", "Stop"}, {"BACK", "Home
 
 static bool hf_app(void) { return apps_running() == APP_HFRX || apps_running() == APP_CW; }
 
+static SemaphoreHandle_t run_lock; /* ui_run_app: made in ui_start, before the scheduler */
+
 void ui_run_app(int id)
 {
+    xSemaphoreTake(run_lock, portMAX_DELAY); /* the UI task and the console both switch apps */
     int was = apps_running();
     apps_switch(id);
     int now = apps_running();
     if (now != was) {
+        qso_halt(); /* no QSO, CW message or tuning carrier goes on into another app (FT8 <-> FT4: other slots) */
         /* the digital modes share the receive path: its mode, the presets' frequencies, the radio there */
         if (was == APP_WSPR) {
             wspr_rx_stop();
@@ -2098,7 +2103,6 @@ void ui_run_app(int id)
         band_set_mode(now == APP_FT4 ? BAND_FT4 : now == APP_WSPR ? BAND_WSPR : BAND_FT8);
         rx_set_ft4(now == APP_FT4);
         if (now == APP_WSPR) {
-            qso_halt(); /* no FT8 QSO goes on under WSPR */
             wspr_rx_start();
         }
         if (now == APP_FT8 || now == APP_FT4 || now == APP_WSPR) {
@@ -2114,6 +2118,7 @@ void ui_run_app(int id)
         }
     }
     radio_hfrx(hf_app());
+    xSemaphoreGive(run_lock);
 }
 
 /* ---- WSPR ---- */
@@ -2535,7 +2540,7 @@ static void on_key(const key_ev_t *e)
         if (e->kind == KE_PRESS) {
             if (radio_tune_left_ms() >= 0) {
                 radio_tune(false);
-            } else if (rs.state == RS_TX || qso_get().tx_enabled) {
+            } else if (rs.state == RS_TX || qso_get().tx_enabled || radio_tx_pending()) {
                 if (cfg.uart_log) {
                     console_printf("K halt by PTT\r\n");
                 }
@@ -2879,10 +2884,19 @@ static void ui_task(void *arg)
 const char *ui_screen_name(void)
 {
     static const char *const n[] = {"rx",     "waterfall", "qso",   "detail", "menu", "status",
-                                    "help",   "about",     "clock", "log",    "log-qso", "home", "hfrx"};
+                                    "help",   "about",     "clock", "log",    "log-qso", "home", "hfrx", "wspr"};
+    _Static_assert(sizeof n / sizeof n[0] == SC_WSPR + 1, "a name for every screen");
     return (unsigned)scr < sizeof n / sizeof n[0] ? n[scr] : "?";
 }
 
 const char *ui_app_name(void) { return apps_running() >= 0 ? app_info[apps_running()].label : "-"; }
 
-void ui_start(void) { xTaskCreate(ui_task, "ui", 768, NULL, PRIO_UI, NULL); }
+/* The app "Switch to X?" asks about (console names: spaces as _), or "-" */
+const char *ui_ask_name(void) { return home_ask >= 0 ? app_info[home_ask].label : "-"; }
+
+void ui_start(void)
+{
+    run_lock = xSemaphoreCreateMutex(); /* at start: the heap has room (ld ASSERT) */
+    configASSERT(run_lock);
+    xTaskCreate(ui_task, "ui", 768, NULL, PRIO_UI, NULL);
+}

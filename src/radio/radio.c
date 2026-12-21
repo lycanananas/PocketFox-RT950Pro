@@ -155,15 +155,22 @@ void radio_speaker(bool on)
 /* ---- tuning carrier ---- */
 static volatile bool tune_req, tune_on;
 static volatile uint32_t tune_left_ms;
+/* radio_halt() counts here; a tune or CW request keeps the count it was made at and is not keyed if a halt came
+ * after it (a halt between the request and the key would otherwise be lost: the key clears ftxtx_abort). */
+static volatile uint32_t halt_epoch, tune_epoch, cw_epoch;
+static volatile bool cw_req;
 
 void radio_tune(bool on)
 {
     if (on) {
+        tune_epoch = halt_epoch;
         tune_req = true;
     } else {
-        ftxtx_abort = true;
+        radio_halt();
     }
 }
+
+bool radio_tx_pending(void) { return tune_req || cw_req; }
 
 int32_t radio_tune_left_ms(void) { return tune_on ? (int32_t)tune_left_ms : -1; }
 
@@ -179,9 +186,18 @@ static void tune(void)
         radio_set_state(RS_RX, "Tune: wait, pause after TX");
         return;
     }
-    qso_halt(); /* the sequencer stays off while tuning */
+    if (rx_sink_active()) {
+        radio_set_state(RS_RX, "Tune: not while WSPR runs");
+        return;
+    }
+    uint32_t ep = tune_epoch;
+    qso_set_tx_quiet(false); /* the sequencer stays off while tuning (not radio_halt(): that would stop this) */
     rx_skip_slot(utc_slot());
-    ftxtx_abort = false;
+    ftxtx_abort = false; /* a halt from here on stops the key loop */
+    if (ep != halt_epoch) {
+        radio_set_state(RS_RX, "Tune: stopped");
+        return;
+    }
     radio_speaker(false);
     radio_tx_begin((uint16_t)(1500u - 56u));
     if (path_set(PATH_HF) != PATH_OK) {
@@ -272,6 +288,9 @@ const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12)
 
 void radio_halt(void)
 {
+    halt_epoch++;
+    tune_req = false;
+    cw_req = false;
     ftxtx_abort = true;
 }
 
@@ -293,8 +312,10 @@ int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bf
 
 void radio_hfrx(bool on)
 {
+    if (on != hf_want) {
+        qso_halt(); /* on: FT8 stops, no TX enable left behind; off: a CW message stops */
+    }
     if (on && !hf_want) {
-        qso_halt(); /* FT8 stops: no TX enable left behind */
         hf_new = true;
     }
     hf_want = on;
@@ -384,7 +405,6 @@ static void hf_apply(void)
 /* ---- CW (test keyer): text sent on the HF receiver's frequency in CW mode, at cfg.power ---- */
 #define CW_RISE_US 5000u /* raised-cosine edges */
 static char cw_buf[64];
-static volatile bool cw_req;
 static int cw_wpm = 20, cw_weight = 50;
 static const char *cw_err;
 
@@ -394,6 +414,7 @@ bool radio_cw_send(const char *text)
         return false;
     }
     snprintf(cw_buf, sizeof cw_buf, "%s", text);
+    cw_epoch = halt_epoch;
     cw_req = true;
     return true;
 }
@@ -456,7 +477,12 @@ static void cw_send(void)
         radio_set_state(RS_RX, cw_err);
         return;
     }
-    ftxtx_abort = false;
+    ftxtx_abort = false; /* a halt from here on stops the elements (cw_put) */
+    if (cw_epoch != halt_epoch) {
+        cw_err = "CW: stopped";
+        radio_set_state(RS_RX, cw_err);
+        return;
+    }
     radio_speaker(false);
     radio_tx_begin(HFRX_CW_PITCH);
     if (path_set(PATH_HF) != PATH_OK) {

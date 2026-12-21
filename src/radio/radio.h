@@ -40,7 +40,8 @@ bool radio_set_custom(int i, uint32_t hz, bool use);
 void radio_cal_mode(int drive); /* -1: BK stage B1 without the PA (default); else the PA at this drive */
 void radio_tune(bool on);       /* steady carrier for an antenna tuner: on (30 s at most) / off now */
 int32_t radio_tune_left_ms(void); /* ms of tuning left, -1 when not tuning */
-void radio_halt(void);          /* stops a transmission at once (and the sequencer's TX enable) */
+void radio_halt(void);          /* stops a transmission at once, and a tune or CW request not yet keyed */
+bool radio_tx_pending(void);    /* a tune or CW request not yet keyed (PTT stops it) */
 void radio_speaker_ready(void); /* the speaker may come on (after the boot splash) */
 bool radio_busy(void);          /* keyed or calibrating */
 /* (test) receive on BK4829 `chip` (-1: back to the Si4732) at hz with a bkrx profile and REG_48 AF gain (12 bits).
