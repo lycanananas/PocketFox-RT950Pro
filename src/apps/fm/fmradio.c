@@ -192,7 +192,7 @@ static void key(void)
     } else if (fm_band_of(hz) != vfo_band(v)) {
         err = "TX: shift leaves the band";
     }
-    txleak_fm_t f = {chip, hz, power_drive(c->power, hz), mic_word(), !c->wide, 0, 0, 0};
+    txleak_fm_t f = {chip, hz, power_drive(c->power, hz), mic_word(), !c->wide, 0, 0, 0, fm_tot_ms()};
     if (!err && !f.drive) {
         err = "TX: no power value for this frequency";
     }
@@ -336,7 +336,7 @@ void fm_poll(void)
         if (!ptt_down || !txleak_keyed() || ftxtx_abort) {
             ftxtx_abort = false;
             if (!txleak_keyed()) {
-                err = "TX: time-out (3 minutes)";
+                err = "TX timeout: release PTT";
             }
             unkey();
             ptt_latched = ptt_down; /* a time-out: release PTT first */

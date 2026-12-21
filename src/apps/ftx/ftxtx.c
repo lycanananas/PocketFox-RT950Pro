@@ -120,7 +120,7 @@ static int32_t key_tone(uint32_t hz, uint8_t m, int drive, uint32_t max_ms)
     if (cal_on) {
         return -1;
     }
-    chip_now = 1;
+    chip_now = drive >= 0 ? txleak_pa_chip(hz) : 1; /* tune: the band's chip; calibration: chip 1 */
     for (size_t i = 0; i < sizeof saved_regs; i++) {
         cal_old[i] = bk_read(CHIP, saved_regs[i]);
     }
@@ -240,7 +240,7 @@ int ftxtx_run(const ftxtx_t *p, uint32_t *keyed_ms)
     TickType_t t_key = xTaskGetTickCount();
     /* The tone on (offset 0: the key resets its phase) and turning before the PA ramp, so nothing goes out at the
      * bare carrier: a 103 ms glide up to tone sym[0] while the PA comes up. */
-    txleak_err_t e = txleak_start_pa(p->hz, p->drive, TXPA_LONG_MAX_MS, TONE_ON, PHASE_WORD);
+    txleak_err_t e = txleak_start_pa(p->hz, p->drive, p->ft4 ? TXPA_FT4_MAX_MS : TXPA_LONG_MAX_MS, TONE_ON, PHASE_WORD);
     if (e != TXLEAK_OK) {
         rc = -2 - (int)e;
     } else {

@@ -167,6 +167,11 @@ bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
 
 const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
 const char *const cw_keyer_names[CWK_TYPES] = {"Off", "Iambic B", "Iambic A", "Straight"};
+
+const uint16_t tx_tot_s[TX_TOTS] = {30, 60, 120, 180, 300, 600};
+int tx_tot_index(uint8_t v, int dflt) { return v >= 1u && v <= TX_TOTS ? v - 1 : dflt; }
+uint32_t cw_tot_ms(void) { return tx_tot_s[tx_tot_index(cfg.cw_tot, 1)] * 1000u; }
+uint32_t fm_tot_ms(void) { return tx_tot_s[tx_tot_index(cfg.fm_tot, 3)] * 1000u; }
 const char *const sidetone_names[ST_TYPES] = {"Medium", "Off", "Low", "High"};
 
 static const int16_t cw_filter_w[CWF_TYPES] = {500, 1000, 1200, 2200, 3000};
@@ -292,6 +297,12 @@ bool settings_load(void)
     hfrx_mend(&cfg.hf_cw, true);
     if (cfg.cw_keyer >= CWK_TYPES) {
         cfg.cw_keyer = CWK_OFF;
+    }
+    if (cfg.cw_tot > TX_TOTS) {
+        cfg.cw_tot = 0;
+    }
+    if (cfg.fm_tot > TX_TOTS) {
+        cfg.fm_tot = 0;
     }
     if (cfg.sidetone >= ST_TYPES) {
         cfg.sidetone = ST_MID;

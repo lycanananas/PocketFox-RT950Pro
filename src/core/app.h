@@ -73,6 +73,13 @@ extern const char *const cw_filter_names[CWF_TYPES]; /* "500 Hz", "1.0 kHz", ...
 #define CW_PITCH_MAX     800
 #define CW_PITCH_DEFAULT 600
 int cw_pitch_hz(void); /* cfg.cw_pitch10 checked */
+/* TX timeouts of the voice / hand modes (Settings > CW, Settings > FM): 30 s .. 10 min. The digital modes have
+ * fixed ones (FT8 15 s, FT4 7 s, WSPR 112 s, tune 30 s: the message and a margin). */
+#define TX_TOTS 6
+extern const uint16_t tx_tot_s[TX_TOTS]; /* 30, 60, 120, 180, 300, 600 */
+int tx_tot_index(uint8_t v, int dflt);   /* a cw_tot / fm_tot value as a tx_tot_s index */
+uint32_t cw_tot_ms(void);
+uint32_t fm_tot_ms(void);
 int cw_filter_by_hz(int hz); /* 500, 1000, 1200, 2200, 3000 -> cw_filter_t; -1 none */
 int cw_filter_hz(void);      /* cfg.cw_filter's width, Hz */
 
@@ -158,7 +165,9 @@ typedef struct {
     uint8_t cw_keyer;     /* cw_keyer_t */
     uint8_t wspr_tx_pct;  /* WSPR: percent of the 2-minute periods we transmit in; 0 receive only */
     uint8_t sidetone;     /* sidetone_t */
-    uint8_t rsv[8];
+    uint8_t cw_tot;       /* CW TX timeout: tx_tot_s index + 1; 0: 1 minute */
+    uint8_t fm_tot;       /* FM TX timeout: tx_tot_s index + 1; 0: 3 minutes */
+    uint8_t rsv[6];
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;

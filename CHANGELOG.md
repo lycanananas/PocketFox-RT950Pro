@@ -9,6 +9,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.6 (unreleased)
 
 ### Changed
+- TX time limits per mode: FT8 15 s, FT4 7 s, tune 30 s, WSPR 112 s (fixed); CW 1 minute and FM 3 minutes by
+  default, set in Settings > CW / FM > TX time limit (30 s to 10 minutes; console `set cwtot` / `set fmtot`, seconds).
 - FT8 and FT4 on 2 m (144.174 / 144.170 MHz) and FT8 on 70 cm (432.174 MHz), WSPR on 2 m (144.489) and 70 cm
   (432.300): the BK4829s receive (both sidebands) and transmit there, no calibration (one chip does both). The bands
   follow 10 m in the band list. The settings are reset once (new layout). HIL tests `ftx_tx_vu`, `ftx_rx_vu`.

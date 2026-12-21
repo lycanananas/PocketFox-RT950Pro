@@ -213,7 +213,7 @@ static void tune(void)
     }
     radio_speaker(false);
     radio_tx_begin((uint16_t)(1500u - 56u));
-    if (path_set(PATH_HF) != PATH_OK) {
+    if (path_set(radio_dial_path(band_dial(cfg.band))) != PATH_OK) {
         radio_tx_end();
         radio_set_state(RS_RX, "Tune: relay");
         return;
@@ -597,7 +597,7 @@ static uint32_t cw_key_begin(const char *what)
     snprintf(radio_rs.tx_text, sizeof radio_rs.tx_text, "CW %.32s", what);
     radio_rs.tx_slot = utc_slot();
     xSemaphoreGive(radio_lock);
-    txleak_err_t e = txleak_start_pa(f, 0, TXPA_CW_MAX_MS, 0, 0); /* keyed, the PA at 0: key up */
+    txleak_err_t e = txleak_start_pa(f, 0, cw_tot_ms(), 0, 0); /* keyed, the PA at 0: key up */
     if (e != TXLEAK_OK) {
         cw_err = txleak_strerror(e);
         txleak_stop();
@@ -614,11 +614,14 @@ static void cw_key_end(bool stopped)
 {
     txleak_pa_level(0, CW_RISE_US);
     dac1_tone_gate(false);
-    uint32_t held = txleak_keyed_ms();
+    bool timed_out = !txleak_keyed(); /* the guard ended the key: the TX timeout (Settings > CW) */
+    uint32_t held = timed_out ? cw_tot_ms() : txleak_keyed_ms();
     txleak_stop();
     st_end();
     if (stopped) {
         cw_err = "CW: stopped";
+    } else if (timed_out) {
+        cw_err = "CW: TX timeout";
     }
     ftxtx_abort = false;
     xSemaphoreTake(radio_lock, portMAX_DELAY);

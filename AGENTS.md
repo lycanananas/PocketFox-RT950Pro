@@ -122,10 +122,10 @@
   alone. The program stays below 0x080EF800 (linker LENGTH 946K).
 - RF relay: switch only when muted, 10 ms settle, at most 10 switches per minute.
 - PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
-  FT8 messages (key <= 15 s), the tuning carrier (key <= 30 s) and CW (one transmission; no time limit by the
-  maintainer's decision of 2026-12-20, a 10-minute guard against a stuck key; the MCU temperature logged in every
-  CW TX test), WSPR (key <= 112 s, approved by the maintainer 2026-12-21) and FM voice (key <= 180 s, FM with TX
-  asked for 2026-12-21; `txleak_start_fm`, VHF / UHF TX selects PB1 / PE7 only there) only inside the amateur
+  TX timeouts per mode (the maintainer, 2026-12-21): FT8 messages (key <= 15 s), FT4 (<= 7 s), the tuning carrier
+  (<= 30 s), WSPR (<= 112 s), all fixed; CW (one transmission, 1 minute by default) and FM voice (3 minutes by
+  default) set in Settings, 30 s to 10 minutes; the MCU temperature logged in every TX test (FM with TX asked for
+  2026-12-21; `txleak_start_fm`, VHF / UHF TX selects PB1 / PE7 only there) only inside the amateur
   bands `bandplan.c` marks `tx_hw` (17/15/12/10 m, and 2 m / 70 cm since their spectrum measurement of 2026-12-21,
   agent-docs/vhf-uhf-tx-spectrum.md); short calibration keys (<= 2 s) anywhere 18-30 MHz, then 2 s off. No pause after a PA key: the
   "off at least as long as on" rule was dropped by the maintainer on 2026-12-21; the per-mode key limits stay.

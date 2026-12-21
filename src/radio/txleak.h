@@ -26,11 +26,13 @@
 #define TXLEAK_F_MAX    30010000u
 #define TXLEAK_VU_MIN   64000000u /* PA keys from here up: 2 m (chip 0, VHF path) and 70 cm (chip 1, UHF path) */
 #define TXPA_LONG_MAX_MS 15000u /* PA stage: an FT8 message (12.64 s), approved 2026-12-09 */
+#define TXPA_FT4_MAX_MS 7000u   /* PA stage: an FT4 message (5.04 s) and a margin (TX timeouts, 2026-12-21) */
 #define TXPA_TUNE_MAX_MS 30000u /* PA stage: a steady carrier for tuning an antenna tuner, asked for 2026-12-10 */
-#define TXPA_CW_MAX_MS  600000u /* PA stage: one CW transmission (the user: no CW TX limits, MCU temperature watched;
+#define TXPA_CW_MAX_MS  600000u /* the longest CW timeout the settings offer (cw_tot_ms) */ /* PA stage: one CW transmission (the user: no CW TX limits, MCU temperature watched;
                                  * this only stops a stuck key) */
 #define TXPA_WSPR_MAX_MS 112000u /* PA stage: a WSPR transmission (110.6 s), approved by the maintainer 2026-12-21 */
-#define TXPA_FM_MAX_MS  180000u /* PA stage: one FM voice transmission (time-out), FM with TX asked for 2026-12-21 */
+#define TXPA_FM_MAX_MS  600000u /* PA stage: one FM voice transmission, the longest timeout the settings offer
+                                 * (fm_tot_ms; 3 minutes by default), the maintainer 2026-12-21 */
 #define TXPA_DRIVE_MAX  0xFAu /* PA drive (DAC2, 8 bits) ceiling: the factory HF High level (user: full power, 2026-12-10) */
 
 typedef enum { TXLEAK_B0 = 0, TXLEAK_B1 = 1, TXLEAK_B1M = 2 } txleak_stage_t;
@@ -87,6 +89,7 @@ typedef struct {
     uint16_t reg51; /* 0: no sub-tone */
     uint16_t reg07;
     uint32_t dcs;   /* 0, or the 23-bit DCS word (REG_08) */
+    uint32_t max_ms; /* the TX timeout, at most TXPA_FM_MAX_MS (0: that) */
 } txleak_fm_t;
 txleak_err_t txleak_start_fm(const txleak_fm_t *f);
 /* REG_51 for receiving with a sub-tone: DCS detection needs bit 15 (which the interlock guards: it enables the

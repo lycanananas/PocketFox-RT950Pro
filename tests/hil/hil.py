@@ -397,7 +397,7 @@ def custom_freqs(c, r):
     time.sleep(1.0)
     g = settings(c)
     r["after_switch"] = {"band": g["band"], "custom2": g["custom2"]}
-    assert g["band"] == "11", g["band"]  # Custom 2 is band 11
+    assert g["band"] == "13", g["band"]  # Custom 2 is band 13
     for cmd, what in (("set custom2 0", "the Custom in use was cleared"), ("set custom1 0", "Custom 1 cleared"),
                       ("band custom3", "switched to a Custom not set")):
         try:
@@ -408,7 +408,7 @@ def custom_freqs(c, r):
     c.cmd("band custom 3 28190")  # sets Custom 3 and switches to it
     time.sleep(1.0)
     g = settings(c)
-    assert g["band"] == "12" and g["custom3"] == "28190", g
+    assert g["band"] == "14" and g["custom3"] == "28190", g
     c.cmd("band 10m")
     time.sleep(1.0)
     c.cmd("set custom2 0")
@@ -1953,6 +1953,7 @@ def main():
         keyer0 = settings(c).get("cwkeyer", "0")
         if keyer0 != "0":
             c.cmd("set cwkeyer off")
+            c.cmd("save")  # boot_home restarts the radio
         for n in names:
             needs, f = TESTS[n]
             r = {"test": n}

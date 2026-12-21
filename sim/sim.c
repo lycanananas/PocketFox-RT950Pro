@@ -66,6 +66,8 @@ bool dial_tx_ok(uint32_t d) { return d >= 28000000u && d < 29700000u; }
 int settings_region(void) { return cfg.region < REGIONS ? cfg.region : REGION_1; }
 const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
 const char *const cw_keyer_names[CWK_TYPES] = {"Off", "Iambic B", "Iambic A", "Straight"};
+const uint16_t tx_tot_s[TX_TOTS] = {30, 60, 120, 180, 300, 600};
+int tx_tot_index(uint8_t v, int dflt) { return v >= 1u && v <= TX_TOTS ? v - 1 : dflt; }
 const char *const sidetone_names[ST_TYPES] = {"Medium", "Off", "Low", "High"};
 /* the CW app: its decoder and calibration */
 static const char *cwrx_sim = "";

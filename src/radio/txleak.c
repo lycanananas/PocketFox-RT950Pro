@@ -317,7 +317,7 @@ txleak_err_t txleak_start_fm(const txleak_fm_t *f)
     taskENTER_CRITICAL();
     key_chip = chip;
     pa_mode = true;
-    key_max_ms = TXPA_FM_MAX_MS;
+    key_max_ms = f->max_ms && f->max_ms < TXPA_FM_MAX_MS ? f->max_ms : TXPA_FM_MAX_MS;
     key_tick = xTaskGetTickCount();
     armed = true;
     taskEXIT_CRITICAL();

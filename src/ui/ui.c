@@ -640,7 +640,7 @@ typedef enum {
     MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SPK, MI_SIG, MI_WF, MI_LIGHT, MI_BATT, MI_UART,
     MI_TUNE, MI_SAVE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4,
     MI_CW, MI_CWPITCH, MI_CWFILT, MI_CWWPM, MI_CWWEIGHT, MI_CWKEYER, MI_CWSIDE, MI_WSPRTX,
-    MI_FM, MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP, MI_FMPWR, MI_FMMIC, MI_COUNT
+    MI_FM, MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP, MI_FMPWR, MI_FMMIC, MI_CWTOT, MI_FMTOT, MI_COUNT
 } menu_item_t;
 static const char *const menu_names[MI_COUNT] = {
     "Callsign", "Locator", "Frequency", "Custom freqs", "TX power", "FT8", "General", "Advanced", "Clock", "QSO log",
@@ -649,7 +649,7 @@ static const char *const menu_names[MI_COUNT] = {
     "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot", "RX gain",
     "Chip preference", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
     "CW", "Pitch", "Filter", "Speed", "Weight", "Paddle", "Sidetone", "WSPR TX",
-    "FM", "Squelch", "Shift", "Tone TX", "Tone RX", "Width", "Step", "FM power", "Mic gain"};
+    "FM", "Squelch", "Shift", "Tone TX", "Tone RX", "Width", "Step", "FM power", "Mic gain", "TX time limit", "TX time limit"};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
     " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " FT8 preset or Custom 1-4",
@@ -670,7 +670,8 @@ static const char *const menu_hints[MI_COUNT] = {
     " Your key heard while sending", " WSPR periods sent, in WSPR app",
     " Squelch, tones, shift, power",   " 0 open, 9 strong signals only", " Repeater offset (selected VFO)",
     " Sub-tone sent: CTCSS or DCS",    " Squelch opens only with it",  " Narrow 12.5 or wide 25 kHz",
-    " Knob step (selected VFO)",       " TX power (selected VFO)",     " Microphone level 1-9"};
+    " Knob step (selected VFO)",       " TX power (selected VFO)",     " Microphone level 1-9",
+    " One transmission at most",       " One transmission at most"};
 /* More about the selected item, at the bottom of the screen when the list leaves room (30 columns). */
 static const char *const rx_help[] = {
     " Si4732 (SSB): one sideband,",
@@ -690,8 +691,9 @@ static bool menu_to_fm; /* Settings > FM opened from the FM screen: BACK goes ba
 typedef enum { ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_CW, ML_GEN, ML_ADV, ML_FM, ML_COUNT } menu_level_t;
 static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8,
                                     MI_CW,   MI_FM,   MI_DISP, MI_ADV, MI_LOG,   MI_ABOUT};
-static const uint8_t menu_fm[] = {MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP, MI_FMPWR, MI_FMMIC};
-static const uint8_t menu_cw[] = {MI_CWWPM, MI_CWKEYER, MI_CWSIDE, MI_CWFILT, MI_CWPITCH, MI_CWWEIGHT};
+static const uint8_t menu_fm[] = {MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE,
+                                  MI_FMSTEP, MI_FMPWR, MI_FMMIC, MI_FMTOT};
+static const uint8_t menu_cw[] = {MI_CWWPM, MI_CWKEYER, MI_CWSIDE, MI_CWFILT, MI_CWPITCH, MI_CWWEIGHT, MI_CWTOT};
 static const uint8_t menu_custom[] = {MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4};
 static const uint8_t menu_ft8[] = {MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT, MI_TUNE, MI_WSPRTX};
 static const uint8_t menu_gen[] = {MI_REGION, MI_CLOCK, MI_GPS, MI_SIG, MI_BATT, MI_LIGHT, MI_SPK, MI_WF};
@@ -868,6 +870,12 @@ static void menu_value(int i, char *b, size_t n)
     case MI_CWSIDE:
         snprintf(b, n, "%s", sidetone_names[cfg.sidetone % ST_TYPES]);
         break;
+    case MI_CWTOT:
+    case MI_FMTOT: {
+        unsigned s = tx_tot_s[i == MI_CWTOT ? tx_tot_index(cfg.cw_tot, 1) : tx_tot_index(cfg.fm_tot, 3)];
+        snprintf(b, n, s < 60u ? "%u s" : "%u min", s < 60u ? s : s / 60u);
+        break;
+    }
     case MI_WSPRTX:
         snprintf(b, n, cfg.wspr_tx_pct ? "%u %%" : "Off", cfg.wspr_tx_pct);
         break;
@@ -1051,6 +1059,13 @@ static void menu_change(int i, int d)
     case MI_FMMIC:
         fm_item_change(i, d);
         break;
+    case MI_CWTOT:
+    case MI_FMTOT: {
+        uint8_t *v = i == MI_CWTOT ? &cfg.cw_tot : &cfg.fm_tot;
+        int k = tx_tot_index(*v, i == MI_CWTOT ? 1 : 3);
+        *v = (uint8_t)((k + TX_TOTS + d) % TX_TOTS + 1);
+        break;
+    }
     case MI_CWSIDE: {
         static const uint8_t st[] = {ST_OFF, ST_LOW, ST_MID, ST_HIGH}; /* menu order */
         int k = 0;
