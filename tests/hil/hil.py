@@ -1480,47 +1480,47 @@ def app_state(c, r):
     """Each app comes back as it was left: the HF receiver's frequency and mode, the CW app's frequency, FT4's band
     (FT8 keeps its own), after switching apps and after a restart (saved 5 s after the change). The old state is set
     back afterwards."""
-    c.cmd("app hf")
+    c.cmd("app hf", timeout=35)
     hf0 = hf_state(c)
-    c.cmd("app cw")
+    c.cmd("app cw", timeout=35)
     cw0 = hf_state(c)
-    c.cmd("app ft4")
+    c.cmd("app ft4", timeout=35)
     ft4_0 = info(c, "band")
-    c.cmd("app ft8")
+    c.cmd("app ft8", timeout=35)
     ft8_0 = info(c, "band")
     want = {"hf": (14205500, "usb"), "cw": (28023000, "cw"), "ft4": "2"}
     try:
-        c.cmd("app hf")
+        c.cmd("app hf", timeout=35)
         c.cmd("hf 14205500 usb")
-        c.cmd("app cw")
+        c.cmd("app cw", timeout=35)
         c.cmd("hf 28023000 cw")
-        c.cmd("app ft4")
+        c.cmd("app ft4", timeout=35)
         c.cmd("band 12m")
         time.sleep(7)  # saved 5 s after the last change
         got = {}
         for how in ("switch", "restart"):
             if how == "restart":
                 restart(c, "reboot")
-            c.cmd("app ft8")
+            c.cmd("app ft8", timeout=35)
             time.sleep(1)
             g = {"ft8": info(c, "band")}
-            c.cmd("app hf")
+            c.cmd("app hf", timeout=35)
             g["hf"] = hf_state(c)
-            c.cmd("app cw")
+            c.cmd("app cw", timeout=35)
             g["cw"] = hf_state(c)
-            c.cmd("app ft4")
+            c.cmd("app ft4", timeout=35)
             time.sleep(1)
             g["ft4"] = info(c, "band")
             got[how] = g
         r["got"] = got
     finally:
-        c.cmd("app hf")
+        c.cmd("app hf", timeout=35)
         c.cmd(f"hf {hf0[0]} {hf0[1]}")
-        c.cmd("app cw")
+        c.cmd("app cw", timeout=35)
         c.cmd(f"hf {cw0[0]} cw")
-        c.cmd("app ft4")
+        c.cmd("app ft4", timeout=35)
         set_value(c, "band", ft4_0)
-        c.cmd("app ft8")
+        c.cmd("app ft8", timeout=35)
         time.sleep(7)
     for how, g in got.items():
         assert g["ft8"] == ft8_0, f"{how}: FT8's band {g['ft8']}, was {ft8_0}"

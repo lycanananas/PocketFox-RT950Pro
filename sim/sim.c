@@ -89,6 +89,7 @@ static fm_stat_t fm_sim = {.dbm = {-93, -127}, .open = {true, false}, .ant = {tr
 void fm_changed(void) {}
 void fm_ptt(bool down) { (void)down; }
 void fm_monitor(bool on) { (void)on; }
+void fm_vfo_default(int v) { (void)v; }
 fm_stat_t fm_stat(void) { return fm_sim; }
 bool fmmem_get(int band, int i, fm_mem_t *m)
 {

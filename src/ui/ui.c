@@ -350,12 +350,12 @@ static void axis(int r, int rec_ch, int tx_ch)
     }
     uint16_t y = (uint16_t)(r * CH);
     lcd_text(0, y, "200   900    1600   2300  3000", C_GRAY, C_BLACK, 1);
-    lcd_fill(0, y, LCD_W, 3, C_BLACK);
+    lcd_fill(0, y, LCD_W, 2, C_BLACK);
     if (rec_ch >= 0) {
-        lcd_fill((uint16_t)chx(rec_ch), y, (uint16_t)(chx(rec_ch + 2) - chx(rec_ch)), 3, C_CY);
+        lcd_fill((uint16_t)chx(rec_ch), y, (uint16_t)(chx(rec_ch + 2) - chx(rec_ch)), 2, C_CY);
     }
     if (tx_ch >= 0) {
-        lcd_fill((uint16_t)chx(tx_ch), y, (uint16_t)(chx(tx_ch + 2) - chx(tx_ch)), 3, C_RED);
+        lcd_fill((uint16_t)chx(tx_ch), y, (uint16_t)(chx(tx_ch + 2) - chx(tx_ch)), 2, C_RED);
     }
     last_rec = rec_ch;
     last_tx = tx_ch;
