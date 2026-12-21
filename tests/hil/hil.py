@@ -313,14 +313,14 @@ def home_nav(c, r):
 
 # Home tiles: key, the app's console name, the screen it opens, whether it is a mode app (switching asks)
 HOME = [("1", "FT8", "rx", True), ("2", "FT4", "rx", True), ("3", "WSPR", "wspr", True), ("4", "CW", "hf", True),
-        ("5", "FM", "home", False), ("6", "HF_receiver", "hf", True), ("7", "Log", "log", False),
+        ("5", "FM", "fm", True), ("6", "HF_receiver", "hf", True), ("7", "Log", "log", False),
         ("8", "Settings", "menu", False), ("9", "About", "about", False)]
 
 
 @test("radio")
 def ui_screens(c, r):
     """Every Home tile by its number key. A mode app other than the running one asks "Switch to X?" first (OK:
-    it runs, its screen opens); FM is not there yet (stays on Home). BACK goes Home. Ends on FT8 again. The UI must
+    it runs, its screen opens). BACK goes Home. Ends on FT8 again. The UI must
     answer all the way (no stall, no restart), every task keep 200 B of stack (`stat`)."""
     def ui():
         x = c.cmd("info")
@@ -360,25 +360,20 @@ def ui_screens(c, r):
 
 @test("radio")
 def app_switch(c, r):
-    """FT8 -> FT4 -> WSPR -> HF receiver -> CW -> FT8 -> Home from the console (`app`): each app runs and its screen
-    opens, as Home + OK; FM (not in this version) refused; FT8 decodes again within 40 s afterwards (the receive path
+    """FT8 -> FT4 -> WSPR -> HF receiver -> CW -> FM -> FT8 -> Home from the console (`app`): each app runs and its
+    screen opens, as Home + OK; FT8 decodes again within 40 s afterwards (the receive path
     comes back from every app)."""
     wait_rx(c)
     steps = []
     for name, want_app, want_screen, want_extra in (
             ("ft4", "FT4", "rx", "slot 7500 ms"), ("wspr", "WSPR", "wspr", ""), ("hf", "HF_receiver", "hf", ""),
-            ("cw", "CW", "hf", ""), ("ft8", "FT8", "rx", "slot 15000 ms"), ("home", "FT8", "home", "")):
+            ("cw", "CW", "hf", ""), ("fm", "FM", "fm", ""), ("ft8", "FT8", "rx", "slot 15000 ms"), ("home", "FT8", "home", "")):
         out = " ".join(c.cmd(f"app {name}", timeout=35))
         steps.append({"app": name, "out": out, "info": [info(c, "app"), info(c, "screen")]})
         assert f"app {want_app} screen {want_screen}" in out and want_extra in out, f"app {name}: {out!r}"
         assert steps[-1]["info"] == [want_app, want_screen], f"app {name}: info {steps[-1]['info']}"
         time.sleep(1.0)
     r["steps"] = steps
-    try:
-        c.cmd("app fm")
-        raise AssertionError("app fm accepted")
-    except ConsoleError:
-        pass
     assert "wspr" in " ".join(c.cmd("wspr")), "no WSPR state (`wspr`)"
     r["ft8_back_s"] = ft8_decodes_again(c, rx_last_slot(c))
     assert r["ft8_back_s"] is not None, "FT8 did not decode again within 40 s"
@@ -699,6 +694,265 @@ def cw_cal_decode(c, r):
             c.cmd("app ft8")
     assert abs(r["tone"][0] - 600) <= 60 and r["tone"][2] >= 18, f"after cw cal the carrier is heard at {r['tone']}"
     assert "DL1ABC" in r["cwrx"], f"decoder: {r['cwrx']}"
+
+
+# ---- FM ----
+
+def fm_file(seconds, tone_hz=1000.0, dev_hz=2500.0, sub=None, sub_dev=500.0, amp=20.0):
+    """an FM signal for the HackRF (ft8gen's format: it tunes the frequency - SHIFT): a steady audio tone at dev_hz
+    deviation plus a sub-tone: ("ctcss", Hz) or ("dcs", 23-bit word, inverted), at sub_dev"""
+    import numpy as np
+    import ft8gen
+
+    def make(path):
+        fs = ft8gen.FS
+        n = int(seconds * fs)
+        t = np.arange(n) / fs
+        f = dev_hz * np.sin(2 * np.pi * tone_hz * t) if tone_hz else np.zeros(n)
+        if sub and sub[0] == "ctcss":
+            f += sub_dev * np.sin(2 * np.pi * sub[1] * t)
+        elif sub and sub[0] == "dcs":
+            bits = [(sub[1] >> k) & 1 for k in range(23)]  # sent from bit 0 on
+            if sub[2]:
+                bits = [1 - b for b in bits]
+            idx = (t * 134.4).astype(int) % 23
+            nrz = np.array(bits, float)[idx] * 2 - 1
+            k = int(fs / 300)  # a short moving average: the edges softened
+            nrz = np.convolve(nrz, np.ones(k) / k, mode="same")
+            f += sub_dev * nrz
+        ph = 2 * np.pi * np.cumsum(f) / fs
+        y = amp * np.exp(1j * (ph + 2 * np.pi * ft8gen.SHIFT * t))
+        iq = np.empty(2 * n, np.int8)
+        iq[0::2] = np.clip(np.round(y.real), -127, 127)
+        iq[1::2] = np.clip(np.round(y.imag), -127, 127)
+        iq.tofile(path)
+        return {"seconds": seconds}
+
+    tag = "none" if not sub else f"{sub[0]}{sub[1]}{'i' if len(sub) > 2 and sub[2] else ''}"
+    return cached(f"fm_{seconds}_{tone_hz}_{dev_hz}_{tag}_{amp}.cs8", make)
+
+
+def dcs_word(code9):
+    """fmtone.c's Golay (23,12) word for a DCS code (9 bits)"""
+    data = 0x800 | code9
+    r = data << 11
+    for b in range(22, 10, -1):
+        if r & (1 << b):
+            r ^= 0xC75 << (b - 11)
+    return data | (r & 0x7FF) << 12
+
+
+def fm_status(c):
+    """{"a": {...}, "b": {...}, "heard": ..., "tx": ...} from `fm`"""
+    out = {}
+    for line in c.cmd("fm"):
+        w = line.split()
+        if len(w) > 2 and w[0] == "fm" and w[1] in ("a", "b"):
+            d = {"hz": int(w[2])}
+            for k in ("shift", "txtone", "rxtone", "power", "step", "dbm", "noise", "open", "ant"):
+                if k in w:
+                    d[k] = w[w.index(k) + 1]
+            d["wide"] = "wide" in w
+            d["state"] = next((x for x in ("active", "mute", "off") if x in w), "?")
+            out[w[1]] = d
+        elif w[:1] == ["fm"]:
+            out["heard"] = w[w.index("heard") + 1] if "heard" in w else "?"
+            out["tx"] = w[w.index("tx") + 1] if "tx" in w else "?"
+            out["squelch"] = w[w.index("squelch") + 1] if "squelch" in w else "?"
+            out["active"] = w[w.index("active") + 1] if "active" in w else "?"
+    return out
+
+
+@contextlib.contextmanager
+def fm_kept(c):
+    """the FM app on; its settings (both VFOs, squelch, the selected VFO) set back afterwards, FT8 back"""
+    c.cmd("app fm", timeout=35)
+    time.sleep(1.0)
+    old = fm_status(c)
+    try:
+        yield old
+    finally:
+        c.cmd("fm ptt off")
+        for v in ("a", "b"):
+            o = old[v]
+            c.cmd(f"fm {v} {o['hz']}")
+            c.cmd(f"fm {v} shift {o['shift']}")
+            c.cmd(f"fm {v} txtone {o['txtone']}")
+            c.cmd(f"fm {v} rxtone {o['rxtone']}")
+            c.cmd(f"fm {v} {'wide' if o['wide'] else 'narrow'}")
+            c.cmd(f"fm {v} power {o['power']}")
+            c.cmd(f"fm {v} {o['state']}")
+        c.cmd(f"fm squelch {old['squelch']}")
+        c.cmd(f"fm {old['active']}")
+        c.cmd("save")
+        c.cmd("app ft8", timeout=35)
+
+
+def fm_open_while(c, path, f, v, settle=2.0):
+    """play an FM file at f, read `fm` while it plays: (open during, dBm during, open after)"""
+    p = RF.play(path, f - ft8gen_shift())
+    time.sleep(settle)
+    st = fm_status(c)[v]
+    p.wait(timeout=30)
+    time.sleep(1.0)
+    after = fm_status(c)[v]
+    return st["open"] == "1", int(st["dbm"]), after["open"] == "1"
+
+
+@test("radio", "hackrf")
+def fm_rx(c, r):
+    """FM app: a HackRF FM signal (1 kHz, 2.5 kHz deviation) opens the squelch (level 3) of VFO A on 145.500 MHz,
+    VFO B on 433.500 MHz and VFO B on 29.600 MHz (relay); it closes again when the signal stops."""
+    path, _ = fm_file(6.0)
+    with fm_kept(c):
+        c.cmd("fm squelch 3")
+        res = {}
+        for v, f in (("a", 145_500_000), ("b", 433_500_000), ("b", 29_600_000)):
+            c.cmd(f"fm {v} {f}")
+            c.cmd(f"fm {v} rxtone off")
+            c.cmd(f"fm {v} active")
+            time.sleep(1.5)
+            quiet = fm_status(c)[v]
+            res[f] = (quiet["open"] == "1",) + fm_open_while(c, path, f, v)
+        r["runs"] = {str(k): v for k, v in res.items()}
+    for f, (q, op, dbm, after) in res.items():
+        assert not q, f"{f}: squelch open with no signal"
+        assert op and dbm > -120, f"{f}: not opened by the signal (dBm {dbm})"
+        assert not after, f"{f}: still open after the signal"
+
+
+@test("radio", "hackrf")
+def fm_ctcss(c, r):
+    """FM app, VFO A 145.500 MHz: a signal with an 88.5 Hz CTCSS tone opens a receiver set to 88.5 and not one set to
+    100.0 (the RSSI high both times). DCS D023N: the result is recorded (not yet a pass condition)."""
+    f = 145_500_000
+    p885, _ = fm_file(6.0, sub=("ctcss", 88.5))
+    pdcs, _ = fm_file(6.0, sub=("dcs", dcs_word(0o23), False))
+    with fm_kept(c):
+        c.cmd("fm squelch 3")
+        c.cmd(f"fm a {f}")
+        c.cmd("fm a active")
+        res = {}
+        for name, tone, path in (("88.5", "88.5", p885), ("100.0", "100.0", p885), ("D023N", "D023N", pdcs),
+                                 ("D023I", "D023I", pdcs)):
+            c.cmd(f"fm a rxtone {tone}")
+            time.sleep(1.0)
+            res[name] = fm_open_while(c, path, f, "a")
+        r["runs"] = res
+    assert res["88.5"][0], f"88.5 Hz not opened: {res}"
+    assert not res["100.0"][0] and res["100.0"][1] > -120, f"100.0 Hz opened by 88.5: {res}"
+
+
+@test("radio")
+def fm_mem(c, r):
+    """FM memories: store VFO B (70 cm) to memory 16 with a name, list it, load it after a retune, delete it."""
+    with fm_kept(c):
+        c.cmd("fm b 433450000")
+        c.cmd("fm b shift 0")
+        c.cmd("fm b txtone 88.5")
+        c.cmd("fm mem store 16 HILTEST")
+        r["list"] = c.cmd("fm mem list")
+        c.cmd("fm b 433000000")
+        c.cmd("fm mem load 16")
+        st = fm_status(c)["b"]
+        c.cmd("fm mem del 16")
+        r["after"] = c.cmd("fm mem list")
+    assert any(x.startswith("m 16 433450000") and "HILTEST" in x for x in r["list"]), r["list"]
+    assert st["hz"] == 433450000 and st["txtone"] == "88.5", st
+    assert not any(x.startswith("m 16 ") for x in r["after"]), r["after"]
+
+
+def fm_demod(iq_path, shift_hz, skip_s, secs):
+    """(carrier offset Hz, sub-tone Hz, sub-tone peak deviation Hz) from a Record file tuned shift_hz below"""
+    import numpy as np
+    from scipy.signal import resample_poly
+    raw = np.fromfile(iq_path, dtype=np.int8)
+    iq = (raw[0::2].astype(np.float32) + 1j * raw[1::2].astype(np.float32)) / 128.0
+    iq = iq[int(skip_s * RF.FS):int((skip_s + secs) * RF.FS)]
+    n = np.arange(len(iq))
+    x = resample_poly(iq * np.exp(-2j * np.pi * shift_hz * n / RF.FS), 1, 40)  # 50 kS/s, +-25 kHz
+    fs = RF.FS / 40
+    fi = np.angle(x[1:] * np.conj(x[:-1])) * fs / (2 * np.pi)  # instantaneous frequency
+    off = float(np.median(fi))
+    a = fi - off
+    sp = np.abs(np.fft.rfft(a * np.hanning(len(a))))
+    fr = np.fft.rfftfreq(len(a), 1 / fs)
+    sel = (fr > 60) & (fr < 260)
+    k = np.argmax(np.where(sel, sp, 0))
+    from scipy.signal import butter, sosfiltfilt
+    sos = butter(4, [fr[k] * 0.8, fr[k] * 1.25], btype="band", fs=fs, output="sos")
+    dev = float(np.percentile(np.abs(sosfiltfilt(sos, a)), 99))
+    return off, float(fr[k]), dev
+
+
+@test("radio", "hackrf", "tx")
+def fm_tx(c, r):
+    """FM TX on 10 m (VFO B 29.600 MHz, simplex, CTCSS 88.5, narrow, High) for 3 s by `fm ptt`: the HackRF hears the
+    carrier on frequency (+-300 Hz), the sub-tone at 88.5 +-1 Hz with 200-1200 Hz deviation; the key log, the MCU
+    temperature before and after."""
+    import tempfile
+    f = 29_600_000
+    with fm_kept(c):
+        c.cmd(f"fm b {f}")
+        c.cmd("fm b shift 0")
+        c.cmd("fm b txtone 88.5")
+        c.cmd("fm b narrow")
+        c.cmd("fm b power 2")
+        c.cmd("fm b active")
+        time.sleep(1.5)
+        r["temp_before"] = field(c.cmd("temp"), "temp")
+        with tempfile.TemporaryDirectory() as d:
+            rec = RF.record(f"{d}/fm.iq", f - 250_000, 5.0)
+            time.sleep(0.8)
+            c.cmd("fm ptt on")
+            lines = c.listen(3.0)
+            c.cmd("fm ptt off")
+            lines += c.listen(1.5, stop="K fm tx off")
+            rec.wait(timeout=30)
+            r["key"] = [x for x in lines if x.startswith("K fm")]
+            r["off_hz"], r["sub_hz"], r["sub_dev"] = fm_demod(f"{d}/fm.iq", 250_000, 1.6, 2.0)
+        r["temp_after"] = field(c.cmd("temp"), "temp")
+    assert any("K fm tx on" in x for x in r["key"]), f"not keyed: {r['key']}"
+    assert any("K fm tx off" in x for x in r["key"]), f"not unkeyed: {r['key']}"
+    assert abs(r["off_hz"]) <= 300, f"carrier {r['off_hz']:+.0f} Hz off"
+    assert abs(r["sub_hz"] - 88.5) <= 1.0, f"sub-tone at {r['sub_hz']:.1f} Hz"
+    assert 200 <= r["sub_dev"] <= 1200, f"sub-tone deviation {r['sub_dev']:.0f} Hz"
+
+
+@test("radio", "hackrf", "tx")
+def fm_shift(c, r):
+    """FM TX through a 10 m repeater offset: VFO B 29.640 MHz with -100 kHz transmits on 29.540 MHz (the HackRF
+    finds the carrier there, nothing on 29.640); 2 s at Low."""
+    import tempfile
+    with fm_kept(c):
+        c.cmd("fm b 29640000")
+        c.cmd("fm b shift -100000")
+        c.cmd("fm b txtone off")
+        c.cmd("fm b power 0")
+        c.cmd("fm b active")
+        time.sleep(1.5)
+        with tempfile.TemporaryDirectory() as d:
+            rec = RF.record(f"{d}/fm.iq", 29_540_000 - 250_000, 4.0)
+            time.sleep(0.8)
+            c.cmd("fm ptt on")
+            lines = c.listen(2.0)
+            c.cmd("fm ptt off")
+            lines += c.listen(1.5, stop="K fm tx off")
+            rec.wait(timeout=30)
+            r["key"] = [x for x in lines if x.startswith("K fm")]
+            r["off_hz"], _, _ = fm_demod(f"{d}/fm.iq", 250_000, 1.4, 1.0)
+            import numpy as np
+            raw = np.fromfile(f"{d}/fm.iq", dtype=np.int8)
+            iq = (raw[0::2].astype(np.float32) + 1j * raw[1::2].astype(np.float32)) / 128.0
+            seg = iq[int(1.4 * RF.FS):int(2.4 * RF.FS)]
+            sp = np.abs(np.fft.fftshift(np.fft.fft(seg))) ** 2
+            fr = np.fft.fftshift(np.fft.fftfreq(len(seg), 1 / RF.FS))
+            def pw(fc):
+                return 10 * np.log10(np.sum(sp[np.abs(fr - fc) < 5000]) + 1e-12)
+            r["db_tx"], r["db_rx"] = pw(250_000), pw(350_000)
+    assert any("29540000" in x for x in r["key"]), f"keyed where: {r['key']}"
+    assert abs(r["off_hz"]) <= 300, f"carrier {r['off_hz']:+.0f} Hz off 29.540"
+    assert r["db_tx"] - r["db_rx"] >= 30, f"29.540 {r['db_tx']:.0f} dB vs 29.640 {r['db_rx']:.0f} dB"
 
 
 def ft8gen_shift():
@@ -1388,7 +1642,8 @@ def si_grid(c, r):
 
 
 QUICK = ["version", "temp_sensor", "boot_home", "region", "home_nav", "ui_screens", "app_switch", "app_state", "settings_persist",
-         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "cw_cal_decode", "ft8_tx_decode", "ft4_tx_decode",
+         "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "cw_cal_decode", "fm_rx", "fm_ctcss", "fm_mem", "fm_tx",
+         "fm_shift", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
 VOLATILE = {"fw", "clock", "grid"}

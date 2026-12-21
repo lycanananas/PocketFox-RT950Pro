@@ -237,6 +237,111 @@ bool txleak_pa_level(uint8_t drive, uint32_t rise_us)
     return true;
 }
 
+txleak_err_t txleak_start_fm(const txleak_fm_t *f)
+{
+    int chip = f->chip;
+    uint32_t hz = f->hz, half = f->narrow ? 6000u : 8000u;
+    if (chip < 0 || chip >= BK_CHIPS || hz % 10u || !f->drive || f->drive > TXPA_DRIVE_MAX || f->mic > 0x3Fu) {
+        return f->drive > TXPA_DRIVE_MAX ? TXLEAK_EDRIVE : TXLEAK_EARG;
+    }
+    if (key_chip >= 0) {
+        return TXLEAK_EKEYED;
+    }
+    if (!bk_present(chip)) {
+        return TXLEAK_ECHIP;
+    }
+    pin_t rx, tx;
+    if (chip == 0 && path_get() == PATH_VHF && !path_relay() && hz >= 136000000u && hz <= 174000000u) {
+        rx = PIN_VHF_RX;
+        tx = PIN_VHF_TX;
+    } else if (chip == 1 && path_get() == PATH_UHF && !path_relay() && hz >= 400000000u && hz <= 480000000u) {
+        rx = PIN_UHF_RX;
+        tx = PIN_UHF_TX;
+    } else if (chip == 1 && path_get() == PATH_HF && path_relay() && hz >= TXLEAK_F_MIN && hz <= TXLEAK_F_MAX) {
+        rx = PIN_HF_RX;
+        tx = PIN_HF_TX;
+    } else {
+        return TXLEAK_EPAPATH;
+    }
+    if (!bandplan_tx_ok(hz - half, hz + half, (region_t)settings_region())) {
+        return TXLEAK_EBAND;
+    }
+    TickType_t now = xTaskGetTickCount();
+    if (ever_keyed && (uint32_t)(now - unkey_tick) * portTICK_PERIOD_MS < pause_ms) {
+        return TXLEAK_EPAUSE;
+    }
+
+    pa_paths_low();
+    dac2_pa_off();
+    bk_af(chip, BK_AF_MUTE);
+    bk_write(chip, REG_POWER, 0);
+    delay_us(GAP_US);
+    bk_write(chip, REG_LDO, pa_ldo);
+    uint32_t w = hz / 10u;
+    bk_write(chip, REG_FREQ_LO, (uint16_t)(w & 0xFFFFu));
+    bk_write(chip, REG_FREQ_HI, (uint16_t)(w >> 16));
+    bk_write(chip, REG_TONE, 0);  /* tone generators off */
+    bk_write(chip, 0x58, 0);      /* the FSK modem off: left on, it goes out on air */
+    bk_write(chip, REG_SUBTONE, 0);
+    bk_write(chip, REG_PA, 0);
+    bk_write(chip, 0x43, f->narrow ? 0x4008u : 0x3028u);
+    bk_write(chip, 0x7D, (uint16_t)((bk_read(chip, 0x7D) & ~0x3Fu) | f->mic));
+    bk_write(chip, 0x40, (uint16_t)((bk_read(chip, 0x40) & 0xF000u) | 0x050Au)); /* deviation; narrow halves it (REG_43) */
+    bk_write(chip, 0x50, 0x3B18);  /* bit 15 (TX mute) clear */
+    if (f->reg51) {
+        bk_write(chip, 0x07, f->reg07);
+        if (f->dcs) {
+            bk_write(chip, 0x08, (uint16_t)(f->dcs & 0xFFFu));
+            bk_write(chip, 0x08, (uint16_t)(0x8000u | ((f->dcs >> 12) & 0xFFFu)));
+        }
+    }
+    bk_af(chip, BK_AF_NORMAL); /* as stock's voice TX (REG_47 0x6142) */
+    pin_clr(rx);
+    pin_set(tx); /* the TX path before the chip keys (path, chip, then the PA) */
+    bk_write(chip, REG_POWER, f->narrow ? 0u : POWER_STEP);
+    delay_us(GAP_US);
+
+    taskENTER_CRITICAL();
+    key_chip = chip;
+    pa_mode = true;
+    key_max_ms = TXPA_FM_MAX_MS;
+    key_tick = xTaskGetTickCount();
+    armed = true;
+    taskEXIT_CRITICAL();
+    bool ok = bk_write(chip, REG_POWER, stage_power[TXLEAK_B1M]); /* 0xC1FE: microphone ADC on */
+    if (ok && f->reg51) {
+        ok = bk_write(chip, REG_SUBTONE, f->reg51);
+    }
+    if (ok) {
+        ok = bk_write(chip, REG_PA, PA_BIAS) && bk_read(chip, REG_PA) == PA_BIAS;
+    }
+    armed = false;
+    if (!ok) {
+        txleak_stop();
+        return TXLEAK_EREFUSED;
+    }
+    board_led(true, false);
+    for (uint32_t k = 0; k <= ramp_ms; k++) {
+        dac2_pa_set(ramp_at(f->drive, k, ramp_ms));
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    pa_now = f->drive;
+    return TXLEAK_OK;
+}
+
+bool txleak_subtone_rx(int chip, uint16_t reg51)
+{
+    if (chip < 0 || chip >= BK_CHIPS || key_chip >= 0 || (bk_read(chip, REG_POWER) & 0x000Eu)) {
+        return false;
+    }
+    taskENTER_CRITICAL();
+    armed = key_chip < 0;
+    taskEXIT_CRITICAL();
+    bool ok = armed && bk_write(chip, REG_SUBTONE, reg51);
+    armed = false;
+    return ok;
+}
+
 txleak_err_t txleak_start(int chip, uint32_t hz, txleak_stage_t stage)
 {
     return start(chip, hz, stage, -1, TXLEAK_MAX_MS, 0, 0);
@@ -288,6 +393,10 @@ void txleak_stop(void)
     if (n >= 0) {
         if (pa && path_get() == PATH_HF) {
             pin_set(PIN_HF_RX); /* the hf path's receive select back */
+        } else if (pa && path_get() == PATH_VHF) {
+            pin_set(PIN_VHF_RX);
+        } else if (pa && path_get() == PATH_UHF) {
+            pin_set(PIN_UHF_RX);
         }
         uint32_t held = (uint32_t)(xTaskGetTickCount() - key_tick) * portTICK_PERIOD_MS;
         pause_ms = held > TXLEAK_PAUSE_MS ? held : TXLEAK_PAUSE_MS; /* off at least as long as it was on */

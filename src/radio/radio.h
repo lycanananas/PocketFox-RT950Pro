@@ -57,7 +57,7 @@ void radio_pilot(bool on, uint16_t ref_hz);
  * calibration, the speaker off. RM_FTX: FT8 / FT4 / WSPR on cfg.band (calibrated on entry if the band has no
  * correction). RM_HF: the HF receiver (hfrx.h): the Si4732 receives what radio_hfrx_set asks (AM, USB, LSB, CW).
  * A change stops the sequencer's TX (qso_halt) and any CW message. */
-typedef enum { RM_IDLE = 0, RM_FTX, RM_HF } radio_mode_t;
+typedef enum { RM_IDLE = 0, RM_FTX, RM_HF, RM_FM } radio_mode_t;
 void radio_mode(radio_mode_t m);
 radio_mode_t radio_mode_get(void);
 bool radio_hfrx_on(void);

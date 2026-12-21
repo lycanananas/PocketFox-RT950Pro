@@ -44,7 +44,7 @@ int cmd_choice(const char *v, int n, const char *names);
 bool cmd_parse_u64(const char *s, uint64_t *v);
 
 /* the groups (cmd.c lists them) */
-extern const cmd_group_t cmd_group_system, cmd_group_ftx, cmd_group_wspr, cmd_group_radio;
+extern const cmd_group_t cmd_group_system, cmd_group_ftx, cmd_group_wspr, cmd_group_radio, cmd_group_fm;
 
 void cmd_start(void);
 

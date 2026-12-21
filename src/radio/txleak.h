@@ -29,6 +29,7 @@
 #define TXPA_CW_MAX_MS  600000u /* PA stage: one CW transmission (the user: no CW TX limits, MCU temperature watched;
                                  * this only stops a stuck key) */
 #define TXPA_WSPR_MAX_MS 112000u /* PA stage: a WSPR transmission (110.6 s), approved by the maintainer 2026-12-21 */
+#define TXPA_FM_MAX_MS  180000u /* PA stage: one FM voice transmission (time-out), FM with TX asked for 2026-12-21 */
 #define TXPA_DRIVE_MAX  0xFAu /* PA drive (DAC2, 8 bits) ceiling: the factory HF High level (user: full power, 2026-12-10) */
 
 typedef enum { TXLEAK_B0 = 0, TXLEAK_B1 = 1, TXLEAK_B1M = 2 } txleak_stage_t;
@@ -67,6 +68,29 @@ txleak_err_t txleak_start_pa(uint32_t hz, uint8_t drive, uint32_t max_ms, uint16
 bool txleak_pa_config(int ldo, int lo, int ms);
 void txleak_pa_get(uint16_t *ldo, uint8_t *lo, uint8_t *ms);
 bool txleak_pa_keyed(void);
+
+/* FM voice (the FM app, 2026-12-21): the chip's own microphone input, keyed on its band's path with the PA:
+ * chip 0 on the vhf path (TX select PB1), chip 1 on the uhf path (PE7) or the hf path with the relay energised
+ * (PE14); the whole channel (hz +- 8 kHz wide, 6 kHz narrow) inside an amateur band we may key (bandplan_tx_ok);
+ * drive 1..TXPA_DRIVE_MAX; keyed at most TXPA_FM_MAX_MS, then the pause rule as every key. Set-up as stock's voice
+ * TX: REG_37 0x9D1F, tones and modem off, REG_43 the width, REG_7D microphone gain, REG_40 deviation 0x50A,
+ * REG_50 0x3B18, REG_30 0xC1FE, REG_36 0x57, the sub-tone (reg51 with bit 15, reg07, the DCS word) written with
+ * the key. txleak_stop() unkeys (REG_51 is left to the caller). */
+typedef struct {
+    int chip;
+    uint32_t hz;
+    uint8_t drive;
+    uint8_t mic;    /* REG_7D bits 5:0 */
+    bool narrow;
+    uint16_t reg51; /* 0: no sub-tone */
+    uint16_t reg07;
+    uint32_t dcs;   /* 0, or the 23-bit DCS word (REG_08) */
+} txleak_fm_t;
+txleak_err_t txleak_start_fm(const txleak_fm_t *f);
+/* REG_51 for receiving with a sub-tone: DCS detection needs bit 15 (which the interlock guards: it enables the
+ * sub-tone path, and keys nothing while the chip receives). Written only when not keyed and REG_30 is a receive
+ * value. */
+bool txleak_subtone_rx(int chip, uint16_t reg51);
 /* PA stage keyed: DAC2 to `drive` (0: key up, the chip still keyed) along a raised cosine over rise_us (CW
  * elements: about 5 ms, in 250 us steps). From and to the ramp floor, as the key's own ramp. False: not keyed at
  * the PA stage, or drive above TXPA_DRIVE_MAX. */

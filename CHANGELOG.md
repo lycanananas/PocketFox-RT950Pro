@@ -111,6 +111,13 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.4 (2026-12-11)
 
 ### Added
+- FM app (Home tile 5): two VFOs (A 2 m; B 70 cm or 10 m), both received at once on 2 m + 70 cm, each Active,
+  Muted or Off; squelch 0-9, CTCSS (50 tones) and DCS (104 codes, normal / inverted) for TX and RX, repeater offset
+  from the band plan, narrow / wide, step, power, microphone gain; frequency typed in MHz; monitor on side key 1;
+  16 memories per band (10 m, 2 m, 70 cm) in their own flash page. PTT talks on the selected VFO (the radio's
+  microphone), from any screen while FM runs; at most 3 minutes per transmission. TX on 10 m only for now: 2 m and
+  70 cm receive until the transmitter is measured there. Settings > FM; console `fm`. HIL tests `fm_rx`, `fm_ctcss`,
+  `fm_mem`, `fm_tx`, `fm_shift`.
 - WSPR transmit: in the WSPR app key 0 (or Settings > FT8 > WSPR TX, console `set wsprtx`) chooses the share of
   2-minute periods sent: off, 10, 20, 33 or 50 %; never two periods in a row. "CALL LOC4 dBm" (power: Low 30,
   Medium 33, High 37 dBm, an estimate) at a random audio frequency 1420-1580 Hz; the key lasts 110.6 s. Console

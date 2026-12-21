@@ -150,7 +150,7 @@ static void cmd_app(const args_t *a)
             i++;
         }
         if (i == NAPPS) {
-            cmd_err("app ft8|ft4|wspr|cw|hf|log|settings|about|home");
+            cmd_err("app ft8|ft4|wspr|cw|fm|hf|log|settings|about|home");
             return;
         }
         int id = app_names[i].id;
@@ -794,7 +794,7 @@ static const cmd_t cmds[] = {
 CMD_GROUP(cmd_group_system, "System", cmds);
 
 
-static const cmd_group_t *const groups[] = {&cmd_group_system, &cmd_group_ftx, &cmd_group_wspr, &cmd_group_radio};
+static const cmd_group_t *const groups[] = {&cmd_group_system, &cmd_group_ftx, &cmd_group_wspr, &cmd_group_radio, &cmd_group_fm};
 #define NGROUPS (sizeof groups / sizeof groups[0])
 
 static void cmd_help(const args_t *a)

@@ -99,7 +99,8 @@ you need there. These keys work everywhere:</p>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td><kbd>PTT</kbd></td><td>Stop: a transmission on the air stops at once, a message waiting for its slot is
-    cancelled (TX off), and the tune signal stops. It never starts a transmission.</td></tr>
+    cancelled (TX off), and the tune signal stops. It never starts a transmission, except in the FM app, where it
+    is the microphone key (<a href="#fm">FM</a>).</td></tr>
   <tr><td><kbd>BACK</kbd></td><td>Back (it does not touch TX, so leaving the menu never stops a QSO).</td></tr>
   <tr><td><kbd>OK</kbd> held</td><td>Settings menu.</td></tr>
   <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
@@ -536,12 +537,54 @@ the air afterwards at least as long as it sent. From the console: <code>cw send 
 cwfilter 500|1000|1200|2200|3000</code>, <code>set cwwpm</code>, <code>set cwkeyer off|b|a|straight</code>,
 <code>set sidetone off|low|mid|high</code>.</p>
 
+<h3 id="fm">FM</h3>
+<div class="side"><img class="screen" src="img/screens/fm.png" alt="FM screen"><div>
+<p>The Home tile <b>FM</b> (key <kbd>5</kbd>) is a voice FM radio with two VFOs. <b>VFO A</b> is on 2 m (receive
+136-174 MHz), <b>VFO B</b> on 70 cm (400-480 MHz) or on 10 m (28-29.7 MHz). Both receive at the same time when B is
+on 70 cm; with B on 10 m only the selected VFO has the antenna. The selected VFO (bright header) is the one you
+tune, change in the settings and talk on. Each VFO shows its frequency, the transmit frequency or Simplex, the width,
+the power, the sub-tones and the signal in dBm (green while the squelch is open).</p>
+</div></div>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>PTT</kbd></td><td>Talk on the selected VFO while held (the radio's microphone). The FM app keys
+    from any screen while it runs.</td></tr>
+  <tr><td>knob</td><td>Tune by the step; in memory mode: the next memory.</td></tr>
+  <tr><td><kbd>A/B/C</kbd></td><td>Select VFO A or B.</td></tr>
+  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type the frequency in MHz: 1455125 is 145.5125 MHz, 4331 then
+    <kbd>OK</kbd> is 433.100 MHz, 29600 then <kbd>OK</kbd> is 29.600 MHz.</td></tr>
+  <tr><td><kbd>UP</kbd> <kbd>DOWN</kbd></td><td>Squelch: open (0) to 9 (strong signals only).</td></tr>
+  <tr><td><kbd>LEFT</kbd> <kbd>RIGHT</kbd></td><td>The selected VFO: Active (heard), Muted (received and shown,
+    not heard) or Off.</td></tr>
+  <tr><td><kbd>#</kbd></td><td>VFO B: 70 cm / 10 m.</td></tr>
+  <tr><td><kbd>V/M</kbd></td><td>Memory mode on / off (the selected VFO, its band's memories).</td></tr>
+  <tr><td><kbd>*</kbd></td><td>Store the selected VFO in a memory: the knob chooses 1-16, <kbd>OK</kbd> stores,
+    <kbd>#</kbd> deletes that memory, <kbd>BACK</kbd> cancels.</td></tr>
+  <tr><td>Side key 1 held</td><td>Monitor: the selected VFO's squelch open.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Settings &gt; FM.</td></tr>
+</table>
+<p>When both VFOs are Active, the selected one is heard first and the other while the selected one is quiet.
+A frequency typed or tuned takes the band plan's repeater offset (2 m in Region 1: 145.600-145.800 MHz -600 kHz;
+70 cm: 438.650-439.425 MHz -7.6 MHz; 10 m: 29.620-29.690 MHz -100 kHz); <b>Settings &gt; FM &gt; Shift</b> changes
+it.</p>
+<p><b>Settings &gt; FM</b> (for the selected VFO): Squelch, Shift, Tone TX and Tone RX (Off, 50 CTCSS tones, 104 DCS
+codes normal N or inverted I; with Tone RX set the squelch opens only when that tone is heard), Width (narrow 12.5
+or wide 25 kHz), Step, FM power and Mic gain (1-9). 16 memories per band (10 m, 2 m, 70 cm) keep the frequency, the
+offset, the tones, the width, the power and the step.</p>
+<p>The radio transmits FM only inside an amateur band of your region on a band this firmware may key: today
+<b>10 m</b>. 2 m and 70 cm receive only until the transmitter has been measured there; the line under the VFOs says
+why a key was refused. A transmission stops by itself after 3 minutes, and the radio then stays off the air at
+least as long as it sent. From the console: <code>fm</code> (state), <code>fm a 145500000</code>, <code>fm b shift
+-7600000</code>, <code>fm b txtone 88.5</code>, <code>fm a rxtone D023N</code>, <code>fm squelch 3</code>,
+<code>fm ptt on|off</code>, <code>fm mem list|store|load|del &lt;n&gt; [name]</code>.</p>
+
 <h2 id="safety">12. Transmitting safely</h2>
 <ul>
   <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
   <li>An FT8 transmission lasts about 13 seconds, a tune signal at most 30 seconds; each is followed by at least
     as long a pause.</li>
-  <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one.</li>
+  <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one, except in the FM
+    app (voice, at most 3 minutes per transmission).</li>
   <li>The firmware never writes the radio's factory calibration. In the processor's option bytes it changes only the RAM
   size (224 KB); the memory tool sets it back.</li>
 </ul>

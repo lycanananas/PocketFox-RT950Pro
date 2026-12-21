@@ -9,6 +9,7 @@
 #include "../src/radio/bandplan.c"
 #include "../src/core/apps.c"
 #include "../src/radio/hfrx.c"
+#include "../src/apps/fm/fmtone.c"
 
 #include <stdio.h>
 
@@ -51,7 +52,7 @@ int band_step(int b, int d)
 }
 const char *const cq_names[CQ_TYPES] = {"CQ", "CQ DX", "CQ POTA", "CQ TEST"};
 const char *const pick_names[PICK_TYPES] = {"best", "farthest", "strongest", "first"};
-const char *const power_names[PWR_LEVELS] = {"Low", "Lowest"};
+const char *const power_names[PWR_LEVELS] = {"Low", "Medium", "High"};
 bandcal_t bandcal[NBAND_SEL] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {48000, 12, 1, 43200}, {55375, -122, 1, 45120}};
 static const uint64_t T0 = 1796990096000ull; /* 12:34:56 UTC */
 
@@ -84,6 +85,21 @@ bool radio_cw_fix(int32_t *hz) { *hz = cw_fix_sim; return cw_fix_sim != 0; }
 void radio_cw_speed(int wpm, int weight) { (void)wpm; (void)weight; }
 void radio_halt(void) {}
 wsprtx_stat_t wsprtx_stats(void) { return (wsprtx_stat_t){-1, -100, NULL}; }
+static fm_stat_t fm_sim = {.dbm = {-93, -127}, .open = {true, false}, .ant = {true, true}, .heard = 0};
+void fm_changed(void) {}
+void fm_ptt(bool down) { (void)down; }
+void fm_monitor(bool on) { (void)on; }
+fm_stat_t fm_stat(void) { return fm_sim; }
+bool fmmem_get(int band, int i, fm_mem_t *m)
+{
+    if (band == FMB_70CM && i == 4) {
+        *m = (fm_mem_t){439100000u, -7600000, 0, 9, 0, 0, 5, 0, "RPT1"};
+        return true;
+    }
+    return false;
+}
+int fmmem_next(int band, int i, int d) { (void)i; (void)d; return band == FMB_70CM ? 4 : -1; }
+bool fmmem_put(int band, int i, const fm_mem_t *m) { (void)band; (void)i; (void)m; return true; }
 void wsprtx_poll(void) {}
 int cw_pitch_hz(void) { return cfg.cw_pitch10 ? cfg.cw_pitch10 * 10 : CW_PITCH_DEFAULT; }
 bool settings_save(void) { return true; }
@@ -440,9 +456,29 @@ int main(int argc, char **argv)
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
     go(SC_HOME);
     shot("home"); /* at start nothing runs */
-    home_sel = 4;
-    key(K_MENU); /* FM: not in this version */
-    shot("home-later");
+    /* FM: A on a 2 m simplex channel, heard; B on a 70 cm repeater from memory 5 */
+    cfg.fm.vfo[0] = (fm_vfo_cfg_t){145500000u, 0, 0, 0, FMV_ACTIVE, 5, PWR_HIGH, 0};
+    cfg.fm.vfo[1] = (fm_vfo_cfg_t){439100000u, -7600000, 0, 9, FMV_ACTIVE, 5, PWR_LOW, 0};
+    cfg.fm.squelch = 3;
+    ui_run_app(APP_FM);
+    fm_mem[1] = 4;
+    go(SC_FM);
+    shot("fm");
+    key(K_1);
+    key(K_4);
+    key(K_5);
+    key(K_6);
+    shot("fm-entry");
+    key(K_BACK);
+    fm_sim.tx = true;
+    fm_sim.tx_ms = 4000;
+    fm_sim.heard = -1;
+    fm_sim.open[0] = false;
+    shot("fm-tx");
+    fm_sim.tx = false;
+    menu_goto(ML_FM, 0);
+    go(SC_MENU);
+    shot("menu-fm");
     toast_text[0] = 0;
     home_sel = 0;
     ui_run_app(APP_FT8);

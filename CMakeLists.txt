@@ -28,7 +28,7 @@ foreach(d ${AT32_DIR} ${FREERTOS_DIR} ${FT8LIB_DIR})
 endforeach()
 
 # src/ folders, each an include directory (#include "radio.h" works from anywhere)
-set(PF_INC src/apps/ftx src/apps/wspr src/apps/cw src/services/console src/services/qlog src/core src/drivers src/memtool src/platform src/radio src/ui)
+set(PF_INC src/apps/ftx src/apps/wspr src/apps/cw src/apps/fm src/services/console src/services/qlog src/core src/drivers src/memtool src/platform src/radio src/ui)
 
 set(APP_SRC
   src/platform/startup.c
@@ -84,6 +84,10 @@ set(APP_SRC
   src/apps/wspr/wsprtx.c
   src/apps/cw/cwdec.c
   src/apps/cw/cwrx.c
+  src/apps/fm/fmtone.c
+  src/apps/fm/fmmem.c
+  src/apps/fm/fmradio.c
+  src/apps/fm/fm_cmd.c
 )
 # ft8_lib's decode.c, modified to read rx.c's 6-bit ring waterfall (MIT, notice kept in the file)
 set(FTXDEC_SRC src/apps/ftx/ftxdec.c)

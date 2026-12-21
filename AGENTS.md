@@ -115,15 +115,18 @@
   transmission meanwhile; at most one write per power-on (no restart loop). No battery limit (decided 2026-12-11:
   a power loss mid-write cannot reach FAP). No other option byte, ever.
 - Never touch the bootloader area 0x08000000-0x08003000; never redistribute the stock bootloader.
-- MCU flash the firmware may write: settings page 0x080FF800, QSO log 0x080F8000-0x080FF7FF, and the RAM size
+- MCU flash the firmware may write: settings page 0x080FF800, QSO log 0x080F8000-0x080FF7FF, FM memories page
+  0x080F7800-0x080F7FFF (src/apps/fm/fmmem.c, approved 2026-12-21), and the RAM size
   counter sector 0x080EF800-0x080EFFFF (src/platform/memsetup.c, PocketFox and the memory tool). Leave the page at 0x080F0000
   alone. The program stays below 0x080EF800 (linker LENGTH 946K).
 - RF relay: switch only when muted, 10 ms settle, at most 10 switches per minute.
 - PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
   FT8 messages (key <= 15 s), the tuning carrier (key <= 30 s) and CW (one transmission; no time limit by the
   maintainer's decision of 2026-12-20, a 10-minute guard against a stuck key; the MCU temperature logged in every
-  CW TX test), WSPR (key <= 112 s, approved by the maintainer 2026-12-21) only inside the 17/15/12/10 m amateur bands; short calibration keys (<= 2 s) anywhere 18-30 MHz;
-  pause after a key >= the key length.
+  CW TX test), WSPR (key <= 112 s, approved by the maintainer 2026-12-21) and FM voice (key <= 180 s, FM with TX
+  asked for 2026-12-21; `txleak_start_fm`, VHF / UHF TX selects PB1 / PE7 only there) only inside the amateur
+  bands `bandplan.c` marks `tx_hw` (17/15/12/10 m today; 2 m / 70 cm only after a spectrum measurement into the
+  attenuators); short calibration keys (<= 2 s) anywhere 18-30 MHz; pause after a key >= the key length.
 
 ## What must not be committed
 

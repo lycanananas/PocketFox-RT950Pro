@@ -6,6 +6,7 @@
 #include "qlog.h"
 #include "txleak.h"
 #include "bandplan.h"
+#include "fmtone.h"
 
 #include "at32f403a_407.h"
 #include "FreeRTOS.h"
@@ -37,6 +38,9 @@ const char *const power_names[PWR_LEVELS] = {"Low", "Medium", "High"};
  * 16 bytes each (documented stock layout; the bench radio has 0xFA / 0x96 / 0x64 in every entry). */
 static uint8_t hf_pa[PWR_LEVELS][16];
 static bool hf_pa_factory;
+/* VHF / UHF PA drive: SPI 0xF000 + 0x40 x level (High, Mid, Low) + 0x10 x row + index; row 0 UHF from 400 MHz in
+ * 10 MHz steps, row 1 VHF from 130 MHz in 3 MHz steps (documented stock layout). 0x00 / 0xFF: no TX there. */
+static uint8_t vu_pa[PWR_LEVELS][2][16];
 
 void power_table_load(void)
 {
@@ -55,6 +59,11 @@ void power_table_load(void)
         }
     }
     hf_pa_factory = ok;
+    for (int l = 0; l < PWR_LEVELS; l++) {
+        for (int r = 0; r < 2; r++) {
+            sf_read(0xF000u + 0x40u * (uint32_t)(PWR_LEVELS - 1 - l) + 0x10u * (uint32_t)r, vu_pa[l][r], 16);
+        }
+    }
 }
 
 bool power_table_factory(void) { return hf_pa_factory; }
@@ -63,6 +72,19 @@ uint8_t power_drive(int level, uint32_t hz)
 {
     if (level < 0 || level >= PWR_LEVELS) {
         level = PWR_LOW;
+    }
+    if (hz >= 64000000u) {
+        int r = hz >= 400000000u ? 0 : 1, i;
+        if (r == 0) {
+            i = (int)((hz - 400000000u) / 10000000u);
+        } else if (hz >= 130000000u && hz < 200000000u) {
+            i = (int)((hz - 130000000u) / 3000000u);
+        } else {
+            return 0;
+        }
+        i = i > 15 ? 15 : i;
+        uint8_t d = vu_pa[level][r][i];
+        return d == 0xFFu || d > TXPA_DRIVE_MAX ? 0 : d;
     }
     int row = hz > 15000000u ? (int)((hz - 15000000u) / 5000000u) : 0;
     if (row > 15) {
@@ -280,11 +302,15 @@ bool settings_load(void)
         cfg.wspr_tx_pct = 0;
     }
     for (int v = 0; v < 2; v++) {
-        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].power >= PWR_LEVELS) {
+        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].power >= PWR_LEVELS || cfg.fm.vfo[v].step >= FM_STEPS ||
+            !fm_tone_valid(cfg.fm.vfo[v].tone_rx) || !fm_tone_valid(cfg.fm.vfo[v].tone_tx)) {
             memset(&cfg.fm.vfo[v], 0, sizeof cfg.fm.vfo[v]); /* the FM app's default */
         }
     }
     cfg.fm.active &= 1u;
+    if (cfg.fm.mic > 9u) {
+        cfg.fm.mic = 0;
+    }
     if (cfg.fm.squelch > 9u) {
         cfg.fm.squelch = 0;
     }

@@ -75,7 +75,8 @@ int cw_filter_hz(void);      /* cfg.cw_filter's width, Hz */
 typedef enum { PWR_LOW = 0, PWR_MED, PWR_HIGH, PWR_LEVELS } power_t;
 extern const char *const power_names[PWR_LEVELS];
 /* PA drive (DAC2) for a level at a frequency: the radio's own factory HF table (SPI flash 0xF190, read once by
- * power_table_load), or the stock values 0x64 / 0x96 / 0xFA if that table is missing. */
+ * power_table_load), or the stock values 0x64 / 0x96 / 0xFA if that table is missing. From 64 MHz: the VHF / UHF
+ * table (SPI 0xF000), 0 where it has no value (no TX). */
 uint8_t power_drive(int level, uint32_t hz);
 void power_table_load(void);
 bool power_table_factory(void); /* true: the radio's own table is in use */
@@ -100,7 +101,8 @@ typedef struct {
     fm_vfo_cfg_t vfo[2]; /* A, B */
     uint8_t active;      /* the VFO PTT keys */
     uint8_t squelch;     /* 0 open .. 9 */
-    uint8_t rsv[2];
+    uint8_t mic;         /* microphone gain 1..9, 0: 8 */
+    uint8_t rsv;
 } fm_cfg_t;
 
 /* CW keyer (cfg.cw_keyer): the paddle on the programming cable's pins (PC10 dit, PC11 dah, to ground); while the

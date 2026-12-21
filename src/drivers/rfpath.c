@@ -57,7 +57,7 @@ static void selects_off(void)
     pin_clr(PIN_VHF_RX);
     pin_clr(PIN_UHF_RX);
     pin_clr(PIN_HF_RX);
-    /* Never set anywhere; cleared again on every change. */
+    /* Set only by txleak.c while keyed; cleared again on every change. */
     pin_clr(PIN_VHF_TX);
     pin_clr(PIN_UHF_TX);
     pin_clr(PIN_HF_TX);

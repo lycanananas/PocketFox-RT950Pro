@@ -7,6 +7,7 @@
 #include "bandplan.h"
 #include "bk4829.h"
 #include "bkrx.h"
+#include "fmradio.h"
 #include "board.h"
 #include "console.h"
 #include "cwkey.h"
@@ -367,6 +368,7 @@ int radio_hfrx_err(void) { return (int)hf_err; }
 static void idle_enter(void)
 {
     rx_pause(true);
+    fm_leave();
     if (bkrx_active()) {
         bkrx_stop(); /* path si-am */
     }
@@ -1329,7 +1331,8 @@ static void radio_task(void *arg)
         if (radio_rs.state == RS_ERROR || radio_rs.state == RS_INIT) {
             continue;
         }
-        radio_speaker(spk_ready && !cfg.spk_off && radio_rs.state == RS_RX && !tune_on && mode_on != RM_IDLE);
+        radio_speaker(spk_ready && !cfg.spk_off && radio_rs.state == RS_RX && !tune_on && mode_on != RM_IDLE &&
+                      (mode_on != RM_FM || fm_audio()));
         if (bk_test) {
             continue; /* (test) receiving on a BK4829: nothing else until it is stopped */
         }
@@ -1341,7 +1344,15 @@ static void radio_task(void *arg)
                 ftx_enter();
             } else if (mw == RM_HF) {
                 hf_enter();
+            } else if (mw == RM_FM) {
+                fm_enter();
             }
+        }
+        if (mode_on == RM_FM) {
+            fm_poll(); /* the FM app: nothing else (no FT8, calibration, tuning carrier) */
+            tune_req = false;
+            cal_req = false;
+            continue;
         }
         if (mode_on == RM_IDLE) {
             tune_req = false;
