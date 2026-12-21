@@ -9,6 +9,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.6 (unreleased)
 
 ### Changed
+- The display font is now the Linux console's Terminus 8x16 (bold): easier to read than the old one.
 - One band plan (IARU regions 1, 2 and 3, 160 m to 70 cm) decides where the radio may transmit: inside an amateur
   band of the region, only on the bands this firmware keys today (17, 15, 12 and 10 m), and never on CB
   (26-28 MHz). On 17-10 m all three regions give the same result as before.
@@ -113,7 +114,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ### Added
 - FM app (Home tile 5): two VFOs (A 2 m; B 70 cm or 10 m), both received at once on 2 m + 70 cm, each Active,
   Muted or Off; squelch 0-9, CTCSS (50 tones) and DCS (104 codes, normal / inverted) for TX and RX, repeater offset
-  from the band plan, narrow / wide, step, power, microphone gain; frequency typed in MHz; monitor on side key 1;
+  from the band plan, width 12.5 / 25 kHz, step, power, microphone gain; S-meter with a scale (S units and dBm);
+  frequency typed in MHz; monitor on side key 1, squelch on side key 2;
   16 memories per band (10 m, 2 m, 70 cm) in their own flash page. PTT talks on the selected VFO (the radio's
   microphone), from any screen while FM runs; at most 3 minutes per transmission. TX on 10 m only for now: 2 m and
   70 cm receive until the transmitter is measured there. Settings > FM; console `fm`. HIL tests `fm_rx`, `fm_ctcss`,

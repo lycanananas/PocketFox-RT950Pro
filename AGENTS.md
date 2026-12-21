@@ -55,7 +55,8 @@
       SPDX-License-Identifier: GPL-3.0-only
 
 - Code from elsewhere keeps its own licence and copyright holder next to ours: `src/apps/ftx/ftxdec.c` is MIT (ft8_lib),
-  `src/drivers/font8x16.c` is OFL-1.1 (Noto Sans Mono). Files that cannot carry a header (images, `tools/logo.txt`) are
+  `src/drivers/font8x16.c` is Terminus Font 4.20 (Dimitar Toshkov Zhekov; GPL-2.0-or-later, used under
+  GPL-3.0-only). Files that cannot carry a header (images, `tools/logo.txt`) are
   listed in `REUSE.toml`. Licence texts live in `LICENSES/`.
 - Generators write the tags into what they generate (`tools/gen_logo.py`, `tools/gen_font.py`).
 - `reuse lint` must pass (CI runs it). No e-mail addresses in the tags.

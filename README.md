@@ -248,7 +248,8 @@ Copyright (C) 2026 Adrian Grzeca, SQ5FOX (Lycanananas). GNU General Public Licen
 [LICENSE](LICENSE).
 
 `src/apps/ftx/ftxdec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
-in at build time is MIT-licensed. The bitmap font in `src/drivers/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
+in at build time is MIT-licensed. The bitmap font in `src/drivers/font8x16.c` is the Linux console's Terminus 8x16, bold
+(Terminus Font 4.20 by Dimitar Toshkov Zhekov, GPL-2.0-or-later, used under GPL-3.0-only).
 
 ## Notes
 

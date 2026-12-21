@@ -2050,7 +2050,7 @@ static void screen_about(void)
         " github.com/lycanananas/",
         "   PocketFox-RT950Pro",
         " GPL-3.0. ft8_lib, FreeRTOS:",
-        " MIT. Font Noto Sans Mono: OFL",
+        " MIT. Font Terminus: GPL",
         " Best on 12 m and 10 m;",
         " 17 m, 15 m: less tested.",
     };
@@ -2477,7 +2477,7 @@ static void fm_item_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", fm_tone_name(i == MI_FMTTX ? c->tone_tx : c->tone_rx, t, sizeof t));
         break;
     case MI_FMWIDE:
-        snprintf(b, n, c->wide ? "Wide 25k" : "Narrow 12.5k");
+        snprintf(b, n, c->wide ? "25 kHz" : "12.5 kHz");
         break;
     case MI_FMSTEP: {
         uint32_t st = fm_steps[c->step % FM_STEPS];
@@ -2579,21 +2579,43 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     } else {
         snprintf(sh, sizeof sh, "Simplex");
     }
-    rowf(r0 + 3, C_WHITE, C_BLACK, " %-14s %s %s", sh, c->wide ? "Wide" : "Narrow", power_names[c->power % PWR_LEVELS]);
+    rowf(r0 + 3, C_WHITE, C_BLACK, " %-14s %-5s %s", sh, c->wide ? "25k" : "12.5k", power_names[c->power % PWR_LEVELS]);
     rowf(r0 + 4, C_GRAY, C_BLACK, " Tone TX %-6s RX %s", fm_tone_name(c->tone_tx, t1, sizeof t1),
          fm_tone_name(c->tone_rx, t2, sizeof t2));
-    /* the signal: dBm and a bar from -130 to -50 dBm, green while the squelch is open */
+    /* the signal: S units (VHF / UHF: S9 = -93 dBm, 6 dB per unit) and dBm, a bar S1 (-141 dBm) to S9+40 (-53)
+     * under the text, green while the squelch is open; the scale on the next row */
     int dbm = s->dbm[v];
-    char sig[24];
+    char sig[32];
     if (!s->ant[v]) {
         snprintf(sig, sizeof sig, c->state == FMV_OFF ? " Off" : " No antenna (B on 10m)");
+    } else if (dbm > -93) {
+        snprintf(sig, sizeof sig, " S9+%d  %d dBm%s", dbm + 93, dbm, s->open[v] ? "  open" : "");
     } else {
-        snprintf(sig, sizeof sig, " %d dBm%s", dbm, s->open[v] ? "  open" : "");
+        int su = dbm < -141 ? 0 : (dbm + 141) / 6 + 1;
+        snprintf(sig, sizeof sig, " S%d  %d dBm%s", su, dbm, s->open[v] ? "  open" : "");
     }
-    row(r0 + 5, sig, s->open[v] ? C_LGREEN : C_GRAY, C_BLACK);
-    int w = !s->ant[v] || dbm < -130 ? 0 : dbm > -50 ? 232 : (dbm + 130) * 232 / 80;
-    lcd_fill(4, (uint16_t)((r0 + 5) * CH + 12), (uint16_t)w, 3, s->open[v] ? C_LGREEN : C_GRAY);
-    lcd_fill((uint16_t)(4 + w), (uint16_t)((r0 + 5) * CH + 12), (uint16_t)(232 - w), 3, C_DGRAY);
+    row(r0 + 5, sig, s->open[v] ? C_LGREEN : C_WHITE, C_BLACK);
+    int w = !s->ant[v] || dbm < -141 ? 0 : dbm > -53 ? 232 : (dbm + 141) * 232 / 88;
+    lcd_fill(4, (uint16_t)((r0 + 5) * CH + 13), (uint16_t)w, 3, s->open[v] ? C_LGREEN : C_CY);
+    lcd_fill((uint16_t)(4 + w), (uint16_t)((r0 + 5) * CH + 13), (uint16_t)(232 - w), 3, C_DGRAY);
+    /* S1 S3 S5 S7 S9 +20 +40 under their places on the bar */
+    if (all || !rc[r0 + 6].valid) {
+        static const struct {
+            int dbm;
+            const char *t;
+        } tick[] = {{-141, "1"}, {-129, "3"}, {-117, "5"}, {-105, "7"}, {-93, "9"}, {-73, "+20"}, {-53, "+40"}};
+        lcd_fill(0, (uint16_t)((r0 + 6) * CH), LCD_W, CH, C_BLACK);
+        for (unsigned k = 0; k < sizeof tick / sizeof tick[0]; k++) {
+            int x = 4 + (tick[k].dbm + 141) * 232 / 88;
+            lcd_fill((uint16_t)x, (uint16_t)((r0 + 6) * CH), 1, 3, C_GRAY);
+            int tw = (int)strlen(tick[k].t) * (int)CW, lx = x - tw / 2;
+            lx = lx < 8 ? 8 : lx + tw > (int)LCD_W ? (int)LCD_W - tw : lx;
+            lcd_text((uint16_t)lx, (uint16_t)((r0 + 6) * CH + 1), tick[k].t, C_GRAY, C_BLACK, 1);
+        }
+        lcd_text(0, (uint16_t)((r0 + 6) * CH + 1), "S", C_GRAY, C_BLACK, 1);
+        row_gfx(r0 + 6);
+        rc[r0 + 6].valid = true;
+    }
 }
 
 static void screen_fm(void)
@@ -2608,6 +2630,7 @@ static void screen_fm(void)
     }
     fm_vfo_rows(0, 2, &s, all);
     fm_vfo_rows(1, 9, &s, all);
+    int sr = 16; /* the status row */
     if (fm_store >= 0) {
         int b = fm_band_of(fm_sel()->hz);
         fm_mem_t m;
@@ -2615,13 +2638,12 @@ static void screen_fm(void)
         if (fmmem_get(b, fm_store, &m)) {
             fm_hz_text(m.hz, f, sizeof f);
         }
-        rowf(15, C_BLACK, C_YELLOW, " Store to %s M%02d (%s)", b >= 0 ? fm_bands[b].name : "", fm_store + 1, f);
+        rowf(sr, C_BLACK, C_YELLOW, " Store to %s M%02d (%s)", b >= 0 ? fm_bands[b].name : "", fm_store + 1, f);
     } else if (s.err) {
-        rowf(15, C_LRED, C_BLACK, " %.29s", s.err);
+        rowf(sr, C_LRED, C_BLACK, " %.29s", s.err);
     } else {
-        row(15, "", C_WHITE, C_BLACK);
+        row(sr, " 0-9 MHz  * store  side 2 SQL", C_GRAY, C_BLACK);
     }
-    rowf(16, C_GRAY, C_BLACK, " 0-9 MHz  * store  UD squelch");
     if (fm_store >= 0) {
         CHIPS(ch_fm_store1, ch_fm_store2);
     } else if (fm_entry[0]) {
@@ -2713,7 +2735,7 @@ static void fm_key(const key_ev_t *e)
         }
         return;
     }
-    int d = e->key == K_KNOB ? e->value : 0;
+    int d = e->key == K_KNOB ? e->value : e->key == K_UP ? 1 : e->key == K_DOWN ? -1 : 0;
     if (d) {
         if (fm_mem[v] >= 0) {
             int i = fmmem_next(b, fm_mem[v], d > 0 ? 1 : -1);
@@ -2727,13 +2749,6 @@ static void fm_key(const key_ev_t *e)
             hz = hz < bi->lo ? bi->hi / st * st : hz > bi->hi ? (bi->lo + st - 1u) / st * st : hz; /* wraps */
             fm_set_hz(c, (uint32_t)hz);
         }
-        fm_touch();
-    } else if (e->key == K_UP || e->key == K_DOWN) {
-        int q = cfg.fm.squelch + (e->key == K_UP ? 1 : -1);
-        cfg.fm.squelch = (uint8_t)(q < 0 ? 0 : q > 9 ? 9 : q);
-        char t[COLS + 1];
-        snprintf(t, sizeof t, cfg.fm.squelch ? "Squelch %u" : "Squelch open", cfg.fm.squelch);
-        toast(t);
         fm_touch();
     } else if (e->key == K_LEFT || e->key == K_RIGHT) {
         int st = (c->state + (e->key == K_RIGHT ? 1 : FMV_STATES - 1)) % FMV_STATES;
@@ -3173,8 +3188,17 @@ static void on_key(const key_ev_t *e)
     /* Side key 1 held: calibrate now (or when our TX lets it). Side key 2 does nothing. PTT only ever stops: the
      * tune signal, a transmission on the air and a message waiting for its slot (TX off), from any screen. It never
      * starts anything. */
-    if (apps_running() == APP_FM && (e->key == K_PTT || e->key == K_SIDE1)) {
-        /* FM: PTT talks on the selected VFO (from any screen), side key 1 held opens the squelch (monitor) */
+    if (apps_running() == APP_FM && (e->key == K_PTT || e->key == K_SIDE1 || e->key == K_SIDE2)) {
+        /* FM: PTT talks on the selected VFO (from any screen), side key 1 held opens the squelch (monitor), side
+         * key 2 sets the squelch (Settings > FM, on Squelch) */
+        if (e->key == K_SIDE2) {
+            if (e->kind == KE_PRESS && scr != SC_MENU) {
+                menu_goto(ML_FM, 0);
+                menu_to_fm = scr == SC_FM;
+                go(SC_MENU);
+            }
+            return;
+        }
         if (e->kind == KE_PRESS || e->kind == KE_RELEASE) {
             bool down = e->kind == KE_PRESS;
             if (e->key == K_PTT) {
