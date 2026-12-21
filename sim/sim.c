@@ -105,6 +105,11 @@ int fmmem_next(int band, int i, int d) { (void)i; (void)d; return band == FMB_70
 bool fmmem_put(int band, int i, const fm_mem_t *m) { (void)band; (void)i; (void)m; return true; }
 void wsprtx_poll(void) {}
 int cw_pitch_hz(void) { return cfg.cw_pitch10 ? cfg.cw_pitch10 * 10 : CW_PITCH_DEFAULT; }
+int cw_filter_hz(void)
+{
+    static const int w[CWF_TYPES] = {500, 1000, 1200, 2200, 3000};
+    return w[cfg.cw_filter < CWF_TYPES ? cfg.cw_filter : 0];
+}
 bool settings_save(void) { return true; }
 uint64_t utc_ms(void) { return T0 + sim_ms; }
 bool utc_valid(void) { return true; }
@@ -507,8 +512,11 @@ int main(int argc, char **argv)
     ui_run_app(APP_CW);
     go(SC_HFRX);
     hf_sim.rit = 120; /* a station 120 Hz up, heard at the pitch */
-    cwrx_sim = "CQ CQ DE DL1ABC DL1ABC K SP9ABC DE DL1ABC GM UR 599";
+    cwrx_sim = "CQ CQ DE DL1ABC DL1ABC K SP9ABC DE DL1ABC GM UR 599 TNX FER CALL NAME JOHN QTH BERLIN HW?";
     shot("cw");
+    key(K_HASH);
+    shot("help-cw");
+    key(K_HASH);
     cwrx_sim = "";
     hf_sim.rit = 0;
     ui_run_app(APP_WSPR);
@@ -571,7 +579,7 @@ int main(int argc, char **argv)
     shot("menu-advanced");
 
     /* tuning an antenna tuner, from the menu */
-    menu_goto(ML_FT8, list_index(menu_ft8, (int)sizeof menu_ft8, MI_TUNE));
+    menu_goto(ML_GEN, list_index(menu_gen, (int)sizeof menu_gen, MI_TUNE));
     tune_ms = 21400;
     shot("tune");
     tune_ms = -1;
@@ -601,10 +609,8 @@ int main(int argc, char **argv)
     go(SC_ABOUT);
     shot("about");
 
-    /* menu, QSO log: the list, one QSO, deleting */
-    menu_goto(ML_MAIN, list_index(menu_main, (int)sizeof menu_main, MI_LOG));
-    go(SC_MENU);
-    key(K_MENU);
+    /* QSO log (Home, 7): the list, one QSO, deleting */
+    log_open(SC_HOME);
     shot("log");
     key(K_DOWN);
     key(K_MENU);

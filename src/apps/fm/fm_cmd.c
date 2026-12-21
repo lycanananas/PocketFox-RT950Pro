@@ -29,7 +29,7 @@ static void show(void)
         char t1[12], t2[12];
         OUT("fm %c %lu shift %ld txtone %s rxtone %s %s power %u step %lu %s dbm %d noise %u open %u ant %u\r\n",
             'a' + v, (unsigned long)c->hz, (long)c->shift_hz, fm_tone_name(c->tone_tx, t1, sizeof t1),
-            fm_tone_name(c->tone_rx, t2, sizeof t2), c->wide ? "wide" : "narrow", c->power,
+            fm_tone_name(c->tone_rx, t2, sizeof t2), c->wide ? "wide" : "narrow", cfg.power,
             (unsigned long)fm_steps[c->step % FM_STEPS], stn[c->state % FMV_STATES], s.dbm[v], s.noise[v], s.open[v],
             s.ant[v]);
     }
@@ -85,7 +85,7 @@ static void cmd_fm(const args_t *a)
         } else if (!strcmp(k, "wide") || !strcmp(k, "narrow")) {
             c->wide = k[0] == 'w';
         } else if (!strcmp(k, "power") && x[0] >= '0' && x[0] <= '2') {
-            c->power = (uint8_t)(x[0] - '0');
+            cfg.power = (uint8_t)(x[0] - '0'); /* one TX power for the whole radio (Settings > TX power) */
         } else {
             cmd_err("fm a|b <hz> | active|mute|off | shift <hz> | txtone|rxtone <t> | wide|narrow | power 0-2");
             return;
@@ -128,7 +128,7 @@ static void cmd_fm(const args_t *a)
             cmd_err("fm mem store|load|del <1-16>");
             return;
         } else if (!strcmp(k, "store") || !strcmp(k, "del")) {
-            fm_mem_t n = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, c->power, c->step, 0, {0}};
+            fm_mem_t n = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}};
             strncpy(n.name, cmd_arg(a, 4), sizeof n.name);
             if (!fmmem_put(b, i, k[0] == 's' ? &n : NULL)) {
                 cmd_err("fm mem: flash write failed");
@@ -144,7 +144,6 @@ static void cmd_fm(const args_t *a)
             c->tone_rx = m.tone_rx;
             c->tone_tx = m.tone_tx;
             c->wide = m.wide;
-            c->power = m.power % PWR_LEVELS;
             c->step = m.step;
             fm_changed();
         } else {

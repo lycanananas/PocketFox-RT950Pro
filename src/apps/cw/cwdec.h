@@ -9,7 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define CWDEC_TEXT 64u /* characters kept (a ring) */
+#define CWDEC_TEXT 160u /* characters kept (a ring): five lines on the CW screen */
 
 typedef struct {
     /* the tone measurement */

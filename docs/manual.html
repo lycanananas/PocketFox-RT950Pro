@@ -82,7 +82,7 @@ factory calibration are never changed. To use PocketFox again, install it as abo
 <ol>
   <li>The start screen shows for a moment, then Home: the app tiles, each with its key (1-9) in the corner. Nothing
     runs until you open an app; each app comes back as you left it (band, frequency, mode).</li>
-  <li>Hold <kbd>MENU</kbd> (the OK key) to open the settings. Set <b>Callsign</b> and <b>Locator</b>: press
+  <li>Open the <b>Settings</b> tile (key <kbd>8</kbd>), or hold <kbd>OK</kbd> on Home. Set <b>Callsign</b> and <b>Locator</b>: press
     <kbd>OK</kbd> on the item, change each character with <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob, move with
     <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>, finish with <kbd>OK</kbd>. <kbd>BACK</kbd> leaves the menu and saves. (Or set
     them in the Workbench.)</li>
@@ -102,9 +102,10 @@ you need there. These keys work everywhere:</p>
     cancelled (TX off), and the tune signal stops. It never starts a transmission, except in the FM app, where it
     is the microphone key (<a href="#fm">FM</a>).</td></tr>
   <tr><td><kbd>BACK</kbd></td><td>Back (it does not touch TX, so leaving the menu never stops a QSO).</td></tr>
-  <tr><td><kbd>OK</kbd> held</td><td>Settings menu.</td></tr>
+  <tr><td><kbd>OK</kbd> held</td><td>The settings of the app on screen: FT8 / FT4, CW or FM (in the other apps and on
+    Home: all settings). <kbd>BACK</kbd> there returns to the app.</td></tr>
   <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
-  <tr><td><kbd>#</kbd></td><td>Help for the current screen.</td></tr>
+  <tr><td><kbd>#</kbd></td><td>Help for the current screen (every screen, Home and the apps too).</td></tr>
   <tr><td>Side key 1 held</td><td>Calibrate now (when a QSO is sending: at the start of a slot it does not send in).</td></tr>
   <tr><td>Side key 2</td><td>CQ slot: 1st (even) / 2nd (odd). A CQ being called moves to the other slot at once; the
     choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change.</td></tr>
@@ -148,7 +149,7 @@ sender's callsign and locator, distance and bearing. <kbd>OK</kbd> replies to th
 
 <h3>Waterfall screen</h3>
 <div class="side"><img class="screen" src="img/screens/waterfall.png" alt="Waterfall screen"><div>
-<p>Key <kbd>1</kbd> on the receive or QSO screen, or Settings, <b>General</b>, <b>Waterfall</b>. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
+<p>Key <kbd>1</kbd> on the receive or QSO screen. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
 free spot, the red one is where you transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd>
 faster); <kbd>OK</kbd> fixes your TX freq there; <kbd>BACK</kbd> goes back.</p>
 </div></div>
@@ -226,7 +227,7 @@ one by <b>Pick caller</b>: <i>best</i> (far away and strong enough to finish; st
 last), <i>farthest</i>, <i>strongest</i> or <i>first decoded</i>. To choose yourself, select a red line addressed to
 you and press <kbd>OK</kbd>.</p>
 <p>With <b>After QSO: call CQ again</b>, the radio goes back to CQ after each QSO that answered your CQ. If nobody
-answers, CQ continues until the <b>TX timeout</b>.</p>
+answers, CQ continues until the <b>Idle stop</b>.</p>
 </div></div>
 
 <h3>Answering a CQ</h3>
@@ -259,15 +260,16 @@ radio has not yet heard that call in full. The radio does this by itself; the pr
   <li>The QSO ends after 73, or after your RR73 was sent twice. It is then written to the log.</li>
   <li>The same message 6 times with no answer: TX off (or back to CQ, see above). A reply that started very late
     (most of it left out) does not count.</li>
-  <li><b>TX timeout</b> (default 6 minutes): no key pressed and no progress in a QSO for that long.</li>
+  <li><b>Idle stop</b> (default 6 minutes): no key pressed and no progress in a QSO for that long.</li>
 </ul>
 
 <h2 id="menu">6. Settings</h2>
 <div class="side"><img class="screen" src="img/screens/menu.png" alt="Settings menu"><div>
-<p>Hold <kbd>OK</kbd> to open. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose, <kbd>OK</kbd> or <kbd>RIGHT</kbd> changes,
+<p>The <b>Settings</b> tile on Home opens all of them; <kbd>OK</kbd> held in an app opens that app's group (FT8 / FT4,
+CW, FM), and <kbd>BACK</kbd> there returns to the app. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose, <kbd>OK</kbd> or <kbd>RIGHT</kbd> changes,
 <kbd>LEFT</kbd> changes back, <kbd>BACK</kbd> goes back and, from the first page, leaves and saves. The line under
 the title explains the selected item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
-<p>The first page has the essentials; the rest is in five groups: <b>Custom freqs</b>, <b>FT8</b>, <b>CW</b>,
+<p>The first page has what every mode uses; the rest is in five groups: <b>FT8 / FT4</b>, <b>CW</b>, <b>FM</b>,
 <b>General</b> and <b>Advanced</b>.</p>
 </div></div>
 <table>
@@ -275,37 +277,36 @@ the title explains the selected item. The same settings are on the Workbench's <
   <tr><td>Callsign</td><td></td><td>Yours. Without it the radio does not transmit.</td></tr>
   <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator (6 characters work too). With
     <b>GPS</b> on <i>time+locator</i> the GPS keeps it.</td></tr>
-  <tr><td>Frequency</td><td>160 m ... 10 m, 2 m, 70 cm, Custom 1-4</td><td>The FT8 frequency of a band, or one of
+  <tr><td>Region</td><td>IARU 1, 2, 3</td><td>The band plan: where the radio may transmit.</td></tr>
+  <tr><td>TX power</td><td>Low, Medium, High</td><td>One for all modes (FT8, FT4, WSPR, CW, FM, the tune signal):
+    the radio's own factory levels (High is full power).</td></tr>
+  <tr><td>FT8 / FT4, CW, FM, General, Advanced</td><td></td><td>The groups below.</td></tr>
+  <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
+</table>
+<div class="side"><img class="screen" src="img/screens/menu-ft8.png" alt="FT8 / FT4 settings"><div>
+<p><b>FT8 / FT4</b>: the frequency, and how you call and answer.</p>
+</div></div>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Frequency</td><td>160 m ... 10 m, 2 m, 70 cm, Custom 1-4</td><td>The FT8 (or FT4) frequency of a band, or one of
     yours (the Custom ones not used are passed over). 160 m to 20 m receive only (<i>RX only below 18 MHz</i> shows).
     2 m (144.174 MHz) and 70 cm (432.174 MHz) receive and transmit on the BK4829 chip (both sidebands: a signal
     mirrored below the dial is heard too) and need no calibration. The radio changes over (and calibrates) when you
     leave the menu.</td></tr>
   <tr><td>Custom freqs</td><td></td><td>Your own dial frequencies, Custom 1 to 4 (see below).</td></tr>
-  <tr><td>TX power</td><td>Low, Medium, High</td><td>The radio's own factory levels for HF (High is full power).</td></tr>
-  <tr><td>FT8, CW, General, Advanced</td><td></td><td>The groups below.</td></tr>
-  <tr><td>QSO log</td><td></td><td>How many QSOs are stored; <kbd>OK</kbd> opens the <a href="#log">QSO log</a> (list,
-    details, delete one or all).</td></tr>
-  <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
-</table>
-<div class="side"><img class="screen" src="img/screens/menu-custom.png" alt="Custom frequencies"><div>
-<p><b>Custom freqs</b>: up to four dial frequencies of your own, 1800-30000 kHz, edited digit by digit. Custom 1 is
-always set; 0 makes Custom 2-4 <i>not used</i> (not the one in use). A frequency you type becomes the one in use
-when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</p>
-</div></div>
-<div class="side"><img class="screen" src="img/screens/menu-ft8.png" alt="FT8 settings"><div>
-<p><b>FT8</b>: how you call and answer.</p>
-</div></div>
-<table>
-  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>TX freq</td><td>auto, 200-2400 Hz</td><td>How far above the dial frequency you transmit. Auto picks a free spot.</td></tr>
   <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
   <tr><td>CQ slot</td><td>the next one, 1st (even), 2nd (odd)</td><td>Which slot your CQ goes in. Side key 2 switches 1st / 2nd.</td></tr>
   <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
   <tr><td>After QSO</td><td>stop, call CQ again</td><td>For QSOs that answered your CQ.</td></tr>
   <tr><td>Auto reply</td><td>on, off</td><td>Off: you choose every message yourself.</td></tr>
-  <tr><td>TX timeout</td><td>off, 2-30 min</td><td>TX stops after this long without activity.</td></tr>
-  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
+  <tr><td>Idle stop</td><td>off, 2-30 min</td><td>TX stops after this long without activity.</td></tr>
 </table>
+<div class="side"><img class="screen" src="img/screens/menu-custom.png" alt="Custom frequencies"><div>
+<p><b>Custom freqs</b>: up to four dial frequencies of your own, 1800-30000 kHz, edited digit by digit. Custom 1 is
+always set; 0 makes Custom 2-4 <i>not used</i> (not the one in use). A frequency you type becomes the one in use
+when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</p>
+</div></div>
 <div class="side"><img class="screen" src="img/screens/menu-cw.png" alt="CW settings"><div>
 <p><b>CW</b>: how the <a href="#cw">CW</a> app receives.</p>
 </div></div>
@@ -313,25 +314,26 @@ when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>Pitch</td><td>400-800 Hz</td><td>The tone a station on your frequency is heard at (600 by default).</td></tr>
   <tr><td>Filter</td><td>500 Hz, 1.0, 1.2, 2.2, 3.0 kHz</td><td>The receiver's audio filter in CW (500 Hz by
-    default); <kbd>OK</kbd> on the CW screen changes it too.</td></tr>
+    default). The CW waterfall shows twice its width around the pitch.</td></tr>
+  <tr><td>TOT</td><td>30 s - 10 min</td><td>The longest single transmission (1 minute by default).</td></tr>
 </table>
+<div class="side"><img class="screen" src="img/screens/menu-fm.png" alt="FM settings"><div>
+<p><b>FM</b>: the selected VFO's channel, and the FM app's squelch and microphone (see <a href="#fm">FM</a>).</p>
+</div></div>
 <div class="side"><img class="screen" src="img/screens/menu-general.png" alt="General settings"><div>
-<p><b>General</b>: the band plan, the clock, and what you see and hear.</p>
+<p><b>General</b>: the clock, the tune signal and the display.</p>
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Region</td><td>IARU 1, 2, 3</td><td>The band plan: where the radio may transmit.</td></tr>
   <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
   <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
     your locator too (see <a href="#cal">Calibration and clock</a>). Off by default.</td></tr>
+  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
   <tr><td>Signal</td><td>dBm, S units</td><td>The signal level on the receive screen (S9 = &minus;73 dBm). It is the
     receiver chip's own reading, not calibrated, and it reads far too high (<a href="#signal">why</a>). Its colour:
     green S3 or less, yellow S4&ndash;S5, orange S6&ndash;S7, red S8 and up.</td></tr>
   <tr><td>Battery</td><td>percent, voltage</td><td>How the top line shows the battery.</td></tr>
   <tr><td>Backlight</td><td>on, off</td><td></td></tr>
-  <tr><td>Speaker</td><td>on, off</td><td>The received signal on the speaker; the radio's volume knob sets the level.
-    Silent while transmitting and calibrating.</td></tr>
-  <tr><td>Waterfall</td><td></td><td>OK: the big waterfall, to set your TX freq by eye.</td></tr>
 </table>
 <div class="side"><img class="screen" src="img/screens/menu-advanced.png" alt="Advanced settings"><div>
 <p><b>Advanced</b>: settings you rarely need.</p>
@@ -352,7 +354,6 @@ when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</
   <tr><td>Calibration</td><td>off, start, 15, 30, 60 min</td><td>Start: at start-up and 10 s after a band change. 15, 30, 60 min: that, and again every 15, 30 or 60 minutes. Off: only when you ask (side key 1 held). See <a href="#cal">Calibration and clock</a>.</td></tr>
   <tr><td>RX gain</td><td>chip's AGC, per slot</td><td>Chip's AGC (the default): the receiver chip's own automatic gain, as in earlier versions; it is held while you transmit. Per slot (a test): the gain stays the same through each 15-second slot and is set between slots from the noise of the last one; it loses weak stations next to strong ones.</td></tr>
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
-  <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
 </table>
 <div class="note warn"><b>Chip preference BK4829 is experimental.</b> The BK4829 is the radio's VHF/UHF chip; PocketFox uses
   it as an HF receiver in a mode it was not made for. It hears both sidebands, so the noise from the other sideband
@@ -410,7 +411,7 @@ WSPR frequencies: 160 m 1.8366, 80 m 3.5686, 60 m 5.2872, 40 m 7.0386, 30 m 10.1
 15 m 21.0946, 12 m 24.9246, 10 m 28.1246, 2 m 144.489, 70 cm 432.300 MHz. WSPR decodes down to about -26 dB. FT8 / FT4 and the
 automatic calibration pause meanwhile.</p>
 <p><b>Transmitting.</b> Key <kbd>0</kbd> steps the share of periods the radio transmits in: receive only, 10, 20, 33
-or 50 % (also Settings &gt; WSPR TX, console <code>set wsprtx 20</code>). Before each period the radio decides by
+or 50 % (console <code>set wsprtx 20</code>). Before each period the radio decides by
 chance; it never transmits in two periods in a row. The message is your callsign, the first 4 characters of the
 locator and the power in dBm at a random audio frequency 1420-1580 Hz; the key lasts 110.6 s. The reported power is
 an estimate: Low 30, Medium 33, High 37 dBm. Row 2 shows <i>TX in the next period</i> or <i>Transmitting</i>; PTT or
@@ -442,7 +443,7 @@ battery: turn it off when the clock is set and you stay in one place.</p>
 callsign and locator. About 480 QSOs fit; after that the oldest go first. Firmware updates keep the log.</p>
 <p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
 <i>time unknown</i> (on the radio's list they show as <i>#number</i>).</p>
-<p>On the radio: Settings, <b>QSO log</b>, <kbd>OK</kbd>. The list shows the newest first (date, UTC, callsign, band);
+<p>On the radio: the Home tile <b>Log</b> (key <kbd>7</kbd>). The list shows the newest first (date, UTC, callsign, band);
 <kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob choose, <kbd>OK</kbd> shows the QSO in full (locator with distance and
 bearing, date, start and end time, frequency, reports, your call), and there <kbd>UP</kbd>/<kbd>DOWN</kbd> go to
 the newer or older one, and <kbd>*</kbd> deletes that one QSO. On the list, <kbd>*</kbd> deletes the whole log.
@@ -461,7 +462,7 @@ them first if you need them. In the Workbench: <b>QSO log</b>, <b>Show log</b>, 
 
 <h2 id="tune">10. Tune signal</h2>
 <div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
-<p>Settings, <b>FT8</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
+<p>Settings, <b>General</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
 the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
 counts down. It stops by itself
 after 30 seconds; any key stops it sooner (except the side keys). From the console: <code>tune on</code> / <code>tune off</code>.</p>
@@ -476,14 +477,13 @@ asks first, because FT8 stops while it runs: no decoding, no transmitting, no ca
 back (it asks too). The radio never transmits from the HF receiver.</p>
 <p>The big number is the frequency in kHz (USB and LSB: the dial, where the carrier would be; AM: the station's
 carrier). Under it the mode, the tuning step and the band; then the signal level (as on the receive screen) with
-a bar, and the audio as a waterfall. The radio's volume knob sets the loudness; the <b>Speaker</b> setting applies
-here too.</p>
+a bar, and the audio as a waterfall. The radio's volume knob sets the loudness.</p>
 </div></div>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td>Knob, <kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Tune by one step (the first step lands on the step's grid).</td></tr>
-  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: AM 1, 5, 9, 10 kHz; USB and LSB 10, 50, 100, 500 Hz, 1, 5 kHz.</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>Mode: AM, USB, LSB.</td></tr>
+  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: AM 1k, 5k, 9k, 10k; USB and LSB 10, 50, 100, 500 Hz, 1k, 5k.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Mode: AM, USB, LSB, CW.</td></tr>
   <tr><td><kbd>A/B/C</kbd>, <kbd>*</kbd></td><td>The next or the previous band (it sets the mode used there: LSB below
     10 MHz, USB above, AM for broadcast and CB).</td></tr>
   <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type a frequency in kHz, then <kbd>OK</kbd> (<kbd>BACK</kbd> cancels).</td></tr>
@@ -498,29 +498,33 @@ frequency. The frequency is not kept over a restart, and the radio starts with F
 <div class="side"><img class="screen" src="img/screens/cw.png" alt="CW"><div>
 <p>The Home tile <b>CW</b> (key <kbd>4</kbd>) is the HF receiver in CW mode with a simple keyer. The frequency
 shown is where you transmit; a station there is heard at the <b>pitch</b> (Settings, CW: 400-800 Hz, 600 by
-default; the receiver listens in USB that much below). The receiver's audio filter is chosen there too, or with
-<kbd>OK</kbd> on the CW screen: 500 Hz (the default, passes about 300-850 Hz), 1.0 kHz (500-1500 Hz), 1.2, 2.2 or
+default; the receiver listens in USB that much below). The receiver's audio filter is chosen there too
+(<kbd>OK</kbd> on the CW screen opens Settings, CW): 500 Hz (the default, passes about 300-850 Hz), 1.0 kHz (500-1500 Hz), 1.2, 2.2 or
 3.0 kHz (from 300 Hz up to that); these are the Si4732's own filters, the sound stays analogue. The RIT moves the
 receiver only, ±2 kHz in 10 Hz steps: a station above you is heard at the pitch with the RIT that much up, and you
 still transmit on the frequency shown.</p>
 </div></div>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
-  <tr><td>Knob</td><td>Tune by one step (<kbd>LEFT</kbd>/<kbd>RIGHT</kbd>: the step).</td></tr>
+  <tr><td>Knob</td><td>Tune by one step.</td></tr>
+  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: 10, 50, 100, 500 Hz, 1k, 5k.</td></tr>
   <tr><td><kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>RIT up or down by 10 Hz (yellow while it is on).</td></tr>
-  <tr><td><kbd>#</kbd></td><td>RIT off.</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>The next filter (saved).</td></tr>
+  <tr><td><kbd>*</kbd></td><td>Zero: the strongest signal inside the filter (the last second) is put on the pitch, so the
+    frequency shown is that station's; the RIT goes off. With no signal there: only RIT off.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Settings, CW (<kbd>BACK</kbd> returns).</td></tr>
   <tr><td><kbd>1</kbd>-<kbd>4</kbd></td><td>Send a message: <i>CQ CQ DE</i> your call twice <i>K</i>, your call,
     <i>TU 5NN</i>, <i>TU 73 SK</i>; <kbd>PTT</kbd> stops one being sent.</td></tr>
   <tr><td><kbd>5</kbd></td><td>Clear the decoded text.</td></tr>
   <tr><td><kbd>0</kbd>, then digits</td><td>Type a frequency in kHz, then <kbd>OK</kbd>.</td></tr>
-  <tr><td><kbd>A/B/C</kbd>, <kbd>*</kbd></td><td>The next or the previous band.</td></tr>
+  <tr><td><kbd>A/B/C</kbd></td><td>The next band.</td></tr>
   <tr><td>Side key 1 held</td><td>Calibrate the receiver against your transmitter (below).</td></tr>
 </table>
-<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B: the default, Iambic A, Straight), TX time limit (one transmission, 30 s to
+<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B: the default, Iambic A, Straight), TOT (the longest single transmission, 30 s to
 10 minutes, 1 minute by default), Sidetone (Off,
 Low, Medium, High), Filter, Pitch and Weight (the dit's length, 50 % standard).</p>
-<p><b>Decoder.</b> The two rows under the waterfall show the CW the receiver hears at the pitch, newest at the
+<p><b>Waterfall and decoder.</b> The waterfall shows the last 5 seconds around the pitch, twice the filter's width
+(all of 200-3000 Hz with the 2.2 and 3.0 kHz filters); the scale under it marks the filter's pass band (cyan) and
+the pitch (white). The five rows under it show the CW the receiver hears at the pitch, wrapped at words, newest at the
 bottom; the line above shows the speed it reads. Tune so the station is heard at the pitch (its trace on the
 waterfall at the pitch) and use a narrow filter.</p>
 <p><b>Calibration.</b> The receiver and the transmitter use different crystals, so a station heard at the pitch may be
@@ -545,7 +549,7 @@ cwfilter 500|1000|1200|2200|3000</code>, <code>set cwwpm</code>, <code>set cwkey
 136-174 MHz), <b>VFO B</b> on 70 cm (400-480 MHz) or on 10 m (28-29.7 MHz). Both receive at the same time when B is
 on 70 cm; with B on 10 m only the selected VFO has the antenna. The selected VFO (bright header) is the one you
 tune, change in the settings and talk on. Each VFO shows its frequency, the transmit frequency or Simplex, the
-channel width (12.5k or 25k), the power, the sub-tones and the signal: S units (S9 = -93 dBm, 6 dB per unit) and
+channel width (12.5k or 25k), the TX power (Settings, TX power: one for all modes), the sub-tones and the signal: S units (S9 = -93 dBm, 6 dB per unit) and
 dBm, with a bar over the scale S1 to S9+40 (green while the squelch is open).</p>
 </div></div>
 <table>
@@ -554,27 +558,29 @@ dBm, with a bar over the scale S1 to S9+40 (green while the squelch is open).</p
     from any screen while it runs.</td></tr>
   <tr><td>knob, <kbd>UP</kbd> <kbd>DOWN</kbd></td><td>Tune by the step; in memory mode: the next memory.</td></tr>
   <tr><td><kbd>A/B/C</kbd></td><td>Select VFO A or B.</td></tr>
-  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type the frequency in MHz: 1455125 is 145.5125 MHz, 4331 then
+  <tr><td><kbd>1</kbd>-<kbd>9</kbd></td><td>Type the frequency in MHz: 1455125 is 145.5125 MHz, 4331 then
     <kbd>OK</kbd> is 433.100 MHz, 29600 then <kbd>OK</kbd> is 29.600 MHz.</td></tr>
   <tr><td><kbd>LEFT</kbd> <kbd>RIGHT</kbd></td><td>The selected VFO: Active (heard), Muted (received and shown,
     not heard) or Off.</td></tr>
-  <tr><td><kbd>#</kbd></td><td>VFO B: 70 cm / 10 m.</td></tr>
+  <tr><td><kbd>0</kbd></td><td>VFO B: 70 cm / 10 m.</td></tr>
   <tr><td><kbd>V/M</kbd></td><td>Memory mode on / off (the selected VFO, its band's memories).</td></tr>
   <tr><td><kbd>*</kbd></td><td>Store the selected VFO in a memory: the knob chooses 1-16, <kbd>OK</kbd> stores,
-    <kbd>#</kbd> deletes that memory, <kbd>BACK</kbd> cancels.</td></tr>
+    <kbd>0</kbd> deletes that memory, <kbd>BACK</kbd> cancels.</td></tr>
   <tr><td>Side key 1 held</td><td>Monitor: the selected VFO's squelch open.</td></tr>
   <tr><td>Side key 2</td><td>Squelch: Settings &gt; FM on Squelch, open (0) to 9 (strong signals only).</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>Settings &gt; FM.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Settings &gt; FM (<kbd>BACK</kbd> returns).</td></tr>
 </table>
 <p>When both VFOs are Active, the selected one is heard first and the other while the selected one is quiet.
 A frequency typed or tuned takes the band plan's repeater offset (2 m in Region 1: 145.600-145.800 MHz -600 kHz;
 70 cm: 438.650-439.425 MHz -7.6 MHz; 10 m: 29.620-29.690 MHz -100 kHz); <b>Settings &gt; FM &gt; Shift</b> changes
 it.</p>
 <p><b>Settings &gt; FM</b> (for the selected VFO): Squelch, Shift, Tone TX and Tone RX (Off, 50 CTCSS tones, 104 DCS
-codes normal N or inverted I; with Tone RX set the squelch opens only when that tone is heard), Width (narrow 12.5
-or wide 25 kHz), Step, FM power, Mic gain (1-9) and TX time limit (30 s to 10 minutes, 3 minutes by default). 16 memories per band (10 m, 2 m, 70 cm) keep the frequency, the
-offset, the tones, the width, the power and the step.</p>
-<p>The radio transmits FM only inside an amateur band of your region on a band this firmware may key: <b>10 m</b>, <b>2 m</b> and <b>70 cm</b>. The line under the VFOs says why a key was refused. A transmission stops by itself after the TX time limit (Settings &gt; FM, 3 minutes by default, 30 s to 10
+codes normal N or inverted I; with Tone RX set the squelch opens only when that tone is heard), Width (Narrow 12.5k or
+Wide 25k), Step (1k, 2.5k, 5k, 6.25k, 10k, 12.5k, 20k, 25k), Mic gain (1-9) and TOT (the longest single
+transmission, 30 s to 10 minutes, 3 minutes by default). The TX power is the radio's one setting (Settings, TX
+power). 16 memories per band (10 m, 2 m, 70 cm) keep the frequency, the offset, the tones, the width and the
+step.</p>
+<p>The radio transmits FM only inside an amateur band of your region on a band this firmware may key: <b>10 m</b>, <b>2 m</b> and <b>70 cm</b>. The line under the VFOs says why a key was refused. A transmission stops by itself after the TOT (Settings &gt; FM, 3 minutes by default, 30 s to 10
 minutes); release PTT and press it again to go on. From the console: <code>fm</code> (state), <code>fm a 145500000</code>, <code>fm b shift
 -7600000</code>, <code>fm b txtone 88.5</code>, <code>fm a rxtone D023N</code>, <code>fm squelch 3</code>,
 <code>fm ptt on|off</code>, <code>fm mem list|store|load|del &lt;n&gt; [name]</code>.</p>
@@ -582,7 +588,7 @@ minutes); release PTT and press it again to go on. From the console: <code>fm</c
 <h2 id="safety">12. Transmitting safely</h2>
 <ul>
   <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
-  <li>Every mode has a TX time limit. Fixed: FT8 15 s (a message lasts about 13 s), FT4 7 s, a tune signal 30 s,
+  <li>Every mode has a TX time limit (TOT). Fixed: FT8 15 s (a message lasts about 13 s), FT4 7 s, a tune signal 30 s,
     WSPR 112 s. Set in Settings (30 s to 10 minutes): CW 1 minute and FM 3 minutes by default.</li>
   <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one, except in the FM
     app (voice).</li>

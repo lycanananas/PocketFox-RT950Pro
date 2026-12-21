@@ -39,7 +39,7 @@ class FakeConsole:
         self.cfg = {"fw": "PocketFox-RT950Pro 0.9.6-dry", "call": "SP9ABC", "grid": "JO90", "band": "3",
                     "freq": "27265", "power": "2", "txhz": "0", "cq": "0", "custom2": "0", "custom3": "0",
                     "custom4": "0", "autoseq": "1", "calauto": "1", "timeauto": "1", "light": "1", "uart": "1",
-                    "pick": "0", "autocq": "0", "tot": "6", "bat": "1", "speaker": "1", "signal": "0", "gps": "1",
+                    "pick": "0", "autocq": "0", "tot": "6", "bat": "1", "signal": "0", "gps": "1",
                     "cqslot": "1", "agc": "0", "rx": "0", "drift": "0", "region": "1", "log": "5", "clock": "unset",
                     "cwpitch": "600", "cwfilter": "500"}
         self.saved = dict(self.cfg)

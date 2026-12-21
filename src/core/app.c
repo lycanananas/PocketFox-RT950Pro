@@ -196,7 +196,7 @@ int cw_pitch_hz(void)
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
-#define SETTINGS_MAGIC    0x46543808u /* "FT8" v8 (older layouts are not read: development) */
+#define SETTINGS_MAGIC    0x46543809u /* "FT8" v9 (older layouts are not read: development) */
 
 void settings_defaults(void)
 {
@@ -317,7 +317,7 @@ bool settings_load(void)
         cfg.wspr_tx_pct = 0;
     }
     for (int v = 0; v < 2; v++) {
-        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].power >= PWR_LEVELS || cfg.fm.vfo[v].step >= FM_STEPS ||
+        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].step >= FM_STEPS ||
             !fm_tone_valid(cfg.fm.vfo[v].tone_rx) || !fm_tone_valid(cfg.fm.vfo[v].tone_tx)) {
             memset(&cfg.fm.vfo[v], 0, sizeof cfg.fm.vfo[v]); /* the FM app's default */
         }

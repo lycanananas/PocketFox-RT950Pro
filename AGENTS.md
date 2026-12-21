@@ -6,8 +6,8 @@
 ## Writing (code, comments, UI, docs, web page)
 
 - English everywhere in the repository.
-- Plain words, no ham slang: "Frequency" not "QRG", "Locator" not "grid", "TX timeout" not "TOT". **CQ and QSO are
-  fine** and stay as they are.
+- Plain words, no ham slang: "Frequency" not "QRG", "Locator" not "grid". **CQ, QSO and TOT are fine** and stay as
+  they are (TOT: the longest single transmission, CW and FM; the maintainer, 2026-12-21).
 - Neutral examples. Use made-up callsigns with real prefixes and an ABC-style suffix: `SP9ABC`, `DL1ABC`, `G4ABC`,
   `OZ1ABC`. Never use real people's callsigns (no names, no well-known calls) in docs, examples, comments, tests or
   mock-ups.

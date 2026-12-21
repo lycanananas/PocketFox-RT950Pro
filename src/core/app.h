@@ -105,7 +105,7 @@ typedef struct {
     uint16_t tone_tx;
     uint8_t state;     /* fm_vfo_state_t */
     uint8_t step;      /* index into the FM steps */
-    uint8_t power;     /* power_t */
+    uint8_t rsv;       /* (was the VFO's TX power: one TX power for the whole radio now, cfg.power) */
     uint8_t wide;      /* 1: 25 kHz channel (5 kHz deviation), 0: 12.5 kHz */
 } fm_vfo_cfg_t;
 typedef struct {
@@ -143,7 +143,7 @@ typedef struct {
     uint8_t auto_cq;   /* after a QSO that answered our CQ: call CQ again */
     uint8_t tot_min;   /* TX watchdog: minutes without activity, then TX off; 0 off */
     uint8_t bat_volts; /* top line battery: 0 percent, 1 voltage (was a reserved 0: old settings show percent) */
-    uint8_t spk_off;   /* 1: speaker off (was padding: 0 in old settings, so the speaker is on by default) */
+    uint8_t rsv0;
     uint8_t sig_s;     /* signal level shown as 0: dBm, 1: S units (was padding: 0 in old settings) */
     uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
     uint8_t gps;       /* gps_mode_t (v3) */

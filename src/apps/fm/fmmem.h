@@ -15,7 +15,7 @@ typedef struct {
     uint32_t hz;       /* 0: empty */
     int32_t shift_hz;
     uint16_t tone_rx, tone_tx;
-    uint8_t wide, power, step, rsv;
+    uint8_t wide, rsv0, step, rsv; /* rsv0: was the TX power (one for the whole radio now) */
     char name[FMMEM_NAME]; /* not terminated when full */
 } fm_mem_t;
 

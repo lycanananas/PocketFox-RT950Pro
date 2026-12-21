@@ -614,14 +614,14 @@ static void cw_key_end(bool stopped)
 {
     txleak_pa_level(0, CW_RISE_US);
     dac1_tone_gate(false);
-    bool timed_out = !txleak_keyed(); /* the guard ended the key: the TX timeout (Settings > CW) */
+    bool timed_out = !txleak_keyed(); /* the guard ended the key: the TOT (Settings > CW) */
     uint32_t held = timed_out ? cw_tot_ms() : txleak_keyed_ms();
     txleak_stop();
     st_end();
     if (stopped) {
         cw_err = "CW: stopped";
     } else if (timed_out) {
-        cw_err = "CW: TX timeout";
+        cw_err = "CW: TOT";
     }
     ftxtx_abort = false;
     xSemaphoreTake(radio_lock, portMAX_DELAY);
@@ -1346,7 +1346,7 @@ static void radio_task(void *arg)
         if (radio_rs.state == RS_ERROR || radio_rs.state == RS_INIT) {
             continue;
         }
-        radio_speaker(spk_ready && !cfg.spk_off && radio_rs.state == RS_RX && !tune_on && mode_on != RM_IDLE &&
+        radio_speaker(spk_ready && radio_rs.state == RS_RX && !tune_on && mode_on != RM_IDLE &&
                       (mode_on != RM_FM || fm_audio()));
         if (bk_test) {
             continue; /* (test) receiving on a BK4829: nothing else until it is stopped */

@@ -15,6 +15,22 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   matrix; HIL test `keys_idle` (agent-docs/keypad-scan.md).
 
 ### Changed
+- One way to reach settings in every app: OK held opens the settings of the app on screen (FT8 / FT4, CW, FM;
+  elsewhere all of them), and BACK returns to the app. OK alone does the same on the CW and FM screens, and on the
+  FT8 / FT4 list with nothing selected. # is help on every screen, Home and the apps included.
+- Settings reorganised: the first page holds what every mode uses (Callsign, Locator, Region, TX power), then
+  FT8 / FT4 (now with Frequency and Custom freqs), CW, FM, General (Clock, GPS, Tune signal, display) and Advanced.
+  Gone: QSO log (the Log tile opens it), Speaker, Waterfall (key 1 in FT8 / FT4), Save now (leaving the menu saves),
+  WSPR TX (key 0 in WSPR) and FM power.
+- One TX power for the whole radio: FM uses Settings > TX power too (the per-VFO FM power is gone; FM memories no
+  longer keep a power). The settings are reset once (new layout).
+- "TX time limit" (CW, FM) is now "TOT", described as the longest single transmission; the FT8 / FT4 "TX timeout"
+  is now "Idle stop".
+- FM Width shows "Narrow (12.5k)" / "Wide (25k)"; steps show one way everywhere (10 Hz, 500 Hz, 1k, 6.25k, 12.5k).
+- CW screen: the waterfall shows twice the filter's width around the pitch, smaller, with a scale that marks the
+  filter and the pitch; five rows of decoded text, wrapped at words. LEFT / RIGHT choose the step (10 Hz to 5k),
+  * zeroes on the strongest signal in the filter (and turns the RIT off), OK opens Settings > CW.
+- FM: 0 switches VFO B between 70 cm and 10 m (was #), and deletes a memory while storing.
 - TX time limits per mode: FT8 15 s, FT4 7 s, tune 30 s, WSPR 112 s (fixed); CW 1 minute and FM 3 minutes by
   default, set in Settings > CW / FM > TX time limit (30 s to 10 minutes; console `set cwtot` / `set fmtot`, seconds).
 - FT8 and FT4 on 2 m (144.174 / 144.170 MHz) and FT8 on 70 cm (432.174 MHz), WSPR on 2 m (144.489) and 70 cm

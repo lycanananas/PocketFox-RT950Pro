@@ -443,13 +443,6 @@ static void cmd_set(const args_t *a)
                 return;
             }
             cfg.backlight = (uint8_t)(c);
-        } else if (!strcmp(k, "speaker")) {
-            int c = cmd_choice(v, 2, "off on");
-            if (c < 0) {
-                cmd_err("speaker 0|1 (off|on)");
-                return;
-            }
-            cfg.spk_off = (uint8_t)(c == 0);
         } else if (!strcmp(k, "signal")) {
             int c = cmd_choice(v, 2, "dbm|dBm s|S");
             if (c < 0) {
@@ -599,16 +592,16 @@ static void cmd_set(const args_t *a)
             int m = atoi(v);
             cfg.tot_min = (uint8_t)(m < 0 ? 0 : m > 60 ? 60 : m);
         } else {
-            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|speaker|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|cwtot|fmtot|sidetone|wsprtx> <value>");
+            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|cwtot|fmtot|sidetone|wsprtx> <value>");
             return;
         }
     }
     OUT("call %s grid %s band %u power %s txhz %u cq %s autoseq %u calauto %u timeauto %u light %u uart %u\r\n",
         cfg.call, cfg.grid, cfg.band, power_names[cfg.power], cfg.tx_hz, cq_names[cfg.cq_type], cfg.auto_seq,
         cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log);
-    OUT("pick %s autocq %u tot %u bat %s speaker %u signal %s gps %s agc %s rx %s drift %s region %d\r\n",
+    OUT("pick %s autocq %u tot %u bat %s signal %s gps %s agc %s rx %s drift %s region %d\r\n",
         pick_names[cfg.cq_pick < PICK_TYPES ? cfg.cq_pick : 0], cfg.auto_cq, cfg.tot_min,
-        cfg.bat_volts ? "volts" : "percent", (unsigned)!cfg.spk_off, cfg.sig_s ? "s" : "dbm",
+        cfg.bat_volts ? "volts" : "percent", cfg.sig_s ? "s" : "dbm",
         cfg.gps == GPS_TIME ? "time" : cfg.gps == GPS_TIME_GRID ? "locator" : "off",
         cfg.agc == AGC_CHIP ? "chip" : "slot", cfg.rx == RX_BK4829 ? "bk" : "si",
         cfg.drift == DRIFT_LINE ? "line" : cfg.drift == DRIFT_PIECE ? "piecewise" : cfg.drift == DRIFT_OFF ? "off" : "costas", settings_region() + 1);
@@ -628,9 +621,9 @@ static void cmd_get(const args_t *a)
     }
     OUT("autoseq=%u\r\ncalauto=%u\r\ntimeauto=%u\r\nlight=%u\r\nuart=%u\r\npick=%u\r\nautocq=%u\r\ntot=%u\r\n",
         cfg.auto_seq, cfg.cal_auto, cfg.time_auto, cfg.backlight, cfg.uart_log, cfg.cq_pick, cfg.auto_cq, cfg.tot_min);
-    OUT("bat=%u\r\nspeaker=%u\r\nsignal=%u\r\ngps=%u\r\ncqslot=%u\r\nagc=%u\r\nrx=%u\r\ndrift=%u\r\nregion=%d\r\nlog=%lu\r\n"
+    OUT("bat=%u\r\nsignal=%u\r\ngps=%u\r\ncqslot=%u\r\nagc=%u\r\nrx=%u\r\ndrift=%u\r\nregion=%d\r\nlog=%lu\r\n"
         "clock=%s\r\ncwpitch=%d\r\ncwfilter=%u\r\n",
-        cfg.bat_volts, (unsigned)!cfg.spk_off, cfg.sig_s, cfg.gps, cfg.cq_slot, cfg.agc, cfg.rx, cfg.drift,
+        cfg.bat_volts, cfg.sig_s, cfg.gps, cfg.cq_slot, cfg.agc, cfg.rx, cfg.drift,
         settings_region() + 1, (unsigned long)qlog_count(), utc_date_known() ? "set" : utc_valid() ? "synced" : "unset",
         cw_pitch_hz(), cw_filter_hz());
     int wpm, weight;
