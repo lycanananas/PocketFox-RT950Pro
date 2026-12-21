@@ -164,18 +164,7 @@ int cw_pitch_hz(void)
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
-#define SETTINGS_MAGIC    0x46543806u /* "FT8" v6: v5 + Custom 2-4 */
-#define SETTINGS_MAGIC_V5 0x46543805u /* v5: v4 + drift, region and 2 reserved bytes; the CRC at Custom 2's place */
-#define SETTINGS_V5_SIZE  offsetof(settings_t, custom_hz)
-_Static_assert(offsetof(settings_t, custom_hz) == 52u, "v5's CRC was at offset 52");
-#define SETTINGS_MAGIC_V4 0x46543804u /* v4: v3's layout, 10 preset bands (Custom 4 -> 10); the CRC at drift's place */
-#define SETTINGS_V4_SIZE  offsetof(settings_t, drift)
-_Static_assert(offsetof(settings_t, drift) == 48u, "v4's CRC was at offset 48");
-#define SETTINGS_MAGIC_V3 0x46543803u
-#define SETTINGS_MAGIC_V2 0x46543802u /* v2: the same up to qrg_hz, the CRC at offset 44 */
-#define SETTINGS_V2_SIZE  44u
-#define SETTINGS_MAGIC_V1 0x46543801u /* v1: the same up to uart_log, then rsv[2] and the CRC at offset 36 */
-#define SETTINGS_V1_SIZE  36u
+#define SETTINGS_MAGIC    0x46543807u /* "FT8" v7 (older layouts are not read: development) */
 
 void settings_defaults(void)
 {
@@ -195,13 +184,14 @@ void settings_defaults(void)
     cfg.auto_cq = 0;
     cfg.tot_min = 6;
     cfg.qrg_hz = 27265000u; /* 11 m FT8 */
+    for (int m = 0; m < 3; m++) {
+        cfg.mode_band[m] = cfg.band;
+    }
 }
 
 static uint32_t settings_crc(const settings_t *s) { return dsp_crc32(0, s, offsetof(settings_t, crc)); }
 
-_Static_assert(offsetof(settings_t, cq_pick) == 34u, "settings v1 prefix");
-_Static_assert(offsetof(settings_t, qrg_hz) == 40u && offsetof(settings_t, gps) == SETTINGS_V2_SIZE, "settings v2 prefix");
-_Static_assert(sizeof(settings_t) == 68u, "settings v6 layout");
+_Static_assert(sizeof(settings_t) <= 2048u, "settings: one flash page");
 
 static bool settings_sane(const settings_t *s)
 {
@@ -210,72 +200,37 @@ static bool settings_sane(const settings_t *s)
 
 static bool custom_ok(uint32_t hz) { return hz >= QRG_MIN_HZ && hz <= QRG_MAX_HZ; }
 
+/* a saved HF receiver / CW state: kept if it makes sense, else 0 (the app's default) */
+static void hfrx_mend(hfrx_t *h, bool cw)
+{
+    int n = 0;
+    if (h->hz < HFRX_MIN_HZ || h->hz > HFRX_MAX_HZ || h->mode >= HFRX_MODES || (h->mode == HFRX_CW) != cw) {
+        memset(h, 0, sizeof *h);
+        return;
+    }
+    hfrx_steps(h->mode, &n);
+    if (h->step >= n) {
+        h->step = 0;
+    }
+    if (h->rit > HFRX_RIT_MAX || h->rit < -HFRX_RIT_MAX || !cw) {
+        h->rit = 0;
+    }
+}
+
 bool settings_load(void)
 {
     const settings_t *f = (const settings_t *)SETTINGS_ADDR;
-    if ((f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f)) ||
-        (f->magic == SETTINGS_MAGIC_V5 && *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V5_SIZE) ==
-                                              dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V5_SIZE))) {
-        /* v6, or v5 (Custom 2-4 not set: saved as v6 on the next save) */
-        if (!(settings_sane(f) && f->band < (f->magic == SETTINGS_MAGIC ? NBAND_SEL : BAND_QRG + 1u) &&
-              f->cq_pick < PICK_TYPES && custom_ok(f->qrg_hz))) {
-            settings_defaults();
-            return false;
-        }
-        settings_defaults();
-        memcpy(&cfg, f, f->magic == SETTINGS_MAGIC ? sizeof cfg : SETTINGS_V5_SIZE);
-        cfg.magic = SETTINGS_MAGIC;
-        if (cfg.agc >= AGC_TYPES) {
-            cfg.agc = AGC_CHIP;
-        }
-        if (cfg.cq_slot > 2u) {
-            cfg.cq_slot = 0;
-        }
-    } else if ((f->magic == SETTINGS_MAGIC_V4 || f->magic == SETTINGS_MAGIC_V3) &&
-               *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V4_SIZE) ==
-                   dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V4_SIZE) &&
-               f->band <= (f->magic == SETTINGS_MAGIC_V3 ? NBANDS_V3 : BAND_QRG) && settings_sane(f) &&
-               f->cq_pick < PICK_TYPES) {
-        /* v4 (and v3): all of it, the new fields at their defaults (saved as v5 on the next save) */
-        bool v3 = f->magic == SETTINGS_MAGIC_V3;
-        settings_defaults();
-        memcpy(&cfg, f, SETTINGS_V4_SIZE);
-        cfg.magic = SETTINGS_MAGIC;
-        if (v3 && cfg.band == NBANDS_V3) {
-            cfg.band = BAND_QRG;
-        }
-        if (cfg.qrg_hz < QRG_MIN_HZ || cfg.qrg_hz > QRG_MAX_HZ) {
-            cfg.qrg_hz = 27265000u;
-        }
-        if (cfg.agc >= AGC_TYPES) {
-            cfg.agc = AGC_CHIP;
-        }
-        if (cfg.cq_slot > 2u) {
-            cfg.cq_slot = 0;
-        }
-    } else if (f->magic == SETTINGS_MAGIC_V2 && settings_sane(f) && f->cq_pick < PICK_TYPES &&
-               *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V2_SIZE) ==
-                   dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V2_SIZE)) {
-        /* v2: all of it, the GPS off (saved as v4 on the next save) */
-        settings_defaults();
-        memcpy(&cfg, f, SETTINGS_V2_SIZE);
-        cfg.magic = SETTINGS_MAGIC;
-        if (cfg.band == NBANDS_V3) {
-            cfg.band = BAND_QRG;
-        }
-        if (cfg.qrg_hz < QRG_MIN_HZ || cfg.qrg_hz > QRG_MAX_HZ) {
-            cfg.qrg_hz = 27265000u;
-        }
-    } else if (f->magic == SETTINGS_MAGIC_V1 && f->band < NBANDS_V3 && settings_sane(f) &&
-               *(const uint32_t *)(SETTINGS_ADDR + SETTINGS_V1_SIZE) ==
-                   dsp_crc32(0, (const void *)SETTINGS_ADDR, SETTINGS_V1_SIZE)) {
-        /* v1: keep what it has, defaults for the rest (saved as v4 on the next save) */
-        settings_defaults();
-        memcpy(&cfg, f, offsetof(settings_t, cq_pick));
-        cfg.magic = SETTINGS_MAGIC;
-    } else {
+    if (!(f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f) && settings_sane(f) && f->cq_pick < PICK_TYPES &&
+          custom_ok(f->qrg_hz))) {
         settings_defaults();
         return false;
+    }
+    memcpy(&cfg, f, sizeof cfg);
+    if (cfg.agc >= AGC_TYPES) {
+        cfg.agc = AGC_CHIP;
+    }
+    if (cfg.cq_slot > 2u) {
+        cfg.cq_slot = 0;
     }
     if (cfg.rx >= RX_CHIPS) {
         cfg.rx = RX_SI4732;
@@ -299,6 +254,28 @@ bool settings_load(void)
     }
     if (!band_dial(cfg.band)) {
         cfg.band = BAND_QRG; /* a Custom frequency that is not set */
+    }
+    for (int m = 0; m < 3; m++) {
+        if (cfg.mode_band[m] >= NBAND_SEL || !band_dial(cfg.mode_band[m])) {
+            cfg.mode_band[m] = cfg.band;
+        }
+    }
+    hfrx_mend(&cfg.hf_rx, false);
+    hfrx_mend(&cfg.hf_cw, true);
+    if (cfg.cw_keyer >= CWK_TYPES) {
+        cfg.cw_keyer = CWK_OFF;
+    }
+    if (cfg.wspr_tx_pct > 50u) {
+        cfg.wspr_tx_pct = 0;
+    }
+    for (int v = 0; v < 2; v++) {
+        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].power >= PWR_LEVELS) {
+            memset(&cfg.fm.vfo[v], 0, sizeof cfg.fm.vfo[v]); /* the FM app's default */
+        }
+    }
+    cfg.fm.active &= 1u;
+    if (cfg.fm.squelch > 9u) {
+        cfg.fm.squelch = 0;
     }
     cfg.call[sizeof cfg.call - 1] = 0;
     cfg.grid[sizeof cfg.grid - 1] = 0;

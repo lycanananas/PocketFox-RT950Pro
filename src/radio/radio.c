@@ -71,9 +71,11 @@ static bool rx_bk;                  /* BK4829 chip 1 receives now (cfg.rx, 18-30
 static uint8_t rx_applied = 0xFFu;  /* cfg.rx last applied */
 static bool bk_test;                /* (test) console bkrx: nothing else runs until it is stopped */
 static void pilot_reset(void);
-/* HF receiver (hfrx.h): asked for (hf_want), in force (hf_on); hf_set the tuning asked for, hf_new: not applied */
-static volatile bool hf_want, hf_new;
-static bool hf_on;
+/* What the radio runs (radio_mode_t): asked for (mode_want), in force (mode_on). Nothing runs at start: the apps
+ * start it (Home). HF receiver (hfrx.h): hf_set the tuning asked for, hf_new: not applied */
+static volatile radio_mode_t mode_want = RM_IDLE;
+static radio_mode_t mode_on = RM_IDLE;
+static volatile bool hf_new;
 static hfrx_t hf_set, hf_now;
 static si_err_t hf_err;
 
@@ -133,6 +135,8 @@ bool radio_set_custom(int i, uint32_t hz, bool use)
 void radio_set_qrg(uint32_t hz) { radio_set_custom(0, hz, true); }
 
 void radio_calibrate(void) { cal_req = true; }
+
+bool radio_band_pending(void) { return band_req >= 0; }
 
 
 /* ---- speaker ---- */
@@ -310,18 +314,20 @@ int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bf
     return (int)e;
 }
 
-void radio_hfrx(bool on)
+void radio_mode(radio_mode_t m)
 {
-    if (on != hf_want) {
-        qso_halt(); /* on: FT8 stops, no TX enable left behind; off: a CW message stops */
+    if (m != mode_want) {
+        qso_halt(); /* FT8 stops: no TX enable left behind; a CW message stops */
+        if (m == RM_HF) {
+            hf_new = true;
+        }
     }
-    if (on && !hf_want) {
-        hf_new = true;
-    }
-    hf_want = on;
+    mode_want = m;
 }
 
-bool radio_hfrx_on(void) { return hf_want; }
+radio_mode_t radio_mode_get(void) { return mode_want; }
+
+bool radio_hfrx_on(void) { return mode_want == RM_HF; }
 
 void radio_hfrx_set(const hfrx_t *s)
 {
@@ -354,19 +360,27 @@ hfrx_t radio_hfrx_get(void)
 
 int radio_hfrx_err(void) { return (int)hf_err; }
 
-/* The HF receiver in force: FT8 does not decode (rx_pause), transmit or calibrate; the Si4732 runs the chip's AGC. */
-static void hf_enter(void)
+/* Nothing runs (from idle_enter on): FT8 does not decode (rx_pause), transmit or calibrate, the speaker is off. */
+static void idle_enter(void)
 {
     rx_pause(true);
     if (bkrx_active()) {
         bkrx_stop(); /* path si-am */
     }
     rx_bk = false;
-    path_set(PATH_SI_AM); /* the Si4732 hears; never the BK4829 here */
+    if (path_get() != PATH_SI_AM) {
+        path_set(PATH_SI_AM);
+    }
     cal_req = false;
     cal_band_wait = false;
+    radio_speaker(false);
+}
+
+/* The HF receiver in force (from idle); the Si4732 runs the chip's AGC. */
+static void hf_enter(void)
+{
     hf_now.mode = 0xFFu; /* nothing tuned yet */
-    hf_on = true;
+    hf_new = true;
 }
 
 /* Tune the Si4732 to hf_set: a mode change powers the chip up again (SSB loads the patch, about 1 s). SSB tunes
@@ -429,7 +443,7 @@ static const char *cw_err;
 
 bool radio_cw_send(const char *text)
 {
-    if (cw_req || !hf_want) {
+    if (cw_req || mode_want != RM_HF) {
         return false;
     }
     snprintf(cw_buf, sizeof cw_buf, "%s", text);
@@ -549,10 +563,14 @@ static void cw_send(void)
     }
 }
 
-/* Back to FT8: the Si4732 in USB on the band's dial, decoding again from the next slot. */
-static void hf_leave(void)
+/* FT8 / FT4 / WSPR (from idle): the Si4732 in USB on the band's dial, decoding again from the next slot; calibrated
+ * first if the band has no correction yet (automatic calibration on). */
+static void ftx_enter(void)
 {
-    hf_on = false;
+    if (band_req >= 0) {
+        cfg.band = (uint8_t)band_req;
+        band_req = -1;
+    }
     if (si_mode() != SI_SSB) {
         si_err_t e = si_power_up(SI_SSB);
         if (e != SI_OK) {
@@ -567,6 +585,7 @@ static void hf_leave(void)
     pilot_reset();
     radio_rx_retune();
     rx_pause(false);
+    cal_req = cfg.cal_auto != CAL_OFF && !bandcal[cfg.band].valid && band_dial(cfg.band) >= QRG_TX_MIN_HZ;
 }
 
 bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms)
@@ -667,8 +686,7 @@ static bool radio_init(void)
         radio_set_state(RS_ERROR, si_strerror(e));
         return false;
     }
-    radio_rx_retune();
-    return true;
+    return true; /* not tuned: nothing runs until an app starts (radio_mode) */
 }
 
 /* ---- pilot (test): the Si4732's oscillator drifts tens of Hz after our own TX (agent-docs/si4732-drift-after-tx.md).
@@ -1013,9 +1031,7 @@ static void radio_task(void *arg)
     (void)arg;
     if (radio_init()) {
         radio_set_state(RS_RX, NULL);
-        if (cfg.cal_auto != CAL_OFF) {
-            calibrate(utc_slot()); /* first thing, not waiting for a slot: nothing is sent yet */
-        }
+        idle_enter();
     }
     TickType_t rsq_tick = 0;
     for (;;) {
@@ -1029,18 +1045,26 @@ static void radio_task(void *arg)
         if (radio_rs.state == RS_ERROR || radio_rs.state == RS_INIT) {
             continue;
         }
-        radio_speaker(spk_ready && !cfg.spk_off && radio_rs.state == RS_RX && !tune_on);
+        radio_speaker(spk_ready && !cfg.spk_off && radio_rs.state == RS_RX && !tune_on && mode_on != RM_IDLE);
         if (bk_test) {
             continue; /* (test) receiving on a BK4829: nothing else until it is stopped */
         }
-        if (hf_want != hf_on) {
-            if (hf_want) {
+        radio_mode_t mw = mode_want;
+        if (mw != mode_on) {
+            idle_enter(); /* the old one stops */
+            mode_on = mw;
+            if (mw == RM_FTX) {
+                ftx_enter();
+            } else if (mw == RM_HF) {
                 hf_enter();
-            } else {
-                hf_leave();
             }
         }
-        if (hf_on) {
+        if (mode_on == RM_IDLE) {
+            tune_req = false;
+            cal_req = false;
+            continue; /* a band asked for waits (band_req): taken when FT8 / FT4 / WSPR starts */
+        }
+        if (mode_on == RM_HF) {
             /* the HF receiver: no FT8, no band changes, calibration or tuning carrier */
             if (hf_new) {
                 hf_apply();

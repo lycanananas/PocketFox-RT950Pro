@@ -18,7 +18,7 @@ WSPR files); `tools.sh` once (builds `ft4tones` and `wsprtones`).
 | `--hackrf` | tests where the HackRF transmits to the radio |
 | `--tx --atten-db 60` | tests where the radio transmits into the HackRF (refused below 60 dB) |
 | `--suite quick` | after every change (about 15 min) |
-| `--suite full` | everything: also WSPR (5 min) and flashing 0.9.5 and back (settings migration) |
+| `--suite full` | everything: also WSPR (5 min) |
 | `--research` | the Si4732 tuning measurements (`si_smooth`, `si_grid`) |
 | `--only a,b` | some tests |
 | `--update-baseline` | store this run's numbers in `baseline.json` (commit it with the change that moved them) |

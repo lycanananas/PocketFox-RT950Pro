@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #define FW_NAME    "PocketFox-RT950Pro"
+#include "hfrx.h"
 #include "version.h" /* FW_VERSION "0.9.0-<commit>[-dirty]", FW_VERSION_BASE (generated) */
 
 /* Task priorities (configMAX_PRIORITIES 5) */
@@ -18,7 +19,6 @@
 #define PRIO_CONSOLE 1
 
 #define NBANDS 10            /* preset FT8 frequencies: 0-3 the TX bands 17-10 m, 4-9 receive only 160-20 m */
-#define NBANDS_V3 4          /* settings before v4: band 4 was Custom */
 #define NCUSTOM 4            /* the user's own dial frequencies: Custom 1-4 */
 #define BAND_QRG NBANDS      /* Custom 1 (cfg.qrg_hz); Custom 2-4 follow (cfg.custom_hz) */
 #define NBAND_SEL (NBANDS + NCUSTOM)
@@ -80,6 +80,34 @@ uint8_t power_drive(int level, uint32_t hz);
 void power_table_load(void);
 bool power_table_factory(void); /* true: the radio's own table is in use */
 
+/* FM (one VFO): the frequency, the repeater shift and the tones. Tones: 0 none, 1..FM_CTCSS_N a CTCSS tone (fmtone.h),
+ * FM_DCS | code (octal code as a number, FM_DCS_INV: inverted) a DCS code. Saved with the settings (the last state);
+ * all 0: the FM app's defaults. */
+#define FM_DCS     0x8000u
+#define FM_DCS_INV 0x4000u
+typedef enum { FMV_ACTIVE = 0, FMV_MUTE, FMV_OFF, FMV_STATES } fm_vfo_state_t;
+typedef struct {
+    uint32_t hz;
+    int32_t shift_hz;  /* TX = RX + shift_hz (0: simplex) */
+    uint16_t tone_rx;  /* squelch opens only with this tone (0: carrier) */
+    uint16_t tone_tx;
+    uint8_t state;     /* fm_vfo_state_t */
+    uint8_t step;      /* index into the FM steps */
+    uint8_t power;     /* power_t */
+    uint8_t wide;      /* 1: 25 kHz channel (5 kHz deviation), 0: 12.5 kHz */
+} fm_vfo_cfg_t;
+typedef struct {
+    fm_vfo_cfg_t vfo[2]; /* A, B */
+    uint8_t active;      /* the VFO PTT keys */
+    uint8_t squelch;     /* 0 open .. 9 */
+    uint8_t rsv[2];
+} fm_cfg_t;
+
+/* CW keyer (cfg.cw_keyer): the paddle on the side connector (PC10 / PC11, the console off while it is on). */
+typedef enum { CWK_OFF = 0, CWK_IAMBIC_B, CWK_IAMBIC_A, CWK_STRAIGHT, CWK_TYPES } cw_keyer_t;
+
+/* Settings, one 2 KB flash page. During development a new layout is not migrated: another magic, and an older page
+ * reads as no settings (the defaults). Fields 0 mean the default where a comment says so. */
 typedef struct {
     uint32_t magic;
     char call[12];
@@ -106,9 +134,20 @@ typedef struct {
     uint8_t rx;        /* rx_chip_t (was reserved 0: old settings get the Si4732) */
     uint8_t drift;     /* drift_fix_t (v5) */
     uint8_t region;    /* region_t, the band plan (was reserved 0: old settings get region 1) */
-    uint8_t cw_pitch10; /* CW pitch, 10 Hz units, CW_PITCH_MIN..MAX / 10; 0 (was reserved 0): CW_PITCH_DEFAULT */
-    uint8_t cw_filter;  /* cw_filter_t (was reserved 0: old settings get 500 Hz) */
-    uint32_t custom_hz[NCUSTOM - 1]; /* Custom 2-4 dial frequencies, Hz; 0 not set (v6) */
+    uint8_t cw_pitch10; /* CW pitch, 10 Hz units, CW_PITCH_MIN..MAX / 10; 0: CW_PITCH_DEFAULT */
+    uint8_t cw_filter;  /* cw_filter_t */
+    uint32_t custom_hz[NCUSTOM - 1]; /* Custom 2-4 dial frequencies, Hz; 0 not set */
+    /* the apps' last state (v7) */
+    uint8_t mode_band[3]; /* FT8, FT4, WSPR (BAND_FT8...): the band each one last used; cfg.band is the one in use */
+    uint8_t cw_wpm;       /* 0: 20 */
+    hfrx_t hf_rx;         /* the HF receiver (hz 0: its default) */
+    hfrx_t hf_cw;         /* the CW app (hz 0: its default) */
+    fm_cfg_t fm;
+    uint8_t cw_weight;    /* 0: 50 */
+    uint8_t cw_keyer;     /* cw_keyer_t */
+    uint8_t wspr_tx_pct;  /* WSPR: percent of the 2-minute periods we transmit in; 0 receive only */
+    uint8_t sidetone;     /* CW sidetone: 0 on, 1 off */
+    uint8_t rsv[8];
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;

@@ -26,13 +26,14 @@ typedef struct {
 extern const app_info_t app_info[APP_COUNT];
 
 typedef enum {
-    APPS_OPEN = 0,  /* show it (a tool, the running app, or no app ran: it starts now) */
+    APPS_OPEN = 0,  /* show it (a tool, or the running app) */
+    APPS_START,     /* no mode app runs: start this one (apps_switch), then show it */
     APPS_ASK,       /* another mode app runs: ask "Switch to X? Y will stop." */
     APPS_NOT_READY, /* not in this version */
 } apps_result_t;
 
 int apps_running(void);                 /* app_id_t, or -1 */
-void apps_set_running(int id);          /* at start: the app the radio runs */
+void apps_set_running(int id);          /* (tests) the app that runs; -1 none (at start nothing runs) */
 apps_result_t apps_open(int id);        /* a tile was opened */
 void apps_switch(int id);               /* the user said yes: the old one stops, id runs */
 

@@ -158,6 +158,8 @@ static void header(void)
         char k[12];
         hfrx_format_khz(h.hz, k, sizeof k);
         snprintf(t, sizeof t, "%s %s", k, hfrx_mode_name(h.mode));
+    } else if (apps_running() < 0) {
+        snprintf(t, sizeof t, "Home"); /* nothing runs */
     } else {
         /* the mode that runs, so FT4 (the same receive screen as FT8) is told apart; 13 columns: "FT4 C1 28.180",
          * "WSPR 28.124" (the frequency says the band) */
@@ -445,8 +447,10 @@ static void txbar(void)
         } else if (apps_running() == APP_CW) {
             row(r, " 1 CQ  2 Call  3 5NN  4 73", C_GRAY, C_DGRAY);
         } else {
-            row(r, " Receive only, FT8 stopped", C_GRAY, C_DGRAY);
+            row(r, " Receive only", C_GRAY, C_DGRAY);
         }
+    } else if (apps_running() < 0) {
+        row(r, " Nothing runs: open an app", C_GRAY, C_DGRAY);
     } else if (q.active && !q.done) {
         snprintf(b, sizeof b, " TX off (%s, msg %u)", q.cq ? "CQ" : q.dx, q.step);
         row(r, b, C_GRAY, C_DGRAY);
@@ -2021,12 +2025,17 @@ static void home_tile(int cell)
             lcd_text((uint16_t)(cx - strlen(l1) * CW), (uint16_t)(y + 6), l1, fg, bg, 2);
             lcd_text((uint16_t)(cx - strlen(sp + 1) * CW / 2u), (uint16_t)(y + 38), sp + 1, fg, bg, 1);
         } else {
-            lcd_text((uint16_t)(cx - strlen(ai->label) * CW), (uint16_t)(y + 12), ai->label, fg, bg, 2);
+            /* 4 letters reach the corner's digit: a little lower */
+            uint16_t ly = (uint16_t)(y + (strlen(ai->label) > 3u ? 20 : 12));
+            lcd_text((uint16_t)(cx - strlen(ai->label) * CW), ly, ai->label, fg, bg, 2);
         }
     } else {
         home_icon((uint16_t)(cx - 20), (uint16_t)(y + 10), a, fg, bg);
         lcd_text((uint16_t)(cx - strlen(ai->label) * CW / 2u), (uint16_t)(y + 46), ai->label, fg, bg, 1);
     }
+    /* the key that opens it (1-9), small in the top left corner */
+    char k[2] = {(char)('1' + cell), 0};
+    lcd_text((uint16_t)(x + 3), (uint16_t)(y + 3), k, C_CY, bg, 1);
     if (a == apps_running()) {
         /* running: a green strip with what it does (FT8: the dial) */
         char t[12];
@@ -2117,37 +2126,80 @@ static const chip_t ch_cw2[] = {{"1-4", "Send"}, {"#", "RIT 0"}, {"BACK", "Home"
 
 static bool hf_app(void) { return apps_running() == APP_HFRX || apps_running() == APP_CW; }
 
-/* Only the UI task switches apps (the console asks it: ui_open_app). */
+static int ftx_mode_of(int app) { return app == APP_FT4 ? BAND_FT4 : app == APP_WSPR ? BAND_WSPR : BAND_FT8; }
+static bool ftx_app(int app) { return app == APP_FT8 || app == APP_FT4 || app == APP_WSPR; }
+
+/* The apps' last state into the settings (saved a little later: state_poll) */
+static TickType_t state_at; /* when it last changed, 0: saved */
+
+static void state_keep(void)
+{
+    int a = apps_running();
+    bool changed = false;
+    if (ftx_app(a) && !radio_band_pending() && cfg.mode_band[ftx_mode_of(a)] != cfg.band) {
+        cfg.mode_band[ftx_mode_of(a)] = cfg.band;
+        changed = true;
+    }
+    if (a == APP_HFRX || a == APP_CW) {
+        hfrx_t h = radio_hfrx_get(), *c = a == APP_CW ? &cfg.hf_cw : &cfg.hf_rx;
+        if ((h.mode == HFRX_CW) == (a == APP_CW) && memcmp(&h, c, sizeof h)) {
+            *c = h;
+            changed = true;
+        }
+    }
+    if (changed) {
+        state_at = xTaskGetTickCount() | 1u;
+    }
+}
+
+/* Saved 5 s after the last change (tuning with the knob is not a flash write per step), never while keyed */
+static void state_poll(void)
+{
+    state_keep();
+    if (state_at && xTaskGetTickCount() - state_at >= pdMS_TO_TICKS(5000) && !radio_busy() && scr != SC_MENU) {
+        state_at = 0;
+        settings_save();
+    }
+}
+
+/* Only the UI task switches apps (the console asks it: ui_open_app). Each app comes back as it was left. */
 void ui_run_app(int id)
 {
     int was = apps_running();
+    state_keep(); /* the old app's state */
     apps_switch(id);
     int now = apps_running();
-    if (now != was) {
-        qso_halt(); /* no QSO, CW message or tuning carrier goes on into another app (FT8 <-> FT4: other slots) */
-        /* the digital modes share the receive path: its mode, the presets' frequencies, the radio there */
-        if (was == APP_WSPR) {
-            wspr_rx_stop();
-        }
-        band_set_mode(now == APP_FT4 ? BAND_FT4 : now == APP_WSPR ? BAND_WSPR : BAND_FT8);
+    if (now == was) {
+        return;
+    }
+    qso_halt(); /* no QSO, CW message or tuning carrier goes on into another app (FT8 <-> FT4: other slots) */
+    if (was == APP_WSPR) {
+        wspr_rx_stop();
+    }
+    if (ftx_app(now)) {
+        /* the digital modes share the receive path: its mode, the presets' frequencies, the band last used */
+        band_set_mode(ftx_mode_of(now));
         rx_set_ft4(now == APP_FT4);
         if (now == APP_WSPR) {
             wspr_rx_start();
         }
-        if (now == APP_FT8 || now == APP_FT4 || now == APP_WSPR) {
-            radio_set_band(cfg.band);
+        radio_set_band(cfg.mode_band[ftx_mode_of(now)]);
+        radio_mode(RM_FTX);
+    } else if (now == APP_HFRX || now == APP_CW) {
+        bool cw = now == APP_CW;
+        hfrx_t h = cw ? cfg.hf_cw : cfg.hf_rx;
+        if (!h.hz) {
+            h = hfrx_default();
+            if (cw) {
+                hfrx_set_mode(&h, HFRX_CW);
+                h.hz = 28050000u; /* 10 m: where we may transmit */
+            }
         }
+        radio_hfrx_set(&h);
+        radio_mode(RM_HF);
+    } else {
+        radio_mode(RM_IDLE);
     }
-    if (apps_running() == APP_CW) {
-        hfrx_t h = radio_hfrx_get();
-        if (h.mode != HFRX_CW) {
-            hfrx_set_mode(&h, HFRX_CW);
-            h.hz = 28050000u; /* 10 m: where we may transmit */
-            h.rit = 0;
-            radio_hfrx_set(&h);
-        }
-    }
-    radio_hfrx(hf_app());
 }
 
 /* ---- WSPR ---- */
@@ -2384,6 +2436,9 @@ static void home_open(int a)
     case APPS_ASK:
         home_ask = a;
         return;
+    case APPS_START:
+        ui_run_app(a); /* nothing ran: this one starts */
+        break;
     case APPS_OPEN:
         break;
     }
@@ -2392,9 +2447,6 @@ static void home_open(int a)
     } else if (a == APP_WSPR) {
         go(SC_WSPR);
     } else if (a == APP_HFRX || a == APP_CW) {
-        if (apps_running() != a) {
-            ui_run_app(a); /* nothing ran (cannot happen today: FT8 runs from the start) */
-        }
         go(SC_HFRX);
     } else if (a == APP_SETTINGS) {
         menu_goto(ML_MAIN, 0);
@@ -2554,12 +2606,16 @@ static bool ok_swallow; /* OK acts on release; not after a long press or when it
 static void on_key(const key_ev_t *e)
 {
     radio_status_t rs = radio_status();
+    if (cfg.uart_log && e->kind != KE_TURN) {
+        static const char *const kind[] = {"press", "long", "release"};
+        console_printf("K key %s %s screen %s\r\n", key_name((key_id_t)e->key), kind[e->kind % 3u], ui_screen_name());
+    }
     /* Side key 1 held: calibrate now (or when our TX lets it). Side key 2 does nothing. PTT only ever stops: the
      * tune signal, a transmission on the air and a message waiting for its slot (TX off), from any screen. It never
      * starts anything. */
     if (e->key == K_SIDE1 && e->kind == KE_LONG) {
-        if (hf_app()) {
-            toast("No calibration: FT8 stopped");
+        if (!ftx_app(apps_running())) {
+            toast("Calibration: in FT8 / FT4 only");
         } else if (band_dial(cfg.band) < QRG_TX_MIN_HZ) {
             toast("No calibration below 18 MHz");
         } else {
@@ -2937,10 +2993,10 @@ static void ui_task(void *arg)
     vTaskDelay(pdMS_TO_TICKS(2500));
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
     row_invalidate_all();
-    radio_speaker_ready();
-    apps_set_running(APP_FT8); /* the radio runs FT8 from the start; the screen starts at Home */
+    radio_speaker_ready(); /* nothing runs at start: Home, the apps start from it */
     for (;;) {
         gps_poll();
+        state_poll();
         if (band_save >= 0 && cfg.band == band_save) {
             band_save = -1;
             settings_save();

@@ -20,7 +20,7 @@ uint32_t sim_ms;
 settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
                   .cal_auto = 1, .time_auto = 1, .backlight = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
                   .tot_min = 6, .qrg_hz = 27265000,
-                  .custom_hz = {28180000, 0, 0}};
+                  .custom_hz = {28180000, 0, 0}, .mode_band = {3, 3, 3}};
 const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000},
                               {"160m", 1840000},  {"80m", 3573000},   {"60m", 5357000},   {"40m", 7074000},
                               {"30m", 10136000},  {"20m", 14074000}};
@@ -130,9 +130,13 @@ bool keys_get(key_ev_t *e, uint32_t t) { (void)e; (void)t; return false; }
 static radio_status_t rs_now = {.state = RS_RX, .cal_hz = {-121, -122, -122}, .rssi = 18};
 radio_status_t radio_status(void) { return rs_now; }
 static hfrx_t hf_sim = {14195000, HFRX_USB, 2};
-static bool hf_sim_on;
-void radio_hfrx(bool on) { hf_sim_on = on; }
-bool radio_hfrx_on(void) { return hf_sim_on; }
+static radio_mode_t mode_sim;
+void radio_mode(radio_mode_t m) { mode_sim = m; }
+radio_mode_t radio_mode_get(void) { return mode_sim; }
+bool radio_hfrx_on(void) { return mode_sim == RM_HF; }
+bool radio_band_pending(void) { return false; }
+bool radio_busy(void) { return false; }
+const char *key_name(key_id_t k) { (void)k; return "?"; }
 void radio_hfrx_set(const hfrx_t *h) { hf_sim = *h; }
 hfrx_t radio_hfrx_get(void) { return hf_sim; }
 void radio_cw_rx_changed(void) {}
@@ -413,18 +417,21 @@ int main(int argc, char **argv)
     sim_ms = 9400; /* 9.4 s into the slot */
     band_scene();
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
-    apps_set_running(APP_FT8);
     go(SC_HOME);
-    shot("home");
-    key(K_RIGHT);
-    key(K_MENU); /* FT4: not in this version */
+    shot("home"); /* at start nothing runs */
+    home_sel = 4;
+    key(K_MENU); /* FM: not in this version */
     shot("home-later");
+    toast_text[0] = 0;
+    home_sel = 0;
+    ui_run_app(APP_FT8);
     home_ask = APP_HFRX; /* switching asks */
     shot("home-switch");
     home_ask = -1;
     /* the HF receiver: FT8 stops while it runs */
     toast_text[0] = 0;
     home_sel = 5;
+    cfg.hf_rx = (hfrx_t){14195000, HFRX_USB, 2, 0}; /* where it was left */
     ui_run_app(APP_HFRX);
     rs_now.rssi = 38;
     rs_now.rx_snr = 14;

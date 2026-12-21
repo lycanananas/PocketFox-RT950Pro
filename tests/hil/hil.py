@@ -1064,27 +1064,86 @@ def persist_check(c, r, how):
 
 
 @test("radio")
+def boot_home(c, r):
+    """After a restart nothing runs: Home, no app, no calibration, no decoding (no slot lines), the speaker path
+    si-am; `app ft8` starts FT8 and it decodes within 40 s."""
+    restart(c, "reboot")
+    r["info"] = {k: info(c, k) for k in ("app", "screen", "path")}
+    heard = c.listen(20)
+    r["cal_lines"] = [x for x in heard if x.startswith("C ")]
+    r["slot_lines"] = [x for x in heard if x.startswith("S ")]
+    assert r["info"] == {"app": "-", "screen": "home", "path": "si-am"}, f"after a start: {r['info']}"
+    assert not r["cal_lines"] and not r["slot_lines"], f"FT8 ran at start: {(r['cal_lines'] + r['slot_lines'])[:4]}"
+    last = rx_last_slot(c)
+    c.cmd("app ft8", timeout=35)
+    r["ft8_s"] = ft8_decodes_again(c, last, secs=60)  # a calibration first (the band has none yet): about 8 s
+    assert r["ft8_s"] is not None, "FT8 did not decode after app ft8"
+
+
+def hf_state(c):
+    """the HF receiver / CW app's tuning (`hf`): (Hz, mode)"""
+    m = re.search(r"hf \w+ (\d+) (\w+)", " ".join(c.cmd("hf")))
+    return (int(m.group(1)), m.group(2).lower()) if m else None
+
+
+@test("radio")
+def app_state(c, r):
+    """Each app comes back as it was left: the HF receiver's frequency and mode, the CW app's frequency, FT4's band
+    (FT8 keeps its own), after switching apps and after a restart (saved 5 s after the change). The old state is set
+    back afterwards."""
+    c.cmd("app hf")
+    hf0 = hf_state(c)
+    c.cmd("app cw")
+    cw0 = hf_state(c)
+    c.cmd("app ft4")
+    ft4_0 = info(c, "band")
+    c.cmd("app ft8")
+    ft8_0 = info(c, "band")
+    want = {"hf": (14205500, "usb"), "cw": (28023000, "cw"), "ft4": "2"}
+    try:
+        c.cmd("app hf")
+        c.cmd("hf 14205500 usb")
+        c.cmd("app cw")
+        c.cmd("hf 28023000 cw")
+        c.cmd("app ft4")
+        c.cmd("band 12m")
+        time.sleep(7)  # saved 5 s after the last change
+        got = {}
+        for how in ("switch", "restart"):
+            if how == "restart":
+                restart(c, "reboot")
+            c.cmd("app ft8")
+            time.sleep(1)
+            g = {"ft8": info(c, "band")}
+            c.cmd("app hf")
+            g["hf"] = hf_state(c)
+            c.cmd("app cw")
+            g["cw"] = hf_state(c)
+            c.cmd("app ft4")
+            time.sleep(1)
+            g["ft4"] = info(c, "band")
+            got[how] = g
+        r["got"] = got
+    finally:
+        c.cmd("app hf")
+        c.cmd(f"hf {hf0[0]} {hf0[1]}")
+        c.cmd("app cw")
+        c.cmd(f"hf {cw0[0]} cw")
+        c.cmd("app ft4")
+        set_value(c, "band", ft4_0)
+        c.cmd("app ft8")
+        time.sleep(7)
+    for how, g in got.items():
+        assert g["ft8"] == ft8_0, f"{how}: FT8's band {g['ft8']}, was {ft8_0}"
+        bad = {k: (g[k], v) for k, v in want.items() if g[k] != v}
+        assert not bad, f"{how}: not as left (got, want): {bad}"
+
+
+@test("radio")
 def settings_persist(c, r):
     """Settings saved, the radio restarted (`reboot`): every one back as set; call, locator, band, power and the log
     count untouched. The old values are set back afterwards."""
     persist_check(c, r, "reboot")
-
-
-@test("radio", "full")
-def settings_migration(c, r):
-    """0.9.5's saved settings read by this build: flash the 0.9.5 release, set and save, flash this build
-    (FW). Each flash about 25 s (the bootloader). The radio must end on the build it ran before (FW is that build)."""
-    old_fw = CACHE / "v0.9.5" / "pocketfox-rt950pro-0.9.5.btf"
-    assert old_fw.exists(), f"no {old_fw} (gh release download v0.9.5)"
-    assert FW.exists(), f"no {FW}"
-    r["start"] = fw_of(c)
-    assert r["start"] == fw_version_of_build(), \
-        f"the radio runs {r['start']}, {FW.name} is {fw_version_of_build()}: flash this build first"
-    restart(c, old_fw)
-    r["from"] = fw_of(c)
-    persist_check(c, r, FW)
-    r["to"] = fw_of(c)
-    assert r["to"] == r["start"], f"ended on {r['to']}, started on {r['start']}"
 
 
 def fw_version_of_build():
@@ -1194,7 +1253,7 @@ def si_grid(c, r):
     assert v[len(v) // 2] < 10 and v[-1] < 80, f"jumps left with the table: {v}"
 
 
-QUICK = ["version", "temp_sensor", "region", "home_nav", "ui_screens", "app_switch", "settings_persist",
+QUICK = ["version", "temp_sensor", "boot_home", "region", "home_nav", "ui_screens", "app_switch", "app_state", "settings_persist",
          "custom_freqs", "band_lock", "tx_lock_rf", "tx_stop", "hf_tune", "cw_rx", "cw_tx", "ft8_tx_decode", "ft4_tx_decode",
          "ft8_rx_regression", "ft4_rx_regression", "ft8_qso_loop"]
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)

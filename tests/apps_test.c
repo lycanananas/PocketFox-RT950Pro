@@ -27,7 +27,9 @@ int main(void)
     }
     /* nothing runs: the first mode app starts */
     CHECK(apps_running() == -1);
-    CHECK(apps_open(APP_FT8) == APPS_OPEN && apps_running() == APP_FT8);
+    CHECK(apps_open(APP_FT8) == APPS_START && apps_running() == -1);
+    apps_switch(APP_FT8);
+    CHECK(apps_running() == APP_FT8);
     /* tools open without stopping it */
     CHECK(apps_open(APP_SETTINGS) == APPS_OPEN && apps_running() == APP_FT8);
     CHECK(apps_open(APP_ABOUT) == APPS_OPEN && apps_running() == APP_FT8);

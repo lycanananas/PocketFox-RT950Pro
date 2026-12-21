@@ -73,6 +73,16 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   10 Hz steps) moves the receiver only. CW screen: UP/DOWN RIT, # RIT off, OK the next filter; the top lines show the
   filter and the RIT. Settings, CW (Pitch, Filter); console `set cwpitch <Hz>`, `set cwfilter <Hz>`, `cw rit <Hz>`,
   `get` shows `cwpitch=` and `cwfilter=`. Saved settings from older versions start with 600 Hz and 500 Hz.
+- Nothing runs at start: the radio starts on Home with no app (no tuning, calibration or decoding, the speaker
+  off; the top line says `Home`). FT8, FT4 or WSPR starts when you open it, and calibrates then if the band has no
+  correction yet. Console `info` shows `app -` until an app runs.
+- Each app comes back as you left it: FT8, FT4 and WSPR each keep their own band, the HF receiver its frequency,
+  mode and step, the CW app its frequency and RIT. Saved 5 s after the last change (not while transmitting), also
+  across a restart.
+- Home tiles show their key (1-9) in the top left corner.
+- **Settings are reset once** by this version (a new layout for the apps' state; development builds do not carry
+  older settings over): set Callsign and Locator again.
+- With the console log on, each key prints a `K key <name> press|long|release screen <screen>` line.
 
 ## 0.9.5 (2026-12-12)
 

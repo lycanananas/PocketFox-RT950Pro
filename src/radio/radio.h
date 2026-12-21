@@ -33,6 +33,7 @@ radio_status_t radio_status(void);
 
 void radio_set_band(int band);  /* retune now (and calibrate at the next free slot if cal_auto) */
 void radio_calibrate(void);     /* at the next slot with no TX */
+bool radio_band_pending(void);  /* a band asked for and not yet in cfg.band */
 void radio_set_qrg(uint32_t hz); /* Custom 1's dial frequency (QRG_MIN_HZ..QRG_MAX_HZ), and switch to it */
 /* Custom i (0-3): its dial frequency (0 clears Custom 2-4, not the one in use); use: switch to it. The one in use
  * retunes. False: refused. */
@@ -52,9 +53,13 @@ const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12);
  * measure a tone there after each key (0: no). */
 void radio_pilot(bool on, uint16_t ref_hz);
 
-/* HF receiver (hfrx.h). On: FT8 stops (no decoding, TX, calibration; the sequencer's TX off) and the Si4732
- * receives what radio_hfrx_set asks (AM, USB, LSB); off: back to FT8 on its band. */
-void radio_hfrx(bool on);
+/* What the radio runs, set by the app that runs. RM_IDLE (at start, no app): nothing tuned, no decoding, TX or
+ * calibration, the speaker off. RM_FTX: FT8 / FT4 / WSPR on cfg.band (calibrated on entry if the band has no
+ * correction). RM_HF: the HF receiver (hfrx.h): the Si4732 receives what radio_hfrx_set asks (AM, USB, LSB, CW).
+ * A change stops the sequencer's TX (qso_halt) and any CW message. */
+typedef enum { RM_IDLE = 0, RM_FTX, RM_HF } radio_mode_t;
+void radio_mode(radio_mode_t m);
+radio_mode_t radio_mode_get(void);
 bool radio_hfrx_on(void);
 void radio_hfrx_set(const hfrx_t *s);
 hfrx_t radio_hfrx_get(void);

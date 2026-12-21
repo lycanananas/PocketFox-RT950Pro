@@ -35,11 +35,7 @@ apps_result_t apps_open(int id)
     if (!app_info[id].mode || id == running) {
         return APPS_OPEN;
     }
-    if (running >= 0) {
-        return APPS_ASK;
-    }
-    running = id;
-    return APPS_OPEN;
+    return running >= 0 ? APPS_ASK : APPS_START;
 }
 
 void apps_switch(int id)
