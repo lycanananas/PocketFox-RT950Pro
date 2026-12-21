@@ -4228,11 +4228,20 @@ volatile bool ui_hold; /* debug: no drawing */
 
 /* ---- the console's app requests (ui_open_app), carried out here as Home + OK would ---- */
 #define APP_REQ_NONE (-1)
+#define APP_REQ_BUSY (-2) /* taken by the UI task, being carried out */
 static volatile int app_req = APP_REQ_NONE;
 
 static void open_requested(void)
 {
+    taskENTER_CRITICAL();
     int a = app_req;
+    if (a != APP_REQ_NONE) {
+        app_req = APP_REQ_BUSY;
+    }
+    taskEXIT_CRITICAL();
+    if (a == APP_REQ_NONE || a == APP_REQ_BUSY) {
+        return; /* withdrawn by ui_open_app's time-out */
+    }
     if (scr == SC_MENU) {
         leave_menu(); /* its changes saved, as BACK would */
     }
@@ -4257,7 +4266,15 @@ bool ui_open_app(int id)
     for (int i = 0; i < 300 && app_req != APP_REQ_NONE; i++) { /* leaving WSPR waits for its decode: up to 30 s */
         vTaskDelay(pdMS_TO_TICKS(100));
     }
-    return app_req == APP_REQ_NONE;
+    /* not taken in time: withdrawn, so it does not happen later behind the caller's back (one being carried out
+     * goes on) */
+    taskENTER_CRITICAL();
+    bool done = app_req == APP_REQ_NONE;
+    if (app_req == id) {
+        app_req = APP_REQ_NONE;
+    }
+    taskEXIT_CRITICAL();
+    return done;
 }
 
 static void ui_task(void *arg)
