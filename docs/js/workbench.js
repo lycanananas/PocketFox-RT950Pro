@@ -70,11 +70,15 @@ function fillSettings(s) {
     if (el.type === 'checkbox') el.checked = s[k] === '1';
     else el.value = s[k];
   }
-  // the band by name: the radio numbers 17-10 m 0-3, then (0.9.1 on, with GPS) 160-20 m 4-9 and Custom 10, then
-  // (0.9.6 on) Custom 2-4 11-13; before 0.9.1, Custom was 4
-  const n = Number(s.band);
-  const c = n - ('gps' in s ? 10 : 4);
-  $('s-band').value = c >= 0 && c < 4 ? 'custom' + (c + 1) : BAND_NAMES[n] || '10m';
+  // the band by name: 0.9.6 on says it (bandname); before, by number: 17-10 m 0-3, then (0.9.1 on, with GPS)
+  // 160-20 m 4-9 and Custom 10; before 0.9.1, Custom was 4
+  if (s.bandname) {
+    $('s-band').value = s.bandname;
+  } else {
+    const n = Number(s.band);
+    const c = n - ('gps' in s ? 10 : 4);
+    $('s-band').value = c >= 0 && c < 4 ? 'custom' + (c + 1) : BAND_NAMES[n] || '10m';
+  }
   // Custom 2-4 only on firmware that has them
   for (const el of document.querySelectorAll('.c4')) el.hidden = !('custom2' in s);
   freqHint();

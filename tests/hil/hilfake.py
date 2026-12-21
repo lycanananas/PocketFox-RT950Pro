@@ -28,7 +28,7 @@ TILES = {"1": "FT8", "2": "FT4", "3": "WSPR", "4": "CW", "5": "FM", "6": "HF_rec
          "9": "About"}
 MODE_APPS = {"FT8": "rx", "FT4": "rx", "WSPR": "wspr", "CW": "hf", "HF_receiver": "hf"}
 OTHER = {"Log": "log", "Settings": "menu", "About": "about"}
-CUSTOM_BAND = {"custom2": 11, "custom3": 12, "custom4": 13}
+CUSTOM_BAND = {"custom2": 13, "custom3": 14, "custom4": 15}  # Custom 1 is 12 (src/core/app.h BAND_QRG)
 BANDS = {"17m": (0, 18100000), "15m": (1, 21074000), "12m": (2, 24915000), "10m": (3, 28074000)}
 
 
@@ -89,7 +89,9 @@ class FakeConsole:
         return ["kscan 1000 g 0 r 0 0 0 0 all 0 rec 0 0 0 0 keys"]
 
     def c_get(self, a):
-        return [f"{k}={v}" for k, v in self.cfg.items()]
+        names = {**{str(n): b for b, (n, _) in BANDS.items()}, "12": "custom1",
+                 **{str(n): k for k, n in CUSTOM_BAND.items()}}
+        return [f"{k}={v}" for k, v in self.cfg.items()] + [f"bandname={names.get(self.cfg['band'], '')}"]
 
     def c_set(self, a):
         k, v = a[1], a[2]
@@ -121,7 +123,7 @@ class FakeConsole:
                 self.cfg[k] = a[3]
                 self.cfg["band"], self.dial = str(CUSTOM_BAND[k]), int(a[3]) * 1000
             else:
-                self.cfg["band"], self.cfg["freq"], self.dial = "10", a[2], int(a[2]) * 1000
+                self.cfg["band"], self.cfg["freq"], self.dial = "12", a[2], int(a[2]) * 1000
         elif a[1] in CUSTOM_BAND:
             if self.cfg[a[1]] == "0":
                 _err("ERR not set")

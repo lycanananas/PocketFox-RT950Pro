@@ -2303,7 +2303,7 @@ def report_tables(res, suite):
 
 
 # settings that change by themselves (the clock, GPS, the log count is the QSO test's own check)
-VOLATILE = {"fw", "clock", "grid", "modeband"}
+VOLATILE = {"fw", "clock", "grid", "modeband", "bandname"}  # bandname follows band
 
 
 # ---- runner ----

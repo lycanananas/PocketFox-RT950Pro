@@ -644,6 +644,16 @@ static void cmd_get(const args_t *a)
     OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone);
     OUT("cwtot=%u\r\nfmtot=%u\r\n", tx_tot_s[tx_tot_index(cfg.cw_tot, 1)], tx_tot_s[tx_tot_index(cfg.fm_tot, 3)]);
     OUT("modeband=%u,%u,%u\r\n", cfg.mode_band[0], cfg.mode_band[1], cfg.mode_band[2]);
+    /* the band by name ("10m", "2m", "custom1"), for clients: the numbers move when bands are added */
+    char bn[12];
+    size_t j = 0;
+    for (const char *p = band_name(cfg.band); *p && j < sizeof bn - 1u; p++) {
+        if (*p != ' ') {
+            bn[j++] = (char)tolower((unsigned char)*p);
+        }
+    }
+    bn[j] = 0;
+    OUT("bandname=%s\r\n", bn);
     cmd_ok();
 }
 

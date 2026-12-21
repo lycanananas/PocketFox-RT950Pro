@@ -29,6 +29,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - CW TOT: the guard's ramp-down could race the keyer's ramp-up, holding up to full power for a moment after the time
   limit. The keyer leaves the PA alone once a stop has begun.
 - The clock went back after 49.7 days of uptime (the millisecond tick wraps); it no longer does.
+- Workbench showed 2 m as Custom 1 and saving then changed the band (it counted bands by number, and 2 m / 70 cm
+  had moved the Custom ones). The console's `get` now names the band (`bandname=2m`), the Workbench reads that,
+  and its list has 2 m and 70 cm.
 - Console `tone` during a calibration spoiled the calibration's measurement (one shared state); a second measurement
   is refused now. `tone` with 1 row no longer divides by zero. The drift correction's Line / Piecewise modes read
   an unset value.
