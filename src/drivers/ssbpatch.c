@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 /* The SSB patch bundle after the program (see ssbpatch.h). */
 #include "ssbpatch.h"
+#include "dsp.h"
 
 #include <string.h>
 
@@ -18,18 +19,6 @@ static int state; /* 0 not looked yet, 1 valid, -1 none */
 static const uint8_t *bundle;
 
 static uint32_t le32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-
-static uint32_t crc32(const uint8_t *p, uint32_t n)
-{
-    uint32_t c = 0xFFFFFFFFu;
-    while (n--) {
-        c ^= *p++;
-        for (int k = 0; k < 8; k++) {
-            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-        }
-    }
-    return ~c;
-}
 
 static bool check(const uint8_t *b)
 {
@@ -49,7 +38,7 @@ static bool check(const uint8_t *b)
             return false;
         }
     }
-    return crc32(p, len) == le32(b + 12);
+    return dsp_crc32(0, p, len) == le32(b + 12);
 }
 
 static bool find(void)

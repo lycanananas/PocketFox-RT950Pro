@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "fmmem.h"
+#include "dsp.h"
 #include "fmtone.h"
 #include "qlog.h" /* flash_write_begin / end: one flash writer at a time */
 
@@ -23,23 +24,10 @@ static fmmem_page_t buf __attribute__((section(".ram2")));
 
 static const fmmem_page_t *page(void) { return (const fmmem_page_t *)FMMEM_ADDR; }
 
-static uint32_t crc32(const void *p, uint32_t n)
-{
-    const uint8_t *b = p;
-    uint32_t c = 0xFFFFFFFFu;
-    while (n--) {
-        c ^= *b++;
-        for (int k = 0; k < 8; k++) {
-            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-        }
-    }
-    return ~c;
-}
-
 static bool page_ok(void)
 {
     const fmmem_page_t *p = page();
-    return p->magic == FMMEM_MAGIC && p->crc == crc32(p, offsetof(fmmem_page_t, crc));
+    return p->magic == FMMEM_MAGIC && p->crc == dsp_crc32(0, p, offsetof(fmmem_page_t, crc));
 }
 
 /* Reads and writes of the page under the flash lock (flash_write_begin): reading bank 2 while a sector of it is
@@ -97,7 +85,7 @@ bool fmmem_put(int band, int i, const fm_mem_t *m)
         memset(&buf.m[band][i], 0, sizeof buf.m[band][i]);
     }
     buf.magic = FMMEM_MAGIC;
-    buf.crc = crc32(&buf, offsetof(fmmem_page_t, crc));
+    buf.crc = dsp_crc32(0, &buf, offsetof(fmmem_page_t, crc));
     if (!memcmp(page(), &buf, sizeof buf)) {
         flash_write_end();
         return true;

@@ -10,6 +10,7 @@
 #include "gps.h"
 #include "board.h"
 #include "console.h"
+#include "dsp.h"
 #include "keys.h"
 #include "qlog.h"
 #include "qso.h"
@@ -353,18 +354,13 @@ static void cmd_sfread(const args_t *a)
         return;
     }
     static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    uint32_t crc = 0xFFFFFFFFu;
+    uint32_t crc = 0;
     uint8_t buf[48];
     char line[16 + 64 + 4];
     for (uint32_t off = 0; off < len; off += sizeof buf) {
         uint32_t n = len - off < sizeof buf ? len - off : sizeof buf;
         sf_read(addr + off, buf, n);
-        for (uint32_t i = 0; i < n; i++) {
-            crc ^= buf[i];
-            for (int k = 0; k < 8; k++) {
-                crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
-            }
-        }
+        crc = dsp_crc32(crc, buf, n);
         int p = snprintf(line, sizeof line, "F %06lX ", (unsigned long)(addr + off));
         for (uint32_t i = 0; i < n; i += 3) {
             uint32_t v = (uint32_t)buf[i] << 16 | (i + 1 < n ? (uint32_t)buf[i + 1] << 8 : 0) | (i + 2 < n ? buf[i + 2] : 0);
@@ -377,7 +373,7 @@ static void cmd_sfread(const args_t *a)
         line[p++] = '\n';
         console_write(line, (size_t)p);
     }
-    OUT("crc32 %08lx len %lu\r\n", (unsigned long)~crc, (unsigned long)len);
+    OUT("crc32 %08lx len %lu\r\n", (unsigned long)crc, (unsigned long)len);
     cmd_ok();
 }
 
