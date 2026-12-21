@@ -37,7 +37,7 @@
 #define SI_VOLUME       56u
 /* The BK4829 that receives a dial: chip 0 on 2 m (VHF path), chip 1 on 70 cm (UHF path) and on HF when cfg.rx is
  * RX_BK4829 (HF path); each is also the chip that transmits there. */
-static int bk_rx_chip(uint32_t dial) { return dial >= BAND_VU_HZ && dial < 300000000u ? 0 : 1; }
+static int bk_rx_chip(uint32_t dial) { return txleak_pa_chip(dial); } /* one VHF / UHF split for RX and TX */
 #define BK_RX_GAIN      0x2B8u /* its REG_48 AF gain (12 bits), as measured with (variant C) */
 
 /* Calibration: BK4829 chip 1 keyed (PA stage at CAL_DRIVE, path hf) on a 10 Hz step near dial + 1 kHz with FT8 tone mantissa 22,
