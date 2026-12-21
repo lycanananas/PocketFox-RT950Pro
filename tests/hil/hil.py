@@ -441,7 +441,7 @@ def _band_lock(c, res):
 @test("radio", "hackrf", "tx")
 def tx_lock_rf(c, r):
     """The HackRF listens (through >= 60 dB): no RF where TX is refused (CB, 25 MHz, 20 m, above 10 m), RF on 10 m.
-    The refusals come first: the 10 m carrier (about 2 s) starts the pause after TX."""
+    The refusals come first, then the 10 m carrier (about 2 s)."""
     meas = {}
     with kept(c):
         _tx_lock_rf(c, meas)
@@ -487,7 +487,7 @@ def tx_stop(c, r):
         c.cmd("app ft8")  # FT8 runs: the message must stop
         time.sleep(0.5)
         meas["cw after app ft8"] = rf_above_floor(f)
-        time.sleep(8)  # the pause after the key
+        time.sleep(1)
         c.cmd("app cw")
         time.sleep(2.0)
         c.cmd(f"hf {f} cw")
@@ -504,7 +504,7 @@ def tx_stop(c, r):
         c.cmd("halt")
         c.cmd("app ft8", timeout=35)
         wait_rx(c)
-        time.sleep(30)  # the pause after the CW keys (and the WSPR attempt, if it keyed)
+        time.sleep(2.5)  # a calibration key (if one ran) leaves a 2 s gap
         c.cmd("band 10m")
         c.cmd("qso clear")
         sync_clock(c)
@@ -900,7 +900,7 @@ def fm_tx(c, r):
         c.cmd("fm b narrow")
         c.cmd("fm b power 2")
         c.cmd("fm b active")
-        time.sleep(5.0)  # the pause after an earlier key (the runner's check, another test)
+        time.sleep(2.5)  # a calibration key (the runner's check) leaves a 2 s gap
         r["temp_before"] = field(c.cmd("temp"), "temp")
         with tempfile.TemporaryDirectory() as d:
             rec = RF.record(f"{d}/fm.iq", f - 250_000, 5.0)
@@ -931,7 +931,7 @@ def fm_shift(c, r):
         c.cmd("fm b txtone off")
         c.cmd("fm b power 0")
         c.cmd("fm b active")
-        time.sleep(5.0)  # the pause after an earlier key
+        time.sleep(2.5)  # a calibration key leaves a 2 s gap
         with tempfile.TemporaryDirectory() as d:
             rec = RF.record(f"{d}/fm.iq", 29_540_000 - 250_000, 4.0)
             time.sleep(0.8)
@@ -1227,7 +1227,7 @@ def ftx_tx(c, r, mode):
                         x.update(spur_dbc=round(spur, 1), floor_dbc=round(floor, 1),
                                  lines=getattr(RF.spurs, "lines", []))
                 runs[{"0": "Low", "2": "High"}[power]] = x
-                time.sleep(m["period"] - 2)  # the pause after a key: at least its length
+                time.sleep(1)
     finally:
         c.cmd("halt")
         c.cmd("qso clear")
@@ -1244,7 +1244,7 @@ def ftx_tx(c, r, mode):
 
 
 def wsprd(audio, fa=12000):
-    """WSJT-X's wsprd on a 2-minute period's audio (period start at 0): [(snr, dt, hz_offset, text)]"""
+    """WSJT-X's wsprd on a 2-minute period's audio (period start at 0): [(snr, dt, MHz, text)]"""
     import tempfile
     import wave
 
@@ -1259,11 +1259,12 @@ def wsprd(audio, fa=12000):
         w.setframerate(fa)
         w.writeframes(a.tobytes())
         w.close()
-        out = subprocess.run(["wsprd", "-a", d, "-f", "28.1246", f"{d}/w.wav"], capture_output=True, text=True,
+        out = subprocess.run(["wsprd", "-a", d, "-f", "28.1246", "w.wav"], capture_output=True, text=True,
                              timeout=120, cwd=d).stdout
     res = []
     for line in out.splitlines():
-        m = re.match(r"\s*\d+\s+(-?\d+)\s+(-?[\d.]+)\s+([\d.]+)\s+-?\d+\s+(.*?)\s*$", line)
+        # the first column is a piece of the file's name (its "date"): anchor on the MHz column instead
+        m = re.search(r"(-?\d+)\s+(-?[\d.]+)\s+(\d+\.\d{6})\s+-?\d+\s+(.*?)\s*$", line)
         if m:
             res.append((int(m.group(1)), float(m.group(2)), float(m.group(3)), " ".join(m.group(4).split())))
     return res
@@ -1272,8 +1273,7 @@ def wsprd(audio, fa=12000):
 @test("radio", "hackrf", "tx", "full")
 def wspr_tx_decode(c, r):
     """WSPR transmit on 10 m at Low (`wspr tx 1500`): the HackRF records the 2-minute period and WSJT-X's wsprd
-    decodes "CALL LOC 30"; 110.6 s keyed (MCU temperature logged by the runner); the next period is not keyed (the
-    pause after TX). Needs a callsign and a 4-character locator set."""
+    decodes "CALL LOC 30"; 110.6 s keyed (MCU temperature logged by the runner). Needs a callsign and a 4-character locator set."""
     import tempfile
     wait_rx(c)
     sync_clock(c)
