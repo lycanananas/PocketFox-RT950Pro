@@ -22,7 +22,7 @@ uint32_t sim_ms;
 
 /* ---- settings, bands, clock ---- */
 settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
-                  .cal_auto = 1, .time_auto = 1, .backlight = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
+                  .cal_auto = 1, .time_auto = 1, .backlight = 1, .bat_volts = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
                   .tot_min = 6, .qrg_hz = 27265000,
                   .custom_hz = {28180000, 0, 0}, .mode_band = {3, 3, 3}};
 const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000},

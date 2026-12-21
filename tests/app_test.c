@@ -130,7 +130,8 @@ int main(void)
     settings_t s = sample();
 
     /* empty flash: defaults, false */
-    CHECK(!settings_load() && cfg.band == 3 && cfg.power == PWR_LOW && cfg.region == REGION_1, "empty: not defaults");
+    CHECK(!settings_load() && cfg.band == 3 && cfg.power == PWR_LOW && cfg.region == REGION_1 && cfg.bat_volts == 1,
+          "empty: not defaults");
 
     /* v8 (current): everything */
     put_page(&s, 0x4654380Au, offsetof(settings_t, crc));

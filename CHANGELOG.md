@@ -56,6 +56,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- The battery shows in volts on the top line by default (Settings, Display: percent still there).
 - One way to type text everywhere: callsign, locator, Custom frequencies, the clock and FM memory names all take
   letters from 0-9 as on a phone, the knob or UP/DOWN step the character under the cursor, LEFT/RIGHT move it and *
   deletes the character before it. The callsign and locator could only be stepped with the knob before, and LEFT

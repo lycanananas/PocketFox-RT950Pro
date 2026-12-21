@@ -212,6 +212,7 @@ void settings_defaults(void)
     cfg.cal_auto = CAL_30;
     cfg.time_auto = 1;
     cfg.backlight = 1;
+    cfg.bat_volts = 1; /* the battery in volts on the top line */
     cfg.uart_log = 1;
     cfg.cq_pick = PICK_AUTO;
     cfg.auto_cq = 0;
