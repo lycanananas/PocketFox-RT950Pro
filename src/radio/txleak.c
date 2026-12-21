@@ -415,9 +415,10 @@ void txleak_stop(void)
         }
         uint32_t held = (uint32_t)(xTaskGetTickCount() - key_tick) * portTICK_PERIOD_MS;
         (void)held;
-        /* after a PA key (FT8, FT4, WSPR, CW, FM, tune) no pause: the maintainer dropped the "off as long as on"
-         * rule on 2026-12-21 (each mode keeps its own key limit); the PA-less calibration keys keep 2 s off */
-        pause_ms = pa ? 0u : TXLEAK_PAUSE_MS;
+        /* after a mode's PA key (FT8, FT4, WSPR, CW, FM, tune) no pause: the maintainer dropped the "off as long as
+         * on" rule on 2026-12-21 (each mode keeps its own key limit). A short key (the calibration keys, PA or not,
+         * at most TXLEAK_MAX_MS) keeps 2 s off (AGENTS.md: "short calibration keys (<= 2 s) ..., then 2 s off"). */
+        pause_ms = (pa && key_max_ms > TXLEAK_MAX_MS) ? 0u : TXLEAK_PAUSE_MS;
         unkey_tick = xTaskGetTickCount();
         ever_keyed = true;
         board_led(false, false);

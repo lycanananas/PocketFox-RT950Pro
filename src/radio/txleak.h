@@ -104,7 +104,7 @@ bool txleak_ham_band(uint32_t hz);
 bool txleak_keyed(void);
 uint32_t txleak_keyed_ms(void); /* how long the current key has lasted, 0 if not keyed */
 
-uint32_t txleak_pause_left_ms(void); /* until the next key is allowed (2 s after a PA-less calibration key) */
+uint32_t txleak_pause_left_ms(void); /* until the next key is allowed (2 s after a calibration key, PA or not) */
 /* Called by the guard task every few ms: enforces TXLEAK_MAX_MS. */
 void txleak_poll(void);
 
