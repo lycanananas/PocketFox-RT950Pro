@@ -32,6 +32,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Workbench showed 2 m as Custom 1 and saving then changed the band (it counted bands by number, and 2 m / 70 cm
   had moved the Custom ones). The console's `get` now names the band (`bandname=2m`), the Workbench reads that,
   and its list has 2 m and 70 cm.
+- Workbench: a 6-character locator could not be saved (it took 4); the settings carry the menu's names (Idle stop,
+  After QSO, Chip preference, Follow signals); the Speaker setting, gone from the firmware, is gone here too; WSPR
+  decode lines no longer mix into command replies.
 - V/M or the console's `app` while a field was being typed left the radio "typing" for good: # (help) and OK long
   did nothing on any screen. Typing now ends with its screen.
 - Status (V/M) went back to the FT8 list on BACK from every app, even when FT8 did not run; it goes back to the

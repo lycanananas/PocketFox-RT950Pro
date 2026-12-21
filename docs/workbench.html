@@ -50,9 +50,9 @@ this computer. To install or update the firmware, go to <a href="install.html">I
 <section class="panel card active" id="p-settings">
   <form class="settings" id="settings" autocomplete="off">
     <div class="fields">
-      <label for="s-call">Callsign</label><input type="text" id="s-call" maxlength="11" placeholder="e.g. SP9ABC">
+      <label for="s-call">Callsign</label><input type="text" id="s-call" maxlength="10" placeholder="e.g. SP9ABC">
       <span class="hint">Sent in every message. The radio won't transmit without it.</span>
-      <label for="s-grid">Locator</label><input type="text" id="s-grid" maxlength="4" placeholder="e.g. JO90">
+      <label for="s-grid">Locator</label><input type="text" id="s-grid" maxlength="6" placeholder="e.g. JO90 or JO90AB">
       <span class="hint">4 characters (Maidenhead). Sent in CQ and used for distances.</span>
       <label for="s-band">Frequency</label>
       <select id="s-band"><option value="160m">160 m (1.840 MHz, receive only)</option>
@@ -84,7 +84,7 @@ this computer. To install or update the firmware, go to <a href="install.html">I
       <div class="fields">
         <label for="s-txhz">TX freq</label><span><input type="number" id="s-txhz" min="0" max="2400" step="25"> Hz</span>
         <span class="hint">How far above the dial frequency you transmit (200-2400 Hz). 0 = pick a free spot automatically.</span>
-        <label for="s-tot">TX timeout</label>
+        <label for="s-tot">Idle stop</label>
         <select id="s-tot"><option value="0">off</option><option value="2">2 min</option><option value="4">4 min</option>
           <option value="6">6 min</option><option value="10">10 min</option><option value="15">15 min</option>
           <option value="30">30 min</option></select>
@@ -103,7 +103,7 @@ this computer. To install or update the firmware, go to <a href="install.html">I
         <select id="s-pick"><option value="0">best (distance and signal)</option><option value="1">farthest</option>
           <option value="2">strongest</option><option value="3">first decoded</option></select>
         <span class="hint">Who to answer when several stations answer your CQ at once.</span>
-        <label for="s-autocq">After a QSO</label>
+        <label for="s-autocq">After QSO</label>
         <select id="s-autocq"><option value="0">stop</option><option value="1">call CQ again</option></select>
         <span class="hint">Applies to QSOs that answered your CQ.</span>
         <label for="s-autoseq">Auto reply</label><span><input type="checkbox" id="s-autoseq"> send the next message by itself</span>
@@ -111,7 +111,7 @@ this computer. To install or update the firmware, go to <a href="install.html">I
       </div>
       <h3>Radio</h3>
       <div class="fields">
-        <label for="s-rx">Receiver</label><span><select id="s-rx"><option value="0">Si4732 (SSB)</option><option value="1">BK4829 (DSB)</option></select> the chip that receives, 18-30 MHz (below: the Si4732)</span>
+        <label for="s-rx">Chip preference</label><span><select id="s-rx"><option value="0">Si4732 (SSB)</option><option value="1">BK4829 (DSB)</option></select> the chip that receives, 18-30 MHz (below: the Si4732)</span>
         <span class="hint">Si4732: more sensitive, but its clock drifts after each of our transmissions and the slot after it decodes less. BK4829: about 2-3 dB more noise (both sidebands), steady after TX; no calibration needed.</span>
         <label for="s-drift">Drift fix</label><span><select id="s-drift"><option value="0">Costas</option><option value="1">line</option><option value="2">piecewise</option><option value="3">off</option></select> the receiver's drift in each slot, taken out before decoding</span>
         <span class="hint">Costas: measured from the sync patterns of all stations in the slot. Line, piecewise: older methods, for tests.</span>
@@ -119,13 +119,11 @@ this computer. To install or update the firmware, go to <a href="install.html">I
         <span class="hint"></span>
         <label for="s-agc">RX gain</label><span><select id="s-agc"><option value="0">chip's AGC</option><option value="1">per slot</option></select> per slot (test): fixed through each slot, set between slots</span>
         <span class="hint">Chip's AGC: how earlier versions worked.</span>
-        <label for="s-timeauto">Clock</label><span><input type="checkbox" id="s-timeauto"> keep in step from received signals (at most 1 s from a time set by the PC, GPS or hand)</span>
+        <label for="s-timeauto">Follow signals</label><span><input type="checkbox" id="s-timeauto"> keep the clock in step from received signals (at most 1 s from a time set by the PC, GPS or hand)</span>
         <span class="hint"></span>
         <label for="s-gps">GPS</label><span><select id="s-gps"><option value="0">off</option><option value="1">time</option><option value="2">time and locator</option></select> clock (and locator) from the radio's GPS</span>
         <span class="hint"></span>
         <label for="s-light">Backlight</label><span><input type="checkbox" id="s-light"> on</span>
-        <span class="hint"></span>
-        <label for="s-speaker">Speaker</label><span><input type="checkbox" id="s-speaker"> received audio (volume knob sets the level)</span>
         <span class="hint"></span>
         <label for="s-signal">Signal</label><span><select id="s-signal"><option value="0">dBm</option><option value="1">S units</option></select> signal level on the receive screen</span>
         <span class="hint"></span>

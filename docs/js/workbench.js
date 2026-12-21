@@ -48,7 +48,7 @@ PocketFox.page = {
 const fields = {
   call: 's-call', grid: 's-grid', band: 's-band', freq: 's-freq', power: 's-power', txhz: 's-txhz', cq: 's-cq',
   pick: 's-pick', autocq: 's-autocq', tot: 's-tot', autoseq: 's-autoseq', calauto: 's-calauto',
-  timeauto: 's-timeauto', light: 's-light', speaker: 's-speaker', signal: 's-signal', bat: 's-bat', uart: 's-uart',
+  timeauto: 's-timeauto', light: 's-light', signal: 's-signal', bat: 's-bat', uart: 's-uart',
   gps: 's-gps', cqslot: 's-cqslot', agc: 's-agc', rx: 's-rx', drift: 's-drift', custom2: 's-custom2',
   custom3: 's-custom3', custom4: 's-custom4',
 };
@@ -57,7 +57,6 @@ const BAND_NAMES = ['17m', '15m', '12m', '10m', '160m', '80m', '60m', '40m', '30
 
 function fillSettings(s) {
   $('s-bat').disabled = !('bat' in s); // firmware before 0.9.1 has no battery setting
-  $('s-speaker').disabled = !('speaker' in s); // nor a speaker setting
   $('s-signal').disabled = !('signal' in s); // nor a signal scale
   $('s-gps').disabled = !('gps' in s); // nor GPS
   $('s-cqslot').disabled = !('cqslot' in s); // firmware before 0.9.4 has no CQ slot
@@ -107,8 +106,8 @@ $('reload').onclick = async () => {
 $('save').onclick = async () => {
   const call = $('s-call').value.trim().toUpperCase();
   const grid = $('s-grid').value.trim().toUpperCase();
-  if (call && !/^[A-Z0-9/]{3,11}$/.test(call)) return alert('Callsign: letters, digits and /, 3-11 characters.');
-  if (grid && !/^[A-R]{2}[0-9]{2}$/.test(grid)) return alert('Locator: 4 characters like JO90.');
+  if (call && !/^[A-Z0-9/]{3,10}$/.test(call)) return alert('Callsign: letters, digits and /, 3-10 characters.');
+  if (grid && !/^[A-R]{2}[0-9]{2}([A-X]{2})?$/.test(grid)) return alert('Locator: 4 or 6 characters like JO90 or JO90AB.');
   const freq = Number($('s-freq').value);
   if (!(freq >= 1800 && freq <= 30000)) return alert('Custom frequency: 1800 to 30000 kHz (TX from 18000).');
   const many = !$('s-custom2').closest('span').hidden; // firmware with Custom 2-4
@@ -131,7 +130,6 @@ $('save').onclick = async () => {
     'set light ' + b('s-light'), 'set uart ' + b('s-uart'));
   // firmware before 0.9.1 has no battery setting: send it only when the radio reported one
   if (!$('s-bat').disabled) cmds.push('set bat ' + $('s-bat').value);
-  if (!$('s-speaker').disabled) cmds.push('set speaker ' + b('s-speaker'));
   if (!$('s-signal').disabled) cmds.push('set signal ' + $('s-signal').value);
   if (!$('s-gps').disabled) cmds.push('set gps ' + $('s-gps').value);
   if (!$('s-cqslot').disabled) cmds.push('set cqslot ' + $('s-cqslot').value);

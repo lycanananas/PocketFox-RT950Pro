@@ -23,14 +23,14 @@
   <a href="#need">1. What you need</a><br>
   <a href="#install">2. Installing and going back</a><br>
   <a href="#first">3. First start</a><br>
-  <a href="#screens">4. Screens and keys</a><br>
+  <a href="#screens">4. Screens and keys</a> (<a href="#typing">Typing text</a>)<br>
   <a href="#qso">5. Making QSOs</a><br>
   <a href="#menu">6. Settings</a><br>
-  <a href="#freq">7. Bands and frequencies</a><br>
+  <a href="#freq">7. Bands and frequencies</a> (<a href="#ft4">FT4</a>, <a href="#wspr">WSPR</a>)<br>
   <a href="#cal">8. Calibration and clock</a><br>
   <a href="#log">9. QSO log</a><br>
   <a href="#tune">10. Tune signal</a><br>
-  <a href="#hfrx">11. HF receiver</a><br>
+  <a href="#hfrx">11. HF receiver</a> (<a href="#cw">CW</a>, <a href="#fm">FM</a>)<br>
   <a href="#safety">12. Transmitting safely</a><br>
   <a href="#trouble">13. Troubleshooting</a><br>
   <a href="#console">14. Cable console</a><br>
@@ -94,23 +94,25 @@ factory calibration are never changed. To use PocketFox again, install it as abo
 
 <h2 id="screens">4. Screens and keys</h2>
 <p>Press <kbd>#</kbd> on any screen for the keys of that screen. The two lines at the bottom always show the keys
-you need there. These keys work everywhere:</p>
+you need there. These keys work on most screens (the FM app gives the side keys its own jobs: <a href="#fm">FM</a>):</p>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td><kbd>PTT</kbd></td><td>Stop: a transmission on the air stops at once, a message waiting for its slot is
     cancelled (TX off), and the tune signal stops. It never starts a transmission, except in the FM app, where it
     is the microphone key (<a href="#fm">FM</a>).</td></tr>
   <tr><td><kbd>BACK</kbd></td><td>Back (it does not touch TX, so leaving the menu never stops a QSO).</td></tr>
-  <tr><td><kbd>OK</kbd> held</td><td>The settings of the app on screen: FT8 / FT4, CW or FM (in the other apps and on
-    Home: all settings). <kbd>BACK</kbd> there returns to the app.</td></tr>
-  <tr><td><kbd>V/M</kbd></td><td>Status screen.</td></tr>
+  <tr><td><kbd>OK</kbd> held</td><td>The settings of the app that runs: FT8 / FT4, CW or FM (with another app
+    running, or none: all settings). <kbd>BACK</kbd> there returns to the screen you came from.</td></tr>
+  <tr><td><kbd>V/M</kbd></td><td>Status screen (not on Home, in the menu or in FM, where it switches VFO and memory);
+    <kbd>BACK</kbd> or <kbd>V/M</kbd> returns to the screen it was opened from.</td></tr>
   <tr><td><kbd>#</kbd></td><td>Help for the current screen (every screen, Home and the apps too).</td></tr>
-  <tr><td>Side key 1 held</td><td>Calibrate now (when a QSO is sending: at the start of a slot it does not send in).</td></tr>
-  <tr><td>Side key 2</td><td>CQ slot: 1st (even) / 2nd (odd). A CQ being called moves to the other slot at once; the
+  <tr><td>Side key 1 held</td><td>Calibrate now, in FT8, FT4 and CW (when a QSO is sending: at the start of a slot it
+    does not send in).</td></tr>
+  <tr><td>Side key 2</td><td>FT8 / FT4: CQ slot, 1st (even) / 2nd (odd). A CQ being called moves to the other slot at once; the
     choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change.</td></tr>
 </table>
 <p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
-anything else. The number keys other than <kbd>0</kbd>, <kbd>1</kbd> and <kbd>3</kbd> do nothing in this firmware.</p>
+anything else. What the number keys do depends on the screen; <kbd>#</kbd> shows it.</p>
 <p>The LED is green while receiving and red while transmitting.</p>
 
 <h3 id="typing">Typing text</h3>
@@ -126,9 +128,13 @@ underlined character is where the cursor is.</p>
   <tr><td>Knob, <kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Step the character under the cursor through all the field
     takes.</td></tr>
   <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Move the cursor.</td></tr>
-  <tr><td><kbd>*</kbd></td><td>Delete the character before the cursor.</td></tr>
+  <tr><td><kbd>*</kbd></td><td>Delete the character before the cursor (a Custom frequency and the clock keep their
+    digits in place: <kbd>*</kbd> moves back one).</td></tr>
+  <tr><td><kbd>OK</kbd> / <kbd>BACK</kbd></td><td>Done / cancel. A callsign, locator or Custom frequency changes only
+    on <kbd>OK</kbd>; <kbd>BACK</kbd> leaves the old one.</td></tr>
 </table>
-<p>A field opens with the cursor after the text (a Custom frequency: on its first digit). Example: SP9ABC is
+<p>A locator has 4 or 6 characters (JO90 or JO90AB); FT8 and FT4 messages carry its first 4. A field opens with the
+cursor after the text (a Custom frequency: on its first digit). Example: SP9ABC is
 <kbd>7</kbd><kbd>7</kbd><kbd>7</kbd><kbd>7</kbd> <kbd>RIGHT</kbd> <kbd>7</kbd> <kbd>9</kbd><kbd>9</kbd><kbd>9</kbd><kbd>9</kbd><kbd>9</kbd>
 <kbd>2</kbd> <kbd>RIGHT</kbd> <kbd>2</kbd><kbd>2</kbd> <kbd>RIGHT</kbd> <kbd>2</kbd><kbd>2</kbd><kbd>2</kbd>.</p>
 
@@ -332,7 +338,7 @@ when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
   <tr><td>Pitch</td><td>400-800 Hz</td><td>The tone a station on your frequency is heard at (600 by default).</td></tr>
   <tr><td>Filter</td><td>500 Hz, 1.0, 1.2, 2.2, 3.0 kHz</td><td>The receiver's audio filter in CW (500 Hz by
-    default). The CW waterfall shows twice its width around the pitch.</td></tr>
+    default). The CW waterfall is as wide as the filter.</td></tr>
   <tr><td>TOT</td><td>30 s - 10 min</td><td>The longest single transmission (1 minute by default).</td></tr>
 </table>
 <div class="side"><img class="screen" src="img/screens/menu-fm.png" alt="FM settings"><div>
@@ -404,10 +410,10 @@ the menu go through them in order of frequency.
   <li>Below 18 MHz (the presets 160 m to 20 m, or a Custom one) the radio only receives (the transmitter and the calibration are not built for it):
     <i>RX only below 18 MHz</i> shows on the receive screen and while you choose the frequency, and replying or
     calling CQ there shows the same note instead of starting a QSO. The
-    receiver's frequency correction comes from a band above 18 MHz calibrated earlier. Reception there is
+    receiver's frequency correction there is the radio's default one (no calibration). Reception there is
     untested and may be weak (the receiver's input is built for 12 m and 10 m).</li>
-  <li>The radio transmits FT8 only inside the amateur bands (17, 15, 12 and 10 m). Elsewhere it only receives,
-    and the screen says so.</li>
+  <li>The radio transmits FT8 only inside the amateur bands (17, 15, 12 and 10 m, 2 m and 70 cm). Elsewhere it only
+    receives, and the screen says so.</li>
   <li>12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and
     measurements.</li>
 </ul>
@@ -421,7 +427,7 @@ starts the waterfall empty. FT4 needs stronger signals than FT8: it decodes down
 FT4 QSOs are exported in ADIF as <code>MODE MFSK</code>, <code>SUBMODE FT4</code>.</p>
 
 <h3 id="wspr">WSPR</h3>
-<p>The Home tile <b>WSPR</b> (key <kbd>3</kbd>) listens for WSPR beacons: weak, slow signals that report a callsign,
+<p>The Home tile <b>WSPR</b> (key <kbd>3</kbd>, beta) listens for WSPR beacons: weak, slow signals that report a callsign,
 a locator and the transmit power. Each 2-minute period starts at an even UTC minute; about 114 s in, the radio decodes
 it and lists what it heard, newest first: the time, the strength in dB, the audio frequency in Hz and the message.
 Above the list a waterfall shows 1390-1610 Hz (where WSPR signals are heard) of the period so far, newest on top, a
@@ -430,19 +436,15 @@ The clock must be right within about a second. <kbd>A/B/C</kbd> and <kbd>*</kbd>
 WSPR frequencies: 160 m 1.8366, 80 m 3.5686, 60 m 5.2872, 40 m 7.0386, 30 m 10.1387, 20 m 14.0956, 17 m 18.1046,
 15 m 21.0946, 12 m 24.9246, 10 m 28.1246, 2 m 144.489, 70 cm 432.300 MHz. WSPR decodes down to about -26 dB. FT8 / FT4 and the
 automatic calibration pause meanwhile.</p>
-<p><b>Transmitting.</b> Key <kbd>0</kbd> steps the share of periods the radio transmits in: receive only, 10, 20, 33
-or 50 % (console <code>set wsprtx 20</code>). Before each period the radio decides by
-chance; it never transmits in two periods in a row. The message is your callsign, the first 4 characters of the
-locator and the power in dBm at a random audio frequency 1420-1580 Hz; the key lasts 110.6 s. The reported power is
-an estimate: Low 30, Medium 33, High 37 dBm. Row 2 shows <i>TX in the next period</i> or <i>Transmitting</i>; PTT or
-BACK-long stops it. It transmits only on the amateur bands this firmware keys (17-10 m), with a callsign and a
-locator set and the clock right. <kbd>BACK</kbd> goes to Home; WSPR keeps running there until you open another mode.</p>
+<p><b>Receive only (beta).</b> WSPR does not transmit in this firmware: a WSPR transmission needs the frequency
+held to well under 1 Hz for two minutes, more than the radio gives reliably. <kbd>BACK</kbd> goes to Home; WSPR keeps
+running there until you open another mode.</p>
 
 <h2 id="cal">8. Calibration and clock</h2>
 <p class="small muted">More on both calibrations, and why a factory data backup matters: <a href="index.html#faq">FAQ</a>.</p>
 <p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone
-(about one second, three times; about 7 seconds in all) and measures it with its own receiver. This happens first
-thing at start-up, 10 seconds after the last band change (so stepping through the bands does not calibrate on each
+(about one second, three times; about 7 seconds in all) and measures it with its own receiver. This happens when
+FT8 or FT4 is opened, 10 seconds after the last band change (so stepping through the bands does not calibrate on each
 one), every 30 minutes, and when you hold side key 1 or press <kbd>OK</kbd> on the status screen. Settings,
 <b>Advanced, Calibration</b> sets how often: <i>off</i>, <i>start</i> (start-up and band change only), or that and
 every <i>15</i>, <i>30</i> (the default) or <i>60 min</i>. It works anywhere from 18 to 30 MHz.</p>
@@ -470,14 +472,15 @@ the newer or older one, and <kbd>*</kbd> deletes that one QSO. On the list, <kbd
 Both ask first: <kbd>OK</kbd> deletes, <kbd>BACK</kbd> keeps. Deleted QSOs cannot be brought back, so download
 them first if you need them. In the Workbench: <b>QSO log</b>, <b>Show log</b>, <b>Delete</b> next to the QSO. From the console: <code>log del &lt;number&gt;</code>.</p>
 <p><b>Adding a QSO by hand</b> (one made in CW, SSB, FM or AM, or on another radio): <kbd>0</kbd> on the list
-opens <i>Add a QSO</i>. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose a line, <kbd>OK</kbd> types it
+opens <i>Add a QSO</i> (your callsign must be set first). <kbd>UP</kbd>/<kbd>DOWN</kbd> choose a line, <kbd>OK</kbd> types it
 (<a href="#typing">Typing text</a>), <kbd>OK</kbd> again ends it. <b>Mode</b> changes with <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>:
 FT8, FT4, CW, SSB, FM, AM, RTTY, PSK31, JT65, SSTV. Your call and locator show under it, read only (they come
 from Settings). The form starts from the app last used (its mode and frequency, kHz), the reports
 usual for the mode (599 in CW, RTTY and PSK31, 59 in phone and SSTV; FT8, FT4 and JT65 in dB, e.g. -12) and the time now, UTC (unknown if the
 clock has no date). <b>Save the QSO</b>, <kbd>OK</kbd>: it goes into the log like any other, marked <i>entered by
 hand</i>; <kbd>BACK</kbd> cancels. From the console: <code>log add &lt;call&gt; &lt;mode&gt; &lt;kHz&gt; [sent]
-[received] [locator]</code>, e.g. <code>log add G4ABC cw 7020 579 559 IO91</code> (now, UTC).</p>
+[received] [locator]</code>, e.g. <code>log add G4ABC cw 7020 579 559 IO91</code> (now, UTC). The date is checked (leap years), the frequency is
+100 kHz to 3 GHz and the locator must be one.</p>
 <div class="shots">
   <figure><img src="img/screens/log.png" alt="QSO log list"><figcaption>The list, newest first.</figcaption></figure>
   <figure><img src="img/screens/log-qso.png" alt="One QSO in full"><figcaption>One QSO in full.</figcaption></figure>
@@ -514,7 +517,7 @@ a bar, and the audio as a waterfall. The radio's volume knob sets the loudness.<
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td>Knob, <kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Tune by one step (the first step lands on the step's grid).</td></tr>
   <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: AM 1k, 5k, 9k, 10k; USB and LSB 10, 50, 100, 500 Hz, 1k, 5k.</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>Mode: AM, USB, LSB, CW.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Mode: AM, USB, LSB (CW is the <a href="#cw">CW</a> app's).</td></tr>
   <tr><td><kbd>A/B/C</kbd>, <kbd>*</kbd></td><td>The next or the previous band (it sets the mode used there: LSB below
     10 MHz, USB above, AM for broadcast and CB).</td></tr>
   <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type a frequency in kHz, then <kbd>OK</kbd> (<kbd>*</kbd> deletes a digit, <kbd>BACK</kbd> cancels).</td></tr>
@@ -522,8 +525,8 @@ a bar, and the audio as a waterfall. The radio's volume knob sets the loudness.<
 </table>
 <p>USB and LSB tune smoothly (only the receiver's beat oscillator moves, with no break in the sound). The frequency
 is right to within about 250 Hz: the receiver is corrected with the FT8 calibration, coarsely, not at every
-frequency. The frequency is not kept over a restart, and the radio starts with FT8. From the console:
-<code>app hf</code>, <code>hf 7100000 lsb</code>, <code>app ft8</code>.</p>
+frequency. The frequency and mode are kept over a restart (the radio starts on Home, nothing running). From the
+console: <code>app hf</code>, <code>hf 7100000 lsb</code>, <code>app ft8</code>.</p>
 
 <h3 id="cw">CW</h3>
 <div class="side"><img class="screen" src="img/screens/cw.png" alt="CW"><div>
