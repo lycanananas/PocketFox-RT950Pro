@@ -336,7 +336,7 @@ when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</
 </div></div>
 <table>
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Receiver</td><td>Si4732 (SSB), BK4829 (DSB)</td><td>The chip that receives from 18 to 30 MHz (below that
+  <tr><td>Chip preference</td><td>Si4732 (SSB), BK4829 (DSB)</td><td>The chip that receives from 18 to 30 MHz (below that
     always the Si4732). Si4732 (the default): one sideband, the more sensitive one, but its clock drifts after each of
     our transmissions, so the slot after it decodes fewer stations. BK4829: both sidebands, so about 2-3 dB more
     noise, but it stays on frequency after we transmit; it is also our transmitter, so it needs no calibration.
@@ -352,7 +352,7 @@ when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</
   <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
   <tr><td>Save now</td><td></td><td>Saves at once (leaving the menu saves too).</td></tr>
 </table>
-<div class="note warn"><b>Receiver BK4829 is experimental.</b> The BK4829 is the radio's VHF/UHF chip; PocketFox uses
+<div class="note warn"><b>Chip preference BK4829 is experimental.</b> The BK4829 is the radio's VHF/UHF chip; PocketFox uses
   it as an HF receiver in a mode it was not made for. It hears both sidebands, so the noise from the other sideband
   comes in too (about 2-3 dB less sensitive), and signals below the dial frequency show up on the waterfall as
   mirror images (they are not decoded, but they add to the noise). It works from 18 to 30 MHz only, and it has been tested only on the bench, not on the air. Keep the
@@ -627,7 +627,7 @@ any serial terminal works too (see the <a href="https://github.com/lycanananas/P
   <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
   <tr><td><code>agc</code>, <code>set agc chip|slot</code></td><td>Receiver gain: its state; the chip's AGC or per slot</td></tr>
   <tr><td><code>set drift costas|line|piecewise|off</code></td><td>Drift fix: how the slot's drift is measured</td></tr>
-  <tr><td><code>set rx si|bk</code></td><td>Receiver: the Si4732 (SSB) or the BK4829 (DSB)</td></tr>
+  <tr><td><code>set rx si|bk</code></td><td>Chip preference: the Si4732 (SSB) or the BK4829 (DSB)</td></tr>
   <tr><td><code>set cwpitch 400..800</code>, <code>set cwfilter 500|1000|1200|2200|3000</code></td><td>CW: the
     pitch (Hz) and the receive filter (Hz)</td></tr>
   <tr><td><code>set gps off|time|locator</code></td><td>GPS; <code>info</code> shows its state</td></tr>

@@ -9,6 +9,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.6 (unreleased)
 
 ### Changed
+- Settings > Advanced: "Receiver" is now "Chip preference" (Si4732 or BK4829 for 18-30 MHz).
+- About: the band hint (best on 12 m and 10 m) is gone.
 - CW Paddle is Iambic B by default (the cable console is off only while the CW app runs).
 - No forced pause after a transmission any more (it was as long as the transmission): each mode keeps its own
   limit (FT8 15 s, tune 30 s, WSPR 112 s, FM 3 min, CW 10 min).

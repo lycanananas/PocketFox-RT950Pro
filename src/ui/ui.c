@@ -647,7 +647,7 @@ static const char *const menu_names[MI_COUNT] = {
     "About",
     "TX freq", "CQ type", "Pick caller", "After QSO", "TX timeout", "Auto reply", "Calibration", "Speaker", "Signal",
     "Waterfall", "Backlight", "Battery", "Console log", "Tune signal", "Save now", "GPS", "CQ slot", "RX gain",
-    "Receiver", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
+    "Chip preference", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
     "CW", "Pitch", "Filter", "Speed", "Weight", "Paddle", "Sidetone", "WSPR TX",
     "FM", "Squelch", "Shift", "Tone TX", "Tone RX", "Width", "Step", "FM power", "Mic gain"};
 /* One line under the title for the selected item: what it does (30 columns). */
@@ -2051,12 +2051,10 @@ static void screen_about(void)
         "   PocketFox-RT950Pro",
         " GPL-3.0. ft8_lib, FreeRTOS:",
         " MIT. Font Terminus: GPL",
-        " Best on 12 m and 10 m;",
-        " 17 m, 15 m: less tested.",
     };
     rowf(7, C_ORANGE, C_BLACK, " v%s", FW_VERSION);
     for (int i = 0; i < 9; i++) {
-        row(8 + i, t[i], i <= 1 ? C_WHITE : i >= 7 ? C_YELLOW : C_GRAY, C_BLACK);
+        row(8 + i, i < (int)(sizeof t / sizeof t[0]) ? t[i] : "", i <= 1 ? C_WHITE : C_GRAY, C_BLACK);
     }
     chip_row(18, ch_help, 1);
     row(19, "", C_WHITE, C_DARK);
