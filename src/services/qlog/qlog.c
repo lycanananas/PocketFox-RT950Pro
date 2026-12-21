@@ -55,6 +55,7 @@ void qlog_init(void)
      * onto them (a written place means "the ring came round" to qlog_add, which would erase the whole sector) */
     for (uint32_t k = 0; k < QLOG_N && !blank(rec_at(pos)) && !valid(rec_at(pos)); k++) {
         pos = (pos + 1u) % QLOG_N;
+        last_seq++; /* each held a number after the newest: not given again (a deleted newest QSO's number) */
     }
 }
 

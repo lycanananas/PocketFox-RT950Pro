@@ -340,6 +340,12 @@ int main(void)
         strcpy(r.call, "G4ABC");
         CHECK(qlog_add(&r) && r.seq == seq0 + 501u && last_log(&last) && !strcmp(last.call, "G4ABC"),
               "after restart: new record %u", r.seq);
+        /* the newest deleted, then a restart: its number is not given again */
+        CHECK(qlog_delete(seq0 + 501u), "delete the newest");
+        qlog_init();
+        memset(&r, 0, sizeof r);
+        strcpy(r.call, "OZ1ABC");
+        CHECK(qlog_add(&r) && r.seq == seq0 + 502u, "after deleting the newest and a restart: number %u", r.seq);
         CHECK(qlog_clear() && qlog_count() == 0, "clear: %u held", qlog_count());
     }
 

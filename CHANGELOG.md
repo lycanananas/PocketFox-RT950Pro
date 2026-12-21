@@ -43,6 +43,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   changes the date now.
 - Log: the knob in a QSO's details did not scroll the list behind it (BACK showed another part), and a QSO logged
   while the list was open moved the selection to another QSO. Both follow now.
+- Log: after deleting the newest QSO and a restart, the next QSO got its number again.
 - Console `tone` during a calibration spoiled the calibration's measurement (one shared state); a second measurement
   is refused now. `tone` with 1 row no longer divides by zero. The drift correction's Line / Piecewise modes read
   an unset value.
