@@ -94,6 +94,9 @@ static const char *tx_params(const char *text, uint16_t hz, bool ft4, ftxtx_t *p
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
     p->sym = sym;
     p->first = 0;
+    if (!p->drive) {
+        return "TX: no power value for this frequency"; /* 2 m / 70 cm outside the radio's power table */
+    }
     return bandplan_tx_ok(c, c + (ft4 ? 200u : 120u), (region_t)settings_region()) ? NULL : "TX refused: RX-only band";
 }
 

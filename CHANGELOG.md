@@ -11,6 +11,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ### Fixed
 - A calibration key keyed the PA and was followed by no pause, so FT8, CW or the tuning carrier could key right
   after it. Every calibration key (at most 2 s) is now followed by 2 s off again, as the safety rules say.
+- On 2 m / 70 cm, a frequency the radio's power table has no value for keyed FT8, FT4, WSPR or the tuning carrier
+  with the PA at 0 (and said "sent"). It is refused now, as FM already did: "TX: no power value for this frequency".
 - WSPR on 10 m decoded nothing after FT8 had calibrated the band: the calibration takes in the Si4732's error at
   FT8's frequency, and WSPR, on another kHz, heard 270 Hz off, outside its window. A calibration now holds only
   where it was measured: FT8 and FT4 calibrate at their own frequencies, WSPR uses the default correction

@@ -199,6 +199,10 @@ static void tune(void)
         radio_set_state(RS_RX, "Tune: wait, pause after TX");
         return;
     }
+    if (!power_drive(cfg.power, hz)) {
+        radio_set_state(RS_RX, "Tune: no power value for this frequency");
+        return;
+    }
     if (rx_sink_active()) {
         radio_set_state(RS_RX, "Tune: not while WSPR runs");
         return;
@@ -596,6 +600,8 @@ static uint32_t cw_key_begin(const char *what)
         cw_err = "CW: not in an amateur band we key";
     } else if (txleak_pause_left_ms() > 0u) {
         cw_err = "CW: wait, pause after TX";
+    } else if (!power_drive(cfg.power, f)) {
+        cw_err = "CW: no power value for this frequency";
     }
     if (cw_err) {
         radio_set_state(RS_RX, cw_err);
@@ -834,6 +840,8 @@ static void wspr_send(void)
         err = "WSPR TX: not in an amateur band we key";
     } else if (txleak_pause_left_ms() > 0u) {
         err = "WSPR TX: wait, pause after TX";
+    } else if (!p.drive) {
+        err = "WSPR TX: no power value for this frequency";
     }
     int rc = -1;
     uint32_t held = 0;
