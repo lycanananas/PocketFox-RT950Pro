@@ -36,6 +36,11 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   did nothing on any screen. Typing now ends with its screen.
 - Status (V/M) went back to the FT8 list on BACK from every app, even when FT8 did not run; it goes back to the
   screen it was opened from.
+- A QSO added by hand took 29 February in any year (it became 1 March), and a 7-digit frequency overflowed. Dates
+  are checked for leap years (2000-2099), the frequency is 100 kHz to 3 GHz, and the locator must be one; the
+  console's `log add` takes the same and, as the Log form, needs your callsign.
+- Clock: setting the time before 00:00 UTC and pressing OK after it put the date a day back; only a date typed in
+  changes the date now.
 - Console `tone` during a calibration spoiled the calibration's measurement (one shared state); a second measurement
   is refused now. `tone` with 1 row no longer divides by zero. The drift correction's Line / Piecewise modes read
   an unset value.

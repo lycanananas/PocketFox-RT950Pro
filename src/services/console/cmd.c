@@ -667,21 +667,13 @@ static void cmd_save(const args_t *a)
     cmd_ok();
 }
 
-/* UTC seconds -> "YYYYMMDD" and "HHMMSS" (civil from days, H. Hinnant). */
+/* UTC seconds -> "YYYYMMDD" and "HHMMSS" */
 static void ymd_hms(uint32_t t, char d[16], char h[12])
 {
-    int32_t z = (int32_t)(t / 86400u) + 719468;
-    int32_t era = z / 146097;
-    uint32_t doe = (uint32_t)(z - era * 146097);
-    uint32_t yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
-    int32_t y = (int32_t)yoe + era * 400;
-    uint32_t doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
-    uint32_t mp = (5u * doy + 2u) / 153u;
-    uint32_t dd = doy - (153u * mp + 2u) / 5u + 1u;
-    uint32_t mm = mp < 10u ? mp + 3u : mp - 9u;
-    y += mm <= 2u;
+    int y, mm, dd;
+    utc_civil((int32_t)(t / 86400u), &y, &mm, &dd);
     uint32_t s = t % 86400u;
-    snprintf(d, 16, "%04lu%02lu%02lu", (unsigned long)((uint32_t)y % 10000u), (unsigned long)(mm % 100u), (unsigned long)(dd % 100u));
+    snprintf(d, 16, "%04d%02d%02d", y % 10000, mm, dd);
     snprintf(h, 12, "%02lu%02lu%02lu", (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u),
              (unsigned long)(s % 60u));
 }
@@ -694,8 +686,15 @@ static void cmd_log_add(const args_t *a)
     int m = qlog_mode_parse(cmd_arg(a, 3));
     double khz = atof(cmd_arg(a, 4));
     const char *call = cmd_arg(a, 2);
-    if (a->argc < 5 || m < 0 || khz < 100.0 || khz > 3000000.0 || !call[0] || strlen(call) > 11u) {
+    char loc[8];
+    snprintf(loc, sizeof loc, "%s", cmd_arg(a, 7));
+    if (a->argc < 5 || m < 0 || khz < QLOG_KHZ_MIN || khz > QLOG_KHZ_MAX || !call[0] || strlen(call) > 11u ||
+        strlen(cmd_arg(a, 7)) >= sizeof loc || (loc[0] && !locator_norm(loc))) {
         cmd_err("log add <call> <ft8|ft4|cw|ssb|fm|am|rtty|psk31|jt65|sstv> <kHz> [sent|-] [rcvd|-] [locator]");
+        return;
+    }
+    if (!cfg.call[0]) {
+        cmd_err("log add: set your callsign first (set call)"); /* as the Log form asks */
         return;
     }
     qlog_rec_t r;
@@ -709,7 +708,7 @@ static void cmd_log_add(const args_t *a)
             return;
         }
     }
-    snprintf(r.grid, sizeof r.grid, "%s", cmd_arg(a, 7));
+    snprintf(r.grid, sizeof r.grid, "%s", loc);
     if (!qlog_add(&r)) {
         cmd_err("flash");
         return;

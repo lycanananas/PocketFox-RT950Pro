@@ -5,7 +5,7 @@
  * out-of-range values mended, the apps' last state kept, and a save of unchanged settings not erasing the page. The
  * Custom frequencies 1-4: names, the order the band steps through, a Custom one that is not set never chosen.
  *
- * run.sh: deps src/drivers/dsp.c src/apps/fm/fmtone.c src/radio/bandplan.c src/radio/hfrx.c src/services/qlog/qlog.c tests/host/flash.c tests/host/rtos.c
+ * run.sh: deps src/core/civil.c src/drivers/dsp.c src/apps/fm/fmtone.c src/radio/bandplan.c src/radio/hfrx.c src/services/qlog/qlog.c tests/host/flash.c tests/host/rtos.c
  */
 #include "app.h"
 #include "bandplan.h"
@@ -214,6 +214,12 @@ int main(void)
         CHECK(!strcmp(my_locator4(), "JO90"), "my_locator4 %s", my_locator4());
         strcpy(cfg.grid, "XX");
         CHECK(!strcmp(my_locator4(), ""), "my_locator4 of no locator");
+        int y, m, d;
+        utc_civil(utc_days(2028, 2, 29), &y, &m, &d);
+        CHECK(utc_days(1970, 1, 1) == 0 && y == 2028 && m == 2 && d == 29, "civil dates");
+        CHECK(utc_date_ok(2028, 2, 29) && !utc_date_ok(2027, 2, 29) && !utc_date_ok(2100, 1, 1) &&
+                  !utc_date_ok(2026, 4, 31) && utc_date_ok(2000, 2, 29),
+              "utc_date_ok");
     }
     CHECK(!strcmp(band_name(BAND_QRG), "Custom 1") && !strcmp(band_name(BAND_QRG + 3), "Custom 4") &&
               band_dial(BAND_QRG + 1) == 24930000u && band_dial(BAND_QRG + 2) == 0,

@@ -55,6 +55,8 @@ int qlog_mode_parse(const char *name);
  * usual reports for the mode; call, locator and reports are filled in afterwards. */
 void qlog_hand(qlog_rec_t *r, uint8_t mode, uint32_t dial_hz, uint32_t utc_s, const char *my_call,
                const char *my_grid);
+#define QLOG_KHZ_MIN 100u     /* a QSO entered by hand: its frequency, kHz (the Log form and the console alike) */
+#define QLOG_KHZ_MAX 3000000u
 /* The usual report a mode starts with, typed by hand: "599" CW / RTTY / PSK31, "59" phone / SSTV, "" dB modes */
 const char *qlog_default_report(uint8_t mode);
 

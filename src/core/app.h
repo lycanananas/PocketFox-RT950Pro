@@ -204,6 +204,10 @@ int32_t utc_adjust_auto(int32_t ms);                  /* current 15 s slot numbe
 uint32_t utc_tick_of(uint64_t ms);       /* the tick at which UTC is ms */
 uint64_t utc_at_tick(uint32_t tick);
 void utc_hms(uint64_t ms, char out[9]);  /* "hh:mm:ss" */
+/* Civil dates (Gregorian, UTC): days since 1970-01-01 and back; a date the radio takes (2000-2099, leap years) */
+int32_t utc_days(int y, int m, int d);
+void utc_civil(int32_t days, int *y, int *m, int *d);
+bool utc_date_ok(int y, int m, int d);
 
 /* Per-band receive correction (Si4732 against the BK4829 reference): ppb, and where and when it was measured. It
  * holds only at that dial (radio_cal_here): it takes in the error of the chip's kHz there, up to about +-10 ppm

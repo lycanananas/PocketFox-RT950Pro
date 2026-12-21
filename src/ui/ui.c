@@ -1495,36 +1495,12 @@ static TickType_t clk_err_until;
 
 static int clk_col(int d) { return 2 + d + (d >= 4) + (d >= 6) + (d >= 8) + (d >= 10) + (d >= 12); }
 
-/* days since 1970-01-01 of a civil date (Gregorian) */
-static int32_t days_civil(int y, int m, int d)
-{
-    y -= m <= 2;
-    int32_t era = (y >= 0 ? y : y - 399) / 400;
-    int32_t yoe = y - era * 400;
-    int32_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    int32_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return era * 146097 + doe - 719468;
-}
-
-static void civil_from_days(int32_t z, int *y, int *m, int *d)
-{
-    z += 719468;
-    int32_t era = (z >= 0 ? z : z - 146096) / 146097;
-    int32_t doe = z - era * 146097;
-    int32_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    int32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    int32_t mp = (5 * doy + 2) / 153;
-    *d = (int)(doy - (153 * mp + 2) / 5 + 1);
-    *m = (int)(mp < 10 ? mp + 3 : mp - 9);
-    *y = (int)(yoe + era * 400 + (*m <= 2));
-}
-
 static void clk_begin(void)
 {
     uint64_t now = utc_ms();
     int y, m, d;
     if (utc_date_known()) {
-        civil_from_days((int32_t)(now / 86400000u), &y, &m, &d);
+        utc_civil((int32_t)(now / 86400000u), &y, &m, &d);
     } else {
         /* no date yet: the build date as a start (only the time counts unless the date is changed) */
         static const char mon[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
@@ -1566,17 +1542,14 @@ static bool clk_apply(void)
 {
     int y = clk_num(0, 4), mo = clk_num(4, 2), d = clk_num(6, 2);
     int h = clk_num(8, 2), mi = clk_num(10, 2), se = clk_num(12, 2);
-    static const uint8_t mdays[12] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    bool leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
     /* from 2021: the clock counts a date as known only after 2020-09-13 (utc_set) */
-    if (h > 23 || mi > 59 || se > 59 || y < 2021 || mo < 1 || mo > 12 || d < 1 || d > mdays[mo - 1] ||
-        (mo == 2 && d == 29 && !leap)) {
+    if (h > 23 || mi > 59 || se > 59 || y < 2021 || !utc_date_ok(y, mo, d)) {
         return false;
     }
     uint64_t ms = ((uint64_t)h * 3600u + (uint64_t)mi * 60u + (uint64_t)se) * 1000u;
-    if (utc_date_known() || clk_date_edited) {
-        ms += (uint64_t)days_civil(y, mo, d) * 86400000u;
-    }
+    if (clk_date_edited) {
+        ms += (uint64_t)utc_days(y, mo, d) * 86400000u;
+    } /* else the time alone: utc_set_manual keeps today's date (the digits shown may be from before midnight) */
     utc_set_manual(ms);
     return true;
 }
@@ -1631,7 +1604,7 @@ static void screen_clock(void)
     row(5, "", C_WHITE, C_BLACK);
     if (utc_date_known()) {
         int y, m, d;
-        civil_from_days((int32_t)(utc_ms() / 86400000u), &y, &m, &d);
+        utc_civil((int32_t)(utc_ms() / 86400000u), &y, &m, &d);
         rowf(6, C_WHITE, C_BLACK, " Date     %04d-%02d-%02d", y, m, d);
     } else {
         row(6, " Date     not set", C_GRAY, C_BLACK);
@@ -1713,7 +1686,7 @@ static const char *band_of(uint32_t hz)
 static void log_date(uint32_t t, char d[11], char hm[9])
 {
     int y, m, dd;
-    civil_from_days((int32_t)(t / 86400u), &y, &m, &dd);
+    utc_civil((int32_t)(t / 86400u), &y, &m, &dd);
     snprintf(d, 11, "%04d-%02d-%02d", y, m, dd);
     utc_hms((uint64_t)t * 1000u, hm);
 }
@@ -1903,14 +1876,13 @@ static bool log_add_save(void)
     uint32_t t = 0;
     if (la_time[0]) {
         int y, mo, d, h, mi;
-        static const uint8_t mdays[12] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-        if (strlen(la_time) != 12 || sscanf(la_time, "%4d%2d%2d%2d%2d", &y, &mo, &d, &h, &mi) != 5 || y < 2000 ||
-            mo < 1 || mo > 12 || d < 1 || d > mdays[mo - 1] || h > 23 || mi > 59) {
+        if (strlen(la_time) != 12 || sscanf(la_time, "%4d%2d%2d%2d%2d", &y, &mo, &d, &h, &mi) != 5 ||
+            !utc_date_ok(y, mo, d) || h > 23 || mi > 59) {
             toast("UTC: YYYY MM DD hh mm");
             la_sel = LA_TIME;
             return false;
         }
-        t = (uint32_t)days_civil(y, mo, d) * 86400u + (uint32_t)(h * 3600 + mi * 60);
+        t = (uint32_t)utc_days(y, mo, d) * 86400u + (uint32_t)(h * 3600 + mi * 60);
     }
     unsigned long khz = strtoul(la_freq, NULL, 10);
     if (!la_call[0]) {
@@ -1922,7 +1894,7 @@ static bool log_add_save(void)
         toast("Set your callsign first");
         return false;
     }
-    if (khz < 100u) {
+    if (khz < QLOG_KHZ_MIN || khz > QLOG_KHZ_MAX) {
         toast("Frequency in kHz");
         la_sel = LA_FREQ;
         return false;
@@ -1931,6 +1903,11 @@ static bool log_add_save(void)
     if (!qlog_set_report(&r, false, la_sent) || !qlog_set_report(&r, true, la_rcvd)) {
         toast(qlog_digital(la_mode) ? "Report: dB, -50 to +49" : "Report: RST (599) or RS");
         la_sel = qlog_set_report(&r, false, la_sent) ? LA_RCVD : LA_SENT;
+        return false;
+    }
+    if (la_grid[0] && !locator_norm(la_grid)) {
+        toast("Locator: like JO90 or JO90AB");
+        la_sel = LA_GRID;
         return false;
     }
     snprintf(r.call, sizeof r.call, "%s", la_call);

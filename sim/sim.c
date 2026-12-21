@@ -12,6 +12,7 @@
 #include "../src/core/apps.c"
 #include "../src/radio/hfrx.c"
 #include "../src/apps/fm/fmtone.c"
+#include "../src/core/civil.c"
 
 #include <ctype.h>
 #include <stdio.h>

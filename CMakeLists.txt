@@ -38,6 +38,7 @@ set(APP_SRC
   src/services/console/console.c
   src/core/main.c
   src/core/app.c
+  src/core/civil.c
   src/drivers/gps.c
   src/services/console/cmd.c
   src/services/console/cmd_radio.c
