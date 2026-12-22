@@ -768,6 +768,8 @@ def hf_cw_keys(c, r):
         time.sleep(0.5)
         r["cw"] = c.cmd("cw")
     finally:
+        c.cmd("app hf")  # the filter back to its default (hf bw: the HF receiver's modes)
+        time.sleep(1.0)
         c.cmd("hf bw 3000")
         c.cmd("app ft8")
     assert r["bw"] == [4000, 3000, 2200], f"filter steps {r['bw']}"
