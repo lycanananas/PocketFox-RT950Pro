@@ -95,7 +95,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   `fmmic`. HIL test `workbench_cmds`; `fm_mem` covers the band commands.
 - Manual: a page per topic (start and the apps, installing, keys, FT8 / FT4, CW, paddle cable, FM, HF receiver, log,
   settings, Workbench, safety) with a side menu; links to the old one-page anchors still arrive. A new page,
-  **Paddle cable**, shows how to make a CW paddle cable from a programming cable, with a schematic. The console's
+  **Paddle cable**, shows how to make a CW paddle cable from a programming cable: the side connector's pins
+  (Radtel's numbering: 11 TXD dit, 4 RXD dah, 10 ground) and a schematic. The console's
   commands moved out of the manual to a **Developer** page (every command, every `set` name and its values).
 - Site: **Good to know** says what 2 m and 70 cm DSB reception means; the FAQ was gone through.
 - HF receiver: the filter, UP / DOWN wider / narrower (USB and LSB 0.5-4.0 kHz, AM 1.0-6.0 kHz), each mode its own,
