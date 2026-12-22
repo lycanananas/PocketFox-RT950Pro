@@ -228,9 +228,9 @@ after each.
 | `src/radio/` | the radio itself: band, receiver tuning, calibration, keying the transmitter |
 | `src/services/` | system services: the QSO log (`qlog/`), the cable console (`console/`) |
 | `src/apps/ftx/` | the FT8 / FT4 app: waterfall and decoder, encoder and tones, QSO sequencing |
-| `src/apps/wspr/`, `src/apps/cw/`, `src/apps/fm/` | the WSPR receiver, the CW app (keyer and decoder), the FM app (tones, memories) |
+| `src/apps/wspr/`, `src/apps/cw/`, `src/apps/fm/`, `src/apps/hfrx/` | the WSPR receiver, the CW app (keyer and decoder), the FM app (tones, memories), the HF receiver app; each app's start / stop in `<name>app.c` |
 | `src/ui/` | the GUI |
-| `src/core/` | `main.c`, settings, bands, clock |
+| `src/core/` | `main.c`, settings, bands, clock, the apps' list (`apps.c`, `appops.c`) |
 | `src/memtool/` | the memory tool (a separate image) |
 
 | Path | Contents |

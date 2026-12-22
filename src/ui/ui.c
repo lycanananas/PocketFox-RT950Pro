@@ -3,6 +3,7 @@
 /* GUI: 240 x 320, 8x16 text = 30 x 20 cells. Rows are cached and drawn only when
  * they change; the waterfall is drawn when a new line arrives. */
 #include "apps.h"
+#include "appops.h"
 #include "battery.h"
 #include "bandplan.h"
 #include "ui.h"
@@ -2534,7 +2535,6 @@ static const chip_t ch_cw2[] = {{"OK", "Setup"}, {"#", "Help"}, {"BACK", "Home"}
 
 static bool hf_app(void) { return apps_running() == APP_HFRX || apps_running() == APP_CW; }
 
-static int ftx_mode_of(int app) { return app == APP_FT4 ? BAND_FT4 : app == APP_WSPR ? BAND_WSPR : BAND_FT8; }
 static bool ftx_app(int app) { return app == APP_FT8 || app == APP_FT4 || app == APP_WSPR; }
 
 /* The apps' last state into the settings (saved a little later: state_poll) */
@@ -2542,20 +2542,8 @@ static TickType_t state_at; /* when it last changed, 0: saved */
 
 static void state_keep(void)
 {
-    int a = apps_running();
-    bool changed = false;
-    if (ftx_app(a) && !radio_band_pending() && cfg.mode_band[ftx_mode_of(a)] != cfg.band) {
-        cfg.mode_band[ftx_mode_of(a)] = cfg.band;
-        changed = true;
-    }
-    if (a == APP_HFRX || a == APP_CW) {
-        hfrx_t h = radio_hfrx_get(), *c = a == APP_CW ? &cfg.hf_cw : &cfg.hf_rx;
-        if ((h.mode == HFRX_CW) == (a == APP_CW) && memcmp(&h, c, sizeof h)) {
-            *c = h;
-            changed = true;
-        }
-    }
-    if (changed) {
+    const app_ops_t *o = app_ops(apps_running());
+    if (o && o->keep && o->keep()) {
         state_at = xTaskGetTickCount() | 1u;
     }
 }
@@ -2586,49 +2574,14 @@ void ui_run_app(int id)
         return;
     }
     qso_halt(); /* no QSO, CW message or tuning carrier goes on into another app (FT8 <-> FT4: other slots) */
-    if (was == APP_WSPR) {
-        wspr_rx_stop();
-    }
-    if (was == APP_CW) {
-        cwrx_stop();
+    const app_ops_t *o = app_ops(was);
+    if (o && o->stop) {
+        o->stop();
     }
     rx_wf_floor_band(0, 0); /* the whole band; the CW screen narrows it to its window */
-    if (ftx_app(now)) {
-        /* the digital modes share the receive path: its mode, the presets' frequencies, the band last used */
-        band_set_mode(ftx_mode_of(now));
-        rx_set_ft4(now == APP_FT4);
-        if (now == APP_WSPR) {
-            wspr_rx_start();
-        }
-        radio_set_band(cfg.mode_band[ftx_mode_of(now)]);
-        radio_mode(RM_FTX);
-    } else if (now == APP_HFRX || now == APP_CW) {
-        bool cw = now == APP_CW;
-        hfrx_t h = cw ? cfg.hf_cw : cfg.hf_rx;
-        if (!h.hz) {
-            h = hfrx_default();
-            if (cw) {
-                hfrx_set_mode(&h, HFRX_CW);
-                h.hz = 28050000u; /* 10 m: where we may transmit */
-            }
-        }
-        if (cw && bandplan_hf_find(h.hz, (region_t)settings_region()) < 0) {
-            h.hz = bandplan_cw_start(HB_10M, (region_t)settings_region()); /* CW: amateur bands only */
-        }
-        radio_hfrx_set(&h);
-        radio_mode(RM_HF);
-        if (cw) {
-            cwrx_start();
-        }
-    } else if (now == APP_FM) {
-        for (int v = 0; v < 2; v++) {
-            int b = fm_band_of(cfg.fm.vfo[v].hz);
-            if (v == 0 ? b != FMB_2M : b != FMB_70CM && b != FMB_10M) {
-                fm_vfo_default(v); /* never used: its first frequency */
-            }
-        }
-        fm_changed();
-        radio_mode(RM_FM);
+    o = app_ops(now);
+    if (o && o->start) {
+        o->start();
     } else {
         radio_mode(RM_IDLE);
     }

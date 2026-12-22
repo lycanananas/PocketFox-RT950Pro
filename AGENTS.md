@@ -52,6 +52,8 @@
   lines and has the system commands; an app's commands are its own group, `apps/<name>/<name>_cmd.c`, the radio's in
   `console/cmd_radio.c`, all listed in `cmd.c`'s `groups`; the console reaches into every layer, as a debug tool
   may). The console switches apps only through the UI task (`ui_open_app`), as Home does.
+- What a mode app does when it starts, stops and keeps its state is the app's own `app_ops_t` (`core/appops.h`,
+  `apps/<name>/<name>app.c`); the UI switches apps through it (`ui_run_app`), never by the app's name.
 - Every transmission opens and closes at the radio's TX gate (`radio_tx_open` / `radio_tx_close`, `radio_app.h`:
   amateur band, pause, power table, path, state) and keys with `txleak`; tones are keyed with `radio/tonetx.c`.
 - Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune

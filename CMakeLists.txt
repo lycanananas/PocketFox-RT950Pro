@@ -28,7 +28,7 @@ foreach(d ${AT32_DIR} ${FREERTOS_DIR} ${FT8LIB_DIR})
 endforeach()
 
 # src/ folders, each an include directory (#include "radio.h" works from anywhere)
-set(PF_INC src/apps/ftx src/apps/wspr src/apps/cw src/apps/fm src/services/console src/services/qlog src/core src/drivers src/memtool src/platform src/radio src/ui)
+set(PF_INC src/apps/ftx src/apps/wspr src/apps/cw src/apps/fm src/apps/hfrx src/services/console src/services/qlog src/core src/drivers src/memtool src/platform src/radio src/ui)
 
 set(APP_SRC
   src/platform/startup.c
@@ -78,6 +78,12 @@ set(APP_SRC
   src/radio/hfrx.c
   src/radio/sivfo.c
   src/core/apps.c
+  src/core/appops.c
+  src/apps/ftx/ftxapp.c
+  src/apps/wspr/wsprapp.c
+  src/apps/cw/cwapp.c
+  src/apps/fm/fmapp.c
+  src/apps/hfrx/hfrxapp.c
   src/drivers/dac1.c
   src/apps/ftx/ftxtx.c
   src/radio/tonetx.c
