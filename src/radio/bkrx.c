@@ -74,6 +74,20 @@ const char *bkrx_start(int chip, uint32_t hz, bkrx_prof_t prof, uint16_t gain12)
     return NULL;
 }
 
+bool bkrx_retune(uint32_t hz)
+{
+    if (active < 0 || rf_chip(hz) != active) {
+        return false;
+    }
+    uint32_t w = hz / 10u;
+    uint16_t pw = bk_read(active, 0x30);
+    bk_write(active, 0x38, (uint16_t)w);
+    bk_write(active, 0x39, (uint16_t)(w >> 16));
+    bk_write(active, 0x30, 0); /* the synthesizer locks again on the new frequency; the profile's registers stay */
+    bk_write(active, 0x30, pw);
+    return true;
+}
+
 void bkrx_stop(void)
 {
     if (active < 0) {

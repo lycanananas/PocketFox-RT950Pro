@@ -6,10 +6,12 @@
 /* ---- HF receiver (src/radio/hfrx.h): the Si4732 alone, AM / USB / LSB; FT8 stops while it runs ---- */
 static numentry_t hf_ne; /* kHz typed (numentry.h) */
 #define HF_DIGITS 5
+#define CW_DIGITS 6 /* 144050, 432050 */
 static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"OK", "Mode"}};
 static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"BACK", "Home"}}; /* # (help) as everywhere */
 static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"*", "Delete"}};
 static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}, {"BACK", "Cancel"}};
+static const chip_t ch_cw_entry2[] = {{"0-9", "kHz, ham band"}, {"BACK", "Cancel"}};
 static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"UD", "RIT"}, {"*", "Zero"}};
 static const chip_t ch_cw2[] = {{"OK", "Setup"}, {"#", "Help"}, {"BACK", "Home"}};
 
@@ -139,7 +141,7 @@ void ui_hfrx_screen(void)
     static char drawn_f[16];
     char f[16];
     if (hf_ne.on) {
-        snprintf(f, sizeof f, "%5s_", hf_ne.d);
+        snprintf(f, sizeof f, "%6s_", hf_ne.d);
     } else {
         hfrx_format_khz(h.hz, f, sizeof f);
     }
@@ -156,7 +158,7 @@ void ui_hfrx_screen(void)
     if (cw) { /* the RIT stands out while it is on */
         char rit[12];
         snprintf(rit, sizeof rit, h.rit ? "RIT %+d" : "RIT off", h.rit);
-        int hb = bandplan_hf_find(h.hz, (region_t)settings_region());
+        int hb = bandplan_cw_find(h.hz, (region_t)settings_region());
         rowf(4, h.rit ? C_YELLOW : C_WHITE, C_BLACK, " Step %-7s %-10s %s", st, rit, hb >= 0 ? ham_bands[hb].name : "");
     } else {
         rowf(4, C_WHITE, C_BLACK, " %-3s  Step %-7s %s", hfrx_mode_name(h.mode), st, b >= 0 ? hfrx_bands[b].name : "");
@@ -238,7 +240,9 @@ void ui_hfrx_screen(void)
             }
         }
     }
-    if (hf_ne.on) {
+    if (hf_ne.on && cw) {
+        CHIPS(ch_hf_entry1, ch_cw_entry2);
+    } else if (hf_ne.on) {
         CHIPS(ch_hf_entry1, ch_hf_entry2);
     } else if (cw) {
         CHIPS(ch_cw1, ch_cw2);
@@ -261,14 +265,14 @@ void ui_hfrx_key(const key_ev_t *e)
         return;
     }
     if (cwapp && !hf_ne.on && e->key == K_0) {
-        ne_open(&hf_ne, HF_DIGITS); /* CW: 1-5 are its keys, 0 starts typing */
+        ne_open(&hf_ne, CW_DIGITS); /* CW: 1-5 are its keys, 0 starts typing */
         return;
     }
-    ne_result_t ne = ne_key(&hf_ne, e->key, HF_DIGITS);
+    ne_result_t ne = ne_key(&hf_ne, e->key, cwapp ? CW_DIGITS : HF_DIGITS);
     if (ne == NE_DONE) {
         uint32_t khz = ne_value(&hf_ne);
         ne_close(&hf_ne);
-        if (khz * 1000u < HFRX_MIN_HZ || khz * 1000u > HFRX_MAX_HZ) {
+        if (khz * 1000u < HFRX_MIN_HZ || khz * 1000u > HFRX_MAX(cwapp)) {
             toast("150-30000 kHz");
         } else {
             h.hz = khz * 1000u;
@@ -288,7 +292,7 @@ void ui_hfrx_key(const key_ev_t *e)
     } else if (d) {
         h.hz = hfrx_tune(&h, d);
     } else if (cw && e->key == K_ABC) {
-        int hb = bandplan_hf_next(h.hz, 1, reg);
+        int hb = bandplan_cw_next(h.hz, 1, reg);
         h.hz = bandplan_cw_start(hb, reg);
         toast(ham_bands[hb].name);
     } else if (e->key == K_LEFT || e->key == K_RIGHT) {

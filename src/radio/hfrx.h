@@ -11,6 +11,8 @@
 
 #define HFRX_MIN_HZ 150000u   /* the chip's AM / SSB range: 149-30000 kHz */
 #define HFRX_MAX_HZ 30000000u
+#define HFRX_CW_MAX_HZ 450000000u /* CW also on 2 m and 70 cm (the BK4829s); bandplan_cw_find says where exactly */
+#define HFRX_MAX(cw) ((cw) ? HFRX_CW_MAX_HZ : HFRX_MAX_HZ)
 
 /* CW: received as USB the pitch (cw_pitch_hz(), app.h) below the frequency shown, so a station on it is heard at the
  * pitch; our CW transmits on it. The RIT moves the receiver only. */

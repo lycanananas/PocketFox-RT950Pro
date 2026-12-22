@@ -53,9 +53,16 @@ const char *bandplan_name(uint32_t hz)
     return NULL;
 }
 
-/* the usual CW segment's start (IARU band plans), clamped into the region's band */
-static const uint32_t cw_start[HB_HF_LAST + 1] = {1830000u, 3530000u, 5354000u,  7020000u,  10116000u,
-                                                  14030000u, 18080000u, 21030000u, 24900000u, 28030000u};
+/* the usual CW segment's start (IARU band plans), clamped into the region's band; 0: not a CW band */
+static const uint32_t cw_start[HAM_BANDS] = {
+    [HB_160M] = 1830000u,  [HB_80M] = 3530000u,  [HB_60M] = 5354000u,    [HB_40M] = 7020000u,
+    [HB_30M] = 10116000u,  [HB_20M] = 14030000u, [HB_17M] = 18080000u,   [HB_15M] = 21030000u,
+    [HB_12M] = 24900000u,  [HB_10M] = 28030000u, [HB_2M] = 144050000u,   [HB_70CM] = 432050000u,
+};
+/* the CW bands in frequency order (band_next) */
+static const uint8_t cw_bands[] = {HB_160M, HB_80M, HB_60M, HB_40M, HB_30M, HB_20M, HB_17M,
+                                   HB_15M,  HB_12M, HB_10M, HB_2M,  HB_70CM};
+#define CW_BANDS ((int)(sizeof cw_bands / sizeof cw_bands[0]))
 
 uint32_t bandplan_clamp(uint32_t hz, int b, region_t r)
 {
@@ -67,35 +74,39 @@ uint32_t bandplan_clamp(uint32_t hz, int b, region_t r)
 
 uint32_t bandplan_cw_start(int b, region_t r)
 {
-    return b >= 0 && b <= HB_HF_LAST ? bandplan_clamp(cw_start[b], b, r) : 0u;
+    return b >= 0 && b < HAM_BANDS && cw_start[b] ? bandplan_clamp(cw_start[b], b, r) : 0u;
 }
 
 uint32_t bandplan_cw_tune(uint32_t now, uint32_t want, int d, region_t r)
 {
-    int b = bandplan_hf_find(now, r);
+    int b = bandplan_cw_find(now, r);
     if (b >= 0) {
         return bandplan_clamp(want ? want : now, b, r);
     }
-    return bandplan_cw_start(d ? bandplan_hf_next(now, d, r) : HB_10M, r);
+    return bandplan_cw_start(d ? bandplan_cw_next(now, d, r) : HB_10M, r);
 }
 
-int bandplan_hf_find(uint32_t hz, region_t r)
+int bandplan_cw_find(uint32_t hz, region_t r)
 {
     int b = bandplan_find(hz, r);
-    return b <= HB_HF_LAST ? b : -1;
+    return b >= 0 && cw_start[b] ? b : -1;
 }
 
-static void ham_edges(int i, uint32_t *lo, uint32_t *hi, const void *ctx)
+static void cw_edges(int i, uint32_t *lo, uint32_t *hi, const void *ctx)
 {
     region_t r = *(const region_t *)ctx;
-    *lo = ham_bands[i].lo[r];
-    *hi = ham_bands[i].hi[r];
+    *lo = ham_bands[cw_bands[i]].lo[r];
+    *hi = ham_bands[cw_bands[i]].hi[r];
 }
 
-int bandplan_hf_next(uint32_t hz, int d, region_t r)
+int bandplan_cw_next(uint32_t hz, int d, region_t r)
 {
     r = (unsigned)r < REGIONS ? r : REGION_1;
-    return band_next(HB_HF_LAST + 1, bandplan_hf_find(hz, r), hz, d, ham_edges, &r);
+    int b = bandplan_cw_find(hz, r), in = -1;
+    for (int i = 0; b >= 0 && i < CW_BANDS; i++) {
+        in = cw_bands[i] == b ? i : in;
+    }
+    return cw_bands[band_next(CW_BANDS, in, hz, d, cw_edges, &r)];
 }
 
 bool bandplan_cb(uint32_t lo, uint32_t hi) { return lo <= CB_HI_HZ && hi >= CB_LO_HZ; }

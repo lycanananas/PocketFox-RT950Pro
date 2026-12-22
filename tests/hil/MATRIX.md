@@ -18,15 +18,15 @@ VFO B); on 2 m and 70 cm the BK4829. Transmit is always the BK4829 and the PA.
 |---|---|---|---|---|---|
 | 40 m (RX only, Si4732) | F | F | F | F (USB, LSB, AM) | - |
 | 10 m (Si4732) | Q | F | Q | F (USB, LSB, AM) | Q * |
-| 2 m (BK4829) | Q | F | new | - | Q |
-| 70 cm (BK4829) | F | F | new | - | F |
+| 2 m (BK4829) | Q | F | Q | - | Q |
+| 70 cm (BK4829) | F | F | F | - | F |
 
 \* FM on 10 m: the BK4829, VFO B.
 
 | Mode | What a cell checks |
 |---|---|
 | FT8 / FT4 | Slots of 8-10 stations at +12 / 0 / -12 dB (FT4 -8): decodes not below the baseline, decode time within budget. Quick 4 slots, full 8. |
-| CW | A carrier on the frequency shown heard at the pitch (400 / 600 / 800 Hz), RIT +-200 Hz moves it; the decoder reads a keyed text. |
+| CW | A carrier on the frequency shown heard at the pitch (400 / 600 / 800 Hz), RIT +-200 Hz moves it; the decoder reads a keyed text. 2 m / 70 cm (BK4829, no calibration): the RIT and a 100 Hz step move the tone (+-30 Hz); with the RIT taking up the crystal's error the decoder reads the text. |
 | SSB / AM | HF receiver app: the tone where it should be (+-250 Hz), the AM carrier; ABC sets the band's mode; the step lands on its grid. |
 | FM | Squelch opens on a signal and closes without, per VFO; CTCSS 88.5 opens, 100.0 does not; DCS 023N opens. |
 
@@ -44,15 +44,15 @@ back afterwards.
 | Band | FT8 | FT4 | CW | FM | Tune |
 |---|---|---|---|---|---|
 | 10 m | Q  | F | Q | F  | Q |
-| 2 m | Q | F | new | Q (CTCSS + DCS) | Q  |
-| 70 cm | F | F  | new | F | F  |
+| 2 m | Q | F | Q | Q (CTCSS + DCS) | Q  |
+| 70 cm | F | F  | F | F | F  |
 
 WSPR is off (2026-12-22: grey tile, not in the matrix); its four receive tests stay and report SKIP.
 
 | Mode | What a cell checks |
 |---|---|
 | FT8 / FT4 | A CQ decoded by jt9: frequency +-25 Hz on HF, +-150 Hz on 2 m / 70 cm (the radio's crystal, uncorrected there), DT +-0.5 s, the key within its limit (FT8 15 s, FT4 7 s). |
-| CW | The text's elements at the WPM asked (+-2 %); the key-up level well under the key-down level. |
+| CW | The text's elements at the WPM asked (+-2 %); the key-up level well under the key-down level; the MCU's temperature. 2 m / 70 cm: one word (short). |
 | FM | The carrier on frequency (+-2 kHz), the sub-tone (CTCSS or DCS), the repeater offset. |
 | Tune | The carrier at the dial + 1500 Hz; it stops by itself after 30 s. |
 
@@ -99,4 +99,4 @@ nothing applies. A test that could not finish (console, HackRF) shows **ERROR** 
 
 - Settings > Advanced > Chip preference = BK4829 (HF receive on the BK4829, experimental): no receive test covers
   it here. Keep it untested or remove it?
-- CW on 2 m and 70 cm, FT4 and the tune signal on 70 cm / 2 m: features to write before their cells can pass.
+- FT4 and the tune signal on 70 cm / 2 m: features to write before their cells can pass.

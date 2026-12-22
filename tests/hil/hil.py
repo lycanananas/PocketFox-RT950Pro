@@ -867,6 +867,77 @@ def rx_cw_decode_10m(c, r):
     assert "DL1ABC" in r["cwrx"], f"decoder: {r['cwrx']}"
 
 
+def cw_rx_bk(c, r, f):
+    """CW app on 2 m / 70 cm (the BK4829 in DSB, no calibration): a weak HackRF carrier on the frequency shown is
+    heard near the pitch (off by the crystal's error); RIT +-200 Hz and a 100 Hz step (the LO only, no full set-up)
+    move the tone by 200 / 100 Hz within 30 Hz (the other way round when the crystal puts the carrier under the LO:
+    DSB). With the RIT taking up the crystal's error the decoder reads keyed CW (20 WPM): the callsign in the text."""
+    path, _ = cw_file("CQ CQ DE DL1ABC DL1ABC K", 20)
+
+    def heard(lo=200, hi=3000):
+        h = RF.carrier(f, amp=8, vga=0)
+        try:
+            time.sleep(1.5)
+            return list(tone_hz(c, rows=8, lo=lo, hi=hi))
+        finally:
+            h.stop()
+            time.sleep(0.3)
+
+    moves = []
+    with changed(c, cwpitch="600", cwfilter="500"):
+        try:
+            c.cmd("app cw")
+            time.sleep(2.0)
+            assert info(c, "app") == "CW", c.cmd("info")
+            out = c.cmd(f"hf {f} cw")
+            assert not any("ERR" in x for x in out), f"hf {f} cw: {out}"
+            c.cmd("cw rit 0")
+            time.sleep(1.5)
+            r["hf"] = c.cmd("hf")
+            r["tone0"] = t0 = heard()
+            for what, cmd, want in (("rit +200", "cw rit 200", -200), ("rit -200", "cw rit -200", 200),
+                                    ("step +100", f"hf {f + 100} cw", -100)):
+                c.cmd(cmd)
+                time.sleep(0.5)
+                moves.append({"move": what, "want": want, "got": round(heard()[0] - t0[0])})
+                c.cmd("cw rit 0")
+                c.cmd(f"hf {f} cw")
+            sign = 1 if moves[0]["got"] < 0 else -1  # -1: the carrier is under the LO (DSB: the tone moves the other way)
+            rit = int(round(sign * (t0[0] - 600) / 10.0)) * 10
+            r["rit"] = rit
+            c.cmd(f"cw rit {rit}")
+            time.sleep(0.5)
+            r["tone_rit"] = heard()
+            c.cmd("cw clear")
+            time.sleep(0.5)
+            p = RF.play(path, f - ft8gen_shift())
+            p.wait(timeout=30)
+            time.sleep(1.0)
+            r["cwrx"] = next((x for x in c.cmd("cw") if x.startswith("cwrx")), "")
+        finally:
+            c.cmd("cw rit 0")
+            c.cmd("app ft8")
+    r["moves"] = moves
+    assert t0[2] >= 18, f"carrier not heard: {t0}"
+    bad = [m for m in moves if abs(abs(m["got"]) - abs(m["want"])) > 30]
+    assert not bad, f"RIT / step: {bad}"
+    assert abs(r["tone_rit"][0] - 600) <= 60, f"with RIT {rit} the carrier is heard at {r['tone_rit']}"
+    assert "DL1ABC" in r["cwrx"], f"decoder: {r['cwrx']}"
+    r["cell"] = f"crystal {round(t0[0] - 600):+d} Hz, decoded"
+
+
+@test("radio", "hackrf")
+def rx_cw_2m(c, r):
+    """CW receive on 2 m, 144.050 MHz (cw_rx_bk: BK4829 chip 0, RIT, step, decoder)."""
+    cw_rx_bk(c, r, 144_050_000)
+
+
+@test("radio", "hackrf")
+def rx_cw_70cm(c, r):
+    """CW receive on 70 cm, 432.050 MHz (cw_rx_bk: BK4829 chip 1, RIT, step, decoder)."""
+    cw_rx_bk(c, r, 432_050_000)
+
+
 # ---- FM ----
 
 def fm_file(seconds, tone_hz=1000.0, dev_hz=2500.0, sub=None, sub_dev=500.0, amp=20.0):
@@ -1314,13 +1385,13 @@ def cw_periods(text, wpm, weight=50):
     return out
 
 
-@test("radio", "hackrf", "tx")
-def tx_cw_10m(c, r):
+def tx_cw(c, r, f, text):
     """CW test keyer at High into the attenuators: the HackRF's envelope has the elements of the text at the WPM
-    asked (+-2 %), the key-up level well under the key-down, and the spectrum narrow (-40 dB width)."""
+    asked (+-2 %), the key-up level well under the key-down, and the spectrum narrow (-40 dB width); the MCU's
+    temperature before and after."""
     import numpy as np
     import tempfile
-    f, wpm, text = 28050000, 20, "PARIS PARIS"
+    wpm = 20
     want = cw_periods(text, wpm)
     total_s = sum(ms for _, ms in want) / 1000
     with changed(c, power="2"):
@@ -1331,6 +1402,7 @@ def tx_cw_10m(c, r):
             c.cmd(f"cw wpm {wpm}")
             c.cmd("cw weight 50")
             time.sleep(1.5)
+            r["temp_key"] = field(c.cmd("temp"), "temp")
             with tempfile.TemporaryDirectory() as d:
                 rec = RF.record(f"{d}/cw.iq", f - 250_000, total_s + 4.0)
                 time.sleep(1.0)
@@ -1359,6 +1431,7 @@ def tx_cw_10m(c, r):
                 r["keyup_dbc"] = round(float(np.median(keyup) - np.median(keydown)), 1)
                 t_on = idx[0] / 1000.0
                 r["width40_hz"], r["peak_hz"] = RF.cw_width(f"{d}/cw.iq", 250_000, t_on, t_on + want_span / 1000)
+            r["temp_after"] = field(c.cmd("temp"), "temp")
         finally:
             c.cmd("halt")
             c.cmd("app ft8")
@@ -1367,6 +1440,24 @@ def tx_cw_10m(c, r):
     assert r["keyup_dbc"] < -30, f"key-up only {r['keyup_dbc']} dB under key-down"
     assert r["width40_hz"] < 500, f"-40 dB width {r['width40_hz']} Hz"
     r["cell"] = f"{r['wpm']} WPM, key-up {r['keyup_dbc']} dB"
+
+
+@test("radio", "hackrf", "tx")
+def tx_cw_10m(c, r):
+    """CW on 10 m, 28.050 MHz (tx_cw: elements, WPM, key-up, width, MCU temperature)."""
+    tx_cw(c, r, 28_050_000, "PARIS PARIS")
+
+
+@test("radio", "hackrf", "tx")
+def tx_cw_2m(c, r):
+    """CW on 2 m, 144.050 MHz, BK4829 chip 0 (tx_cw; short: one word)."""
+    tx_cw(c, r, 144_050_000, "PARIS")
+
+
+@test("radio", "hackrf", "tx")
+def tx_cw_70cm(c, r):
+    """CW on 70 cm, 432.050 MHz, BK4829 chip 1 (tx_cw; short: one word)."""
+    tx_cw(c, r, 432_050_000, "PARIS")
 
 
 def tx_tune(c, r, band):
@@ -2269,22 +2360,21 @@ def si_grid(c, r):
 # tests: the report says "no test yet".
 RX_COLS = ("FT8", "FT4", "CW", "SSB / AM", "FM")  # WSPR: the app is off (2026-12-22), its tests skip
 TX_COLS = ("FT8", "FT4", "CW", "FM", "Tune")
-NEED_CW_BK = "the firmware: CW on the BK4829 (2 m / 70 cm)"
 RX_ROWS = [
     ("40 m (RX only, Si4732)", [("F", ["rx_ft8_40m"]), ("F", ["rx_ft4_40m"]), ("F", ["rx_cw_40m"]), ("F", ["rx_hf_40m"]), "-"]),
     ("10 m (Si4732)", [("Q", ["rx_ft8_10m"]), ("F", ["rx_ft4_10m"]),
                        ("Q", ["rx_cw_10m", "rx_cw_decode_10m"]), ("F", ["rx_hf_10m"]), ("Q", ["rx_fm_10m"])]),
-    ("2 m (BK4829)", [("Q", ["rx_ft8_2m"]), ("F", ["rx_ft4_2m"]), ("Q", [], NEED_CW_BK), "-",
+    ("2 m (BK4829)", [("Q", ["rx_ft8_2m"]), ("F", ["rx_ft4_2m"]), ("Q", ["rx_cw_2m"]), "-",
                       ("Q", ["rx_fm_2m"])]),
     ("70 cm (BK4829)", [("F", ["rx_ft8_70cm"]), ("F", ["rx_ft4_70cm"]),
-                        ("F", [], NEED_CW_BK), "-", ("F", ["rx_fm_70cm"])]),
+                        ("F", ["rx_cw_70cm"]), "-", ("F", ["rx_fm_70cm"])]),
 ]
 TX_ROWS = [
     ("10 m", [("Q", ["tx_ft8_10m"]), ("F", ["tx_ft4_10m"]), ("Q", ["tx_cw_10m"]),
               ("F", ["tx_fm_10m", "tx_fm_shift_10m"]), ("Q", ["tx_tune_10m"])]),
-    ("2 m", [("Q", ["tx_ft8_2m"]), ("F", ["tx_ft4_2m"]), ("Q", [], NEED_CW_BK),
+    ("2 m", [("Q", ["tx_ft8_2m"]), ("F", ["tx_ft4_2m"]), ("Q", ["tx_cw_2m"]),
              ("Q", ["tx_fm_2m"]), ("Q", ["tx_tune_2m"])]),
-    ("70 cm", [("F", ["tx_ft8_70cm"]), ("F", ["tx_ft4_70cm"]), ("F", [], NEED_CW_BK),
+    ("70 cm", [("F", ["tx_ft8_70cm"]), ("F", ["tx_ft4_70cm"]), ("F", ["tx_cw_70cm"]),
                ("F", ["tx_fm_70cm"]), ("F", ["tx_tune_70cm"])]),
 ]
 RX_MORE = [("First slot after our TX (10 m)", ("F", [])), ("Strong next to weak (10 m)", ("F", [])),

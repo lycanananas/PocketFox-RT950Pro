@@ -62,7 +62,7 @@ hfrx_t hfrx_default(void) { return (hfrx_t){7100000u, HFRX_LSB, STEP_SSB, 0}; }
 void hfrx_mend(hfrx_t *h, bool cw)
 {
     int n = 0;
-    if (h->hz < HFRX_MIN_HZ || h->hz > HFRX_MAX_HZ || h->mode >= HFRX_MODES || (h->mode == HFRX_CW) != cw) {
+    if (h->hz < HFRX_MIN_HZ || h->hz > HFRX_MAX(cw) || h->mode >= HFRX_MODES || (h->mode == HFRX_CW) != cw) {
         memset(h, 0, sizeof *h);
         return;
     }
@@ -75,7 +75,10 @@ void hfrx_mend(hfrx_t *h, bool cw)
     }
 }
 
-uint32_t hfrx_tune(const hfrx_t *s, int d) { return step_tune(s->hz, hfrx_step_hz(s), d, HFRX_MIN_HZ, HFRX_MAX_HZ, false); }
+uint32_t hfrx_tune(const hfrx_t *s, int d)
+{
+    return step_tune(s->hz, hfrx_step_hz(s), d, HFRX_MIN_HZ, HFRX_MAX(s->mode == HFRX_CW), false);
+}
 
 int hfrx_band_of(uint32_t hz)
 {

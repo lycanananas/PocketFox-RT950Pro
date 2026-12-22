@@ -39,13 +39,12 @@ bool bandplan_tx_ok(uint32_t lo, uint32_t hi, region_t r);
 /* lo..hi touches the CB range. */
 bool bandplan_cb(uint32_t lo, uint32_t hi);
 
-/* The CW app: the HF amateur bands only (160 m to 10 m, the Si4732's range), with the usual CW segment start. */
-#define HB_HF_LAST HB_10M
-uint32_t bandplan_cw_start(int b, region_t r); /* where a band change lands: in the band's CW segment */
-/* The HF amateur band holding hz in the region, or -1. */
-int bandplan_hf_find(uint32_t hz, region_t r);
-/* The HF band after (d > 0) or before (d < 0) hz, wrapping: the band hz is in, else the next one above / below. */
-int bandplan_hf_next(uint32_t hz, int d, region_t r);
+/* The CW app's bands: 160 m to 10 m (the Si4732 receives) and 2 m, 70 cm (the BK4829s); not 6 m (no path). */
+uint32_t bandplan_cw_start(int b, region_t r); /* where a band change lands: in the band's CW segment; 0: no CW */
+/* The CW band holding hz in the region, or -1. */
+int bandplan_cw_find(uint32_t hz, region_t r);
+/* The CW band after (d > 0) or before (d < 0) hz, wrapping: the band hz is in, else the next one above / below. */
+int bandplan_cw_next(uint32_t hz, int d, region_t r);
 /* hz held inside band b of the region (its edges). */
 uint32_t bandplan_clamp(uint32_t hz, int b, region_t r);
 /* The CW app's one rule: where it may be. `want` (0: none) from `now` in direction d: inside the band `now` is in

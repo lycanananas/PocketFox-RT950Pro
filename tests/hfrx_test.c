@@ -101,7 +101,11 @@ int main(void)
     CHECK(m.hz == 28023000u && m.step == 1 && m.rit == -150);
     hfrx_mend(&m, false); /* CW is the CW app's */
     CHECK(m.hz == 0);
-    m = (hfrx_t){40000000u, HFRX_CW, 0, 0};
+    m = (hfrx_t){144050000u, HFRX_CW, 0, 0}; /* CW on 2 m: kept (the band is the CW app's check) */
+    hfrx_mend(&m, true);
+    CHECK(m.hz == 144050000u);
+    CHECK(hfrx_tune(&m, 1) > 144050000u && hfrx_tune(&(hfrx_t){29999990u, HFRX_USB, 0, 0}, 1) == HFRX_MAX_HZ);
+    m = (hfrx_t){500000000u, HFRX_CW, 0, 0};
     hfrx_mend(&m, true);
     CHECK(m.hz == 0);
 

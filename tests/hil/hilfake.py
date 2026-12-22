@@ -35,7 +35,7 @@ DRY_SKIP = {
     "quick_menu": "the apps' settings menus not in the fake",
     "tx_tot": "FM's TOT (fm ptt) not in the fake",
     "tx_power": "power levels: the fake's RF has one level",
-    "rx_cw_decode_10m": "the CW decoder's text not in the fake",
+    **{n: "the CW decoder's text not in the fake" for n in ("rx_cw_decode_10m", "rx_cw_2m", "rx_cw_70cm")},
     "memtool_cycle": "flashing: radio only",
 }
 OTHER = {"Log": "log", "Settings": "menu", "About": "about"}

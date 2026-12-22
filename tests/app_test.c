@@ -162,7 +162,7 @@ int main(void)
     /* the apps' last state out of range: that app's default (0) */
     settings_t h = s;
     h.hf_rx.mode = HFRX_CW;     /* CW is the CW app's */
-    h.hf_cw.hz = 40000000u;     /* above 30 MHz */
+    h.hf_cw.hz = 500000000u;    /* above 70 cm */
     h.mode_band[1] = BAND_QRG + 2; /* Custom 3 is not set */
     h.fm.vfo[0].state = 7;
     h.fm.vfo[1].squelch = 12; /* 0-9 */

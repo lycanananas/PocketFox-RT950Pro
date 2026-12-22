@@ -62,7 +62,7 @@ typedef enum { RM_IDLE = 0, RM_FTX, RM_HF, RM_FM } radio_mode_t;
 void radio_mode(radio_mode_t m);
 radio_mode_t radio_mode_get(void);
 bool radio_hfrx_on(void);
-bool radio_hfrx_set(const hfrx_t *s); /* false: CW outside the amateur bands (bandplan_hf_find), not taken */
+bool radio_hfrx_set(const hfrx_t *s); /* false: CW outside the amateur bands (bandplan_cw_find), not taken */
 hfrx_t radio_hfrx_get(void);
 void radio_cw_rx_changed(void); /* cfg.cw_pitch10 / cw_filter changed: the CW receiver retunes */
 int radio_hfrx_err(void); /* the last tune's si_err_t, 0 OK */

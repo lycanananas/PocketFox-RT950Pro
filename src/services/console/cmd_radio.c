@@ -369,8 +369,8 @@ static void cmd_hf(const args_t *a)
     if (a->argc > 1) {
         bool cwapp = apps_running() == APP_CW;
         unsigned long hz = strtoul(a->argv[1], NULL, 10);
-        if (hz < HFRX_MIN_HZ || hz > HFRX_MAX_HZ) {
-            cmd_err("hf <150000-30000000 Hz> [am|usb|lsb|cw] [step Hz]");
+        if (hz < HFRX_MIN_HZ || hz > HFRX_MAX(cwapp)) {
+            cmd_err(cwapp ? "hf <Hz in a CW band> [cw] [step Hz]" : "hf <150000-30000000 Hz> [am|usb|lsb] [step Hz]");
             return;
         }
         for (int m = 0; a->argc > 2 && m < HFRX_MODES; m++) {

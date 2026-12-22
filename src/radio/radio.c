@@ -322,7 +322,7 @@ bool radio_hfrx_on(void) { return mode_want == RM_HF; }
 bool radio_hfrx_set(const hfrx_t *s)
 {
     hfrx_t c = *s;
-    if (c.mode == HFRX_CW && bandplan_hf_find(c.hz, (region_t)settings_region()) < 0) {
+    if (c.mode == HFRX_CW && bandplan_cw_find(c.hz, (region_t)settings_region()) < 0) {
         return false; /* the CW app transmits: amateur bands only, whoever asks (screen, console, start) */
     }
     if (c.rit > HFRX_RIT_MAX || c.rit < -HFRX_RIT_MAX) {
@@ -395,6 +395,26 @@ static int32_t cal_crystal_ppb(void)
     return c->valid ? c->ppb : SI_CORR_DEFAULT;
 }
 
+/* CW on 2 m / 70 cm: the BK4829 of that band in DSB, its LO the pitch below the frequency shown (plus the RIT), so a
+ * station there is heard at the pitch (and one the pitch above the LO too: no sideband). A step within the band only
+ * moves the LO (bkrx_retune); no calibration: RX and TX are the same chip on the same crystal. */
+static void hf_apply_bk(const hfrx_t *s)
+{
+    uint32_t lo = (uint32_t)((int32_t)s->hz - cw_pitch_hz() + s->rit) / 10u * 10u;
+    bool same = bkrx_active() && hf_now.mode == HFRX_CW && hf_now.hz >= RF_VU_HZ && rf_chip(hf_now.hz) == rf_chip(lo);
+    const char *e = NULL;
+    if (!same || !bkrx_retune(lo)) {
+        si_volume(0); /* the BK4829's audio only */
+        e = bkrx_start(rf_chip(lo), lo, BKRX_DSB, BK_RX_GAIN);
+    }
+    hf_err = SI_OK;
+    hf_now = *s;
+    if (e) {
+        radio_set_state(RS_RX, e);
+        hf_now.mode = 0xFFu;
+    }
+}
+
 /* Tune the Si4732 to hf_set: a mode change powers the chip up again (SSB loads the patch, about 1 s). SSB tunes
  * smoothly (sivfo: only the BFO, the kHz on a fixed grid), corrected by the crystal's error from calibration. */
 static void hf_apply(void)
@@ -403,6 +423,15 @@ static void hf_apply(void)
     hfrx_t s = hf_set;
     hf_new = false;
     taskEXIT_CRITICAL();
+    if (s.mode == HFRX_CW && s.hz >= RF_VU_HZ) {
+        hf_apply_bk(&s);
+        return;
+    }
+    if (bkrx_active()) { /* back from 2 m / 70 cm: the Si4732 again, a full tune */
+        bkrx_stop();     /* path si-am */
+        si_vfo.khz = 0;
+        si_volume(SI_VOLUME);
+    }
     si_mode_t want = s.mode == HFRX_AM ? SI_AM : SI_SSB;
     si_err_t e = SI_OK;
     bool up = si_mode() != want;
@@ -1119,7 +1148,12 @@ static void radio_task(void *arg)
             if ((TickType_t)(xTaskGetTickCount() - rsq_tick) >= pdMS_TO_TICKS(250)) {
                 rsq_tick = xTaskGetTickCount();
                 si_rsq_t q;
-                if (si_rsq(&q) == SI_OK) {
+                if (bkrx_active()) { /* CW on 2 m / 70 cm */
+                    bk_status_t st = bk_status(bkrx_chip());
+                    int dbuv = st.rssi_half_dbm / 2 + 107; /* dBm + 107 */
+                    radio_rs.rssi = (uint8_t)(dbuv < 0 ? 0 : dbuv > 255 ? 255 : dbuv);
+                    radio_rs.rx_snr = 0;
+                } else if (si_rsq(&q) == SI_OK) {
                     radio_rs.rssi = q.rssi;
                     radio_rs.rx_snr = q.snr;
                 }

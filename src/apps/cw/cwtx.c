@@ -120,6 +120,9 @@ static void cw_put(void *ctx, bool on, uint32_t ms)
     }
 }
 
+/* the receive path at f: the Si4732 on HF, the BK4829 of the band on 2 m / 70 cm (no relay click between) */
+static path_t cw_rx_path(uint32_t f) { return f >= RF_VU_HZ ? rf_path(f) : PATH_SI_AM; }
+
 /* The CW transmitter on hf_now.hz, keyed with the PA at 0 (key up): checks, relay, state. Returns the frequency, or 0
  * (cw_err says why). */
 static uint32_t cw_key_begin(const char *what)
@@ -135,7 +138,7 @@ static uint32_t cw_key_begin(const char *what)
     char text[sizeof radio_rs.tx_text];
     snprintf(text, sizeof text, "CW %.32s", what);
     int tone = cw_pitch_hz() - hf_now.rit; /* our key in the audio; off it (RIT far up): no blanking */
-    radio_tx_t t = {"CW", f - 100u, f + 100u, f, PATH_HF, tone > 0 ? tone : 0, text};
+    radio_tx_t t = {"CW", f - 100u, f + 100u, f, rf_path(f), tone > 0 ? tone : 0, text};
     uint8_t drive;
     cw_err = radio_tx_open(&t, &drive);
     if (cw_err) {
@@ -145,7 +148,7 @@ static uint32_t cw_key_begin(const char *what)
     if (e != TXLEAK_OK) {
         cw_err = txleak_strerror(e);
         txleak_stop();
-        path_set(PATH_SI_AM);
+        path_set(cw_rx_path(f));
         radio_tx_close(0, cw_err);
         return 0;
     }
@@ -167,7 +170,7 @@ static void cw_key_end(bool stopped)
         cw_err = "CW: TOT";
     }
     radio_abort = false;
-    path_set(PATH_SI_AM);
+    path_set(cw_rx_path(radio_hf_now().hz));
     radio_hf_retune(); /* a full tune after our TX */
     radio_tx_close(held, cw_err);
     if (cfg.uart_log) {
