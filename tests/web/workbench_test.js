@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The Workbench page (docs/workbench.html and its scripts, as they are) in jsdom, against a radio running PocketFox:
 // only the serial port is replaced, by bridge.py. It reads every setting, changes four (CW weight, the SSB filter,
-// VFO B's squelch, VFO A's sub-tone) and sets them back, checks a refused value is reported, writes and deletes
+// VFO B's squelch, VFO A's sub-tone as kind + tone) and sets them back, checks a refused value is reported, writes and deletes
 // 10 m FM memory 16 (only when it is empty), downloads the CSV, and adds, edits and deletes a QSO. The radio ends as
 // it was. Usage (tests/web/README.md):
 //   npm install --prefix tests/web && node tests/web/workbench_test.js /dev/ttyUSB0
@@ -40,6 +40,9 @@ const $ = (id) => w.document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, ms = 15000) => { const e = Date.now() + ms; while (!f()) { if (Date.now() > e) throw new Error('timeout'); await sleep(100); } };
 const set = (el, v) => { if (el.type === 'checkbox') el.checked = v; else el.value = v; };
+// a sub-tone (two selects: kind, tone): set as the radio writes it ("Off", "88.5", "D023I"), read the same way
+const tone = (el) => w.toneGet(el);
+const setTone = (el, t) => w.toneSet(el, t);
 let fails = 0;
 const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) fails++; };
 const cmdsSince = (n) => sent.slice(n).filter((c) => c !== 'get' && c !== 'fm');
@@ -59,26 +62,26 @@ const cmdsSince = (n) => sent.slice(n).filter((c) => c !== 'get' && c !== 'fm');
   check($('fa-hz').value !== '' && $('fb-step').value !== '', `VFO A ${$('fa-hz').value} MHz, B step ${$('fb-step').value}`);
 
   // settings: change four, save, read back, change back
-  const orig = { cw: $('s-cwweight').value, ssb: $('s-hfssb').value, sq: $('fb-squelch').value, tone: $('fa-txtone').value };
+  const orig = { cw: $('s-cwweight').value, ssb: $('s-hfssb').value, sq: $('fb-squelch').value, tone: tone($('fa-txtone')) };
   let n = sent.length;
   $('save').onclick(); await until(() => /Nothing|Saved|Not/.test($('savemsg').textContent));
   check($('savemsg').textContent === 'Nothing changed.', 'save unchanged: ' + $('savemsg').textContent);
   set($('s-cwweight'), orig.cw === '55' ? '56' : '55');
   set($('s-hfssb'), orig.ssb === '2200' ? '3000' : '2200');
   set($('fb-squelch'), orig.sq === '5' ? '6' : '5');
-  set($('fa-txtone'), '88.5');
+  setTone($('fa-txtone'), '88.5');
   n = sent.length; $('savemsg').textContent = '';
   $('save').onclick(); await until(() => /Saved|Not/.test($('savemsg').textContent), 20000);
   console.log('  sent:', cmdsSince(n).join(' | '));
   check(/Saved/.test($('savemsg').textContent), 'save: ' + $('savemsg').textContent);
   await sleep(1500);
-  check($('s-cwweight').value !== orig.cw && $('fb-squelch').value !== orig.sq && $('fa-txtone').value === '88.5', 'read back changed');
-  set($('s-cwweight'), orig.cw); set($('s-hfssb'), orig.ssb); set($('fb-squelch'), orig.sq); set($('fa-txtone'), orig.tone);
+  check($('s-cwweight').value !== orig.cw && $('fb-squelch').value !== orig.sq && tone($('fa-txtone')) === '88.5', 'read back changed');
+  set($('s-cwweight'), orig.cw); set($('s-hfssb'), orig.ssb); set($('fb-squelch'), orig.sq); setTone($('fa-txtone'), orig.tone);
   n = sent.length; $('savemsg').textContent = '';
   $('save').onclick(); await until(() => /Saved|Not/.test($('savemsg').textContent), 20000);
   await sleep(1500);
   console.log('  sent:', cmdsSince(n).join(' | '));
-  check($('s-cwweight').value === orig.cw && $('s-hfssb').value === orig.ssb && $('fb-squelch').value === orig.sq && $('fa-txtone').value === orig.tone, 'restored');
+  check($('s-cwweight').value === orig.cw && $('s-hfssb').value === orig.ssb && $('fb-squelch').value === orig.sq && tone($('fa-txtone')) === orig.tone, 'restored');
   // a wrong value: the radio's error shown
   set($('fb-hz'), '145.5');
   $('savemsg').textContent = '';
@@ -93,13 +96,14 @@ const cmdsSince = (n) => sent.slice(n).filter((c) => c !== 'get' && c !== 'fm');
   const was = row.querySelector('.m-hz').value;
   console.log('  10m mem 16 was', was || 'empty');
   if (!was) {
-    set(row.querySelector('.m-hz'), '29.61'); set(row.querySelector('.m-shift'), '-0.1'); set(row.querySelector('.m-tx'), '67.0');
+    set(row.querySelector('.m-hz'), '29.61'); set(row.querySelector('.m-shift'), '-0.1'); setTone(row.querySelector('.m-tx'), '67.0'); setTone(row.querySelector('.m-rx'), 'D023I');
     set(row.querySelector('.m-name'), 'wb test!'); row.querySelector('.m-step').value = '10000';
     n = sent.length;
     row.querySelector('button[data-act="save"]').click(); await until(() => /saved|Memory 16/.test($('mmsg').textContent));
     console.log('  sent:', cmdsSince(n).join(' | '));
     const r2 = $('mtable').querySelector('tr[data-i="15"]');
-    check(r2.querySelector('.m-hz').value === '29.6100' && r2.querySelector('.m-name').value === 'WB TEST' && r2.querySelector('.m-tx').value === '67.0', 'memory saved: ' + $('mmsg').textContent);
+    check(r2.querySelector('.m-hz').value === '29.6100' && r2.querySelector('.m-name').value === 'WB TEST' && tone(r2.querySelector('.m-tx')) === '67.0' &&
+      tone(r2.querySelector('.m-rx')) === 'D023I', 'memory saved: ' + $('mmsg').textContent);
     r2.querySelector('button[data-act="del"]').click(); await until(() => /deleted/.test($('mmsg').textContent));
     check($('mtable').querySelector('tr[data-i="15"] .m-hz').value === '', 'memory deleted');
   }
@@ -124,13 +128,15 @@ const cmdsSince = (n) => sent.slice(n).filter((c) => c !== 'get' && c !== 'fm');
   const e = $('logtable').querySelector('tr[data-no="' + added.dataset.no + '"]');
   e.querySelector('.q-mode').value = 'CW'; set(e.querySelector('.q-sent'), '579'); set(e.querySelector('.q-got'), '559');
   set(e.querySelector('.q-grid'), 'io91'); set(e.querySelector('.q-mhz'), '28.0405');
+  set(e.querySelector('.q-my'), 'sp5test/p'); set(e.querySelector('.q-myg'), 'ko02');
   n = sent.length; $('logmsg').textContent = '';
   e.querySelector('button[data-act="store"]').click(); await until(() => /edited|Not/.test($('logmsg').textContent));
   await until(() => $('logtable').textContent.includes('IO91') || /Not/.test($('logmsg').textContent));
   console.log('  sent:', cmdsSince(n).join(' | '), '->', $('logmsg').textContent);
   rows = [...$('logtable').querySelectorAll('tr[data-no]')];
   const ed = rows.find((r) => r.textContent.includes('G4ABC') && r.textContent.includes('IO91'));
-  check(ed && /579/.test(ed.textContent) && /CW/.test(ed.textContent) && /28\.040500/.test(ed.textContent) && /10:15/.test(ed.textContent), 'edited: ' + (ed ? ed.textContent : ''));
+  check(ed && /579/.test(ed.textContent) && /CW/.test(ed.textContent) && /28\.040500/.test(ed.textContent) && /10:15/.test(ed.textContent) &&
+    /SP5TEST\/P/.test(ed.textContent) && /KO02/.test(ed.textContent), 'edited: ' + (ed ? ed.textContent : ''));
   ed.querySelector('button[data-act="del"]').click(); await until(() => /deleted/.test($('logmsg').textContent));
   await until(() => $('logtable').querySelectorAll('tr[data-no]').length === before);
   check($('logtable').querySelectorAll('tr[data-no]').length === before, 'deleted, log as before');
