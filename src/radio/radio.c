@@ -429,8 +429,7 @@ static void hf_apply(void)
     }
     if (bkrx_active()) { /* back from 2 m / 70 cm: the Si4732 again, a full tune */
         bkrx_stop();     /* path si-am */
-        si_vfo.khz = 0;
-        si_volume(SI_VOLUME);
+        hf_now.mode = 0xFFu;
     }
     si_mode_t want = s.mode == HFRX_AM ? SI_AM : SI_SSB;
     si_err_t e = SI_OK;
@@ -445,6 +444,8 @@ static void hf_apply(void)
         if (e == SI_OK) {
             e = si_volume(SI_VOLUME);
         }
+    } else if (hf_now.mode == 0xFFu) {
+        e = si_volume(SI_VOLUME); /* a full tune: the BK4829 (CW or FT8 on 2 m / 70 cm) left the Si4732 silent */
     }
     if (e == SI_OK && want == SI_AM) {
         e = si_tune(s.hz);
