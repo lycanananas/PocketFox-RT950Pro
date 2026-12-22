@@ -34,7 +34,6 @@
 #define SI_VOLUME       56u
 /* The BK4829 that receives a dial: chip 0 on 2 m (VHF path), chip 1 on 70 cm (UHF path) and on HF when cfg.rx is
  * RX_BK4829 (HF path); each is also the chip that transmits there. */
-static int bk_rx_chip(uint32_t dial) { return txleak_pa_chip(dial); } /* one VHF / UHF split for RX and TX */
 #define BK_RX_GAIN      0x2B8u /* its REG_48 AF gain (12 bits), as measured with (variant C) */
 
 /* Calibration: BK4829 chip 1 keyed (PA stage at CAL_DRIVE, path hf) on a 10 Hz step near dial + 1 kHz with FT8 tone mantissa 22,
@@ -84,7 +83,7 @@ static si_err_t hf_err;
 static bool rx_wants_bk(void)
 {
     uint32_t d = band_dial(cfg.band);
-    return d >= BAND_VU_HZ || (cfg.rx == RX_BK4829 && d >= QRG_TX_MIN_HZ); /* 2 m / 70 cm: only the BK4829s */
+    return d >= RF_VU_HZ || (cfg.rx == RX_BK4829 && d >= QRG_TX_MIN_HZ); /* 2 m / 70 cm: only the BK4829s */
 }
 
 radio_status_t radio_status(void)
@@ -207,7 +206,7 @@ static void tune(void)
         return;
     }
     /* the channel: the band's whole FT8 passband (as band_tx_ok), the carrier inside it */
-    radio_tx_t t = {"Tune", dial + 200u, dial + 3000u, hz, radio_dial_path(dial), (int32_t)(1500u - 56u), "TUNE"};
+    radio_tx_t t = {"Tune", dial + 200u, dial + 3000u, hz, rf_path(dial), (int32_t)(1500u - 56u), "TUNE"};
     uint8_t drive;
     if (radio_tx_open(&t, &drive)) {
         return;
@@ -551,7 +550,7 @@ static void ftx_enter(void)
     radio_rx_retune();
     rx_pause(false);
     cal_req = cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band) && band_dial(cfg.band) >= QRG_TX_MIN_HZ &&
-              band_dial(cfg.band) < BAND_VU_HZ;
+              band_dial(cfg.band) < RF_VU_HZ;
 }
 
 bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms)
@@ -581,7 +580,7 @@ void radio_rx_retune(void)
     rx_applied = cfg.rx;
     if (rx_wants_bk()) {
         /* path hf (as for TX: no relay switching between RX and TX); the Si4732 silent */
-        const char *e = bkrx_start(bk_rx_chip(band_dial(cfg.band)), band_dial(cfg.band), BKRX_DSB, BK_RX_GAIN);
+        const char *e = bkrx_start(rf_chip(band_dial(cfg.band)), band_dial(cfg.band), BKRX_DSB, BK_RX_GAIN);
         rx_bk = e == NULL;
         if (rx_bk) {
             return;
@@ -676,14 +675,10 @@ void radio_tx_close(uint32_t held_ms, const char *err)
     }
 }
 
-path_t radio_dial_path(uint32_t dial)
-{
-    return dial < BAND_VU_HZ ? PATH_HF : bk_rx_chip(dial) == 0 ? PATH_VHF : PATH_UHF;
-}
 
 bool radio_rx_path(void)
 {
-    path_t p = rx_wants_bk() ? radio_dial_path(band_dial(cfg.band)) : PATH_SI_AM;
+    path_t p = rx_wants_bk() ? rf_path(band_dial(cfg.band)) : PATH_SI_AM;
     if (path_get() != p) {
         return path_set(p) == PATH_OK;
     }
@@ -1167,7 +1162,7 @@ static void radio_task(void *arg)
             pilot_reset();
             radio_rx_retune();
             /* 10 s after the last change: someone stepping through the bands is not keyed on every one */
-            cal_band_wait = cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band) && band_dial(cfg.band) < BAND_VU_HZ;
+            cal_band_wait = cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band) && band_dial(cfg.band) < RF_VU_HZ;
             cal_band_at = xTaskGetTickCount() + pdMS_TO_TICKS(CAL_BAND_MS);
         }
         uint64_t now = utc_ms();
@@ -1193,7 +1188,7 @@ static void radio_task(void *arg)
             cal_band_wait = false;
             if (cal_req) {
                 cal_req = false;
-                if (band_dial(cfg.band) < BAND_VU_HZ) {
+                if (band_dial(cfg.band) < RF_VU_HZ) {
                     radio_set_state(RS_RX, "calibration: Si4732 only");
                 }
             }

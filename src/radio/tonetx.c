@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "tonetx.h"
 #include "bk4829.h"
+#include "rfpath.h"
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -37,7 +38,7 @@ txleak_err_t tonetx_begin(uint32_t hz, int drive, uint32_t max_ms, uint16_t reg4
     if (begun) {
         return TXLEAK_EKEYED;
     }
-    chip = drive >= 0 ? txleak_pa_chip(hz) : 1;
+    chip = drive >= 0 ? rf_chip(hz) : 1;
     for (size_t i = 0; i < sizeof saved_regs; i++) {
         old[i] = bk_read(chip, saved_regs[i]);
     }

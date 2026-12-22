@@ -24,7 +24,6 @@
 #define TXLEAK_PAUSE_MS 2000u
 #define TXLEAK_F_MIN    18000000u /* the HF range we tune (RX 18-30 MHz; calibration keys anywhere in it) */
 #define TXLEAK_F_MAX    30010000u
-#define TXLEAK_VU_MIN   64000000u /* PA keys from here up: 2 m (chip 0, VHF path) and 70 cm (chip 1, UHF path) */
 #define TXPA_LONG_MAX_MS 15000u /* PA stage: an FT8 message (12.64 s), approved 2026-12-09 */
 #define TXPA_FT4_MAX_MS 7000u   /* PA stage: an FT4 message (5.04 s) and a margin (TX timeouts, 2026-12-21) */
 #define TXPA_TUNE_MAX_MS 30000u /* PA stage: a steady carrier for tuning an antenna tuner, asked for 2026-12-10 */
@@ -64,7 +63,6 @@ void txleak_stop(void);
  * Unkey: DAC2 down the same ramp, 0, 100 ms, the chip out of transmit, HF TX select off. Keyed at most max_ms
  * (TXLEAK_MAX_MS .. TXPA_TUNE_MAX_MS; over TXLEAK_MAX_MS only inside the amateur bands); after any key at least
  * max(2 s, the key's length) off. */
-int txleak_pa_chip(uint32_t hz); /* the chip a PA key at hz uses: 0 on 2 m (VHF), 1 on HF and 70 cm (UHF) */
 txleak_err_t txleak_start_pa(uint32_t hz, uint8_t drive, uint32_t max_ms, uint16_t tone70, uint16_t word71);
 /* PA stage settings: REG_37 while keyed (only bits 11:9 may differ from 0x911F: LDO 2.4/2.7 V, never bypass), the
  * raised-cosine ramp's floor and length in ms. -1 keeps a value; false (nothing changed) if one is out of range. */

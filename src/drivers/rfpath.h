@@ -29,6 +29,16 @@ typedef enum {
 
 typedef enum { PATH_OK = 0, PATH_ETOOOFTEN, PATH_EARG } path_err_t;
 
+/* Which BK4829 and which path a frequency uses, for RX and TX alike: one split for the whole firmware. */
+#define RF_VU_HZ  64000000u  /* from here up: 2 m / 70 cm, the BK4829s only (no Si4732, no calibration) */
+#define RF_UHF_HZ 300000000u /* 2 m on chip 0 (VHF) below, 70 cm on chip 1 (UHF) above */
+static inline int rf_chip(uint32_t hz) { return hz >= RF_VU_HZ && hz < RF_UHF_HZ ? 0 : 1; } /* HF: chip 1 */
+static inline path_t rf_chip_path(int chip, uint32_t hz) /* chip 0: VHF; chip 1: HF below 64 MHz, else UHF */
+{
+    return chip == 0 ? PATH_VHF : hz < RF_VU_HZ ? PATH_HF : PATH_UHF;
+}
+static inline path_t rf_path(uint32_t hz) { return rf_chip_path(rf_chip(hz), hz); }
+
 path_err_t path_set(path_t p);
 path_t path_get(void);
 bool path_relay(void);

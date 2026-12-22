@@ -83,6 +83,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- Which BK4829 and which RF path a frequency uses (2 m on the VHF chip, HF and 70 cm on the other) is decided in one
+  place for receive and transmit, FM included (`rf_chip` / `rf_path`); the 64 MHz split is defined once.
 - CW: one rule for where the CW app may be, kept by the radio for the screen, the console and the start alike:
   inside an amateur band (the whole band, held at its edges); outside one, a band's CW segment. The CW app starts on
   28.030 MHz the first time (10 m's CW segment; was 28.050).

@@ -181,7 +181,7 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     int rc = -101;
     uint32_t first = 0;
     uint32_t held = 0;
-    radio_tx_t gate = {"TX", p.hz, p.hz + (tx_ft4 ? 200u : 120u), p.hz, radio_dial_path(band_dial(cfg.band)), hz, text};
+    radio_tx_t gate = {"TX", p.hz, p.hz + (tx_ft4 ? 200u : 120u), p.hz, rf_path(band_dial(cfg.band)), hz, text};
     if (radio_tx_open(&gate, &p.drive)) {
         qso_tx_done(slot, text, -100, 0, false);
         return;

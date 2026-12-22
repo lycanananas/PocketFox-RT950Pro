@@ -227,7 +227,7 @@ static void key(void)
         snprintf(text, sizeof text, "FM %lu.%04lu", (unsigned long)(hz / 1000000u),
                  (unsigned long)(hz / 100u % 10000u));
         radio_tx_t g = {"TX", hz - half, hz + half, hz,
-                        chip == 0 ? PATH_VHF : vfo_band(1) == FMB_10M ? PATH_HF : PATH_UHF, -1, text};
+                        rf_chip_path(chip, hz), -1, text};
         bk_off(chip ^ 1);
         heard = -1;
         err = radio_tx_open(&g, &f.drive);

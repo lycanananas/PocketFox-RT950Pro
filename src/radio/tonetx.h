@@ -3,7 +3,7 @@
 /* Keying through the BK4829's tone generator (the radio's, for every mode that sends tones): the TX filters
  * bypassed (a DC path through the tone generator), REG_40 sets the tone (d = K * 2^E * (1 + m/256), measured
  * 2026-12-09), the generator on at a fixed phase. FT8 / FT4 messages (src/apps/ftx/ftxtx.c), the calibration
- * reference and the tuning carrier key this way. The chip: 0 on 2 m, 1 on HF and 70 cm (txleak_pa_chip); the
+ * reference and the tuning carrier key this way. The chip: 0 on 2 m, 1 on HF and 70 cm (rf_chip, rfpath.h); the
  * calibration (no PA) always chip 1. Radio task only. */
 #ifndef TONETX_H
 #define TONETX_H

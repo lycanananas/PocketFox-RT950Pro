@@ -198,7 +198,7 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
                           uint16_t word71)
 {
     bool pa = drive >= 0;
-    bool vu = pa && hz >= TXLEAK_VU_MIN; /* 2 m / 70 cm: the PA only, inside a keyed amateur band (no calibration) */
+    bool vu = pa && hz >= RF_VU_HZ; /* 2 m / 70 cm: the PA only, inside a keyed amateur band (no calibration) */
     if (chip < 0 || chip >= BK_CHIPS || (!vu && (hz < TXLEAK_F_MIN || hz > TXLEAK_F_MAX)) || hz % 10u ||
         (unsigned)stage > TXLEAK_B1M) {
         return TXLEAK_EARG;
@@ -219,7 +219,7 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
         }
         if (vu) {
             path_t want = chip == 0 ? PATH_VHF : PATH_UHF;
-            if (chip != txleak_pa_chip(hz) || path_get() != want || path_relay()) {
+            if (chip != rf_chip(hz) || path_get() != want || path_relay()) {
                 return TXLEAK_EPAPATH;
             }
             rx = chip == 0 ? PIN_VHF_RX : PIN_UHF_RX;
@@ -373,11 +373,10 @@ txleak_err_t txleak_start_tone(int chip, uint32_t hz, uint16_t tone70, uint16_t 
     return start(chip, hz, TXLEAK_B1, -1, TXLEAK_MAX_MS, tone70, word71);
 }
 
-int txleak_pa_chip(uint32_t hz) { return hz >= TXLEAK_VU_MIN && hz < 300000000u ? 0 : 1; }
 
 txleak_err_t txleak_start_pa(uint32_t hz, uint8_t drive, uint32_t max_ms, uint16_t tone70, uint16_t word71)
 {
-    return start(txleak_pa_chip(hz), hz, TXLEAK_B1, drive, max_ms, tone70, word71);
+    return start(rf_chip(hz), hz, TXLEAK_B1, drive, max_ms, tone70, word71);
 }
 
 void txleak_stop(void)

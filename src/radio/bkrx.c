@@ -38,8 +38,8 @@ const char *bkrx_start(int chip, uint32_t hz, bkrx_prof_t prof, uint16_t gain12)
     if (prof >= BKRX_PROFILES || hz < 18000000u || hz > 580000000u) {
         return "bad argument";
     }
-    path_t p = chip == 0 ? PATH_VHF : hz < 64000000u ? PATH_HF : PATH_UHF;
-    if (chip == 0 && hz < 64000000u) {
+    path_t p = rf_chip_path(chip, hz);
+    if (chip == 0 && hz < RF_VU_HZ) {
         return "chip 0 has no HF path";
     }
     if (active >= 0 && active != chip) {

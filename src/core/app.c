@@ -4,6 +4,7 @@
 #include "app.h"
 #include "dsp.h"
 #include "iflash.h"
+#include "rfpath.h"
 #include "setdesc.h"
 #include "txleak.h"
 #include "bandplan.h"
@@ -77,7 +78,7 @@ uint8_t power_drive(int level, uint32_t hz)
     if (level < 0 || level >= PWR_LEVELS) {
         level = PWR_LOW;
     }
-    if (hz >= 64000000u) {
+    if (hz >= RF_VU_HZ) {
         int r = hz >= 400000000u ? 0 : 1, i;
         if (r == 0) {
             i = (int)((hz - 400000000u) / 10000000u);

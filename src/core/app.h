@@ -22,7 +22,6 @@
                               * 10-11 2 m and 70 cm (the BK4829s receive and transmit there) */
 #define BAND_2M 10
 #define BAND_70CM 11
-#define BAND_VU_HZ 64000000u /* from here up the band is a BK4829 one (no Si4732, no calibration) */
 #define NCUSTOM 4            /* the user's own dial frequencies: Custom 1-4 */
 #define BAND_QRG NBANDS      /* Custom 1 (cfg.qrg_hz); Custom 2-4 follow (cfg.custom_hz) */
 #define NBAND_SEL (NBANDS + NCUSTOM)
