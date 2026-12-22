@@ -780,7 +780,9 @@ def cw_rx(c, r, f):
         r["ft8_1800"] = list(heard(1800, at=dial))
     r["tones"], r["filters"] = tones, filt
     assert info(c, "app") == "FT8"
-    assert abs(r["ft8_1800"][0] - 1800) <= 120 and r["ft8_1800"][2] >= 18, f"FT8 after CW: {r['ft8_1800']}"
+    # FT8's width back: the 1800 Hz carrier heard (the 500 Hz CW filter would cut it); its exact tone is the automatic
+    # calibration's (the Si4732 up to about 250 Hz off), which FT8's decoder does not need
+    assert abs(r["ft8_1800"][0] - 1800) <= 400 and r["ft8_1800"][2] >= 18, f"FT8 after CW: {r['ft8_1800']}"
     bad = [x for x in tones if abs(x["tone"] - x["want"]) > 120 or x["pk_db"] < 18]
     assert not bad, f"pitch / RIT off: {bad}"
     passed = lambda hz_pk, want: abs(hz_pk[0] - want) <= 120 and hz_pk[1] >= 18  # noqa: E731
