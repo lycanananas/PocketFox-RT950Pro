@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FM - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>FM</h1>
+
+<h2 id="fm">FM</h2>
+<div class="side"><img class="screen" src="img/screens/fm.png" alt="FM screen"><div>
+<p>The Home tile <b>FM</b> (key <kbd>5</kbd>) is a voice FM radio with two VFOs. <b>VFO A</b> is on 2 m (receive
+136-174 MHz), <b>VFO B</b> on 70 cm (400-480 MHz) or on 10 m (28-29.7 MHz). Both receive at the same time when B is
+on 70 cm; with B on 10 m only the selected VFO has the antenna. A frequency typed on the wrong VFO is refused with
+a note of that VFO's bands ("VFO B: 10m and 70cm only"). The selected VFO (yellow header and a yellow bar
+on the left) is the one you tune, change in the settings and talk on. Each VFO shows in its header the band, VFO
+or the memory (M01-M16), the channel width (Narrow 12.5k or Wide 25k) and the state; then, big, its frequency, or the memory's name
+when one is loaded; then two rows the same way: <b>RX</b> with the receive frequency, the squelch (SQL 0-9) and the
+sub-tone the squelch waits for, <b>TX</b> with the transmit frequency, the repeater offset (-600k, -7.6M) and the sub-tone sent. A
+sub-tone shows as a CTCSS tone (88.5 Hz) or a DCS code (DCS 023N); none: empty. Then the signal: S units (S9 = -93
+dBm, 6 dB per unit) and dBm, with a bar over the scale S1 to S9+40 (green while the squelch is open). The title
+shows the TX power (Settings, TX power: one for all modes) and the mic gain.</p>
+</div></div>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>PTT</kbd></td><td>Talk on the selected VFO while held (the radio's microphone). The FM app keys
+    from any screen while it runs.</td></tr>
+  <tr><td>knob, <kbd>UP</kbd> <kbd>DOWN</kbd></td><td>Tune by the step; in memory mode: the next memory.</td></tr>
+  <tr><td><kbd>A/B/C</kbd></td><td>Select VFO A or B.</td></tr>
+  <tr><td><kbd>1</kbd>-<kbd>9</kbd></td><td>Type the frequency in MHz: 1455125 is 145.5125 MHz, 4331 then
+    <kbd>OK</kbd> is 433.100 MHz, 29600 then <kbd>OK</kbd> is 29.600 MHz. Or with the point, <kbd>#</kbd>: 145#5 then
+    <kbd>OK</kbd> is 145.500 MHz. <kbd>*</kbd> deletes, <kbd>BACK</kbd> cancels.</td></tr>
+  <tr><td><kbd>LEFT</kbd> <kbd>RIGHT</kbd></td><td>The selected VFO: Active (heard), Muted (received and shown,
+    not heard) or Off.</td></tr>
+  <tr><td><kbd>0</kbd></td><td>VFO B: 70 cm / 10 m.</td></tr>
+  <tr><td><kbd>V/M</kbd></td><td>Memory mode on / off (the selected VFO, its band's memories).</td></tr>
+  <tr><td><kbd>*</kbd></td><td>VFO mode: store the selected VFO in a memory: the knob chooses 1-16 (<kbd>0</kbd>
+    deletes that memory, <kbd>BACK</kbd> cancels), <kbd>OK</kbd> goes on to its name (below), <kbd>OK</kbd> again
+    stores. Memory mode: delete the memory shown (asks: <kbd>OK</kbd> deletes, <kbd>BACK</kbd> keeps it; the VFO
+    stays on its frequency).</td></tr>
+  <tr><td>Side key 1 held</td><td>Monitor: the selected VFO's squelch open.</td></tr>
+  <tr><td>Side key 2</td><td>The selected VFO's squelch: Settings &gt; FM on Squelch, open (0) to 9 (strong signals
+    only).</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Settings &gt; FM (<kbd>BACK</kbd> returns).</td></tr>
+</table>
+<p><b>A memory's name</b> (up to 8 characters: letters, digits, space, - / .) is typed like any text
+(<a href="manual-basics.html#typing">Typing text</a>): <kbd>*</kbd> deletes, <kbd>OK</kbd> stores, <kbd>BACK</kbd> goes back to the
+choice of the memory. Stored back to the memory it came from, the name is there to edit; an empty name shows the
+frequency. To change a memory: load it (<kbd>V/M</kbd>), <kbd>V/M</kbd> again for VFO mode, change its tones or
+shift, and <kbd>*</kbd>: the store starts on that memory. A new frequency is a new channel: <kbd>*</kbd> then starts
+on the first free memory.</p>
+<div class="side"><img class="screen" src="img/screens/fm-name.png" alt="Typing a memory's name"><div>
+<p>The name being typed shows on the line under VFO B; the keys for it at the bottom.</p>
+</div></div>
+<p>When both VFOs are Active, the selected one is heard first and the other while the selected one is quiet.
+A frequency typed or tuned takes the band plan's repeater offset (2 m in Region 1: 145.600-145.800 MHz -600 kHz;
+70 cm: 438.650-439.425 MHz -7.6 MHz; 10 m: 29.620-29.690 MHz -100 kHz); <b>Settings &gt; FM &gt; Shift</b> changes
+it.</p>
+<p><b>Settings &gt; FM</b> (for the selected VFO): Squelch (each VFO its own), Shift, Sub-tone TX and Sub-tone RX
+(Off, 50 CTCSS tones, 104 DCS codes normal N or inverted I; with Sub-tone RX set the squelch opens only when that
+tone or code is heard), Width (Narrow 12.5k or
+Wide 25k), Step (1k, 2.5k, 5k, 6.25k, 10k, 12.5k, 20k, 25k), Mic gain (1-9) and TOT (the longest single
+transmission, 30 s to 10 minutes, 3 minutes by default). The TX power is the radio's one setting (Settings, TX
+power). 16 memories per band (10 m, 2 m, 70 cm) keep the frequency, the offset, the sub-tones, the width, the step
+and a name.</p>
+<p>The radio transmits FM only inside an amateur band of your region on a band this firmware may key: <b>10 m</b>, <b>2 m</b> and <b>70 cm</b>. The line under the VFOs says why a key was refused. A transmission stops by itself after the TOT (Settings &gt; FM, 3 minutes by default, 30 s to 10
+minutes); release PTT and press it again to go on. From the console: <code>fm</code> (state), <code>fm a 145500000</code>, <code>fm b shift
+-7600000</code>, <code>fm b txtone 88.5</code>, <code>fm a rxtone D023N</code>, <code>fm a squelch 3</code> (<code>fm squelch 3</code>: both),
+<code>fm ptt on|off</code>, <code>fm mem list|store|load|del &lt;n&gt; [name]</code>.</p>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

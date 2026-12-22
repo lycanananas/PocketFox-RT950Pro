@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QSO log - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>QSO log</h1>
+
+<span id="log"></span>
+<p>Every finished QSO is stored in the radio: callsign, locator, reports, frequency, mode, start and end time, your
+callsign and locator. QSOs in other modes can be added by hand (below). About 480 QSOs fit; after that the oldest go first. Firmware updates keep the log.</p>
+<p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
+<i>time unknown</i> (on the radio's list they show as <i>#number</i>).</p>
+<p>On the radio: the Home tile <b>Log</b> (key <kbd>7</kbd>). The list shows the newest first (date, UTC, callsign, band);
+<kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob choose, <kbd>OK</kbd> shows the QSO in full (locator with distance and
+bearing, date, start and end time, frequency, reports, your call), and there <kbd>UP</kbd>/<kbd>DOWN</kbd> go to
+the newer or older one, and <kbd>*</kbd> deletes that one QSO. On the list, <kbd>*</kbd> deletes the whole log.
+Both ask first: <kbd>OK</kbd> deletes, <kbd>BACK</kbd> keeps. Deleted QSOs cannot be brought back, so download
+them first if you need them. In the <a href="manual-workbench.html#workbench">Workbench</a>: <b>QSO log</b>, <b>Show log</b>, then <b>Edit</b> or
+<b>Delete</b> next to the QSO, or <b>Add a QSO</b> (with its own date and time). From the console: <code>log del &lt;number&gt;</code>.</p>
+<p><b>Adding a QSO by hand</b> (one made in CW, SSB, FM or AM, or on another radio): <kbd>0</kbd> on the list
+opens <i>Add a QSO</i> (your callsign must be set first). <kbd>UP</kbd>/<kbd>DOWN</kbd> choose a line, <kbd>OK</kbd> types it
+(<a href="manual-basics.html#typing">Typing text</a>), <kbd>OK</kbd> again ends it. <b>Mode</b> changes with <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>:
+FT8, FT4, CW, SSB, FM, AM, RTTY, PSK31, JT65, SSTV. Your call and locator show under it, read only (they come
+from Settings). The form starts from the app last used (its mode and frequency, kHz), the reports
+usual for the mode (599 in CW, RTTY and PSK31, 59 in phone and SSTV; FT8, FT4 and JT65 in dB, e.g. -12) and the time now, UTC (unknown if the
+clock has no date). <b>Save the QSO</b>, <kbd>OK</kbd>: it goes into the log like any other, marked <i>entered by
+hand</i>; <kbd>BACK</kbd> cancels. From the console: <code>log add &lt;call&gt; &lt;mode&gt; &lt;kHz&gt; [sent]
+[received] [locator]</code>, e.g. <code>log add G4ABC cw 7020 579 559 IO91</code> (now, UTC). The date is checked (leap years), the frequency is
+100 kHz to 3 GHz and the locator must be one.</p>
+<div class="shots">
+  <figure><img src="img/screens/log.png" alt="QSO log list"><figcaption>The list, newest first.</figcaption></figure>
+  <figure><img src="img/screens/log-qso.png" alt="One QSO in full"><figcaption>One QSO in full.</figcaption></figure>
+  <figure><img src="img/screens/log-delete-one.png" alt="Delete one QSO, asked first"><figcaption>Deleting one QSO
+    asks first.</figcaption></figure>
+  <figure><img src="img/screens/log-delete.png" alt="Delete all, asked first"><figcaption>So does deleting
+    all.</figcaption></figure>
+  <figure><img src="img/screens/log-add.png" alt="Adding a QSO by hand"><figcaption>A QSO added by
+    hand.</figcaption></figure>
+</div>
+<p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>, or the
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#4-download-the-qso-log">command-line tool</a>. ADIF imports into practically every logbook program.</p>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

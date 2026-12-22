@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CW - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>CW</h1>
+
+<h2 id="cw">CW</h2>
+<div class="side"><img class="screen" src="img/screens/cw.png" alt="CW"><div>
+<p>The Home tile <b>CW</b> (key <kbd>4</kbd>) is the HF receiver in CW mode with a simple keyer. The frequency
+shown is where you transmit; a station there is heard at the <b>pitch</b> (Settings, CW: 400-800 Hz, 600 by
+default; the receiver listens in USB that much below). The receiver's audio filter is chosen there too
+(<kbd>OK</kbd> on the CW screen opens Settings, CW): 500 Hz (the default, passes about 300-850 Hz), 1.0 kHz (500-1500 Hz), 1.2, 2.2 or
+3.0 kHz (from 300 Hz up to that); these are the Si4732's own filters, the sound stays analogue. The RIT moves the
+receiver only, ±2 kHz in 10 Hz steps: a station above you is heard at the pitch with the RIT that much up, and you
+still transmit on the frequency shown.</p>
+<p>On <b>2 m and 70 cm</b> the band's BK4829 receives and transmits. It hears both sides of its oscillator (no
+sideband: a station the pitch above the frequency shown is heard too), the filter setting does nothing there, and no
+calibration is needed: the same chip receives and sends. Its crystal can be some 100 Hz off; turn the RIT until a
+station is at the pitch.</p>
+</div></div>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td>Knob</td><td>Tune by one step.</td></tr>
+  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: 10, 50, 100, 500 Hz, 1k, 5k.</td></tr>
+  <tr><td><kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>RIT up or down by 10 Hz (yellow while it is on).</td></tr>
+  <tr><td><kbd>*</kbd></td><td>Zero: the strongest signal inside the filter (the last second) is put on the pitch, so the
+    frequency shown is that station's; the RIT goes off. With no signal there: only RIT off.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Settings, CW (<kbd>BACK</kbd> returns).</td></tr>
+  <tr><td>Side key 2</td><td>The messages, each shown in full as it goes out: <i>CQ CQ DE</i> your call twice
+    <i>K</i>, your call, <i>TU 5NN</i>, <i>TU 73 SK</i>, and the last item clears the decoded text. Knob or
+    <kbd>UP</kbd>/<kbd>DOWN</kbd> chooses, <kbd>OK</kbd> sends (or <kbd>1</kbd>-<kbd>5</kbd> at once), <kbd>BACK</kbd>
+    or side key 2 closes; from another screen it opens the CW screen. <kbd>PTT</kbd> stops a message being sent.</td></tr>
+  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type a frequency in kHz (up to 6 digits: 144050), then <kbd>OK</kbd>; <kbd>#</kbd> is the point
+    (28040.5), <kbd>*</kbd> deletes.</td></tr>
+  <tr><td><kbd>A/B/C</kbd></td><td>The next amateur band (160 m to 10 m, then 2 m and 70 cm), at the start of its CW
+    segment (2 m 144.050, 70 cm 432.050 MHz). CW tunes only inside the amateur bands of your region: the knob stops
+    at the band edge, a typed frequency outside one is refused.</td></tr>
+  <tr><td>Side key 1 held</td><td>Calibrate the receiver against your transmitter (below).</td></tr>
+</table>
+<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B: the default, Iambic A, Straight), TOT (the longest single transmission, 30 s to
+10 minutes, 1 minute by default), Sidetone (Off,
+Low, Medium, High), Filter, Pitch and Weight (the dit's length, 50 % standard).</p>
+<p><b>Waterfall and decoder.</b> The waterfall shows the last 5 seconds around the pitch, as wide as the filter
+(500 Hz: 350-850 Hz; with 3.0 kHz all of 200-3000 Hz); the scale under it counts Hz from the frequency shown (0 at the pitch: where you
+transmit; a trace at +120 is a station 120 Hz above you, with the RIT on its offset is added) and marks the
+filter's pass band (cyan) and the pitch (white). The five rows under it show the CW the receiver hears at the pitch, wrapped at words, newest at the
+bottom; the line above shows the speed it reads. Tune so the station is heard at the pitch (its trace on the
+waterfall at the pitch) and use a narrow filter. The colours start from the noise inside the filter, so a quiet
+band stays dark blue.</p>
+<p><b>Calibration.</b> The receiver and the transmitter use different crystals, so a station heard at the pitch may be
+up to about 200 Hz off your transmit frequency. Hold side key 1: the radio sends three short, very weak keys (as the
+FT8 calibration does, 18-30 MHz), measures where it hears them and corrects the receiver. The correction holds
+within 10 kHz of that frequency (the line under the frequency shows <i>Cal +35</i>); calibrate again further away.</p>
+<p><b>Paddle.</b> A paddle connects to the programming cable's two data lines (PC10 dit, PC11 dah, each closing to
+ground, ideally through 470 Ω-1 kΩ). With Paddle set to a keyer, the cable console is off while the CW app runs
+(leaving the app brings it back); unplug the PC side of the cable, as data from the PC would key the radio. A
+transmission lasts from the first element until the paddle has been quiet for 10 dits (at least 0.8 s). The
+sidetone comes from the radio's own speaker (its volume knob); the receiver is silent while you send.</p>
+<p>The radio sends CW inside the 17, 15, 12 and 10 m, 2 m and 70 cm amateur bands of your region (the whole band,
+not only its CW segment), at the <b>TX power</b> setting; on the other bands the CW app only receives.
+From the console: <code>cw send &lt;text&gt;</code> (prosigns as
+<code>&lt;AR&gt;</code>, <code>&lt;SK&gt;</code>), <code>cw rit &lt;Hz&gt;</code>, <code>cw cal</code>,
+<code>cw clear</code>, <code>cw</code> (state and decoded text), <code>set cwpitch &lt;Hz&gt;</code>, <code>set
+cwfilter 500|1000|1200|2200|3000</code>, <code>set cwwpm</code>, <code>set cwkeyer off|b|a|straight</code>,
+<code>set sidetone off|low|mid|high</code>.</p>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

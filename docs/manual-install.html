@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing and going back - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>Installing and going back</h1>
+
+<h2 id="versions">Stable and release candidate</h2>
+<p>The <a href="install.html">Install</a> page offers two releases. <b>Stable</b> is the latest release, for everyday
+use. A <b>release candidate</b> (a version like <code>1.0.0-rc1</code>) is the next release before it is final: it
+has the new apps and screens and may still have bugs; when it has proved itself, the same firmware comes out as the
+next stable release. You can go from one to the other at any time, like any update. The QSO log and the FM memories
+are kept; the settings start from the defaults once when the two store them differently (callsign and locator
+included: set them again). This manual describes the release candidate; the
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/CHANGELOG.md">changelog</a> says what each
+version changed.</p>
+
+<h2 id="install">Installing</h2>
+<p>Open <a href="install.html">Install</a>, press <b>Connect</b>, choose the cable's port, pick the stable release or
+the release candidate (or a firmware file you built) and press <b>Install</b>. The page adds the receiver's SSB patch, which the radio
+needs to receive FT8 and which is not part of PocketFox: it downloads it from the PU2CLR library once and keeps it
+in the browser, or takes it from a file. If the radio runs other firmware, turn it off and on when asked: its built-in bootloader
+listens for a moment at every power-on.</p>
+<p>Then, on the same page, <b>back up the factory data</b>: the radio's calibration (4 KB, a few seconds) or the
+whole SPI flash (4 MB, about 9 minutes). PocketFox only reads that flash, but the copy lets you restore the radio
+if anything else ever overwrites it.</p>
+<div class="note warn"><b>Keep the backup safe:</b> copy the <code>.bin</code> and <code>.txt</code> somewhere other than this computer too (a USB stick, cloud storage). The calibration belongs to your radio alone: another radio's file will not do, and it cannot be downloaded anywhere.</div>
+<p>Without a browser, the same install and backup work from a terminal: see the
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
+<div class="side"><img class="screen" src="img/screens/memory-error.png" alt="The memory error screen"><div>
+<p><b>224 KB of RAM.</b> PocketFox runs only with 224 KB of RAM. The radio's processor has it, but leaves the
+factory with 96 KB selected. At its first start, before the screen lights up, PocketFox selects 224 KB (a setting
+inside the processor) and restarts once; you only see the start a moment later than usual. If that does not work,
+the screen says <i>PocketFox memory error</i>, with what failed (after 10 tries): press <kbd>OK</kbd> to try
+again.</p>
+</div></div>
+<div class="side"><img class="screen" src="img/screens/memtool.png" alt="The memory tool's screen"><div>
+<p id="back"><b>Going back to the original firmware.</b> The original firmware was made for 96 KB, so set it back
+first: on <a href="install.html">Install</a>, press <b>Install the memory tool</b> (the page takes it from the newest
+release it offers). It puts a small program on the radio that
+selects 96 KB and then says <i>Now you may install stock firmware back</i>. Then install the manufacturer's firmware
+file with the manufacturer's update tool, as for any update. The bootloader, the read protection and the radio's
+factory calibration are never changed. To use PocketFox again, install it as above.</p>
+</div></div>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

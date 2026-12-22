@@ -23,8 +23,12 @@
 - Names and titles that belong together are written the same way everywhere (screens, web page, docs, console),
   punctuation included: `PocketFox memory tool`, `PocketFox memory error` (no colon after PocketFox). Before adding
   a title, look at the existing ones and copy their pattern; after a change, grep for the old spelling.
-- Every user-visible change goes into CHANGELOG.md. The version base is `project(... VERSION x.y.z)` in
-  CMakeLists.txt; builds add the commit and `-dirty` (cmake/version.cmake).
+- Every user-visible change goes into CHANGELOG.md. The version is `project(... VERSION x.y.z)` in CMakeLists.txt
+  plus `PF_PRERELEASE` ("rc1": `x.y.z-rc1`, a release candidate; `tools/version.sh` prints it); builds add the
+  commit and `-dirty` (cmake/version.cmake).
+- The manual is a page per topic (`docs/manual*.html`); `docs/js/manual.js` lists the pages (the side menu and
+  previous / next) and sends old `manual.html#anchor` links on to the page that has the anchor now. A new page goes
+  into that list; a moved anchor into its `MOVED` map.
 - After a UI change run `sim/build.sh` and commit the new `docs/img/screens/*.png`; text must fit 30 columns.
 
 ## Replies to the maintainer (2026-12-22)
@@ -109,7 +113,8 @@
   section) when asked, but do not run `tools/release.sh`.
 - **Docs update** (web page and documentation only, no release), when the maintainer asks for one:
   1. Fix the text on `dev`: `docs/` and documentation files (`*.md`, never `CHANGELOG.md`), nothing in `src/`.
-     Text must describe the released firmware, not unreleased changes on `dev`.
+     Text must describe the released firmware (the newest release, a release candidate included), not unreleased
+     changes on `dev`.
      Commit on `dev` and push.
   2. Put the same files on `main`, as a commit on top of the last one (fast-forward, never force):
      ```sh
@@ -124,7 +129,8 @@
      ```
   3. The push starts `release.yml`, which for a "Docs update" skips the firmware and runs only its `site` job (the
      same one a release uses): the web page (GitHub Pages) is always published from `main`, never from `dev`, with
-     the latest release's firmware (refused if `src/` differs from that release). Check the run and the live page.
+     the releases' firmware (`tools/site.sh`: the latest stable and a newer release candidate; refused if `src/`
+     differs from the newest release). Check the run and the live page.
      The next `tools/release.sh` still squashes `dev` on top of it.
 - Library versions are pinned in `tools/fetch_deps.sh`; change a pin only on purpose, in its own commit.
 - CI must stay green: no compiler warnings in our code, the simulator renders, `reuse lint` passes.

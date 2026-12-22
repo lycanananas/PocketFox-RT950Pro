@@ -1,0 +1,9 @@
+{
+  "name": "pocketfox-web-tests",
+  "private": true,
+  "description": "Web page tests (tests/web/README.md)",
+  "license": "GPL-3.0-only",
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety and troubleshooting - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>Safety and troubleshooting</h1>
+
+<h2 id="safety">Transmitting safely</h2>
+<ul>
+  <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
+  <li>Every mode has a TX time limit (TOT). Fixed: FT8 15 s (a message lasts about 13 s), FT4 7 s, a tune signal 30 s. Set in Settings (30 s to 10 minutes): CW 1 minute and FM 3 minutes by default.</li>
+  <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one, except in the FM
+    app (voice).</li>
+  <li>The firmware never writes the radio's factory calibration. In the processor's option bytes it changes only the RAM
+  size (224 KB); the memory tool sets it back.</li>
+</ul>
+
+<h2 id="trouble">Troubleshooting</h2>
+<p>Questions about why the radio works the way it does (sensitivity, bands, calibration) are answered in the
+<a href="index.html#faq">FAQ</a>.</p>
+<table>
+  <tr><th>Problem</th><th>Try</th></tr>
+  <tr><td>Nothing decodes, clock is yellow</td><td>Set the clock: GPS, the Workbench, or Settings, General, Clock.</td></tr>
+  <tr><td>Nothing decodes, clock is green</td><td>Antenna? Band open? Look at the waterfall for traces. Check the clock
+    against a time source: FT8 needs it right within a second.</td></tr>
+  <tr><td>"TX: set your callsign"</td><td>Set your callsign in the menu.</td></tr>
+  <tr><td>"TX: message not encodable"</td><td>FT8 has room for only one long (non-standard) callsign per
+    message: a QSO between two such calls can't be made.</td></tr>
+  <tr><td>"RX only below 18 MHz"</td><td>The band or Custom frequency is below 18 MHz: the radio only receives there.</td></tr>
+  <tr><td>"RX only: not an amateur band"</td><td>The Custom frequency is outside the amateur bands.</td></tr>
+  <tr><td>"no SSB patch: install again"</td><td>The firmware was installed without the receiver's SSB patch: install
+    it again with the Install page or <code>tools/flash.py</code>, which add it.</td></tr>
+  <tr><td>Screen dark after an interrupted update</td><td>The radio waits in its bootloader: install again.</td></tr>
+  <tr><td>The Workbench can't connect</td><td>Use Firefox 151+ or a Chromium-based browser on a computer; close other programs using the
+    port; on Linux your user needs access to the serial port (group <code>dialout</code> or <code>uucp</code>).</td></tr>
+</table>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

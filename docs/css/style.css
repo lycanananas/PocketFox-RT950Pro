@@ -195,6 +195,21 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px
 
 .toc { columns: 2; font-size: 15px; }
 
+/* manual: the pages' menu at the side, previous / next at the end */
+.wrap.manual { max-width: 1200px; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 28px; align-items: start; }
+.mnav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; font-size: 15px;
+  border-right: 1px solid var(--line); padding: 12px 14px 12px 0; }
+.mnav b { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+.mnav a { color: var(--muted); text-decoration: none; padding: 3px 8px; border-radius: 6px; }
+.mnav a:hover { color: var(--ink); }
+.mnav a[aria-current="page"] { color: var(--ink); background: var(--card2); border-left: 3px solid var(--accent); }
+.mpager { display: flex; justify-content: space-between; gap: 16px; margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); }
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 14px 0; }
+.apps a { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; text-decoration: none; color: var(--ink); }
+.apps a:hover { border-color: var(--accent); }
+.apps a b { color: var(--accent); }
+.apps a span { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
+
 /* radio screenshots (rendered by sim/build.sh from the firmware's own UI code) */
 .shots { display: grid; grid-template-columns: repeat(auto-fill, 252px); justify-content: center; gap: 22px 18px; margin: 16px 0; }
 figure { margin: 0; }
@@ -205,6 +220,11 @@ figure img, img.screen {
 figure figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; max-width: 240px; }
 .side { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
 .side > div { flex: 1; min-width: 280px; }
+@media (max-width: 860px) {
+  .wrap.manual { grid-template-columns: 1fr; }
+  .mnav { position: static; flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--line); padding: 0 0 10px; }
+  .mnav b { width: 100%; }
+}
 @media (max-width: 640px) {
   .fields { grid-template-columns: 1fr; }
   .fields .hint { grid-column: 1; }

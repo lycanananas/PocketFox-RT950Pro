@@ -57,9 +57,9 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
   `0`; messages to and from you always show), QSO screen, detail view (distance, azimuth), settings (text typed as on
   a phone), status, About, and a help screen for each screen (key `#`). The LED is green on RX and red on TX.
 - **Web pages** ([docs/](docs/), https://lycanananas.github.io/PocketFox-RT950Pro/), desktop browsers with Web
-  Serial: **Install** (flasher, and a backup of the radio's factory data from its SPI flash) and **Workbench** (QSO
-  log as ADIF, settings, console). With a manual that shows
-  every screen.
+  Serial: **Install** (the stable release or the release candidate, a backup of the radio's factory data from its
+  SPI flash, the memory tool) and **Workbench** (every setting, the FM memories with CSV, the QSO log: edit, add,
+  ADIF; console). With a manual, a page per app, that shows every screen.
 - **Debug console** on the programming cable (115200 8N1). Type `help` for the command list, `get` for all settings.
 
 **Status: beta.** See [CHANGELOG.md](CHANGELOG.md) for the version and what changed. Builds carry the git commit in

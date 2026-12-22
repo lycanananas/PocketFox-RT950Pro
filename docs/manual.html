@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manual - PocketFox</title>
+<title>Manual - PocketFox manual</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -15,75 +15,39 @@
   <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
 </div></header>
 
-<main><div class="wrap">
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
 <h1>Manual</h1>
-<p class="muted">PocketFox firmware for the RT-950 Pro, by Adrian Grzeca, SQ5FOX (Lycanananas).</p>
+<p class="lead muted">The manual for PocketFox 1.0.0-rc1 on the RT-950 Pro. Start here, then open the app you use.</p>
 
-<div class="card toc">
-  <a href="#need">1. What you need</a><br>
-  <a href="#install">2. Installing and going back</a><br>
-  <a href="#first">3. First start</a><br>
-  <a href="#screens">4. Screens and keys</a> (<a href="#typing">Typing text</a>)<br>
-  <a href="#qso">5. Making QSOs</a><br>
-  <a href="#menu">6. Settings</a><br>
-  <a href="#freq">7. Bands and frequencies</a> (<a href="#ft4">FT4</a>, <a href="#wspr">WSPR</a>)<br>
-  <a href="#cal">8. Calibration and clock</a><br>
-  <a href="#log">9. QSO log</a><br>
-  <a href="#tune">10. Tune signal</a><br>
-  <a href="#hfrx">11. HF receiver</a> (<a href="#cw">CW</a>, <a href="#fm">FM</a>)<br>
-  <a href="#safety">12. Transmitting safely</a><br>
-  <a href="#trouble">13. Troubleshooting</a><br>
-  <a href="#console">14. Cable console</a><br>
-  <a href="index.html#faq">FAQ</a>
-</div>
-
-<h2 id="need">1. What you need</h2>
+<div class="side"><img class="screen" src="img/screens/home.png" alt="Home: the app tiles"><div>
+<p>PocketFox is firmware for the RT-950 Pro for weak-signal work and for taking the radio out (POTA, SOTA): FT8 and
+FT4 that make QSOs and log them by themselves, CW with a keyer and a decoder, FM with two VFOs and memories, an HF
+receiver for AM and SSB, and a QSO log. No computer or phone is needed once it is installed.</p>
+<p>After the start screen the radio shows <b>Home</b>: one tile per app, each with its number key in the corner.
+<kbd>1</kbd>-<kbd>9</kbd> opens a tile, or the knob and <kbd>OK</kbd>. One mode app runs at a time; its tile shows
+its frequency, and each app comes back as you left it.</p>
+</div></div>
+<h2 id="need">What you need</h2>
 <ul>
   <li>An RT-950 Pro and its USB programming cable.</li>
-  <li>An antenna for 10 m or 12 m, where the radio works best. FT8 is also transmitted on 17 m and 15 m (which may
-    work worse), and the radio receives from 1.8 to 30 MHz (160 m to 10 m, or a Custom frequency; below 18 MHz receive only and
-    untested). FT8, FT4 and WSPR also run on 2 m and 70 cm (an antenna for that band).</li>
+  <li>An antenna for the band you use. On HF the radio works best on 12 m and 10 m; it transmits on 17, 15, 12 and
+    10 m (17 m and 15 m may work worse) and receives from 150 kHz to 30 MHz. FT8, FT4, CW and FM also run on 2 m and
+    70 cm, FM on 10 m too.</li>
   <li>A computer with a Web Serial browser for <a href="install.html">Install</a> and the
     <a href="workbench.html">Workbench</a>: Firefox 151 or newer, or a
     Chromium-based browser 89 or newer (or Python for the command line tools).</li>
   <li>An amateur radio licence to transmit.</li>
 </ul>
-<p>FT8 is a digital mode: stations take turns in 15-second slots, and each message is short (callsigns, a locator,
-a signal report). The radio does everything itself: it listens, decodes, shows what it hears and answers.</p>
 
-<h2 id="install">2. Installing and going back</h2>
-<p>Open <a href="install.html">Install</a>, press <b>Connect</b>, choose the cable's port, pick the latest release
-(or a firmware file you built) and press <b>Install</b>. The page adds the receiver's SSB patch, which the radio
-needs to receive FT8 and which is not part of PocketFox: it downloads it from the PU2CLR library once and keeps it
-in the browser, or takes it from a file. If the radio runs other firmware, turn it off and on when asked: its built-in bootloader
-listens for a moment at every power-on.</p>
-<p>Then, on the same page, <b>back up the factory data</b>: the radio's calibration (4 KB, a few seconds) or the
-whole SPI flash (4 MB, about 9 minutes). PocketFox only reads that flash, but the copy lets you restore the radio
-if anything else ever overwrites it.</p>
-<div class="note warn"><b>Keep the backup safe:</b> copy the <code>.bin</code> and <code>.txt</code> somewhere other than this computer too (a USB stick, cloud storage). The calibration belongs to your radio alone: another radio's file will not do, and it cannot be downloaded anywhere.</div>
-<p>Without a browser, the same install and backup work from a terminal: see the
-<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
-<div class="side"><img class="screen" src="img/screens/memory-error.png" alt="The memory error screen"><div>
-<p><b>224 KB of RAM.</b> PocketFox runs only with 224 KB of RAM. The radio's processor has it, but leaves the
-factory with 96 KB selected. At its first start, before the screen lights up, PocketFox selects 224 KB (a setting
-inside the processor) and restarts once; you only see the start a moment later than usual. If that does not work,
-the screen says <i>PocketFox memory error</i>, with what failed (after 10 tries): press <kbd>OK</kbd> to try
-again.</p>
-</div></div>
-<div class="side"><img class="screen" src="img/screens/memtool.png" alt="The memory tool's screen"><div>
-<p><b>Going back to the original firmware.</b> The original firmware was made for 96 KB, so set it back first: on
-<a href="install.html">Install</a>, press <b>Install the memory tool</b>. It puts a small program on the radio that
-selects 96 KB and then says <i>Now you may install stock firmware back</i>. Then install the manufacturer's firmware
-file with the manufacturer's update tool, as for any update. The bootloader, the read protection and the radio's
-factory calibration are never changed. To use PocketFox again, install it as above.</p>
-</div></div>
 
-<h2 id="first">3. First start</h2>
+<h2 id="first">First start</h2>
 <ol>
   <li>The start screen shows for a moment, then Home: the app tiles, each with its key (1-9) in the corner. Nothing
     runs until you open an app; each app comes back as you left it (band, frequency, mode).</li>
   <li>Open the <b>Settings</b> tile (key <kbd>8</kbd>), or hold <kbd>OK</kbd> on Home. Set <b>Callsign</b> and <b>Locator</b>: press
-    <kbd>OK</kbd> on the item, type it (<a href="#typing">Typing text</a>), finish with <kbd>OK</kbd>. <kbd>BACK</kbd> leaves the menu and saves. (Or set
+    <kbd>OK</kbd> on the item, type it (<a href="manual-basics.html#typing">Typing text</a>), finish with <kbd>OK</kbd>. <kbd>BACK</kbd> leaves the menu and saves. (Or set
     them in the Workbench.)</li>
   <li>Set the clock: turn on <b>Settings, General, GPS</b> (outdoors, with a view of the sky), or connect the Workbench once
     after power-on (it sets the clock automatically), or set it by hand in <b>Settings, General, Clock</b>. FT8 needs the clock right to within about a second. Without it nothing decodes, and the status line shows
@@ -92,629 +56,27 @@ factory calibration are never changed. To use PocketFox again, install it as abo
     red), then decodes.</li>
 </ol>
 
-<h2 id="screens">4. Screens and keys</h2>
-<p>Press <kbd>#</kbd> on any screen for the keys of that screen. The two lines at the bottom always show the keys
-you need there. These keys work on most screens (the FM app gives the side keys its own jobs: <a href="#fm">FM</a>):</p>
-<table>
-  <tr><th>Key</th><th>Does</th></tr>
-  <tr><td><kbd>PTT</kbd></td><td>Stop: a transmission on the air stops at once, a message waiting for its slot is
-    cancelled (TX off), and the tune signal stops. It never starts a transmission, except in the FM app, where it
-    is the microphone key (<a href="#fm">FM</a>).</td></tr>
-  <tr><td><kbd>BACK</kbd></td><td>Back (it does not touch TX, so leaving the menu never stops a QSO).</td></tr>
-  <tr><td><kbd>OK</kbd> held</td><td>The settings of the app that runs: FT8 / FT4, CW or FM (with another app
-    running, or none: all settings). <kbd>BACK</kbd> there returns to the screen you came from.</td></tr>
-  <tr><td><kbd>V/M</kbd></td><td>Status screen (not on Home, in the menu or in FM, where it switches VFO and memory);
-    <kbd>BACK</kbd> or <kbd>V/M</kbd> returns to the screen it was opened from.</td></tr>
-  <tr><td><kbd>#</kbd></td><td>Help for the current screen (every screen, Home and the apps too).</td></tr>
-  <tr><td>Side key 1 held</td><td>Calibrate now, in FT8, FT4 and CW (when a QSO is sending: at the start of a slot it
-    does not send in).</td></tr>
-  <tr><td>Side key 2</td><td>FT8 / FT4: CQ slot, 1st (even) / 2nd (odd). A CQ being called moves to the other slot at once; the
-    choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change. CW:
-    the messages; FM: the squelch.</td></tr>
-</table>
-<p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
-anything else. What the number keys do depends on the screen; <kbd>#</kbd> shows it.</p>
-<p>The LED is green while receiving and red while transmitting.</p>
-
-<h3 id="typing">Typing text</h3>
-<p>Every text field (callsign, locator, a Custom frequency, an FM memory's name) is typed the same way. The
-underlined character is where the cursor is.</p>
-<table>
-  <tr><th>Key</th><th>Does</th></tr>
-  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Letters as on a phone: each key gives its letters in turn, pressed again
-    within a second (<kbd>2</kbd> A B C 2, <kbd>7</kbd> P Q R S 7, <kbd>1</kbd> 1 - / ., <kbd>0</kbd> space 0). Only
-    what the field takes is offered: a callsign has no space, <kbd>-</kbd> or <kbd>.</kbd>, a frequency only digits
-    (each press a new digit). Another key, or <kbd>RIGHT</kbd>, keeps the letter (two letters on one key:
-    <kbd>2</kbd> <kbd>RIGHT</kbd> <kbd>2</kbd> is AA). A letter replaces the one under the cursor.</td></tr>
-  <tr><td>Knob, <kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Step the character under the cursor through all the field
-    takes.</td></tr>
-  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Move the cursor.</td></tr>
-  <tr><td><kbd>*</kbd></td><td>Delete the character before the cursor (a Custom frequency and the clock keep their
-    digits in place: <kbd>*</kbd> moves back one).</td></tr>
-  <tr><td><kbd>OK</kbd> / <kbd>BACK</kbd></td><td>Done / cancel. A callsign, locator or Custom frequency changes only
-    on <kbd>OK</kbd>; <kbd>BACK</kbd> leaves the old one.</td></tr>
-</table>
-<p>A locator has 4 or 6 characters (JO90 or JO90AB); FT8 and FT4 messages carry its first 4. A field opens with the
-cursor after the text (a Custom frequency: on its first digit). Example: SP9ABC is
-<kbd>7</kbd><kbd>7</kbd><kbd>7</kbd><kbd>7</kbd> <kbd>RIGHT</kbd> <kbd>7</kbd> <kbd>9</kbd><kbd>9</kbd><kbd>9</kbd><kbd>9</kbd><kbd>9</kbd>
-<kbd>2</kbd> <kbd>RIGHT</kbd> <kbd>2</kbd><kbd>2</kbd> <kbd>RIGHT</kbd> <kbd>2</kbd><kbd>2</kbd><kbd>2</kbd>.</p>
-
-<h3>Receive screen</h3>
-<div class="side"><img class="screen" src="img/screens/rx.png" alt="Receive screen"><div>
-<p>The top line shows the band, the frequency, TX when transmitting, and the clock (green: set, yellow: not set).
-Below: the signal level (its colour says how loud the band noise is), the calibration and the clock offset; a progress bar for the
-current 15-second slot; a small waterfall (while you transmit it stays dark, with one line where you send); and the list of messages, newest at the bottom, grouped by slot. Each line
-shows the signal in dB, the audio frequency and the text. Green lines are CQ calls, red ones are addressed to you,
-yellow ones are what you sent. The line above the keys says what you transmit next and when (for example
-<i>DL1ABC msg 1 in 12s</i>), or <i>TX off</i>.</p>
-<p>Everything for a QSO happens on this screen: you stay on the list while you call CQ or reply.</p>
-<table>
-  <tr><th>Key</th><th>Does</th></tr>
-  <tr><td><kbd>UP</kbd> <kbd>DOWN</kbd>, knob</td><td>Select a message.</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>Reply to the selected message (see <a href="#qso">QSOs</a>).</td></tr>
-  <tr><td><kbd>*</kbd></td><td>Call CQ.</td></tr>
-  <tr><td><kbd>0</kbd></td><td>Filter: all messages / CQ calls only (messages to and from you always show).</td></tr>
-  <tr><td><kbd>RIGHT</kbd></td><td>Details of the selected message.</td></tr>
-  <tr><td><kbd>LEFT</kbd></td><td>QSO screen.</td></tr>
-  <tr><td><kbd>A/B/C</kbd></td><td>Next band (a note on the screen shows which).</td></tr>
-  <tr><td><kbd>BACK</kbd></td><td>Unselect.</td></tr>
-  <tr><td><kbd>1</kbd></td><td>Big waterfall, the cursor on your TX freq: knob, then <kbd>OK</kbd> (also on the QSO screen).</td></tr>
-  <tr><td><kbd>3</kbd></td><td>TX freq back to auto: a free spot now (also on the QSO screen).</td></tr>
-</table>
-<p>The top line also shows the battery, as a percentage or a voltage (menu <b>Battery</b>): green, yellow below
-40 %, red below 15 %.</p>
-</div></div>
-
-<h3>Message screen</h3>
-<div class="side"><img class="screen" src="img/screens/detail.png" alt="Message screen"><div>
-<p>Opened with <kbd>RIGHT</kbd> on a selected message. Time, signal, timing offset, audio and radio frequency, the
-sender's callsign and locator, distance and bearing. <kbd>OK</kbd> replies to the station (see below),
-<kbd>BACK</kbd> goes back.</p>
-</div></div>
-
-<h3>Waterfall screen</h3>
-<div class="side"><img class="screen" src="img/screens/waterfall.png" alt="Waterfall screen"><div>
-<p>Key <kbd>1</kbd> on the receive or QSO screen. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
-free spot, the red one is where you transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd>
-faster); <kbd>OK</kbd> fixes your TX freq there; <kbd>BACK</kbd> goes back.</p>
-</div></div>
-
-<h3>QSO screen</h3>
-<div class="side"><img class="screen" src="img/screens/qso.png" alt="QSO screen"><div>
-<p>Opened with <kbd>LEFT</kbd> on the receive screen. The six messages of a QSO with the next one marked, the
-reports, your TX freq and slot, and the automation state. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose the next message,
-<kbd>OK</kbd> turns TX on or off, <kbd>BACK</kbd> goes back.</p>
-</div></div>
-
-<h3>Status screen</h3>
-<div class="side"><img class="screen" src="img/screens/status.png" alt="Status screen"><div>
-<p><kbd>V/M</kbd> opens it from any screen except the menu and the Clock screen; <kbd>V/M</kbd> or
-<kbd>BACK</kbd> goes back to the receive screen. <kbd>OK</kbd> calibrates the frequency now (three short,
-low-power keys).</p>
-</div></div>
-<table>
-  <tr><th>Line</th><th>What it shows</th></tr>
-  <tr><td>Frequency calibration</td><td>One line per band the radio can calibrate (17, 15, 12, 10 m, and the Custom frequency in use, or Custom 1): the
-    correction in Hz and when it was measured (UTC). <i>--</i>: not calibrated since power-on. The receive-only bands
-    below 18 MHz are not listed: they use the correction of a band above 18 MHz.</td></tr>
-  <tr><td>Clock</td><td>Set or not, and how far decoded stations are off on average (should stay within a few tenths
-    of a second).</td></tr>
-  <tr><td>Decoded</td><td>The last slot: messages decoded, of how many candidates, and how long the decoder took.</td></tr>
-  <tr><td>Signal</td><td>The signal level (see <a href="#signal">below</a>) and the audio level into the processor
-    (about 200 is right).</td></tr>
-  <tr><td>clip, gap, err, late</td><td>Audio problems since power-on: samples at the limit (too loud), lost
-    samples, read errors, slots decoded late. All should stay at or near 0.</td></tr>
-  <tr><td>TX last</td><td>When the last transmission started and how long it lasted.</td></tr>
-  <tr><td>Cal err</td><td>The three readings of the last calibration, in Hz; they should agree within a few Hz.</td></tr>
-  <tr><td>Memory</td><td>Free memory now and the lowest so far.</td></tr>
-  <tr><td>Battery</td><td>Voltage and percentage.</td></tr>
-  <tr><td>last line</td><td>The last error (a refused transmission, a calibration that heard no tone), or <i>no
-    errors</i>.</td></tr>
-</table>
-<p id="signal"><b>The signal level reads high.</b> It is the receiver chip's own reading and it is not calibrated. On the test radio it shows about &minus;45 dBm (S9+25) on
-plain band noise, where a calibrated receiver would show S3 or less. Use it to compare (antenna or none, one band
-against another, a noise source on or off), not as a real level; its colour likewise. Whether a station decodes
-depends on its own signal-to-noise ratio, which the decoded list shows.</p>
-<h3>Help</h3>
-<div class="side"><img class="screen" src="img/screens/help.png" alt="Help screen"><div>
-<p><kbd>#</kbd> shows the keys of the screen you are on, then the keys that work everywhere. <kbd>#</kbd> again goes
-back.</p>
-</div></div>
-
-<h2 id="qso">5. Making QSOs</h2>
-<p>A QSO is a short exchange of messages. Your radio sends one of six standard messages; on the QSO screen
-<kbd>UP</kbd>/<kbd>DOWN</kbd> choose one by hand:</p>
-<table>
-  <tr><th>No.</th><th>Example</th><th>Means</th></tr>
-  <tr><td>6</td><td><code>CQ SP9ABC JO90</code></td><td>CQ: calling anyone</td></tr>
-  <tr><td>1</td><td><code>DL1ABC SP9ABC JO90</code></td><td>Calling DL1ABC, my locator</td></tr>
-  <tr><td>2</td><td><code>DL1ABC SP9ABC -05</code></td><td>Your signal report</td></tr>
-  <tr><td>3</td><td><code>DL1ABC SP9ABC R-05</code></td><td>Got yours, here is mine</td></tr>
-  <tr><td>4</td><td><code>DL1ABC SP9ABC RR73</code></td><td>Got it, thanks, bye</td></tr>
-  <tr><td>5</td><td><code>DL1ABC SP9ABC 73</code></td><td>Bye</td></tr>
-</table>
-<p>With <b>Auto reply</b> on (the default), the radio picks the next message itself from what it receives and
-transmits in every other slot until the QSO is done. If the other station's message is decoded only after your transmission started, the radio
-changes the rest of what it is sending to the right answer (in a QSO the messages differ only near their end). <kbd>PTT</kbd> turns TX off from any screen: a transmission on the air stops at once, and a message
-waiting for its slot (the yellow line above the keys) is cancelled. Every few seconds that line itself says so (<i>PTT stops TX ; TX in 12s</i>, <i>PTT stops TX ; 7s left</i>), on every screen. <kbd>OK</kbd> on the QSO screen also turns TX
-on and off.</p>
-<div class="shots">
-  <figure><img src="img/screens/tx-stop.png" alt="The menu while transmitting: the red TX line says PTT stops TX">
-    <figcaption>Transmitting, here with the menu open: the red line says how to stop.</figcaption></figure>
-  <figure><img src="img/screens/tx-cancel.png" alt="A message waiting for its slot: the yellow line says PTT stops TX">
-    <figcaption>A message waiting for its slot: <kbd>PTT</kbd> stops it before it goes out.</figcaption></figure>
+<h2 id="apps">The apps</h2>
+<div class="apps">
+  <a href="manual-ft8.html"><b>1 FT8, 2 FT4</b><span>Decode, call CQ, answer, finish the QSO and log it by itself. HF 17-10 m (receive down to 160 m), 2 m, 70 cm.</span></a>
+  <a href="#wspr"><b>3 WSPR</b><span>Not in this version (a grey tile).</span></a>
+  <a href="manual-cw.html"><b>4 CW</b><span>Receiver with a decoder and waterfall, keyer, paddle, messages. HF, 2 m, 70 cm.</span></a>
+  <a href="manual-fm.html"><b>5 FM</b><span>Voice FM: VFO A on 2 m, VFO B on 70 cm or 10 m, sub-tones, repeaters, 16 memories a band.</span></a>
+  <a href="manual-hfrx.html"><b>6 HF RX</b><span>AM, USB and LSB from 150 kHz to 30 MHz, with filters. Receive only.</span></a>
+  <a href="manual-log.html"><b>7 Log</b><span>Every QSO, with a form to add one by hand. ADIF from the Workbench.</span></a>
+  <a href="manual-settings.html"><b>8 Settings</b><span>Callsign, locator, region, power, then a group per app, General and Advanced.</span></a>
+  <a href="manual-basics.html"><b>Keys</b><span>What every screen shares: PTT stops TX, # help, typing text, the status screen.</span></a>
+  <a href="manual-workbench.html"><b>Workbench</b><span>From a computer: settings, FM memories, the log, the console.</span></a>
 </div>
-
-<h3>Calling CQ</h3>
-<div class="side"><img class="screen" src="img/qso.gif" alt="Animated QSO after a CQ"><div>
-<p>Press <kbd>*</kbd>. The radio calls CQ every other slot. When several stations answer in the same slot, it picks
-one by <b>Pick caller</b>: <i>best</i> (far away and strong enough to finish; stations you already worked come
-last), <i>farthest</i>, <i>strongest</i> or <i>first decoded</i>. To choose yourself, select a red line addressed to
-you and press <kbd>OK</kbd>.</p>
-<p>With <b>After QSO: call CQ again</b>, the radio goes back to CQ after each QSO that answered your CQ. If nobody
-answers, CQ continues until the <b>Idle stop</b>.</p>
-</div></div>
-
-<h3>Answering a CQ</h3>
-<p>Select a green CQ line and press <kbd>OK</kbd>. The radio sends message 1 in the other station's opposite slot
-and carries on.</p>
-<p>That slot is usually the one already running when the CQ appears on the list. The radio still transmits in it:
-it starts at once, in step with the slot, and leaves out the part of the message that is already past, as if the
-message had started on time. The other station often still decodes such a late reply; if not, the radio repeats
-the full message in your next slot. The line above the keys shows <i>now</i> or the seconds until it goes out.
-A message that is a little late (up to half a second) goes out whole.</p>
-
-<h3>Calling a station that is busy in a QSO</h3>
-<p>Select one of its messages, for example <code>DL1ABC G4ABC -09</code>, and press <kbd>OK</kbd>. The radio
-calls the station that <i>sent</i> it (G4ABC, the second callsign), not the one it was sent to. It repeats your
-call until G4ABC answers you or 6 tries pass.</p>
-
-<h3>Long and compound callsigns</h3>
-<p>Calls like <code>SP9ABC/P</code> or <code>3DA0ABC</code> fit a normal FT8 message. Longer or compound ones, like
-<code>PJ4/SP9ABC</code> or <code>SP9ABC/MM</code>, do not: FT8 then sends the long call in full in the messages
-without a report (CQ, the first call, RR73, 73) and as a short code in the ones with a report. On screen the code
-shows as the call in angle brackets, <code>&lt;PJ4/SP9ABC&gt;</code>, or as <code>&lt;...&gt;</code> while the
-radio has not yet heard that call in full. The radio does this by itself; the protocol has two limits:</p>
-<ul>
-  <li>With a long call of your own, your CQ carries no locator and no CQ type (DX, POTA...).</li>
-  <li>Two long calls can't be in one QSO.</li>
-</ul>
-
-<h3>When does it stop?</h3>
-<ul>
-  <li>The QSO ends after 73, or after your RR73 was sent twice. It is then written to the log.</li>
-  <li>The same message 6 times with no answer: TX off (or back to CQ, see above). A reply that started very late
-    (most of it left out) does not count.</li>
-  <li><b>Idle stop</b> (default 6 minutes): no key pressed and no progress in a QSO for that long.</li>
-</ul>
-
-<h2 id="menu">6. Settings</h2>
-<div class="side"><img class="screen" src="img/screens/menu.png" alt="Settings menu"><div>
-<p>The <b>Settings</b> tile on Home opens all of them; <kbd>OK</kbd> held in an app opens that app's group (FT8 / FT4,
-CW, FM), and <kbd>BACK</kbd> there returns to the app. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose, <kbd>OK</kbd> or <kbd>RIGHT</kbd> changes,
-<kbd>LEFT</kbd> changes back, <kbd>BACK</kbd> goes back and, from the first page, leaves and saves. The line under
-the title explains the selected item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
-<p>The first page has what every mode uses; the rest is in five groups: <b>FT8 / FT4</b>, <b>CW</b>, <b>FM</b>,
-<b>General</b> and <b>Advanced</b>.</p>
-</div></div>
-<table>
-  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Callsign</td><td></td><td>Yours. Without it the radio does not transmit.</td></tr>
-  <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator (6 characters work too). With
-    <b>GPS</b> on <i>time+locator</i> the GPS keeps it.</td></tr>
-  <tr><td>Region</td><td>IARU 1, 2, 3</td><td>The band plan: where the radio may transmit.</td></tr>
-  <tr><td>TX power</td><td>Low, Medium, High</td><td>One for all modes (FT8, FT4, WSPR, CW, FM, the tune signal):
-    the radio's own factory levels (High is full power).</td></tr>
-  <tr><td>FT8 / FT4, CW, FM, General, Advanced</td><td></td><td>The groups below.</td></tr>
-  <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
-</table>
-<div class="side"><img class="screen" src="img/screens/menu-ft8.png" alt="FT8 / FT4 settings"><div>
-<p><b>FT8 / FT4</b>: the frequency, and how you call and answer.</p>
-</div></div>
-<table>
-  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Frequency</td><td>160 m ... 10 m, 2 m, 70 cm, Custom 1-4</td><td>The FT8 (or FT4) frequency of a band, or one of
-    yours (the Custom ones not used are passed over). 160 m to 20 m receive only (<i>RX only below 18 MHz</i> shows).
-    2 m (144.174 MHz) and 70 cm (432.174 MHz) receive and transmit on the BK4829 chip (both sidebands: a signal
-    mirrored below the dial is heard too) and need no calibration. The radio changes over (and calibrates) when you
-    leave the menu.</td></tr>
-  <tr><td>Custom freqs</td><td></td><td>Your own dial frequencies, Custom 1 to 4 (see below).</td></tr>
-  <tr><td>TX freq</td><td>auto, 200-2400 Hz</td><td>How far above the dial frequency you transmit. Auto picks a free spot.</td></tr>
-  <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
-  <tr><td>CQ slot</td><td>the next one, 1st (even), 2nd (odd)</td><td>Which slot your CQ goes in. Side key 2 switches 1st / 2nd.</td></tr>
-  <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
-  <tr><td>After QSO</td><td>stop, call CQ again</td><td>For QSOs that answered your CQ.</td></tr>
-  <tr><td>Auto reply</td><td>on, off</td><td>Off: you choose every message yourself.</td></tr>
-  <tr><td>Idle stop</td><td>off, 2-30 min</td><td>TX stops after this long without activity.</td></tr>
-</table>
-<div class="side"><img class="screen" src="img/screens/menu-custom.png" alt="Custom frequencies"><div>
-<p><b>Custom freqs</b>: up to four dial frequencies of your own, 1800-30000 kHz, typed digit by digit (<a href="#typing">Typing text</a>). Custom 1 is
-always set; 0 makes Custom 2-4 <i>not used</i> (not the one in use). A frequency you type becomes the one in use
-when you leave the menu. Below 18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</p>
-</div></div>
-<div class="side"><img class="screen" src="img/screens/menu-cw.png" alt="CW settings"><div>
-<p><b>CW</b>: how the <a href="#cw">CW</a> app receives.</p>
-</div></div>
-<table>
-  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Pitch</td><td>400-800 Hz</td><td>The tone a station on your frequency is heard at (600 by default).</td></tr>
-  <tr><td>Filter</td><td>500 Hz, 1.0, 1.2, 2.2, 3.0 kHz</td><td>The receiver's audio filter in CW (500 Hz by
-    default). The CW waterfall is as wide as the filter.</td></tr>
-  <tr><td>TOT</td><td>30 s - 10 min</td><td>The longest single transmission (1 minute by default).</td></tr>
-</table>
-<div class="side"><img class="screen" src="img/screens/menu-fm.png" alt="FM settings"><div>
-<p><b>FM</b>: the selected VFO's channel and squelch, and the microphone (see <a href="#fm">FM</a>).</p>
-</div></div>
-<div class="side"><img class="screen" src="img/screens/menu-general.png" alt="General settings"><div>
-<p><b>General</b>: the clock, the tune signal and the display.</p>
-</div></div>
-<table>
-  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
-  <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
-    your locator too (see <a href="#cal">Calibration and clock</a>). Off by default.</td></tr>
-  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
-  <tr><td>Signal</td><td>dBm, S units</td><td>The signal level on the receive screen (S9 = &minus;73 dBm). It is the
-    receiver chip's own reading, not calibrated, and it reads far too high (<a href="#signal">why</a>). Its colour:
-    green S3 or less, yellow S4&ndash;S5, orange S6&ndash;S7, red S8 and up.</td></tr>
-  <tr><td>Battery</td><td>percent, voltage</td><td>How the top line shows the battery.</td></tr>
-  <tr><td>Backlight</td><td>on, off</td><td></td></tr>
-</table>
-<div class="side"><img class="screen" src="img/screens/menu-advanced.png" alt="Advanced settings"><div>
-<p><b>Advanced</b>: settings you rarely need.</p>
-</div></div>
-<table>
-  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Chip pref.</td><td>Si4732 (SSB), BK4829 (DSB)</td><td>The chip that receives from 18 to 30 MHz (below that
-    always the Si4732). Si4732 (the default): one sideband, the more sensitive one, but its clock drifts after each of
-    our transmissions, so the slot after it decodes fewer stations. BK4829: both sidebands, so about 2-3 dB more
-    noise, but it stays on frequency after we transmit; it is also our transmitter, so it needs no calibration.
-    The BK4829 receiver is experimental (see below). The screen explains it under the list.</td></tr>
-  <tr><td>Drift fix</td><td>Costas, line, piecewise, off</td><td>How the decoder takes the receiver's drift out of
-    each slot before decoding (the Si4732 drifts after we transmit). Costas (the default): every FT8 message carries
-    the same sync pattern at its start, middle and end; the drift is the one that lines up these patterns best for
-    all stations in the slot together. After the first decodes, what is left is measured on those stations' own
-    tones and taken out before a second search. Line and piecewise: older methods, kept for tests. Off: no
-    correction.</td></tr>
-  <tr><td>Calibration</td><td>off, start, 15, 30, 60 min</td><td>Start: at start-up and 10 s after a band change. 15, 30, 60 min: that, and again every 15, 30 or 60 minutes. Off: only when you ask (side key 1 held). See <a href="#cal">Calibration and clock</a>.</td></tr>
-  <tr><td>RX gain</td><td>chip's AGC, per slot</td><td>Chip's AGC (the default): the receiver chip's own automatic gain, as in earlier versions; it is held while you transmit. Per slot (a test): the gain stays the same through each 15-second slot and is set between slots from the noise of the last one; it loses weak stations next to strong ones.</td></tr>
-  <tr><td>Console log</td><td>on, off</td><td>Prints decodes on the cable (for the Workbench's console).</td></tr>
-</table>
-<div class="note warn"><b>Chip pref. BK4829 is experimental.</b> The BK4829 is the radio's VHF/UHF chip; PocketFox uses
-  it as an HF receiver in a mode it was not made for. It hears both sidebands, so the noise from the other sideband
-  comes in too (about 2-3 dB less sensitive), and signals below the dial frequency show up on the waterfall as
-  mirror images (they are not decoded, but they add to the noise). It works from 18 to 30 MHz only, and it has been tested only on the bench, not on the air. Keep the
-  Si4732 for normal use; try the BK4829 if the slots after your own transmissions decode badly, and switch back if
-  it hears less.</div>
-
-<h3 id="clock">Clock screen</h3>
-<div class="side"><img class="screen" src="img/screens/clock-set.png" alt="Setting the clock by hand"><div>
-<p>Settings, General, <b>Clock</b>. The time in UTC (the <i>Z</i> after it), the date if known, who set the clock (the PC, hand,
-signals or GPS), how far off the decoded stations say it is, and the GPS: <i>off</i>, <i>no data</i>,
-<i>searching...</i>, or the satellites in use and the locator of the fix.</p>
-<ul>
-  <li><b>Set the time</b>, <kbd>OK</kbd>: date and time digits appear, the cursor on the hours. Type the digits
-    (<a href="#typing">Typing text</a>; <kbd>*</kbd> here only moves back). <b>The clock starts when you press <kbd>OK</kbd></b>:
-    set the seconds a little ahead of an exact clock and press <kbd>OK</kbd> on that second. <kbd>BACK</kbd>
-    cancels. Leave the date alone if you don't know it; then only the time is set.</li>
-  <li><b>Follow signals</b>: on keeps the clock in step with the stations it decodes.</li>
-</ul>
-</div></div>
-
-<h2 id="freq">7. Bands and frequencies</h2>
-<p>The presets are the usual FT8 frequencies: 17 m 18.100, 15 m 21.074, 12 m 24.915, 10 m 28.074 MHz, and for
-receiving only 160 m 1.840, 80 m 3.573, 60 m 5.357, 40 m 7.074, 30 m 10.136, 20 m 14.074 MHz. <kbd>A/B/C</kbd> and
-the menu go through them in order of frequency.
-<b>Custom 1</b> to <b>Custom 4</b> (Settings, Custom freqs) hold dial frequencies of your own from 1.8 to 30 MHz;
-<kbd>A/B/C</kbd> and the menu go through the ones set after 10 m.</p>
-<ul>
-  <li>Below 18 MHz (the presets 160 m to 20 m, or a Custom one) the radio only receives (the transmitter and the calibration are not built for it):
-    <i>RX only below 18 MHz</i> shows on the receive screen and while you choose the frequency, and replying or
-    calling CQ there shows the same note instead of starting a QSO. The
-    receiver's frequency correction there is the radio's default one (no calibration). Reception there is
-    untested and may be weak (the receiver's input is built for 12 m and 10 m).</li>
-  <li>The radio transmits FT8 only inside the amateur bands (17, 15, 12 and 10 m, 2 m and 70 cm). Elsewhere it only
-    receives, and the screen says so.</li>
-  <li>12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and
-    measurements.</li>
-</ul>
-
-<h3 id="ft4">FT4</h3>
-<p>The Home tile <b>FT4</b> (key <kbd>2</kbd>) runs the same app in FT4: slots of 7.5 s instead of 15, messages of 5 s.
-Everything else works as in FT8: the screens, keys, calling CQ and answering, the QSO log. The presets are then the
-FT4 frequencies: 17 m 18.104, 15 m 21.140, 12 m 24.919, 10 m 28.180 MHz (receive only: 80 m 3.575, 40 m 7.0475,
-30 m 10.140, 20 m 14.080), 2 m 144.170 MHz; 160 m, 60 m and 70 cm stay on the FT8 frequency. Switching between FT8 and FT4 asks first and
-starts the waterfall empty. FT4 needs stronger signals than FT8: it decodes down to about -14 dB (FT8 about -19).
-FT4 QSOs are exported in ADIF as <code>MODE MFSK</code>, <code>SUBMODE FT4</code>.</p>
-
-<h3 id="wspr">WSPR</h3>
-<p>The Home tile <b>WSPR</b> (key <kbd>3</kbd>, beta) listens for WSPR beacons: weak, slow signals that report a callsign,
-a locator and the transmit power. Each 2-minute period starts at an even UTC minute; about 114 s in, the radio decodes
-it and lists what it heard, newest first: the time, the strength in dB, the audio frequency in Hz and the message.
-Above the list a waterfall shows 1390-1610 Hz (where WSPR signals are heard) of the period so far, newest on top, a
-line a second.
-The clock must be right within about a second. <kbd>A/B/C</kbd> and <kbd>*</kbd> change band; the presets are then the
-WSPR frequencies: 160 m 1.8366, 80 m 3.5686, 60 m 5.2872, 40 m 7.0386, 30 m 10.1387, 20 m 14.0956, 17 m 18.1046,
-15 m 21.0946, 12 m 24.9246, 10 m 28.1246, 2 m 144.489, 70 cm 432.300 MHz. WSPR decodes down to about -26 dB. FT8 / FT4 and the
-automatic calibration pause meanwhile.</p>
-<p><b>Receive only (beta).</b> WSPR does not transmit in this firmware: a WSPR transmission needs the frequency
-held to well under 1 Hz for two minutes, more than the radio gives reliably. <kbd>BACK</kbd> goes to Home; WSPR keeps
-running there until you open another mode.</p>
-
-<h2 id="cal">8. Calibration and clock</h2>
-<p class="small muted">More on both calibrations, and why a factory data backup matters: <a href="index.html#faq">FAQ</a>.</p>
-<p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone
-(about one second, three times; about 7 seconds in all) and measures it with its own receiver. This happens when
-FT8 or FT4 is opened, 10 seconds after the last band change (so stepping through the bands does not calibrate on each
-one), every 30 minutes, and when you hold side key 1 or press <kbd>OK</kbd> on the status screen. Settings,
-<b>Advanced, Calibration</b> sets how often: <i>off</i>, <i>start</i> (start-up and band change only), or that and
-every <i>15</i>, <i>30</i> (the default) or <i>60 min</i>. It works anywhere from 18 to 30 MHz.</p>
-<p>The clock is set by the GPS, from the Workbench (or the console), or by hand on the <a href="#clock">Clock
-screen</a>. After that, <b>Follow signals</b> keeps it within a fraction of a second by watching the timing of decoded
-stations; it moves the clock at most 0.1 s a slot, and at most 1 s from a time set by the GPS, the Workbench or
-by hand. The firmware forgets the clock when the radio is turned off: set it again after each power-on, or leave
-the GPS on.</p>
-<p><b>GPS</b> (menu, off by default): the radio's GPS module is powered and its time messages read. With a fix
-(outdoors, a minute or more after power-on) it sets the date and the time, and again whenever the clock is more than
-half a second away from it. The module sends no pulse-per-second signal, so the clock it gives is within a few tenths
-of a second; Follow signals fine-tunes it. With <i>time+locator</i> your locator follows the fix (4 or 6 characters,
-as you entered it); a new 4-character square is saved at most every 10 minutes. The module draws current from the
-battery: turn it off when the clock is set and you stay in one place.</p>
-
-<h2 id="log">9. QSO log</h2>
-<p>Every finished QSO is stored in the radio: callsign, locator, reports, frequency, mode, start and end time, your
-callsign and locator. QSOs in other modes can be added by hand (below). About 480 QSOs fit; after that the oldest go first. Firmware updates keep the log.</p>
-<p>QSOs made before the clock was set get no date: the log keeps their order number and marks them
-<i>time unknown</i> (on the radio's list they show as <i>#number</i>).</p>
-<p>On the radio: the Home tile <b>Log</b> (key <kbd>7</kbd>). The list shows the newest first (date, UTC, callsign, band);
-<kbd>UP</kbd>/<kbd>DOWN</kbd> or the knob choose, <kbd>OK</kbd> shows the QSO in full (locator with distance and
-bearing, date, start and end time, frequency, reports, your call), and there <kbd>UP</kbd>/<kbd>DOWN</kbd> go to
-the newer or older one, and <kbd>*</kbd> deletes that one QSO. On the list, <kbd>*</kbd> deletes the whole log.
-Both ask first: <kbd>OK</kbd> deletes, <kbd>BACK</kbd> keeps. Deleted QSOs cannot be brought back, so download
-them first if you need them. In the Workbench: <b>QSO log</b>, <b>Show log</b>, <b>Delete</b> next to the QSO. From the console: <code>log del &lt;number&gt;</code>.</p>
-<p><b>Adding a QSO by hand</b> (one made in CW, SSB, FM or AM, or on another radio): <kbd>0</kbd> on the list
-opens <i>Add a QSO</i> (your callsign must be set first). <kbd>UP</kbd>/<kbd>DOWN</kbd> choose a line, <kbd>OK</kbd> types it
-(<a href="#typing">Typing text</a>), <kbd>OK</kbd> again ends it. <b>Mode</b> changes with <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>:
-FT8, FT4, CW, SSB, FM, AM, RTTY, PSK31, JT65, SSTV. Your call and locator show under it, read only (they come
-from Settings). The form starts from the app last used (its mode and frequency, kHz), the reports
-usual for the mode (599 in CW, RTTY and PSK31, 59 in phone and SSTV; FT8, FT4 and JT65 in dB, e.g. -12) and the time now, UTC (unknown if the
-clock has no date). <b>Save the QSO</b>, <kbd>OK</kbd>: it goes into the log like any other, marked <i>entered by
-hand</i>; <kbd>BACK</kbd> cancels. From the console: <code>log add &lt;call&gt; &lt;mode&gt; &lt;kHz&gt; [sent]
-[received] [locator]</code>, e.g. <code>log add G4ABC cw 7020 579 559 IO91</code> (now, UTC). The date is checked (leap years), the frequency is
-100 kHz to 3 GHz and the locator must be one.</p>
-<div class="shots">
-  <figure><img src="img/screens/log.png" alt="QSO log list"><figcaption>The list, newest first.</figcaption></figure>
-  <figure><img src="img/screens/log-qso.png" alt="One QSO in full"><figcaption>One QSO in full.</figcaption></figure>
-  <figure><img src="img/screens/log-delete-one.png" alt="Delete one QSO, asked first"><figcaption>Deleting one QSO
-    asks first.</figcaption></figure>
-  <figure><img src="img/screens/log-delete.png" alt="Delete all, asked first"><figcaption>So does deleting
-    all.</figcaption></figure>
-  <figure><img src="img/screens/log-add.png" alt="Adding a QSO by hand"><figcaption>A QSO added by
-    hand.</figcaption></figure>
-</div>
-<p>To download: the Workbench's <b>QSO log</b> tab, <b>Download ADIF</b>, or the
-<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#4-download-the-qso-log">command-line tool</a>. ADIF imports into practically every logbook program.</p>
-
-<h2 id="tune">10. Tune signal</h2>
-<div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
-<p>Settings, <b>General</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
-the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
-counts down. It stops by itself
-after 30 seconds; any key stops it sooner (except the side keys). From the console: <code>tune on</code> / <code>tune off</code>.</p>
-<p>Like FT8, the tune signal works only inside the amateur bands.</p>
-</div></div>
-
-<h2 id="hfrx">11. HF receiver</h2>
-<div class="side"><img class="screen" src="img/screens/hfrx.png" alt="HF receiver"><div>
-<p>The Home tile <b>HF RX</b> (key <kbd>6</kbd>) turns the radio into a plain receiver: AM, USB or LSB from
-150 kHz to 30 MHz (long wave, medium wave, the short-wave broadcast bands, the amateur bands and CB). Opening it
-asks first, because FT8 stops while it runs: no decoding, no transmitting, no calibration. The FT8 tile switches
-back (it asks too). The radio never transmits from the HF receiver.</p>
-<p>The big number is the frequency in kHz (USB and LSB: the dial, where the carrier would be; AM: the station's
-carrier). Under it the mode, the filter, the tuning step and the band; then the signal level (as on the receive screen) with
-a bar, and the audio as a waterfall. The radio's volume knob sets the loudness.</p>
-</div></div>
-<table>
-  <tr><th>Key</th><th>Does</th></tr>
-  <tr><td>Knob</td><td>Tune by one step (the first step lands on the step's grid).</td></tr>
-  <tr><td><kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Filter wider / narrower: USB and LSB 0.5, 1.0, 1.2, 2.2, 3.0 (the
-    default), 4.0 kHz; AM 1.0, 1.8, 2.0, 2.5, 3.0, 4.0 (the default), 6.0 kHz. Each mode keeps its own, over a restart
-    too (the Si4732's own filters).</td></tr>
-  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: AM 1k, 5k, 9k, 10k; USB and LSB 10, 50, 100, 500 Hz, 1k, 5k.</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>Mode: AM, USB, LSB (CW is the <a href="#cw">CW</a> app's).</td></tr>
-  <tr><td><kbd>A/B/C</kbd>, <kbd>*</kbd></td><td>The next or the previous band (it sets the mode used there: LSB below
-    10 MHz, USB above, AM for broadcast and CB).</td></tr>
-  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type a frequency in kHz, then <kbd>OK</kbd>; <kbd>#</kbd> is the point (7074.5, down to 10 Hz),
-    <kbd>*</kbd> deletes, <kbd>BACK</kbd> cancels.</td></tr>
-  <tr><td><kbd>BACK</kbd></td><td>Home; the receiver keeps running (its tile shows the frequency).</td></tr>
-</table>
-<p>USB and LSB tune smoothly (only the receiver's beat oscillator moves, with no break in the sound). The frequency
-is right to within about 250 Hz: the receiver is corrected with the FT8 calibration, coarsely, not at every
-frequency. The frequency and mode are kept over a restart (the radio starts on Home, nothing running). From the
-console: <code>app hf</code>, <code>hf 7100000 lsb</code>, <code>hf bw 2200</code>, <code>app ft8</code>.</p>
-
-<h3 id="cw">CW</h3>
-<div class="side"><img class="screen" src="img/screens/cw.png" alt="CW"><div>
-<p>The Home tile <b>CW</b> (key <kbd>4</kbd>) is the HF receiver in CW mode with a simple keyer. The frequency
-shown is where you transmit; a station there is heard at the <b>pitch</b> (Settings, CW: 400-800 Hz, 600 by
-default; the receiver listens in USB that much below). The receiver's audio filter is chosen there too
-(<kbd>OK</kbd> on the CW screen opens Settings, CW): 500 Hz (the default, passes about 300-850 Hz), 1.0 kHz (500-1500 Hz), 1.2, 2.2 or
-3.0 kHz (from 300 Hz up to that); these are the Si4732's own filters, the sound stays analogue. The RIT moves the
-receiver only, ±2 kHz in 10 Hz steps: a station above you is heard at the pitch with the RIT that much up, and you
-still transmit on the frequency shown.</p>
-<p>On <b>2 m and 70 cm</b> the band's BK4829 receives and transmits. It hears both sides of its oscillator (no
-sideband: a station the pitch above the frequency shown is heard too), the filter setting does nothing there, and no
-calibration is needed: the same chip receives and sends. Its crystal can be some 100 Hz off; turn the RIT until a
-station is at the pitch.</p>
-</div></div>
-<table>
-  <tr><th>Key</th><th>Does</th></tr>
-  <tr><td>Knob</td><td>Tune by one step.</td></tr>
-  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: 10, 50, 100, 500 Hz, 1k, 5k.</td></tr>
-  <tr><td><kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>RIT up or down by 10 Hz (yellow while it is on).</td></tr>
-  <tr><td><kbd>*</kbd></td><td>Zero: the strongest signal inside the filter (the last second) is put on the pitch, so the
-    frequency shown is that station's; the RIT goes off. With no signal there: only RIT off.</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>Settings, CW (<kbd>BACK</kbd> returns).</td></tr>
-  <tr><td>Side key 2</td><td>The messages, each shown in full as it goes out: <i>CQ CQ DE</i> your call twice
-    <i>K</i>, your call, <i>TU 5NN</i>, <i>TU 73 SK</i>, and the last item clears the decoded text. Knob or
-    <kbd>UP</kbd>/<kbd>DOWN</kbd> chooses, <kbd>OK</kbd> sends (or <kbd>1</kbd>-<kbd>5</kbd> at once), <kbd>BACK</kbd>
-    or side key 2 closes; from another screen it opens the CW screen. <kbd>PTT</kbd> stops a message being sent.</td></tr>
-  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type a frequency in kHz (up to 6 digits: 144050), then <kbd>OK</kbd>; <kbd>#</kbd> is the point
-    (28040.5), <kbd>*</kbd> deletes.</td></tr>
-  <tr><td><kbd>A/B/C</kbd></td><td>The next amateur band (160 m to 10 m, then 2 m and 70 cm), at the start of its CW
-    segment (2 m 144.050, 70 cm 432.050 MHz). CW tunes only inside the amateur bands of your region: the knob stops
-    at the band edge, a typed frequency outside one is refused.</td></tr>
-  <tr><td>Side key 1 held</td><td>Calibrate the receiver against your transmitter (below).</td></tr>
-</table>
-<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B: the default, Iambic A, Straight), TOT (the longest single transmission, 30 s to
-10 minutes, 1 minute by default), Sidetone (Off,
-Low, Medium, High), Filter, Pitch and Weight (the dit's length, 50 % standard).</p>
-<p><b>Waterfall and decoder.</b> The waterfall shows the last 5 seconds around the pitch, as wide as the filter
-(500 Hz: 350-850 Hz; with 3.0 kHz all of 200-3000 Hz); the scale under it counts Hz from the frequency shown (0 at the pitch: where you
-transmit; a trace at +120 is a station 120 Hz above you, with the RIT on its offset is added) and marks the
-filter's pass band (cyan) and the pitch (white). The five rows under it show the CW the receiver hears at the pitch, wrapped at words, newest at the
-bottom; the line above shows the speed it reads. Tune so the station is heard at the pitch (its trace on the
-waterfall at the pitch) and use a narrow filter. The colours start from the noise inside the filter, so a quiet
-band stays dark blue.</p>
-<p><b>Calibration.</b> The receiver and the transmitter use different crystals, so a station heard at the pitch may be
-up to about 200 Hz off your transmit frequency. Hold side key 1: the radio sends three short, very weak keys (as the
-FT8 calibration does, 18-30 MHz), measures where it hears them and corrects the receiver. The correction holds
-within 10 kHz of that frequency (the line under the frequency shows <i>Cal +35</i>); calibrate again further away.</p>
-<p><b>Paddle.</b> A paddle connects to the programming cable's two data lines (PC10 dit, PC11 dah, each closing to
-ground, ideally through 470 Ω-1 kΩ). With Paddle set to a keyer, the cable console is off while the CW app runs
-(leaving the app brings it back); unplug the PC side of the cable, as data from the PC would key the radio. A
-transmission lasts from the first element until the paddle has been quiet for 10 dits (at least 0.8 s). The
-sidetone comes from the radio's own speaker (its volume knob); the receiver is silent while you send.</p>
-<p>The radio sends CW only inside the 17, 15, 12 and 10 m amateur bands, at the <b>TX power</b> setting.
-From the console: <code>cw send &lt;text&gt;</code> (prosigns as
-<code>&lt;AR&gt;</code>, <code>&lt;SK&gt;</code>), <code>cw rit &lt;Hz&gt;</code>, <code>cw cal</code>,
-<code>cw clear</code>, <code>cw</code> (state and decoded text), <code>set cwpitch &lt;Hz&gt;</code>, <code>set
-cwfilter 500|1000|1200|2200|3000</code>, <code>set cwwpm</code>, <code>set cwkeyer off|b|a|straight</code>,
-<code>set sidetone off|low|mid|high</code>.</p>
-
-<h3 id="fm">FM</h3>
-<div class="side"><img class="screen" src="img/screens/fm.png" alt="FM screen"><div>
-<p>The Home tile <b>FM</b> (key <kbd>5</kbd>) is a voice FM radio with two VFOs. <b>VFO A</b> is on 2 m (receive
-136-174 MHz), <b>VFO B</b> on 70 cm (400-480 MHz) or on 10 m (28-29.7 MHz). Both receive at the same time when B is
-on 70 cm; with B on 10 m only the selected VFO has the antenna. A frequency typed on the wrong VFO is refused with
-a note of that VFO's bands ("VFO B: 10m and 70cm only"). The selected VFO (yellow header and a yellow bar
-on the left) is the one you tune, change in the settings and talk on. Each VFO shows in its header the band, VFO
-or the memory (M01-M16), the channel width (Narrow 12.5k or Wide 25k) and the state; then, big, its frequency, or the memory's name
-when one is loaded; then two rows the same way: <b>RX</b> with the receive frequency, the squelch (SQL 0-9) and the
-sub-tone the squelch waits for, <b>TX</b> with the transmit frequency, the repeater offset (-600k, -7.6M) and the sub-tone sent. A
-sub-tone shows as a CTCSS tone (88.5 Hz) or a DCS code (DCS 023N); none: empty. Then the signal: S units (S9 = -93
-dBm, 6 dB per unit) and dBm, with a bar over the scale S1 to S9+40 (green while the squelch is open). The title
-shows the TX power (Settings, TX power: one for all modes) and the mic gain.</p>
-</div></div>
-<table>
-  <tr><th>Key</th><th>Does</th></tr>
-  <tr><td><kbd>PTT</kbd></td><td>Talk on the selected VFO while held (the radio's microphone). The FM app keys
-    from any screen while it runs.</td></tr>
-  <tr><td>knob, <kbd>UP</kbd> <kbd>DOWN</kbd></td><td>Tune by the step; in memory mode: the next memory.</td></tr>
-  <tr><td><kbd>A/B/C</kbd></td><td>Select VFO A or B.</td></tr>
-  <tr><td><kbd>1</kbd>-<kbd>9</kbd></td><td>Type the frequency in MHz: 1455125 is 145.5125 MHz, 4331 then
-    <kbd>OK</kbd> is 433.100 MHz, 29600 then <kbd>OK</kbd> is 29.600 MHz. Or with the point, <kbd>#</kbd>: 145#5 then
-    <kbd>OK</kbd> is 145.500 MHz. <kbd>*</kbd> deletes, <kbd>BACK</kbd> cancels.</td></tr>
-  <tr><td><kbd>LEFT</kbd> <kbd>RIGHT</kbd></td><td>The selected VFO: Active (heard), Muted (received and shown,
-    not heard) or Off.</td></tr>
-  <tr><td><kbd>0</kbd></td><td>VFO B: 70 cm / 10 m.</td></tr>
-  <tr><td><kbd>V/M</kbd></td><td>Memory mode on / off (the selected VFO, its band's memories).</td></tr>
-  <tr><td><kbd>*</kbd></td><td>VFO mode: store the selected VFO in a memory: the knob chooses 1-16 (<kbd>0</kbd>
-    deletes that memory, <kbd>BACK</kbd> cancels), <kbd>OK</kbd> goes on to its name (below), <kbd>OK</kbd> again
-    stores. Memory mode: delete the memory shown (asks: <kbd>OK</kbd> deletes, <kbd>BACK</kbd> keeps it; the VFO
-    stays on its frequency).</td></tr>
-  <tr><td>Side key 1 held</td><td>Monitor: the selected VFO's squelch open.</td></tr>
-  <tr><td>Side key 2</td><td>The selected VFO's squelch: Settings &gt; FM on Squelch, open (0) to 9 (strong signals
-    only).</td></tr>
-  <tr><td><kbd>OK</kbd></td><td>Settings &gt; FM (<kbd>BACK</kbd> returns).</td></tr>
-</table>
-<p><b>A memory's name</b> (up to 8 characters: letters, digits, space, - / .) is typed like any text
-(<a href="#typing">Typing text</a>): <kbd>*</kbd> deletes, <kbd>OK</kbd> stores, <kbd>BACK</kbd> goes back to the
-choice of the memory. Stored back to the memory it came from, the name is there to edit; an empty name shows the
-frequency. To change a memory: load it (<kbd>V/M</kbd>), <kbd>V/M</kbd> again for VFO mode, change its tones or
-shift, and <kbd>*</kbd>: the store starts on that memory. A new frequency is a new channel: <kbd>*</kbd> then starts
-on the first free memory.</p>
-<div class="side"><img class="screen" src="img/screens/fm-name.png" alt="Typing a memory's name"><div>
-<p>The name being typed shows on the line under VFO B; the keys for it at the bottom.</p>
-</div></div>
-<p>When both VFOs are Active, the selected one is heard first and the other while the selected one is quiet.
-A frequency typed or tuned takes the band plan's repeater offset (2 m in Region 1: 145.600-145.800 MHz -600 kHz;
-70 cm: 438.650-439.425 MHz -7.6 MHz; 10 m: 29.620-29.690 MHz -100 kHz); <b>Settings &gt; FM &gt; Shift</b> changes
-it.</p>
-<p><b>Settings &gt; FM</b> (for the selected VFO): Squelch (each VFO its own), Shift, Sub-tone TX and Sub-tone RX
-(Off, 50 CTCSS tones, 104 DCS codes normal N or inverted I; with Sub-tone RX set the squelch opens only when that
-tone or code is heard), Width (Narrow 12.5k or
-Wide 25k), Step (1k, 2.5k, 5k, 6.25k, 10k, 12.5k, 20k, 25k), Mic gain (1-9) and TOT (the longest single
-transmission, 30 s to 10 minutes, 3 minutes by default). The TX power is the radio's one setting (Settings, TX
-power). 16 memories per band (10 m, 2 m, 70 cm) keep the frequency, the offset, the sub-tones, the width, the step
-and a name.</p>
-<p>The radio transmits FM only inside an amateur band of your region on a band this firmware may key: <b>10 m</b>, <b>2 m</b> and <b>70 cm</b>. The line under the VFOs says why a key was refused. A transmission stops by itself after the TOT (Settings &gt; FM, 3 minutes by default, 30 s to 10
-minutes); release PTT and press it again to go on. From the console: <code>fm</code> (state), <code>fm a 145500000</code>, <code>fm b shift
--7600000</code>, <code>fm b txtone 88.5</code>, <code>fm a rxtone D023N</code>, <code>fm a squelch 3</code> (<code>fm squelch 3</code>: both),
-<code>fm ptt on|off</code>, <code>fm mem list|store|load|del &lt;n&gt; [name]</code>.</p>
-
-<h2 id="safety">12. Transmitting safely</h2>
-<ul>
-  <li>Use a proper antenna or a dummy load; don't transmit into nothing, especially on High.</li>
-  <li>Every mode has a TX time limit (TOT). Fixed: FT8 15 s (a message lasts about 13 s), FT4 7 s, a tune signal 30 s,
-    WSPR 112 s. Set in Settings (30 s to 10 minutes): CW 1 minute and FM 3 minutes by default.</li>
-  <li><kbd>PTT</kbd> stops a transmission at once and cancels the next one. It never starts one, except in the FM
-    app (voice).</li>
-  <li>The firmware never writes the radio's factory calibration. In the processor's option bytes it changes only the RAM
-  size (224 KB); the memory tool sets it back.</li>
-</ul>
-
-<h2 id="trouble">13. Troubleshooting</h2>
-<p>Questions about why the radio works the way it does (sensitivity, bands, calibration) are answered in the
-<a href="index.html#faq">FAQ</a>.</p>
-<table>
-  <tr><th>Problem</th><th>Try</th></tr>
-  <tr><td>Nothing decodes, clock is yellow</td><td>Set the clock: GPS, the Workbench, or Settings, General, Clock.</td></tr>
-  <tr><td>Nothing decodes, clock is green</td><td>Antenna? Band open? Look at the waterfall for traces. Check the clock
-    against a time source: FT8 needs it right within a second.</td></tr>
-  <tr><td>"TX: set your callsign"</td><td>Set your callsign in the menu.</td></tr>
-  <tr><td>"TX: message not encodable"</td><td>FT8 has room for only one long (non-standard) callsign per
-    message: a QSO between two such calls can't be made.</td></tr>
-  <tr><td>"RX only below 18 MHz"</td><td>The band or Custom frequency is below 18 MHz: the radio only receives there.</td></tr>
-  <tr><td>"RX only: not an amateur band"</td><td>The Custom frequency is outside the amateur bands.</td></tr>
-  <tr><td>"no SSB patch: install again"</td><td>The firmware was installed without the receiver's SSB patch: install
-    it again with the Install page or <code>tools/flash.py</code>, which add it.</td></tr>
-  <tr><td>Screen dark after an interrupted update</td><td>The radio waits in its bootloader: install again.</td></tr>
-  <tr><td>The Workbench can't connect</td><td>Use Firefox 151+ or a Chromium-based browser on a computer; close other programs using the
-    port; on Linux your user needs access to the serial port (group <code>dialout</code> or <code>uucp</code>).</td></tr>
-</table>
-
-<h2 id="console">14. Cable console</h2>
-<p>The programming cable carries a text console (115200 baud, 8N1). The Workbench's <b>Console</b> tab uses it;
-any serial terminal works too (see the <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#5-settings-and-the-console">command-line tools</a>). Type
-<code>help</code> for the list. The useful ones:</p>
-<table>
-  <tr><th>Command</th><th>Does</th></tr>
-  <tr><td><code>info</code></td><td>Firmware, clock, band, state</td></tr>
-  <tr><td><code>app</code>, <code>app ft8|ft4|wspr|cw|hf|log|settings|about|home</code></td><td>The app running; open
-    one as on Home (a mode app starts, the one before stops)</td></tr>
-  <tr><td><code>hf 7100000 lsb</code>, <code>wspr</code></td><td>Tune the HF receiver; the WSPR receiver's state</td></tr>
-  <tr><td><code>time &lt;ms since 1970&gt;</code></td><td>Set the clock (UTC)</td></tr>
-  <tr><td><code>get</code> / <code>set &lt;name&gt; &lt;value&gt;</code> / <code>save</code></td><td>Settings</td></tr>
-  <tr><td><code>band 10m</code>, <code>band custom 27265</code></td><td>Change band</td></tr>
-  <tr><td><code>msgs</code></td><td>The last messages</td></tr>
-  <tr><td><code>qso cq</code>, <code>qso reply &lt;no.&gt;</code>, <code>halt</code></td><td>QSO control, TX off</td></tr>
-  <tr><td><code>log</code>, <code>log adif</code>, <code>log del &lt;no.&gt;</code></td><td>QSO log; delete one QSO by its number</td></tr>
-  <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
-  <tr><td><code>agc</code>, <code>set agc chip|slot</code></td><td>Receiver gain: its state; the chip's AGC or per slot</td></tr>
-  <tr><td><code>set drift costas|line|piecewise|off</code></td><td>Drift fix: how the slot's drift is measured</td></tr>
-  <tr><td><code>set rx si|bk</code></td><td>Chip pref.: the Si4732 (SSB) or the BK4829 (DSB)</td></tr>
-  <tr><td><code>set cwpitch 400..800</code>, <code>set cwfilter 500|1000|1200|2200|3000</code></td><td>CW: the
-    pitch (Hz) and the receive filter (Hz)</td></tr>
-  <tr><td><code>set gps off|time|locator</code></td><td>GPS; <code>info</code> shows its state</td></tr>
-  <tr><td><code>tune on</code>, <code>tune off</code></td><td>Tune signal (steady carrier)</td></tr>
-  <tr><td><code>sfread &lt;addr&gt; &lt;len&gt;</code></td><td>Read the SPI flash (used by the factory data backup)</td></tr>
-</table>
+<p id="wspr" class="small muted">WSPR (key <kbd>3</kbd>) is not in this version: its tile is grey and does nothing.</p>
+<nav class="mpager" id="mpager"></nav>
+</article>
 </div></main>
 
 <footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
   GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
+<script src="js/manual.js"></script>
 </body>
 </html>

@@ -9,6 +9,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 1.0.0-rc1 (unreleased)
 
 ### Fixed
+- Console `log add` kept the call as typed (small letters went into the log and ADIF); it upper-cases it and takes
+  letters, digits and / only, as the Log form does.
 - Home: the FM tile showed the FT8 frequency while FM ran; it shows the selected VFO's frequency.
 - A calibration key keyed the PA and was followed by no pause, so FT8, CW or the tuning carrier could key right
   after it. Every calibration key (at most 2 s) is now followed by 2 s off again, as the safety rules say.
@@ -76,6 +78,21 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   pause can still be misread.
 
 ### Added
+- Release candidates: this version is 1.0.0-rc1 (CMakeLists.txt `PF_PRERELEASE`, `tools/version.sh`). The web
+  page offers the latest stable release and the release candidate side by side (Install: *Stable* / *Release
+  candidate*), the memory tool from the newer one; every page's footer names both. The release workflow makes a
+  GitHub pre-release of an `-rcN` and builds the page with `tools/site.sh`.
+- Workbench: every setting, in the radio's own groups (FT8 / FT4, CW, FM with both VFOs, the HF receiver's filters,
+  General, Advanced); only what changed is sent, and a value the radio refuses is shown with its reason. A new **FM
+  memories** tab: the 16 memories of 2 m, 70 cm or 10 m as a table to edit, save and delete, and a CSV download /
+  upload of all three bands. The **QSO log** tab edits a QSO (call, locator, mode, frequency, reports, date and
+  time) and adds one with its own date and time. Page test `tests/web/workbench_test.js` (jsdom, against the radio).
+- Console for it: `log edit <no.> call|loc|mode|khz|sent|rcvd <value> ... | time <YYYYMMDD> <HHMM>` (the QSO is
+  stored again under the next number), `fm mem list|put|del <band> ...` (any band, not only the selected VFO's),
+  `fm a|b step <Hz>`, `set hfssb|hfam <Hz>`, `set cwweight`, and `get` has `cwweight`, `hfssb`, `hfam`, `fmactive`,
+  `fmmic`. HIL test `workbench_cmds`; `fm_mem` covers the band commands.
+- Manual: a page per topic (start and the apps, installing, keys, FT8 / FT4, CW, FM, HF receiver, log, settings,
+  Workbench and console, safety) with a side menu; links to the old one-page anchors still arrive.
 - HF receiver: the filter, UP / DOWN wider / narrower (USB and LSB 0.5-4.0 kHz, AM 1.0-6.0 kHz), each mode its own,
   shown under the frequency and kept over a restart; console `hf bw <Hz>`. UP / DOWN no longer tune (the knob does).
 - CW on 2 m and 70 cm: ABC steps 160 m ... 10 m, then 2 m (144.050) and 70 cm (432.050). They receive on the band's
