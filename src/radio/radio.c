@@ -1388,7 +1388,7 @@ static void radio_task(void *arg)
         }
         if (cal_band_wait && (int32_t)(tk - cal_band_at) >= 0) {
             cal_band_wait = false;
-            cal_req = cal_req || !radio_cal_here(cfg.band);
+            cal_req = cal_req || (cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band)); /* calauto off meanwhile: none */
         }
         uint32_t every = cal_every_min();
         bool due = every && radio_cal_here(cfg.band) && !cal_band_wait &&

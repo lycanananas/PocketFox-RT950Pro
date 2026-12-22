@@ -926,6 +926,7 @@ def fm_status(c):
 @contextlib.contextmanager
 def fm_kept(c):
     """the FM app on; its settings (both VFOs, squelch, the selected VFO) set back afterwards, FT8 back"""
+    wait_rx(c, 40)  # FT8 calibrates after the app before (3 keys, 2 s off after each): no key until then
     c.cmd("app fm", timeout=35)
     time.sleep(1.0)
     old = fm_status(c)
