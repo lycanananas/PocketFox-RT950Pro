@@ -83,8 +83,8 @@ screen.</p>
     filter): a station as far below the dial frequency is heard on top of one above it, and the noise of both sides
     adds up, about 3 dB worse than a real SSB receiver. In return it needs no calibration there, and FM is a normal
     FM receiver.</li>
-  <li>The radio has no clock that runs while it is off. Turn on <b>Settings, General, GPS</b> once and it sets the clock by itself
-    outdoors after every power-on; otherwise connect the Workbench after each power-on. FT8 needs the clock within a
+  <li>The radio has no clock that runs while it is off. The GPS (on by default: <b>Settings, General, GPS</b>) sets
+    it by itself outdoors after every power-on; indoors, set it by hand or connect the Workbench. FT8 needs the clock within a
     second.</li>
   <li>Back up the radio's factory calibration on the <a href="install.html">Install</a> page and keep the file safe.
     It belongs to your radio alone; another radio's file will not do.</li>
@@ -117,6 +117,50 @@ it; the weakest ones still lose a little more there (85 % against 95 %).</p>
 (receive from 160 m); FM on 10 m, 2 m and 70 cm (two VFOs at once: 2 m with 70 cm, or 2 m with 10 m, the VFO not selected
 then weaker); the HF receiver (AM, USB, LSB) from 150 kHz to 30 MHz, receive
 only. On HF the Si4732 receives FT8, FT4 and CW and the BK4829 transmits; on 2 m and 70 cm the BK4829 chips do both, receiving in DSB (see Good to know).</p>
+<h3>Why two VFOs, and why do they behave the way they do?</h3>
+<p>Because that is how the radio is built. FM's two VFOs are the radio's two BK4829 receiver chips, one each, so
+they really receive at the same time. This is not dual or triple watch, where one receiver hops between
+frequencies and misses the start of a call.</p>
+<p>Each chip is wired to its own part of the radio:</p>
+<ul>
+  <li><b>VFO A</b> is the first chip, behind the VHF input: <b>2 m</b> only.</li>
+  <li><b>VFO B</b> is the second chip. It reaches either the UHF input (<b>70 cm</b>) or, through a relay, the HF
+    path (<b>10 m</b>). It does not do 2 m: its input is not wired to the VHF part.</li>
+</ul>
+<p>There is one antenna socket, and the relay decides where it goes. With B on 70 cm the relay rests, the antenna
+feeds both the VHF and UHF inputs, and both VFOs hear at full sensitivity. With B on 10 m the relay can give the
+antenna to the HF path or to the VHF input, not both. PocketFox gives it to the VFO you have selected. The other
+one still listens, through the relay's leakage, about 30 dB weaker: on the bench a carrier read &minus;79 dBm on the
+VFO with the antenna and about &minus;108 dBm on the other. It hears strong local stations only, and its signal
+line says <i>weak</i>. Switching A/B with B on 10 m moves the relay. The relay may switch at most 60 times a
+minute to spare it; past that the screen says <i>Relay busy</i> for a moment.</p>
+<p>The same wiring is why VFO A is always 2 m, and why 2 m with 10 m cannot both be at full sensitivity.</p>
+<h3>Why is there no APRS (or pager, aircraft or weather decoders)?</h3>
+<p>PocketFox is made for one job: <b>making contacts from a handheld in the field</b>, POTA and SOTA, with weak
+signal modes. FT8, FT4 and CW on 12 m and 10 m get a few watts and a short antenna across a continent, and that is
+what the radio's HF transmitter is uniquely good for. Every app is there to transmit.</p>
+<p>The processor is also full. The FT8 decoder uses almost all of the radio's 224 KB of RAM and most of its
+processing time, and a packet modem, a pager decoder or an aircraft message decoder would compete with it for
+both. Listening to everything on the air is better done by a cheap SDR dongle on a computer, and APRS by a radio
+or phone made for it. They are not planned.</p>
+<h3>Which antenna on 12 m and 10 m?</h3>
+<p>The antenna that comes with the radio is made for 2 m and 70 cm; on HF it hears and radiates very little. Use an
+antenna made for the band: a 10 m or 12 m whip, a CB whip (27 MHz, close to 10 m) or a wire with a tuner. FT8 on
+a short whip still makes contacts, but every metre of antenna counts more than anything in the firmware.</p>
+<h3>Why does only one app run at a time?</h3>
+<p>The apps share the radio's receivers, its transmitter and its memory. FT8 and FT4 alone take most of the RAM
+for their decoder. Opening another mode app asks before it stops the one that runs. Log, Settings and About open
+over it without stopping it.</p>
+<h3>What is the SSB patch, and why does the Install page download it?</h3>
+<p>The Si4732 receiver chip needs a patch from its maker to receive SSB, and FT8, FT4 and CW need SSB. The patch
+is not ours to give away, so it is not part of PocketFox. The <a href="install.html">Install</a> page downloads
+it from the PU2CLR Si4735 library (or takes a file you choose) and adds it to the firmware on your computer.</p>
+<h3>How is it tested?</h3>
+<p>Every release is tested on a real radio before it is published (hardware-in-the-loop). A HackRF sends FT8, FT4,
+CW, SSB and FM test signals to the radio and listens to every mode it transmits, at High power, through at least
+60 dB of attenuators. The checks cover decode counts, frequencies, the transmit locks outside amateur bands and
+the time limits. The reports are public:
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro/tree/main/tests/hil/reports">tests/hil/reports</a>.</p>
 <h3>Why does the signal level read so high?</h3>
 <p>The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about &minus;45 dBm (S9+25) on plain band noise, where a
 calibrated receiver would show S3 or less. It is useful to compare (antenna or none, band to band), not as a real
@@ -149,8 +193,8 @@ frequency. Repeated measurements agree within ±0.2 Hz. It works anywhere from 1
 does not transmit FT8; below 18 MHz the radio uses a default correction, and 2 m and 70 cm need none (the BK4829 receives and
 transmits there). The result is on the Status screen. Nothing is written to the radio's factory data.</p>
 <h3>Does it use the radio's GPS?</h3>
-<p>Yes, if you turn it on: Settings, General, <i>GPS</i>, <i>time</i> or <i>time+locator</i> (off by default: the module draws current, and
-indoors it often finds no satellites). With a fix it sets the clock (date and time) with no computer, and with
+<p>Yes: Settings, General, <i>GPS</i>, <i>time+locator</i> by default, or <i>time</i>, or <i>off</i> (the module
+draws current, and indoors it often finds no satellites). With a fix it sets the clock (date and time) with no computer, and with
 <i>time+locator</i> it also keeps your locator. The radio's GPS sends only time messages (NMEA), with no
 pulse-per-second line to the processor, so the clock it sets is within a few tenths of a second; Follow signals
 does the rest. For the same reason it does not help the frequency calibration.</p>
