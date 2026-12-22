@@ -78,6 +78,7 @@ void fm_vfo_default(int v)
     c->shift_hz = 0;
     c->step = fm_bands[b].step;
     c->tone_rx = c->tone_tx = 0;
+    c->squelch = FM_SQL_DEFAULT;
 }
 
 static int chip_of(int v) { return v; } /* A: chip 0, B: chip 1 */

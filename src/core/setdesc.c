@@ -14,7 +14,7 @@
 #define OFFON(k, x, d) {k, F(x), 2, d, false, {0, 1}, "off on"}
 
 static const setdesc_t table[] = {
-    {"power", F(power), PWR_LEVELS, PWR_LOW, false, {PWR_LOW, PWR_MED, PWR_HIGH}, "low|Low medium|Medium high|High"},
+    {"power", F(power), PWR_LEVELS, PWR_HIGH, false, {PWR_LOW, PWR_MED, PWR_HIGH}, "low|Low medium|Medium high|High"},
     {"cq", F(cq_type), CQ_TYPES, CQ_PLAIN, false, {CQ_PLAIN, CQ_DX, CQ_POTA, CQ_TEST}, "plain|cq dx pota test"},
     OFFON("autoseq", auto_seq, 1),
     /* off, start (start-up and band change only), or that and every 15 / 30 / 60 min ("on": 30, as before) */

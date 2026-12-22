@@ -181,6 +181,9 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     snprintf(key, sizeof key, "%s%x", f, fg);
     if (all || strcmp(key, drawn[v]) || !rc[r0 + 1].valid) {
         big_text(r0 + 1, 10, f, fg);
+        if (!name[0] || (is_sel && fm_ne.on)) { /* a frequency: its unit after it, small, on the lower row */
+            lcd_text((uint16_t)(10u + 2u * CW * (unsigned)strlen(f) + CW / 2u), (uint16_t)((r0 + 2) * CH), "MHz", fg, C_BLACK, 1);
+        }
         snprintf(drawn[v], sizeof drawn[v], "%s", key);
     }
     /* RX and TX, the same two lines always: the frequency, the squelch (RX) or the offset (TX), each one's
@@ -200,8 +203,9 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     uint16_t tc = is_sel ? C_WHITE : C_GRAY;
     char sq[8];
     snprintf(sq, sizeof sq, "SQL %u", c->squelch);
-    rowf(r0 + 3, tc, C_BLACK, " RX %-8s %-5s %s", fq, sq, t1);
-    rowf(r0 + 4, tc, C_BLACK, " TX %-8s %-5s %s", tf, off, t2);
+    /* columns as wide as the longest value ("433.00625", "SQL 9", "-7.6M"), so RX and TX line up */
+    rowf(r0 + 3, tc, C_BLACK, " RX %-9s %-5s %s", fq, sq, t1);
+    rowf(r0 + 4, tc, C_BLACK, " TX %-9s %-5s %s", tf, off, t2);
     /* the signal: S units (VHF / UHF: S9 = -93 dBm, 6 dB per unit) and dBm, a bar S1 (-141 dBm) to S9+40 (-53)
      * under the text, green while the squelch is open; the scale on the next row */
     int dbm = s->dbm[v];

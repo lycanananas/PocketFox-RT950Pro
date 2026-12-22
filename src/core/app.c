@@ -251,6 +251,7 @@ void settings_defaults(void)
     for (int m = 0; m < 3; m++) {
         cfg.mode_band[m] = cfg.band;
     }
+    cfg.fm.vfo[0].squelch = cfg.fm.vfo[1].squelch = FM_SQL_DEFAULT;
 }
 
 static uint32_t settings_crc(const settings_t *s) { return dsp_crc32(0, s, offsetof(settings_t, crc)); }

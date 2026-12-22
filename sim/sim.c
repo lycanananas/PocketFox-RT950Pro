@@ -36,7 +36,7 @@ uint32_t sim_ms;
 #include "lcdsim.h"
 
 /* ---- settings, bands, clock ---- */
-settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
+settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = PWR_HIGH, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
                   .cal_auto = 1, .time_auto = 1, .backlight = 100, .bat_volts = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
                   .tot_min = 6, .qrg_hz = 0, .sidetone = ST_DEFAULT, .gps = 2,
                   .custom_hz = {28180000, 0, 0}, .mode_band = {3, 3, 3}};
@@ -516,7 +516,7 @@ int main(int argc, char **argv)
     go(SC_HOME);
     shot("home"); /* at start nothing runs */
     /* FM: A on a 2 m simplex channel, heard; B on a 70 cm repeater from memory 5 */
-    cfg.fm.vfo[0] = (fm_vfo_cfg_t){145500000u, 0, 0, 0, FMV_ACTIVE, 5, 3, 0};  /* squelch 3 */
+    cfg.fm.vfo[0] = (fm_vfo_cfg_t){145512500u, 0, 0, 0, FMV_ACTIVE, 5, 3, 0};  /* squelch 3; 12.5 kHz off the MHz grid: the longest frequency */
     cfg.fm.vfo[1] = (fm_vfo_cfg_t){439100000u, -7600000, FM_DCS | 023, 9, FMV_ACTIVE, 5, 1, 0}; /* squelch 1, DCS 023N in */
     ui_run_app(APP_FM);
     fmvfo_load(1, 4); /* memory 5 (sim: fmmem_get stub) */
@@ -542,7 +542,7 @@ int main(int argc, char **argv)
     key(K_BACK);
     fm_sim.tx = true;
     fm_sim.tx_ms = 4000;
-    fm_sim.tx_hz = 145500000u;
+    fm_sim.tx_hz = 145512500u;
     fm_sim.heard = -1;
     fm_sim.open[0] = false;
     shot("fm-tx");

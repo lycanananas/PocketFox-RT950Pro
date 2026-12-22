@@ -136,7 +136,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   takes `off` or `0`-`5`.
 - Backlight on / off is now **Brightness**, 10, 25, 50, 75 or 100 % (dimmed by PWM at 20 kHz, 100 % without PWM);
   console `set light` takes the percent.
-- GPS is on (time and locator) by default.
+- GPS is on (time and locator) by default; TX power High by default; both FM VFOs start with squelch 3.
+- FM screen: the RX and TX lines keep their columns with a frequency like 145.51250; the big frequency has MHz
+  after it.
 - The CW keyer setting is called Keyer (was Paddle).
 - The settings layout changed again: the first start of this version begins from the defaults.
 - Home: every tile has an icon over its name (FT8, FT4 and WSPR a small waterfall, CW "CQ" in its elements, FM a

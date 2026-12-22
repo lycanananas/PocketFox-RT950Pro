@@ -135,7 +135,7 @@ int main(void)
     settings_t s = sample();
 
     /* empty flash: defaults, false */
-    CHECK(!settings_load() && cfg.band == 3 && cfg.power == PWR_LOW && cfg.region == REGION_1 && cfg.bat_volts == 1,
+    CHECK(!settings_load() && cfg.band == 3 && cfg.power == PWR_HIGH && cfg.fm.vfo[1].squelch == FM_SQL_DEFAULT && cfg.region == REGION_1 && cfg.bat_volts == 1,
           "empty: not defaults");
 
     /* v11 (current): everything */
