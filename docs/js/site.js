@@ -31,8 +31,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     a.textContent = what + ' ' + r.version + (r.date ? ' (' + r.date + ')' : '');
     return a;
   };
-  if (stable) el.append(link(stable, 'Stable'));
+  if (rc) el.append(link(rc, 'Beta')); // a release candidate, shown as the beta: the newest, offered first
   if (stable && rc) el.append(', ');
-  if (rc) el.append(link(rc, 'release candidate'));
-  el.append(rc ? '. The manual describes the release candidate.' : '. The pages and the firmware come from the same release.');
+  if (stable) el.append(link(stable, 'stable'));
+  el.append(rc ? '. The manual describes the beta.' : '. The pages and the firmware come from the same release.');
 });
