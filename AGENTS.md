@@ -27,6 +27,14 @@
   CMakeLists.txt; builds add the commit and `-dirty` (cmake/version.cmake).
 - After a UI change run `sim/build.sh` and commit the new `docs/img/screens/*.png`; text must fit 30 columns.
 
+## Replies to the maintainer (2026-12-22)
+
+- Chat in Polish (English terms are fine); everything in the repository stays English.
+- One list, numbered straight through (1, 2, 3 ... across all sections, never restarting), so the maintainer can
+  answer by number ("1 ok, 2 no, 3-5 later").
+- Short, concrete points: what, where, the result. No filler, no recap of what was already said.
+- Short section headings are fine; a question for the maintainer is its own numbered point or the last line.
+
 ## Typing text on the radio (the maintainer, 2026-12-21)
 
 - **Every text field in the whole UI is typed the same way**, through `src/ui/textedit.c` (`tedit_*`, and
@@ -90,6 +98,8 @@
 ## Branches and releases
 
 - Work on `dev` (or a branch merged into `dev`).
+- For now (the maintainer, 2026-12-22): `feature/v0.9.6` is the "predev" branch. Feature branches are cut from it
+  and merged back into it; nothing is merged into `dev` until the maintainer says so.
 - New features and research go on a `feature/<name>` branch cut from `dev` (for example `feature/BK4829-receiver`),
   pushed to GitHub and merged back into `dev` when done; small fixes may go straight to `dev`. Never commit or push to `main` directly, except a docs update (below):
   `main` holds "Release x.y.z" commits made by `tools/release.sh` (a push of one starts the release workflow) and
