@@ -59,11 +59,11 @@ programming cable and press <b>Connect</b>.</p>
 
 <section class="card">
   <h2 style="margin-top:0">2. Install the firmware</h2>
-  <p>Pick the stable release, the release candidate, or a firmware file you built (<code>.btf</code> or
+  <p>Pick the beta (the newest version, chosen for you), the stable release, or a firmware file you built (<code>.btf</code> or
   <code>.bin</code>), and press <b>Install</b>. The radio
   restarts into its bootloader, takes the new firmware and restarts again (about 15 seconds). The QSO log is kept;
   the settings are kept unless the new version stores them differently (then they start from the defaults once, the
-  same when going back from the release candidate to the stable release). If the radio runs other firmware, turn it off and on when asked: its bootloader listens for a moment at
+  same when going back from the beta to the stable release). If the radio runs other firmware, turn it off and on when asked: its bootloader listens for a moment at
   every power-on.</p>
   <div class="note warn small">Keep the cable connected until it says <i>Done</i>. If it stops halfway, the radio
   stays in its bootloader (the screen stays dark): just install again. The bootloader and the factory calibration are
@@ -71,13 +71,13 @@ programming cable and press <b>Connect</b>.</p>
   <div class="pick">
     <div>
       <h3>Firmware</h3>
-      <label class="opt" id="src-rel-row" hidden><input type="radio" name="src" id="src-rel" value="stable" checked>
+      <label class="opt" id="src-rc-row" hidden><input type="radio" name="src" id="src-rc" value="rc" checked>
+        <span><b>Beta <span id="rcname"></span></b>
+        <small>The newest version, recommended: every app and screen in this manual. Tested on a radio before it
+        was published, but still new. <a id="rcnotes" href="#">What's new</a></small></span></label>
+      <label class="opt" id="src-rel-row" hidden><input type="radio" name="src" id="src-rel" value="stable">
         <span><b>Stable <span id="relname"></span></b>
-        <small>The latest release, for everyday use. <a id="relnotes" href="#">What's new</a></small></span></label>
-      <label class="opt" id="src-rc-row" hidden><input type="radio" name="src" id="src-rc" value="rc">
-        <span><b>Release candidate <span id="rcname"></span></b>
-        <small>The next release, to test before it is final: new apps and screens, maybe new bugs.
-        <a id="rcnotes" href="#">What's new</a></small></span></label>
+        <small>The previous release: fewer apps, longer in use. <a id="relnotes" href="#">What's new</a></small></span></label>
       <label class="opt"><input type="radio" name="src" id="src-file" value="file">
         <span><b>A file from this computer</b><small>A <code>.btf</code> or <code>.bin</code> you built.</small>
         <input type="file" id="fwfile" accept=".btf,.bin"></span></label>
@@ -112,7 +112,7 @@ programming cable and press <b>Connect</b>.</p>
   factory setting) to 224 KB and restarts, before the screen lights up. The original firmware was made for 96 KB, so
   set it back first: <b>Install the memory tool</b> puts a small program on the radio that sets 96 KB and then says
   <i>Now you may install stock firmware back</i>. Then install the original firmware with its own tool. The memory
-  tool comes from the newest release on this page (<span id="mtname">the release candidate when there is one</span>).</p>
+  tool comes from the newest release on this page (<span id="mtname">the beta when there is one</span>).</p>
   <div class="row">
     <button class="btn secondary" id="memtool" disabled>Install the memory tool</button>
   </div>

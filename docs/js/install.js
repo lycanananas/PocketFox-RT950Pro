@@ -134,12 +134,12 @@ window.PocketFoxRelease.then((rel) => {
   const rc = show('rc', 'src-rc-row', 'rcname', 'rcnotes');
   const mt = memtoolRelease();
   $('mtname').textContent = mt ? mt.version : 'none: choose a memory tool file in step 2';
-  if (st) {
-    $('src-rel').checked = true;
-    useRelease('stable');
-  } else if (rc) {
+  if (rc) { // the beta (release candidate) first: the newest, what the manual describes
     $('src-rc').checked = true;
     useRelease('rc');
+  } else if (st) {
+    $('src-rel').checked = true;
+    useRelease('stable');
   } else {
     $('src-file').checked = true;
     $('norel').hidden = false;
@@ -230,7 +230,7 @@ $('flash').onclick = async () => {
 // ---- back to the original firmware: the memory tool sets 96 KB of RAM (src/memtool/memtool.c, src/platform/memsetup.h) ----
 const MEMTOOL_MARK = 'PocketFox memory tool';
 const isMemtool = (img) => PocketFox.findText(img, MEMTOOL_MARK) >= 0;
-// the memory tool from the newest release offered: the release candidate's, else the stable one's
+// the memory tool from the newest release offered: the beta's (release candidate), else the stable one's
 const memtoolRelease = () => [releases.rc, releases.stable].find((r) => r && r.memtool) || null;
 
 // After the memory tool was installed: ask it until it reports 96 KB (it restarts once while switching).
