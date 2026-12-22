@@ -12,7 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define ARGS_MAX 10
+#define ARGS_MAX 24 /* fm mem put, log edit with several fields */
 
 typedef struct {
     int argc;

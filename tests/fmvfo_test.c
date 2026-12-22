@@ -20,6 +20,8 @@ settings_t cfg;
 static bool busy;
 bool radio_busy(void) { return busy; }
 int settings_region(void) { return 0; }
+static int changed;
+void fm_changed(void) { changed++; }
 
 static int fails;
 #define CHECK(c, ...)                                                                                                  \
@@ -90,6 +92,29 @@ int main(void)
     int nb = fmvfo_band_swap(1);
     CHECK(nb == FMB_10M && fm_band_of(cfg.fm.vfo[1].hz) == FMB_10M, "B swap to 10 m (%d)", nb);
     CHECK(fmvfo_mic() == 8, "mic default");
+
+    /* put / del by band (the Workbench): checked, the name cleaned, a VFO showing the memory follows */
+    fm_mem_t w = {433550000u, 0, 0, 0, 1, 0, 5, 0, {0}};
+    CHECK(fmvfo_put(FMB_2M, 0, &w, "X") != NULL, "put: 70 cm into 2 m refused");
+    w.shift_hz = -50000000;
+    CHECK(fmvfo_put(FMB_70CM, 0, &w, "X") != NULL, "put: shift out of the band refused");
+    w.shift_hz = -7600000;
+    w.step = 9;
+    CHECK(fmvfo_put(FMB_70CM, 0, &w, "X") != NULL, "put: no such step");
+    w.step = 5;
+    CHECK(fmvfo_put(FMB_70CM, 16, &w, "X") != NULL, "put: no memory 17");
+    fmvfo_band_swap(1); /* B back on 70 cm */
+    CHECK(fmvfo_put(FMB_70CM, 0, &w, "rpt a1 ") == NULL && fmmem_get(FMB_70CM, 0, &m) && !memcmp(m.name, "RPT A1\0", 7),
+          "put 70 cm 1");
+    CHECK(fmvfo_load(1, 0), "load it");
+    w.hz = 438000000u;
+    changed = 0;
+    CHECK(fmvfo_put(FMB_70CM, 0, &w, "RPT B") == NULL && cfg.fm.vfo[1].hz == 438000000u && changed == 1,
+          "put: the VFO showing it follows (%lu)", (unsigned long)cfg.fm.vfo[1].hz);
+    busy = true;
+    CHECK(fmvfo_put(FMB_70CM, 0, &w, "") != NULL && fmvfo_del(FMB_70CM, 0) != NULL, "not while transmitting");
+    busy = false;
+    CHECK(fmvfo_del(FMB_70CM, 0) == NULL && !fmmem_get(FMB_70CM, 0, &m) && fmvfo_mem(1) == -1, "del: memory mode left");
 
     printf("fmvfo: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;

@@ -131,21 +131,76 @@ void fmvfo_name_of(int v, int i, char name[])
     }
 }
 
+/* a memory's name: FMVFO_NAME_CHARS only, upper case, no trailing spaces */
+static void set_name(fm_mem_t *m, const char *name)
+{
+    size_t k = 0;
+    memset(m->name, 0, sizeof m->name);
+    for (const char *p = name ? name : ""; *p && k < FMMEM_NAME; p++) {
+        char ch = (char)toupper((unsigned char)*p);
+        if (ch && strchr(FMVFO_NAME_CHARS, ch)) {
+            m->name[k++] = ch;
+        }
+    }
+    while (k && m->name[k - 1] == ' ') {
+        m->name[--k] = 0;
+    }
+}
+
+const char *fmvfo_put(int b, int i, const fm_mem_t *in, const char *name)
+{
+    fm_mem_t m = *in;
+    if (b < 0 || b >= FM_BANDS || i < 0 || i >= FMMEM_PER_BAND) {
+        return "No such memory";
+    }
+    if (fm_band_of(m.hz) != b || fm_band_of((uint32_t)((int32_t)m.hz + m.shift_hz)) != b) {
+        return "Frequency or shift outside the band";
+    }
+    if (m.step >= FM_STEPS) {
+        return "No such step";
+    }
+    set_name(&m, name);
+    if (radio_busy()) {
+        return "Not while transmitting";
+    }
+    if (!fmmem_put(b, i, &m)) {
+        return "Memory write failed";
+    }
+    for (int v = 0; v < 2; v++) {
+        if (mem[v] == i && band(v) == b) {
+            fmvfo_load(v, i); /* a VFO showing it shows the new one */
+            fm_changed();
+        }
+    }
+    return NULL;
+}
+
+const char *fmvfo_del(int b, int i)
+{
+    if (b < 0 || b >= FM_BANDS || i < 0 || i >= FMMEM_PER_BAND) {
+        return "No such memory";
+    }
+    if (radio_busy()) {
+        return "Not while transmitting";
+    }
+    if (!fmmem_put(b, i, NULL)) {
+        return "Memory write failed";
+    }
+    for (int v = 0; v < 2; v++) {
+        if (band(v) == b) {
+            mem[v] = mem[v] == i ? -1 : mem[v]; /* the VFO stays on that frequency */
+            last[v] = last[v] == i ? -1 : last[v];
+        }
+    }
+    return NULL;
+}
+
 const char *fmvfo_store(int v, int i, const char *name)
 {
     v &= 1;
     const fm_vfo_cfg_t *c = vfo(v);
     fm_mem_t m = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}};
-    size_t k = 0;
-    for (const char *p = name ? name : ""; *p && k < FMMEM_NAME; p++) {
-        char ch = (char)toupper((unsigned char)*p);
-        if (ch && strchr(FMVFO_NAME_CHARS, ch)) {
-            m.name[k++] = ch;
-        }
-    }
-    while (k && m.name[k - 1] == ' ') {
-        m.name[--k] = 0; /* no trailing spaces */
-    }
+    set_name(&m, name);
     if (radio_busy()) {
         return "Not while transmitting";
     }

@@ -18,6 +18,7 @@
 #include "setdesc.h"
 #include "freq.h"
 #include "cwtx.h"
+#include "cwkey.h"
 #include "radio.h"
 #include "bk4829.h"
 #include "bkrx.h"
@@ -464,6 +465,28 @@ static void cmd_set(const args_t *a)
             }
             cfg.cw_filter = (uint8_t)c;
             radio_cw_rx_changed();
+        } else if (!strcmp(k, "cwweight")) {
+            int w = atoi(v);
+            if (w < CW_WEIGHT_MIN || w > CW_WEIGHT_MAX) {
+                cmd_err("cwweight 30-70 (%)");
+                return;
+            }
+            cwtx_speed(0, w);
+        } else if (!strcmp(k, "hfssb") || !strcmp(k, "hfam")) {
+            /* the HF receiver's filter for SSB or AM (its screen: UP / DOWN; `hf bw` sets the mode in use) */
+            int mode = k[2] == 's' ? HFRX_USB : HFRX_AM;
+            unsigned long want = strtoul(v, NULL, 10);
+            uint8_t bw = hfrx_bw_set(cfg.hf_bw, mode, want);
+            if (hfrx_bw_hz(bw, mode) != want) {
+                cmd_err(mode == HFRX_AM ? "hfam 1000|1800|2000|2500|3000|4000|6000 (Hz)"
+                                        : "hfssb 500|1000|1200|2200|3000|4000 (Hz)");
+                return;
+            }
+            cfg.hf_bw = bw;
+            if (radio_hfrx_on()) {
+                hfrx_t h = radio_hfrx_get();
+                radio_hfrx_set(&h); /* applied with the tuning */
+            }
         } else if (!strcmp(k, "cwwpm")) {
             int w = atoi(v);
             if (w < 5 || w > 40) {
@@ -472,7 +495,7 @@ static void cmd_set(const args_t *a)
             }
             cwtx_speed(w, 0);
         } else {
-            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|cwtot|fmtot|sidetone> <value>");
+            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwweight|cwkeyer|cwtot|fmtot|sidetone|hfssb|hfam> <value>");
             return;
         }
     }
@@ -513,6 +536,9 @@ static void cmd_get(const args_t *a)
     OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone);
     OUT("cwtot=%u\r\nfmtot=%u\r\n", tx_tot_s[tx_tot_index(cfg.cw_tot, 1)], tx_tot_s[tx_tot_index(cfg.fm_tot, 3)]);
     OUT("modeband=%u,%u,%u\r\n", cfg.mode_band[0], cfg.mode_band[1], cfg.mode_band[2]);
+    OUT("fmactive=%c\r\nfmmic=%u\r\n", 'a' + (cfg.fm.active & 1), cfg.fm.mic ? cfg.fm.mic : 8u);
+    OUT("cwweight=%d\r\nhfssb=%u\r\nhfam=%u\r\n", weight, hfrx_bw_hz(cfg.hf_bw, HFRX_USB),
+        hfrx_bw_hz(cfg.hf_bw, HFRX_AM));
     /* the band by name ("10m", "2m", "custom1"), for clients: the numbers move when bands are added */
     char bn[12];
     size_t j = 0;
@@ -586,12 +612,117 @@ static void cmd_log_add(const args_t *a)
     cmd_ok();
 }
 
+/* log edit <no.> <field> <value> ...: call, loc, mode, khz, sent, rcvd, time <YYYYMMDD> <HHMM[SS]> | time - (unknown).
+ * The fields in the order given (a new mode first, then its reports). The edited QSO is written again with the next
+ * number and the old one deleted: the log is a ring in write order (qlog.c), a number never goes back. */
+static void cmd_log_edit(const args_t *a)
+{
+    uint32_t seq = (uint32_t)strtoul(cmd_arg(a, 2), NULL, 10);
+    qlog_rec_t r;
+    bool found = false;
+    for (uint32_t i = 0; seq && !found && qlog_get(i, &r); i++) {
+        found = r.seq == seq;
+    }
+    if (!found) {
+        cmd_err("log edit <no.> call|loc|mode|khz|sent|rcvd <value> | time <YYYYMMDD> <HHMM> | time -");
+        return;
+    }
+    for (int k = 3; k < a->argc; k += 2) {
+        const char *f = a->argv[k], *v = cmd_arg(a, k + 1);
+        bool ok = k + 1 < a->argc;
+        if (!ok) {
+        } else if (!strcmp(f, "call")) {
+            ok = v[0] && strlen(v) < sizeof r.call;
+            snprintf(r.call, sizeof r.call, "%s", v);
+            for (char *p = r.call; *p; p++) {
+                *p = (char)toupper((unsigned char)*p);
+                ok = ok && (isalnum((unsigned char)*p) || *p == '/');
+            }
+        } else if (!strcmp(f, "loc")) {
+            char g[sizeof r.grid] = "";
+            ok = !strcmp(v, "-") || (strlen(v) < sizeof g && (strcpy(g, v), locator_norm(g)));
+            memcpy(r.grid, g, sizeof r.grid);
+        } else if (!strcmp(f, "mode")) {
+            int m = qlog_mode_parse(v);
+            char rs[8], rr[8];
+            qlog_report(&r, false, rs);
+            qlog_report(&r, true, rr);
+            ok = m >= 0;
+            if (ok && m != r.mode) {
+                r.mode = (uint8_t)m;
+                r.tx_hz = qlog_digital(r.mode) ? r.tx_hz : 0u;
+                /* the reports kept where they still mean something in the new mode, else none */
+                if (!qlog_set_report(&r, false, rs)) {
+                    qlog_set_report(&r, false, "");
+                }
+                if (!qlog_set_report(&r, true, rr)) {
+                    qlog_set_report(&r, true, "");
+                }
+            }
+        } else if (!strcmp(f, "khz")) {
+            double khz = atof(v);
+            ok = khz >= QLOG_KHZ_MIN && khz <= QLOG_KHZ_MAX;
+            if (ok) {
+                r.dial = (uint32_t)(khz * 1000.0 + 0.5);
+                r.tx_hz = 0;
+                r.band = 0xFFu; /* the frequency typed: no band index of a mode app */
+            }
+        } else if (!strcmp(f, "sent") || !strcmp(f, "rcvd")) {
+            ok = qlog_set_report(&r, f[0] == 'r', strcmp(v, "-") ? v : "");
+        } else if (!strcmp(f, "time")) {
+            if (!strcmp(v, "-")) {
+                r.flags &= (uint8_t)~QLOG_F_TIME;
+                r.t_on = r.t_off = 0;
+                k--; /* one value */
+            } else {
+                const char *h = cmd_arg(a, k + 2);
+                size_t hl = strlen(h);
+                int y = 0, mo = 0, d = 0, hh = 0, mi = 0, ss = 0;
+                ok = strlen(v) == 8 && strspn(v, "0123456789") == 8 && (hl == 4 || hl == 6) &&
+                     strspn(h, "0123456789") == hl && sscanf(v, "%4d%2d%2d", &y, &mo, &d) == 3 &&
+                     sscanf(h, "%2d%2d", &hh, &mi) == 2 && (hl == 4 || sscanf(h + 4, "%2d", &ss) == 1) &&
+                     utc_date_ok(y, mo, d) && hh < 24 && mi < 60 && ss < 60;
+                if (ok) {
+                    uint32_t len = (r.flags & QLOG_F_TIME) && r.t_off >= r.t_on ? r.t_off - r.t_on : 0u;
+                    r.t_on = (uint32_t)utc_days(y, mo, d) * 86400u + (uint32_t)(hh * 3600 + mi * 60 + ss);
+                    r.t_off = r.t_on + len;
+                    r.flags |= QLOG_F_TIME;
+                }
+                k++; /* two values */
+            }
+        } else {
+            ok = false;
+        }
+        if (!ok) {
+            char e[64];
+            snprintf(e, sizeof e, "log edit: bad %s", f);
+            cmd_err(e);
+            return;
+        }
+    }
+    r.flags |= QLOG_F_HAND; /* changed by hand */
+    if (!qlog_add(&r)) {
+        cmd_err("flash");
+        return;
+    }
+    if (!qlog_delete(seq)) {
+        cmd_err("flash: the old QSO is still there");
+        return;
+    }
+    OUT("log edited no. %lu is now no. %lu\r\n", (unsigned long)seq, (unsigned long)r.seq);
+    cmd_ok();
+}
+
 /* log | log adif | log add ... | log del <no.> | log clear yes */
 static void cmd_log(const args_t *a)
 {
     const char *s = cmd_arg(a, 1);
     if (!strcmp(s, "add")) {
         cmd_log_add(a);
+        return;
+    }
+    if (!strcmp(s, "edit")) {
+        cmd_log_edit(a);
         return;
     }
     if (!strcmp(s, "clear")) {
@@ -746,9 +877,9 @@ static const cmd_t cmds[] = {
     {"kscan", cmd_kscan, "[seconds] [settle us]  (test) key matrix raw: columns low per row, recovery us, keys read"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region cwpitch cwfilter"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region cwpitch cwfilter cwwpm cwweight cwkeyer sidetone cwtot fmtot hfssb hfam"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
-    {"log", cmd_log, "[adif | add <call> <mode> <kHz> [sent] [rcvd] [loc] | del <no.> | clear yes]  QSO log"},
+    {"log", cmd_log, "[adif | add <call> <mode> <kHz> [sent] [rcvd] [loc] | edit <no.> <field> <value>... | del <no.> | clear yes]  QSO log"},
     {"halt", cmd_halt, "TX off now"},
     {"ram", cmd_ram, "[96 yes]  RAM size (PocketFox needs 224 KB; 96: a test at the next start, then back)"},
     {"usd", cmd_usd, "(test) MCU option bytes and flash protection status (read only)"},

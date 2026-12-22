@@ -377,6 +377,60 @@ def log_add(c, r):
 
 
 @test("radio")
+def workbench_cmds(c, r):
+    """What the Workbench uses besides `set`: `get` has every setting (cwweight, hfssb, hfam, fmactive, fmmic);
+    `set hfssb / hfam / cwweight` and `fm a step` take a value and refuse a wrong one; `log edit` changes a QSO's
+    call, mode, reports, frequency and time, gives it the next number and deletes the old one. All set back."""
+    def log():
+        return [x for x in c.cmd("log", timeout=10, raw=True) if x.startswith("Q ")]
+
+    s0 = settings(c)
+    r["get"] = {k: s0.get(k) for k in ("cwweight", "hfssb", "hfam", "fmactive", "fmmic")}
+    assert all(v is not None for v in r["get"].values()), f"get misses: {r['get']}"
+    st0 = fm_status(c)["a"].get("step")
+    added = []
+    try:
+        c.cmd("set hfssb 2200")
+        c.cmd("set hfam 2500")
+        c.cmd("set cwweight 55")
+        s1 = settings(c)
+        r["set"] = (s1["hfssb"], s1["hfam"], s1["cwweight"])
+        r["bad"] = [refused(c, "set hfssb 2500"), refused(c, "set hfam 500"), refused(c, "set cwweight 90"),
+                    refused(c, "fm a step 7000")]
+        c.cmd("fm a step 12500")
+        r["step"] = fm_status(c)["a"].get("step")
+
+        no = field(c.cmd("log add DL1ABC ft8 28074 -10 -12 JO62", timeout=10), "no.")
+        added.append(no)
+        out = c.cmd(f"log edit {no} call oz1abc mode cw sent 579 rcvd 559 khz 28040 loc JO65 time 20261222 1530",
+                    timeout=10)
+        new = field(out, "now no.") or (out[-1].split()[-1] if out else "")
+        added.append(new)
+        rows = log()
+        r["edited"] = next((x for x in rows if x.split()[1] == new), "")
+        r["old_gone"] = not any(x.split()[1] == no for x in rows)
+        r["bad_edit"] = [refused(c, f"log edit {new} sent 5x9"), refused(c, f"log edit {new} time 20261322 1530"),
+                         refused(c, "log edit 999999 call G4ABC")]
+    finally:
+        for k in ("hfssb", "hfam", "cwweight"):
+            c.cmd(f"set {k} {s0[k]}")
+        if st0:
+            c.cmd(f"fm a step {st0}")
+        c.cmd(f"fm {s0['fmactive']}")
+        for n in added:
+            if n:
+                refused(c, f"log del {n}")
+    assert r["set"] == ("2200", "2500", "55"), r["set"]
+    assert all(r["bad"]), f"a wrong value taken: {r['bad']}"
+    assert r["step"] == "12500", r["step"]
+    w = r["edited"].split()
+    assert w[2:] == ["20261222", "153000", "OZ1ABC", "JO65", "579", "559", "28.040000", "CW"], r["edited"]
+    assert r["old_gone"], "the old QSO is still in the log"
+    assert all(r["bad_edit"]), f"a wrong edit taken: {r['bad_edit']}"
+    r["cell"] = "get all, set hf/cw, fm step, log edit"
+
+
+@test("radio")
 def region(c, r):
     for n in (2, 3, 1):
         c.cmd(f"set region {n}")
@@ -1165,13 +1219,22 @@ def rx_fm_2m(c, r):
     r["cell"] = "squelch A/B, CTCSS, DCS"
 
 
+def refused(c, line):
+    """the console's error for a command expected to be refused; "" when it was taken"""
+    try:
+        c.cmd(line)
+        return ""
+    except ConsoleError as e:
+        return str(e)
+
+
 def fm_mem_list(c):
     """the selected VFO's band's memories: {slot: (Hz, name)}"""
     out = {}
     for x in c.cmd("fm mem list"):
         w = x.split()
         if w[:1] == ["m"]:
-            out[int(w[1])] = (int(w[2]), w[10] if len(w) > 10 else "")
+            out[int(w[1])] = (int(w[2]), " ".join(w[12:]))  # m <n> <hz> shift . txtone . rxtone . <width> step . name
     return out
 
 
@@ -1253,7 +1316,9 @@ def fm_keys(c, r):
 
 @test("radio")
 def fm_mem(c, r):
-    """FM memories: store VFO B (70 cm) to memory 16 with a name, list it, load it after a retune, delete it."""
+    """FM memories: store VFO B (70 cm) to memory 16 with a name, list it, load it after a retune, delete it; then
+    10 m memory 16 by band (`fm mem put / list / del 10m`, the Workbench), a frequency outside the band and a bad step
+    refused."""
     with fm_kept(c):
         c.cmd("fm b 433450000")
         c.cmd("fm b shift 0")
@@ -1265,9 +1330,25 @@ def fm_mem(c, r):
         st = fm_status(c)["b"]
         c.cmd("fm mem del 16")
         r["after"] = c.cmd("fm mem list")
+        # any band directly (the Workbench): 10 m memory 16 written, listed, rewritten, deleted; one there before is
+        # put back as it was
+        old = [x for x in c.cmd("fm mem list 10m") if x.startswith("m 16 ")]
+        c.cmd("fm mem put 10m 16 29620000 -100000 67.0 off narrow 10000 HIL 10")
+        r["put"] = [x for x in c.cmd("fm mem list 10m") if x.startswith("m 16 ")]
+        r["bad"] = [refused(c, "fm mem put 10m 16 145500000 0 off off narrow 10000 X"),
+                    refused(c, "fm mem put 2m 16 145500000 0 off off narrow 7000 X")]
+        c.cmd("fm mem del 10m 16")
+        r["put_after"] = [x for x in c.cmd("fm mem list 10m") if x.startswith("m 16 ")]
+        if old:
+            w = old[0].split()
+            c.cmd(f"fm mem put 10m 16 {w[2]} {w[4]} {w[6]} {w[8]} {w[9]} {w[11]} {' '.join(w[12:])}")
     assert any(x.startswith("m 16 433450000") and "HILTEST" in x for x in r["list"]), r["list"]
     assert st["hz"] == 433450000 and st["txtone"] == "88.5", st
     assert not any(x.startswith("m 16 ") for x in r["after"]), r["after"]
+    assert r["put"] == ["m 16 29620000 shift -100000 txtone 67.0 rxtone off narrow step 10000 HIL 10"], r["put"]
+    assert all(r["bad"]), f"put outside the band / bad step taken: {r['bad']}"
+    assert not r["put_after"], r["put_after"]
+    r["cell"] = "store, list, load, del; put / list / del any band"
 
 
 def fm_inst(iq_path, shift_hz, skip_s, secs):
@@ -2450,7 +2531,7 @@ SYSTEM = [("Version", ("Q", ["version"])), ("MCU temperature", ("Q", ["temp_sens
           ("Start", ("Q", ["boot_home"])), ("Home and screens", ("Q", ["home_nav", "ui_screens"])),
           ("Quick menu", ("Q", ["quick_menu"])), ("FM keys", ("Q", ["fm_keys"])), ("Apps", ("Q", ["app_switch", "app_state"])),
           ("Settings", ("Q", ["settings_persist", "custom_freqs", "region", "fm_mem"])),
-          ("QSO log", ("Q", ["log_add"])), ("Update", ("F", [])), ("Memory tool", ("F", ["memtool_cycle"]))]
+          ("QSO log", ("Q", ["log_add", "workbench_cmds"])), ("Update", ("F", [])), ("Memory tool", ("F", ["memtool_cycle"]))]
 
 
 def matrix_cells():
