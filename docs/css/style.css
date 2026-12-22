@@ -60,7 +60,7 @@ main p, main li, .note { text-align: justify; hyphens: auto; -webkit-hyphens: au
 .hero p, .hint, figcaption, td, th, .actions { text-align: left; hyphens: manual; }
 .hero p { text-align: center; }
 a { color: var(--link); }
-code, kbd { font-family: var(--mono); font-size: 0.9em; }
+code, kbd { font-family: var(--mono); font-size: 0.9em; font-variant-ligatures: none; }
 kbd {
   border: 1px solid var(--line);
   border-bottom-width: 2px;
@@ -99,7 +99,7 @@ kbd {
 }
 .btn.secondary { background: transparent; color: var(--accent); }
 .btn.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:disabled, label.btn.off { opacity: 0.45; cursor: not-allowed; }
 .btn.small { padding: 2px 10px; font-size: 13px; }
 
 .note { border-left: 4px solid var(--accent); background: #2a2118; padding: 10px 14px; border-radius: 4px; }
@@ -110,6 +110,9 @@ table { border-collapse: collapse; width: 100%; background: var(--card); }
 th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-weight: 600; background: var(--card2); }
 td code { white-space: nowrap; }
+.dev td code { white-space: normal; overflow-wrap: anywhere; }
+.dev td:first-child { width: 45%; }
+.dev table.set td:first-child { width: 24%; }
 
 /* tool */
 .status-line { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

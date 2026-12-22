@@ -143,7 +143,7 @@ radio's clock is set from this computer. To install or update the firmware, go t
     <button class="btn" id="mread" disabled>Read</button>
     <span style="margin-left:auto"></span>
     <button class="btn secondary" id="mcsv" disabled>Download CSV</button>
-    <label class="btn secondary" id="mupl-l">Upload CSV<input type="file" id="mupl" accept=".csv" hidden disabled></label>
+    <label class="btn secondary off" id="mupl-l">Upload CSV<input type="file" id="mupl" accept=".csv" hidden disabled></label>
   </div>
   <div class="small" id="mmsg"></div>
   <div id="mtable" class="scroll"></div>
@@ -158,9 +158,9 @@ radio's clock is set from this computer. To install or update the firmware, go t
     <button class="btn danger" id="clearlog" disabled>Erase log</button>
   </div>
   <p class="small muted">The ADIF file imports into most logbook programs. QSOs made before the clock was set have no
-  date: they keep their order number and the comment "time unknown". <b>Edit</b> changes a QSO (call, locator, mode,
-  frequency, reports, date and time in UTC, your call and locator): the radio stores it again under the next number. <b>Delete</b> asks
-  first.</p>
+  date: they keep their order number and the comment "time unknown". <span class="newfw"><b>Edit</b> changes a QSO (call, locator, mode,
+  frequency, reports, date and time in UTC, your call and locator): the radio stores it again under the next number.</span>
+  <b>Delete</b> asks first.</p>
   <div class="small" id="logmsg"></div>
   <div id="logtable" class="scroll"></div>
 </section>

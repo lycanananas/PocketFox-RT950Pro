@@ -49,6 +49,7 @@ $('cmd').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendCmd(); 
 PocketFox.page = {
   needRadio: ['save', 'reload', 'adif', 'readlog', 'addqso', 'clearlog', 'cmd', 'send', 'mread', 'mcsv', 'mupl'],
   connected: (s) => { fillSettings(s); readFm(); },
+  disconnected: () => $('mupl-l').classList.add('off'),
 };
 
 // ---- settings: the radio's Settings menu, group by group (src/ui/ui.c menu_names) ----
@@ -211,7 +212,13 @@ function fillSettings(s) {
   for (const id of ['d-cw', 'd-fm', 'd-hf']) {
     $(id).hidden = ![...$(id).querySelectorAll('.fields > label')].some((l) => !l.hidden);
   }
-  $('addqso').hidden = !newConsole(); // `log add`: 1.0.0-rc1 and later
+  // before 1.0.0-rc1: no `log add` / `log edit`, no `fm mem` by band; say so, send nothing it does not know
+  const nw = newConsole();
+  $('addqso').hidden = !nw;
+  for (const el of document.querySelectorAll('.newfw')) el.hidden = !nw;
+  for (const id of ['mread', 'mcsv', 'mupl']) $(id).disabled = !nw;
+  $('mupl-l').classList.toggle('off', !nw);
+  $('mmsg').textContent = nw ? '' : 'Editing the FM memories needs PocketFox 1.0.0-rc1 or newer on the radio.';
   $('s-call').value = s.call || '';
   $('s-grid').value = s.grid || '';
   // the band by name: 1.0.0-rc1 on says it (bandname); before, by number: 17-10 m 0-3, then (0.9.1 on, with GPS)
