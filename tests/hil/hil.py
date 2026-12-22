@@ -867,7 +867,7 @@ def rx_cw_decode_10m(c, r):
     assert "DL1ABC" in r["cwrx"], f"decoder: {r['cwrx']}"
 
 
-def cw_rx_bk(c, r, f):
+def cw_rx_bk(c, r, f, amp=8):
     """CW app on 2 m / 70 cm (the BK4829 in DSB, no calibration): a weak HackRF carrier on the frequency shown is
     heard near the pitch (off by the crystal's error); RIT +-200 Hz and a 100 Hz step (the LO only, no full set-up)
     move the tone by 200 / 100 Hz within 30 Hz (the other way round when the crystal puts the carrier under the LO:
@@ -875,7 +875,7 @@ def cw_rx_bk(c, r, f):
     path, _ = cw_file("CQ CQ DE DL1ABC DL1ABC K", 20)
 
     def heard(lo=200, hi=3000):
-        h = RF.carrier(f, amp=8, vga=0)
+        h = RF.carrier(f, amp=amp, vga=0)
         try:
             time.sleep(1.5)
             return list(tone_hz(c, rows=8, lo=lo, hi=hi))
@@ -934,8 +934,9 @@ def rx_cw_2m(c, r):
 
 @test("radio", "hackrf")
 def rx_cw_70cm(c, r):
-    """CW receive on 70 cm, 432.050 MHz (cw_rx_bk: BK4829 chip 1, RIT, step, decoder)."""
-    cw_rx_bk(c, r, 432_050_000)
+    """CW receive on 70 cm, 432.050 MHz (cw_rx_bk: BK4829 chip 1, RIT, step, decoder; the HackRF's carrier stronger:
+    at 8 it was 16 dB over the noise)."""
+    cw_rx_bk(c, r, 432_050_000, amp=20)
 
 
 # ---- FM ----
