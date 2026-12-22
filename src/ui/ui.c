@@ -2115,7 +2115,7 @@ static void splash(void)
     lcd_fill(0, 0, LCD_W, LCD_H, C_HEAD);
     draw_logo((LCD_W - LOGO_W * 5u) / 2u, 50, 5, C_HEAD);
     center(200, "PocketFox", C_ORANGE, C_HEAD, 2);
-    center(234, "FT8 for RT-950 Pro", C_WHITE, C_HEAD, 1);
+    center(234, "Weak signal and POTA / SOTA", C_WHITE, C_HEAD, 1);
     char v[40];
     snprintf(v, sizeof v, "v%s", FW_VERSION);
     center(256, v, C_GRAY, C_HEAD, 1);
@@ -2234,13 +2234,17 @@ static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
         }
         lcd_fill((uint16_t)(x + 10), (uint16_t)(y + 12), 2, 6, fg);
         lcd_fill((uint16_t)(x + 25), (uint16_t)(y + 5), 2, 3, fg); /* the knob */
-    } else if (app == APP_HFRX) { /* a hexbeam seen from above: six spreaders, two bands of wire round them */
+    } else if (app == APP_HFRX) { /* a hexbeam seen from above: six spreaders, two bands of wire, open at the front
+                                   * (the gap between the driven element and the reflector, it is a yagi) */
         static const int8_t hx[6][2] = {{16, 0}, {8, 14}, {-8, 14}, {-16, 0}, {-8, -14}, {8, -14}};
         int cx = x + 20, cy = y + 15;
         uint16_t wire = grey ? C_GRAY : C_CY;
         for (int k = 0; k < 6; k++) {
             int n = (k + 1) % 6;
             icon_line(cx, cy, cx + hx[k][0], cy + hx[k][1], fg);
+            if (k == 1) {
+                continue; /* the open side */
+            }
             icon_line(cx + hx[k][0], cy + hx[k][1], cx + hx[n][0], cy + hx[n][1], wire);
             icon_line(cx + hx[k][0] * 5 / 8, cy + hx[k][1] * 5 / 8, cx + hx[n][0] * 5 / 8, cy + hx[n][1] * 5 / 8, wire);
         }
