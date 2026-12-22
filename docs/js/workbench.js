@@ -49,7 +49,7 @@ $('cmd').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendCmd(); 
 PocketFox.page = {
   needRadio: ['save', 'reload', 'adif', 'readlog', 'addqso', 'clearlog', 'cmd', 'send', 'mread', 'mcsv', 'mupl'],
   connected: (s) => { fillSettings(s); readFm(); },
-  disconnected: () => $('mupl-l').classList.add('off'),
+  disconnected: () => { $('mupl-l').classList.add('off'); $('oldfw').hidden = true; },
 };
 
 // ---- settings: the radio's Settings menu, group by group (src/ui/ui.c menu_names) ----
@@ -215,6 +215,11 @@ function fillSettings(s) {
   // before 1.0.0-rc1: no `log add` / `log edit`, no `fm mem` by band; say so, send nothing it does not know
   const nw = newConsole();
   $('addqso').hidden = !nw;
+  const ver = ((s.fw || '').match(/\d+\.\d+\.\d+\S*/) || ['an older version'])[0];
+  $('oldfw').hidden = nw;
+  $('oldfw').innerHTML = nw ? '' : `<b>This radio runs PocketFox ${esc(ver)}, an older version.</b> The Workbench shows ` +
+    'only what that version has. Editing the FM memories and QSOs, adding a QSO, and the CW, FM and HF receiver ' +
+    'settings need PocketFox 1.0.0-rc1 or newer: update it on the <a href="install.html">Install</a> page.';
   for (const el of document.querySelectorAll('.newfw')) el.hidden = !nw;
   for (const id of ['mread', 'mcsv', 'mupl']) $(id).disabled = !nw;
   $('mupl-l').classList.toggle('off', !nw);

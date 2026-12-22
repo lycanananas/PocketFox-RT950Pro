@@ -58,6 +58,7 @@ const cmdsSince = (n) => sent.slice(n).filter((c) => c !== 'get' && c !== 'fm');
   check(shown.length > 5 && hidden.length > 0, 'settings: the older ones shown, the new ones hidden');
   check($('d-cw').hidden && $('d-fm').hidden && $('d-hf').hidden, 'CW, FM, HF receiver groups hidden');
   check($('fmvfo').hidden, 'FM VFO table hidden');
+  check(!$('oldfw').hidden && /older version/.test($('oldfw').textContent), 'note: ' + $('oldfw').textContent.slice(0, 60));
   console.log('  call', $('s-call').value, 'band', $('s-band').value, 'freq', $('s-freq').value);
 
   // a setting both versions have: CQ slot, changed and set back

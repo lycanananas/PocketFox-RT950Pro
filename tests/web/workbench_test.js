@@ -54,6 +54,7 @@ const cmdsSince = (n) => sent.slice(n).filter((c) => c !== 'get' && c !== 'fm');
   await until(() => !$('fmvfo').hidden);
   check(/1\.0\.0-rc1/.test($('fwinfo').textContent), 'fw ' + $('fwinfo').textContent);
   const hiddenRows = [...w.document.querySelectorAll('#settings .fields > label')].filter((l) => l.hidden).map((l) => l.textContent);
+  check($('oldfw').hidden, 'no older-version note');
   check(hiddenRows.length === 0, 'every setting shown, hidden: ' + hiddenRows.join(', '));
   const vals = {};
   for (const id of ['s-region', 's-power', 's-cwwpm', 's-cwkeyer', 's-sidetone', 's-cwfilter', 's-cwpitch', 's-cwweight', 's-cwtot', 's-fmmic', 's-fmtot', 's-hfssb', 's-hfam', 's-gps', 's-rx', 's-calauto']) vals[id] = $(id).value;

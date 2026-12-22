@@ -88,7 +88,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   upload of all three bands; a sub-tone is picked as its kind (Off, CTCSS, DCS, DCS inverted) and then the tone,
   width and step read 12.5k / 25k. The **QSO log** tab edits a QSO (call, locator, mode, frequency, reports, date
   and time, your call and locator) and adds one with its own date and time; on older firmware **Add a QSO** is
-  hidden. Tested against 0.9.5 too (`tests/web/workbench_old_test.js`). **Developer** is in the site's top menu. Page test `tests/web/workbench_test.js` (jsdom, against the radio).
+  hidden. A radio with an older version gets a note saying which and what needs the update. Tested against 0.9.5 too (`tests/web/workbench_old_test.js`). **Developer** is in the site's top menu. Page test `tests/web/workbench_test.js` (jsdom, against the radio).
 - Console for it: `log edit <no.> call|loc|mode|khz|sent|rcvd|mycall|myloc <value> ... | time <YYYYMMDD> <HHMM>`
   (the QSO is stored again under the next number), `log` lines end with your call and locator, `fm mem list|put|del <band> ...` (any band, not only the selected VFO's),
   `fm a|b step <Hz>`, `set hfssb|hfam <Hz>`, `set cwweight`, and `get` has `cwweight`, `hfssb`, `hfam`, `fmactive`,
