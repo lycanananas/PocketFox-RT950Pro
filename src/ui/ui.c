@@ -14,6 +14,9 @@ screen_t scr = SC_HOME, scr_drawn = (screen_t)-1;
 
 /* ---- row cache ---- */
 ui_row_t rc[ROWS];
+/* the chips a row shows (chip_row), NULL when text took it: a help screen's empty row 19 then the app's chips again */
+static const chip_t *chip_last[ROWS];
+static int chip_last_n[ROWS];
 
 static void row_invalidate_all(void)
 {
@@ -63,6 +66,7 @@ static void row_any(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, in
     rc[r].segfg = segfg;
     rc[r].chip = chip;
     rc[r].valid = true;
+    chip_last[r] = NULL;
 }
 
 void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, int segn, uint16_t segfg)
@@ -322,9 +326,7 @@ void axis(int r, int rec_ch, int tx_ch)
 /* One line of key chips at row r. */
 void chip_row(int r, const chip_t *c, int n)
 {
-    static const chip_t *last[ROWS];
-    static int last_n[ROWS];
-    if (rc[r].valid && last[r] == c && last_n[r] == n) {
+    if (rc[r].valid && chip_last[r] == c && chip_last_n[r] == n) {
         return;
     }
     uint16_t y = (uint16_t)(r * CH);
@@ -338,8 +340,9 @@ void chip_row(int r, const chip_t *c, int n)
         x = lcd_text(x, y, c[i].label, C_WHITE, C_DARK, 1);
         x = (uint16_t)(x + 6u);
     }
-    last[r] = c;
-    last_n[r] = n;
+    chip_last[r] = c;
+    chip_last_n[r] = n;
+    rc[r].t[0] = '\1'; /* no text row matches it: row() draws over the chips */
     rc[r].valid = true;
 }
 
@@ -2446,8 +2449,6 @@ static void home_tile(int cell)
         lcd_fill((uint16_t)(x + 2), (uint16_t)(y + h - 20), (uint16_t)(w - 4), 18, tx ? C_TXDARK : RGB(0, 110, 0));
         lcd_text((uint16_t)(cx - strlen(t) * CW / 2u), (uint16_t)(y + h - 19), t, C_WHITE,
                  tx ? C_TXDARK : RGB(0, 110, 0), 1);
-    } else if (ai->mode && !ai->ready) {
-        lcd_text((uint16_t)(cx - 5u * CW / 2u), (uint16_t)(y + h - 19), "later", C_GRAY, bg, 1);
     }
 }
 
@@ -2590,7 +2591,7 @@ static void home_open(int a)
 {
     switch (apps_open(a)) {
     case APPS_NOT_READY:
-        toast(a >= 0 ? "Coming later" : "Empty");
+        toast("Not in this version");
         return;
     case APPS_ASK:
         home_ask = a;
@@ -2644,10 +2645,10 @@ static void home_key(const key_ev_t *e, int d)
         home_open(home_grid[home_sel]);
     } else if (e->key >= K_1 && e->key <= K_9) {
         int c = e->key - K_1;
-        if (home_grid[c] >= 0) {
+        if (home_grid[c] >= 0) { /* an empty place: nothing */
             home_sel = c;
+            home_open(home_grid[c]);
         }
-        home_open(home_grid[c]);
     }
 }
 

@@ -136,7 +136,7 @@ void ui_fm_item_change(int i, int d)
     fm_changed();
 }
 
-static const chip_t ch_fm1[] = {{"PTT", "Talk"}, {"knob", "Tune"}, {"ABC", "A/B"}};
+static const chip_t ch_fm1[] = {{"PTT", "Talk"}, {"ABC", "A/B"}, {"LR", "Mute/Off"}};
 static const chip_t ch_fm2[] = {{"OK", "Setup"}, {"V/M", "Memory"}, {"BACK", "Home"}};
 static const chip_t ch_fm2b[] = {{"OK", "Setup"}, {"V/M", "Mem"}, {"0", "10m/70cm"}}; /* VFO B: its two bands */
 static const chip_t ch_fm_entry1[] = {{"0-9", "MHz"}, {"#", "Point"}, {"OK", "Go"}};
@@ -211,12 +211,12 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     int dbm = s->dbm[v];
     char sig[32];
     if (!s->ant[v]) {
-        snprintf(sig, sizeof sig, c->state == FMV_OFF ? " Off" : " No antenna (B on 10m)");
+        snprintf(sig, sizeof sig, c->state == FMV_OFF ? " Off" : " Relay busy");
     } else if (dbm > -93) {
-        snprintf(sig, sizeof sig, " S9+%d  %d dBm%s", dbm + 93, dbm, s->open[v] ? "  open" : "");
+        snprintf(sig, sizeof sig, " S9+%d  %d dBm%s%s", dbm + 93, dbm, s->open[v] ? "  open" : "", s->weak[v] ? " weak" : "");
     } else {
         int su = dbm < -141 ? 0 : (dbm + 141) / 6 + 1;
-        snprintf(sig, sizeof sig, " S%d  %d dBm%s", su, dbm, s->open[v] ? "  open" : "");
+        snprintf(sig, sizeof sig, " S%d  %d dBm%s%s", su, dbm, s->open[v] ? "  open" : "", s->weak[v] ? " weak" : "");
     }
     row(r0 + 5, sig, s->open[v] ? C_LGREEN : C_WHITE, C_BLACK);
     meter_bar((uint16_t)((r0 + 5) * CH + 13), 3, s->ant[v] ? dbm : -141, -141, -53, s->open[v] ? C_LGREEN : C_CY);

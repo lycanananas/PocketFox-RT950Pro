@@ -4,7 +4,7 @@
 #include "apps.h"
 
 const signed char home_grid[HOME_CELLS] = {
-    APP_FT8, APP_FT4, APP_WSPR,
+    APP_FT8, APP_FT4, -1, /* WSPR's place, empty while it is off */
     APP_CW, APP_FM, APP_HFRX,
     APP_LOG, APP_SETTINGS, APP_ABOUT,
 };
@@ -12,7 +12,7 @@ const signed char home_grid[HOME_CELLS] = {
 const app_info_t app_info[APP_COUNT] = {
     [APP_FT8] = {"FT8", true, true},
     [APP_FT4] = {"FT4", true, true},
-    [APP_WSPR] = {"WSPR", true, false}, /* off for now (2026-12-22): the tile grey, "Coming later" */
+    [APP_WSPR] = {"WSPR", true, false}, /* off for now (2026-12-22): not on Home, `app wspr` refused */
     [APP_CW] = {"CW", true, true},
     [APP_FM] = {"FM", true, true},
     [APP_HFRX] = {"HF receiver", true, true},

@@ -76,11 +76,11 @@ static void show(void)
     for (int v = 0; v < 2; v++) {
         const fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
         char t1[12], t2[12];
-        OUT("fm %c %lu shift %ld txtone %s rxtone %s %s power %u step %lu squelch %u %s mem %d dbm %d noise %u open %u ant %u\r\n",
+        OUT("fm %c %lu shift %ld txtone %s rxtone %s %s power %u step %lu squelch %u %s mem %d dbm %d noise %u open %u ant %u weak %u\r\n",
             'a' + v, (unsigned long)c->hz, (long)c->shift_hz, fm_tone_name(c->tone_tx, t1, sizeof t1),
             fm_tone_name(c->tone_rx, t2, sizeof t2), c->wide ? "wide" : "narrow", cfg.power,
             (unsigned long)fm_steps[c->step % FM_STEPS], c->squelch, stn[c->state % FMV_STATES], fmvfo_mem(v) + 1, s.dbm[v], s.noise[v], s.open[v],
-            s.ant[v]);
+            s.ant[v], s.weak[v]);
     }
 }
 

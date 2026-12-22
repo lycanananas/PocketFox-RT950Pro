@@ -166,7 +166,8 @@
   counter sector 0x080EF800-0x080EFFFF (src/platform/memsetup.c, PocketFox and the memory tool). Leave the page at 0x080F0000
   alone. The program stays below 0x080EF800 (linker LENGTH 946K).
   Settings, log and FM memories are written only through src/platform/iflash.c, under its lock (`flash_write_begin`).
-- RF relay: switch only when muted, 10 ms settle, at most 10 switches per minute.
+- RF relay: switch only when muted, 10 ms settle, at most 60 switches per minute (raised from 10 by the maintainer,
+  2026-12-22).
 - PA: drive <= 0xFA (the factory HF High level; Low / Medium / High come from the radio's table at SPI 0xF190);
   TX timeouts per mode (the maintainer, 2026-12-21): FT8 messages (key <= 15 s), FT4 (<= 7 s), the tuning carrier
   (<= 30 s), all fixed (WSPR receives only: its transmitter was removed on 2026-12-21); CW (one transmission, 1 minute by default) and FM voice (3 minutes by

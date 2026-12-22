@@ -33,6 +33,7 @@ typedef struct {
     uint8_t noise[2];
     bool open[2];       /* squelch open (and the sub-tone heard) */
     bool ant[2];        /* has an antenna path now */
+    bool weak[2];       /* 2 m + 10 m: the VFO not selected hears through the relay's leak, ~29 dB down */
     int8_t heard;       /* VFO heard, -1 none */
     bool tx;            /* keyed */
     uint32_t tx_ms;

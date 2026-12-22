@@ -18,6 +18,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Console `log add` kept the call as typed (small letters went into the log and ADIF); it upper-cases it and takes
   letters, digits and / only, as the Log form does.
 - Home: the FM tile showed the FT8 frequency while FM ran; it shows the selected VFO's frequency.
+- After a screen's key help (the first time an app opens, or #) the app's lower chip row (OK Setup, ...) stayed
+  blank: the chips thought they were still drawn.
 - A calibration key keyed the PA and was followed by no pause, so FT8, CW or the tuning carrier could key right
   after it. Every calibration key (at most 2 s) is now followed by 2 s off again, as the safety rules say.
 - On 2 m / 70 cm, a frequency the radio's power table has no value for keyed FT8, FT4, WSPR or the tuning carrier
@@ -137,6 +139,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Backlight on / off is now **Brightness**, 10, 25, 50, 75 or 100 % (dimmed by PWM at 20 kHz, 100 % without PWM);
   console `set light` takes the percent.
 - GPS is on (time and locator) by default; TX power High by default; both FM VFOs start with squelch 3.
+- FM with B on 10 m: both VFOs receive. The antenna relay goes with the selected VFO (A/B moves it); the other VFO
+  hears through the relay about 30 dB weaker (measured: 2 m -79 dBm on its own, -108 dBm with the relay on 10 m) and
+  says "weak". Before, the other VFO had no antenna at all. `fm` prints `weak 0|1`; the paths `hf-vhf` / `vhf-hf`.
+- The RF relay may switch 60 times a minute (was 10): FM's A/B with B on 10 m ran out of it.
+- FM: the chips show "LR Mute/Off" (the selected VFO Active, Muted or Off) in place of "knob Tune".
+- Home: WSPR is gone from the grid while it is off (its place 3 is empty; it said "later").
 - FM screen: the RX and TX lines keep their columns with a frequency like 145.51250; the big frequency has MHz
   after it.
 - The CW keyer setting is called Keyer (was Paddle).

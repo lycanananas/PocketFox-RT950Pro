@@ -24,7 +24,7 @@ def _err(msg):
     raise ConsoleError(msg)
 
 
-TILES = {"1": "FT8", "2": "FT4", "3": "WSPR", "4": "CW", "5": "FM", "6": "HF_receiver", "7": "Log", "8": "Settings",
+TILES = {"1": "FT8", "2": "FT4", "4": "CW", "5": "FM", "6": "HF_receiver", "7": "Log", "8": "Settings",
          "9": "About"}
 MODE_APPS = {"FT8": "rx", "FT4": "rx", "CW": "hf", "HF_receiver": "hf", "FM": "fm"}  # WSPR off (2026-12-22)
 # tests the fake does not model: --dry lists them as SKIP with the reason

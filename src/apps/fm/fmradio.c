@@ -25,7 +25,7 @@
 
 static volatile bool want_new, ptt_down, ptt_key, mon_on; /* ptt_key: the press came from the PTT key */
 static bool on;              /* fm_enter .. fm_leave */
-static bool run[2], ant[2];  /* the chip receives; has an antenna */
+static bool run[2], ant[2], weak[2];  /* the chip receives; has an antenna; hears only the relay's leak */
 static int8_t heard = -1;
 static bool keyed;
 static int key_v;          /* the VFO keyed and its sub-tone (the selection or the tone may change while PTT */
@@ -114,7 +114,8 @@ static void tune_vfo(int v)
     subtone_rx(chip, c->tone_rx);
 }
 
-/* the path for the VFOs that run: both (vhf + uhf), or the selected one's when B is on 10 m */
+/* the path for the VFOs that run. 2 m + 70 cm: vhf + uhf, both full. 2 m + 10 m: vhf + hf, the relay with the
+ * selected VFO (A/B moves it), the other VFO ~29 dB down (weak) */
 static void apply(void)
 {
     want_new = false;
@@ -124,11 +125,10 @@ static void apply(void)
         }
         run[v] = cfg.fm.vfo[v].state != FMV_OFF;
     }
-    int sel = cfg.fm.active & 1;
     bool b_hf = vfo_band(1) == FMB_10M;
     path_t p;
     if (run[0] && run[1]) {
-        p = b_hf ? (sel ? PATH_HF : PATH_VHF) : PATH_BOTH;
+        p = !b_hf ? PATH_BOTH : (cfg.fm.active & 1) ? PATH_HF_VHF : PATH_VHF_HF;
     } else if (run[0]) {
         p = PATH_VHF;
     } else if (run[1]) {
@@ -136,8 +136,11 @@ static void apply(void)
     } else {
         p = PATH_OFF;
     }
-    ant[0] = run[0] && (p == PATH_VHF || p == PATH_BOTH);
-    ant[1] = run[1] && (p == PATH_UHF || p == PATH_BOTH || p == PATH_HF);
+    bool both_hf = p == PATH_HF_VHF || p == PATH_VHF_HF;
+    ant[0] = run[0] && (p == PATH_VHF || p == PATH_BOTH || both_hf);
+    ant[1] = run[1] && (p == PATH_UHF || p == PATH_BOTH || p == PATH_HF || both_hf);
+    weak[0] = p == PATH_HF_VHF;
+    weak[1] = p == PATH_VHF_HF;
     if (path_get() != p && path_set(p) != PATH_OK) {
         err = "Relay busy: wait";
         want_new = true; /* again at the next pass */
@@ -331,6 +334,8 @@ static void listen(void)
     st.open[1] = open[1];
     st.ant[0] = ant[0];
     st.ant[1] = ant[1];
+    st.weak[0] = weak[0];
+    st.weak[1] = weak[1];
     st.heard = heard;
     st.err = err;
     taskEXIT_CRITICAL();

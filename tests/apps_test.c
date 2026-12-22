@@ -23,7 +23,7 @@ int main(void)
         }
     }
     for (int a = 0; a < APP_COUNT; a++) {
-        CHECK(seen[a] == 1);
+        CHECK(seen[a] == (a != APP_WSPR)); /* WSPR off: its place empty */
     }
     /* nothing runs: the first mode app starts */
     CHECK(apps_running() == -1);
@@ -34,13 +34,13 @@ int main(void)
     CHECK(apps_open(APP_SETTINGS) == APPS_OPEN && apps_running() == APP_FT8);
     CHECK(apps_open(APP_ABOUT) == APPS_OPEN && apps_running() == APP_FT8);
     CHECK(apps_open(APP_LOG) == APPS_OPEN && apps_running() == APP_FT8);
-    /* every cell holds an app */
+    /* every cell holds an app, but WSPR's */
     for (int i = 0; i < HOME_CELLS; i++) {
-        CHECK(home_grid[i] >= 0 && home_grid[i] < APP_COUNT);
+        CHECK(i == 2 ? home_grid[i] == -1 : home_grid[i] >= 0 && home_grid[i] < APP_COUNT);
     }
     /* the running one: back to it */
     CHECK(apps_open(APP_FT8) == APPS_OPEN);
-    /* every app is built now, but WSPR (off for now, 2026-12-22: its tile says "Coming later") */
+    /* every app is built now, but WSPR (off for now, 2026-12-22: not on Home) */
     for (int i = 0; i < APP_COUNT; i++) {
         CHECK(app_info[i].ready == (i != APP_WSPR));
     }

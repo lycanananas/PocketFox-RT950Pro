@@ -9,14 +9,14 @@
 #include <string.h>
 
 #define RELAY_SETTLE_MS  10u
-#define GUARD_SWITCHES   10u
+#define GUARD_SWITCHES   60u /* a minute: once a second on average (the maintainer, 2026-12-22; was 10) */
 #define GUARD_WINDOW_MS  60000u
 
 static path_t cur = PATH_OFF;
 static uint32_t switch_times[GUARD_SWITCHES];
 static uint32_t switch_count;
 
-static const char *const names[PATH_COUNT] = {"off", "vhf", "uhf", "hf", "both", "si-am", "si-fm", "vhf-r", "uhf-r", "hf-nr"};
+static const char *const names[PATH_COUNT] = {"off", "vhf", "uhf", "hf", "both", "si-am", "si-fm", "vhf-r", "uhf-r", "hf-nr", "hf-vhf", "vhf-hf"};
 
 const char *path_name(path_t p) { return p < PATH_COUNT ? names[p] : "?"; }
 
@@ -69,7 +69,7 @@ path_err_t path_set(path_t p)
     if (p >= PATH_COUNT) {
         return PATH_EARG;
     }
-    bool want_relay = (p == PATH_HF || p == PATH_VHF_R || p == PATH_UHF_R);
+    bool want_relay = (p == PATH_HF || p == PATH_VHF_R || p == PATH_UHF_R || p == PATH_HF_VHF);
     if (want_relay != path_relay() && !guard_allows()) {
         return PATH_ETOOOFTEN;
     }
@@ -109,6 +109,12 @@ path_err_t path_set(path_t p)
         pin_write(PIN_SI_IN0, true); pin_write(PIN_SI_IN1, false);
         pin_set(PIN_VHF_RX);
         pin_set(PIN_UHF_RX);
+        break;
+    case PATH_HF_VHF:
+    case PATH_VHF_HF:
+        pin_write(PIN_SI_IN0, true); pin_write(PIN_SI_IN1, false);
+        pin_set(PIN_VHF_RX);
+        pin_set(PIN_HF_RX);
         break;
     case PATH_SI_AM:
         pin_write(PIN_SI_IN0, true); pin_write(PIN_SI_IN1, true);
