@@ -366,7 +366,17 @@ static void cmd_bkst(const args_t *a)
 static void cmd_hf(const args_t *a)
 {
     hfrx_t s = radio_hfrx_get();
-    if (a->argc > 1) {
+    if (a->argc > 2 && !strcmp(a->argv[1], "bw")) { /* the HF receiver's filter for its mode now */
+        unsigned long want = strtoul(a->argv[2], NULL, 10);
+        uint8_t bw = hfrx_bw_set(cfg.hf_bw, s.mode, want);
+        if (s.mode == HFRX_CW || hfrx_bw_hz(bw, s.mode) != want) {
+            cmd_err("hf bw: SSB 500|1000|1200|2200|3000|4000, AM 1000|1800|2000|2500|3000|4000|6000 (CW: set cwfilter)");
+            return;
+        }
+        cfg.hf_bw = bw;
+        radio_hfrx_set(&s); /* applied with the tuning */
+        vTaskDelay(pdMS_TO_TICKS(50));
+    } else if (a->argc > 1) {
         bool cwapp = apps_running() == APP_CW;
         unsigned long hz = strtoul(a->argv[1], NULL, 10);
         if (hz < HFRX_MIN_HZ || hz > HFRX_MAX(cwapp)) {
@@ -400,8 +410,9 @@ static void cmd_hf(const args_t *a)
     }
     radio_status_t rs = radio_status();
     int b = hfrx_band_of(s.hz);
-    OUT("hf %s %lu %s step %lu band %s rssi %u snr %u err %d\r\n", radio_hfrx_on() ? "on" : "off",
-        (unsigned long)s.hz, hfrx_mode_name(s.mode), (unsigned long)hfrx_step_hz(&s), b >= 0 ? hfrx_bands[b].name : "-",
+    OUT("hf %s %lu %s step %lu bw %u band %s rssi %u snr %u err %d\r\n", radio_hfrx_on() ? "on" : "off",
+        (unsigned long)s.hz, hfrx_mode_name(s.mode), (unsigned long)hfrx_step_hz(&s),
+        s.mode == HFRX_CW ? (unsigned)cw_filter_hz() : hfrx_bw_hz(cfg.hf_bw, s.mode), b >= 0 ? hfrx_bands[b].name : "-",
         rs.rssi, rs.rx_snr, radio_hfrx_err());
     cmd_ok();
 }
@@ -506,7 +517,7 @@ static const cmd_t cmds[] = {
     {"tune", cmd_tune, "[on|off]  steady carrier for an antenna tuner (30 s at most, any key stops)"},
     {"cal", cmd_cal, "[now | mode <drive>]  frequency calibration, per band"},
     {"agc", cmd_agc, "[<index> [<volume>] | run]  receiver gain: state; (test) hold it, or the control on again"},
-    {"hf", cmd_hf, "[<Hz> [am|usb|lsb|cw] [step Hz]]  the HF receiver (am|usb|lsb) / CW app (cw): tune it, show it"},
+    {"hf", cmd_hf, "[<Hz> [am|usb|lsb|cw] [step Hz] | bw <Hz>]  the HF receiver (am|usb|lsb) / CW app (cw): tune it, show it"},
     {"cw", cmd_cw, "send <text> | wpm <n> | weight <n> | rit <Hz>  CW: keyer (test), receive offset; on the CW app's frequency (app cw)"},
     {"tone", cmd_tone, "<lo Hz> <hi Hz> <rows>  (test) strongest tone, mean and spread"},
     {"siv", cmd_siv, "<Hz> [rit Hz]  (test) smooth SSB tuning of the Si4732: BFO only, the kHz moves (28 kHz grid) at +-16 kHz"},

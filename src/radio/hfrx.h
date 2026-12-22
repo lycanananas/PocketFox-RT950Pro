@@ -55,6 +55,12 @@ int hfrx_band_next(uint32_t hz, int d);
 void hfrx_goto_band(hfrx_t *s, int b);
 /* a new mode: the step kept as near in Hz as the new mode allows; AM moves onto the 1 kHz grid */
 void hfrx_set_mode(hfrx_t *s, int mode);
+/* The HF receiver's filter (the Si4732's): one byte for both, the SSB one in the low nibble, AM's in the high one,
+ * each 0 for its default (SSB 3.0 kHz, AM 4.0 kHz), else 1 + its place in the list (narrowest first). */
+uint16_t hfrx_bw_hz(uint8_t bw, int mode);         /* the filter's width for mode (AM, else SSB), Hz */
+uint8_t hfrx_bw_step(uint8_t bw, int mode, int d); /* d > 0 wider, d < 0 narrower (held at the ends) */
+uint8_t hfrx_bw_set(uint8_t bw, int mode, uint32_t hz); /* that width if the list has it, else bw unchanged */
+uint8_t hfrx_bw_mend(uint8_t bw);                  /* a saved value: an unknown nibble its default */
 /* "14074.00" (kHz, 10 Hz) */
 void hfrx_format_khz(uint32_t hz, char *out, int n);
 

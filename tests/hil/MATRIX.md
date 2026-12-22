@@ -27,7 +27,7 @@ VFO B); on 2 m and 70 cm the BK4829. Transmit is always the BK4829 and the PA.
 |---|---|
 | FT8 / FT4 | Slots of 8-10 stations at +12 / 0 / -12 dB (FT4 -8): decodes not below the baseline, decode time within budget. Quick 4 slots, full 8. |
 | CW | A carrier on the frequency shown heard at the pitch (400 / 600 / 800 Hz), RIT +-200 Hz moves it; the decoder reads a keyed text. 2 m / 70 cm (BK4829, no calibration): the RIT and a 100 Hz step move the tone (+-30 Hz); with the RIT taking up the crystal's error the decoder reads the text. |
-| SSB / AM | HF receiver app: the tone where it should be (+-250 Hz), the AM carrier; ABC sets the band's mode; the step lands on its grid. |
+| SSB / AM | HF receiver app: the tone where it should be (+-250 Hz), the AM carrier; ABC sets the band's mode; the step lands on its grid. The filter steps with UP / DOWN and cuts (1.0 kHz) or passes (3.0 kHz) a tone at 1800 Hz; in CW the digits type a frequency and side key 2 opens the messages (full: `hf_cw_keys`). |
 | FM | Squelch opens on a signal and closes without, per VFO; CTCSS 88.5 opens, 100.0 does not; DCS 023N opens. |
 
 | More receive tests | Suite | What it checks |

@@ -109,7 +109,8 @@ you need there. These keys work on most screens (the FM app gives the side keys 
   <tr><td>Side key 1 held</td><td>Calibrate now, in FT8, FT4 and CW (when a QSO is sending: at the start of a slot it
     does not send in).</td></tr>
   <tr><td>Side key 2</td><td>FT8 / FT4: CQ slot, 1st (even) / 2nd (odd). A CQ being called moves to the other slot at once; the
-    choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change.</td></tr>
+    choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change. CW:
+    the messages; FM: the squelch.</td></tr>
 </table>
 <p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
 anything else. What the number keys do depends on the screen; <kbd>#</kbd> shows it.</p>
@@ -510,12 +511,15 @@ after 30 seconds; any key stops it sooner (except the side keys). From the conso
 asks first, because FT8 stops while it runs: no decoding, no transmitting, no calibration. The FT8 tile switches
 back (it asks too). The radio never transmits from the HF receiver.</p>
 <p>The big number is the frequency in kHz (USB and LSB: the dial, where the carrier would be; AM: the station's
-carrier). Under it the mode, the tuning step and the band; then the signal level (as on the receive screen) with
+carrier). Under it the mode, the filter, the tuning step and the band; then the signal level (as on the receive screen) with
 a bar, and the audio as a waterfall. The radio's volume knob sets the loudness.</p>
 </div></div>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
-  <tr><td>Knob, <kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Tune by one step (the first step lands on the step's grid).</td></tr>
+  <tr><td>Knob</td><td>Tune by one step (the first step lands on the step's grid).</td></tr>
+  <tr><td><kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Filter wider / narrower: USB and LSB 0.5, 1.0, 1.2, 2.2, 3.0 (the
+    default), 4.0 kHz; AM 1.0, 1.8, 2.0, 2.5, 3.0, 4.0 (the default), 6.0 kHz. Each mode keeps its own, over a restart
+    too (the Si4732's own filters).</td></tr>
   <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Step: AM 1k, 5k, 9k, 10k; USB and LSB 10, 50, 100, 500 Hz, 1k, 5k.</td></tr>
   <tr><td><kbd>OK</kbd></td><td>Mode: AM, USB, LSB (CW is the <a href="#cw">CW</a> app's).</td></tr>
   <tr><td><kbd>A/B/C</kbd>, <kbd>*</kbd></td><td>The next or the previous band (it sets the mode used there: LSB below
@@ -526,7 +530,7 @@ a bar, and the audio as a waterfall. The radio's volume knob sets the loudness.<
 <p>USB and LSB tune smoothly (only the receiver's beat oscillator moves, with no break in the sound). The frequency
 is right to within about 250 Hz: the receiver is corrected with the FT8 calibration, coarsely, not at every
 frequency. The frequency and mode are kept over a restart (the radio starts on Home, nothing running). From the
-console: <code>app hf</code>, <code>hf 7100000 lsb</code>, <code>app ft8</code>.</p>
+console: <code>app hf</code>, <code>hf 7100000 lsb</code>, <code>hf bw 2200</code>, <code>app ft8</code>.</p>
 
 <h3 id="cw">CW</h3>
 <div class="side"><img class="screen" src="img/screens/cw.png" alt="CW"><div>
@@ -537,6 +541,10 @@ default; the receiver listens in USB that much below). The receiver's audio filt
 3.0 kHz (from 300 Hz up to that); these are the Si4732's own filters, the sound stays analogue. The RIT moves the
 receiver only, ±2 kHz in 10 Hz steps: a station above you is heard at the pitch with the RIT that much up, and you
 still transmit on the frequency shown.</p>
+<p>On <b>2 m and 70 cm</b> the band's BK4829 receives and transmits. It hears both sides of its oscillator (no
+sideband: a station the pitch above the frequency shown is heard too), the filter setting does nothing there, and no
+calibration is needed: the same chip receives and sends. Its crystal can be some 100 Hz off; turn the RIT until a
+station is at the pitch.</p>
 </div></div>
 <table>
   <tr><th>Key</th><th>Does</th></tr>
@@ -546,13 +554,14 @@ still transmit on the frequency shown.</p>
   <tr><td><kbd>*</kbd></td><td>Zero: the strongest signal inside the filter (the last second) is put on the pitch, so the
     frequency shown is that station's; the RIT goes off. With no signal there: only RIT off.</td></tr>
   <tr><td><kbd>OK</kbd></td><td>Settings, CW (<kbd>BACK</kbd> returns).</td></tr>
-  <tr><td><kbd>1</kbd>-<kbd>4</kbd></td><td>Send a message: <i>CQ CQ DE</i> your call twice <i>K</i>, your call,
-    <i>TU 5NN</i>, <i>TU 73 SK</i>; <kbd>PTT</kbd> stops one being sent.</td></tr>
-  <tr><td><kbd>5</kbd></td><td>Clear the decoded text.</td></tr>
-  <tr><td><kbd>0</kbd>, then digits</td><td>Type a frequency in kHz, then <kbd>OK</kbd> (<kbd>*</kbd> deletes a digit).</td></tr>
-  <tr><td><kbd>A/B/C</kbd></td><td>The next amateur band (160 m to 10 m), at the start of its CW segment. CW tunes
-    only inside the amateur bands of your region: the knob stops at the band edge, a typed frequency outside one is
-    refused.</td></tr>
+  <tr><td>Side key 2</td><td>The messages, each shown in full as it goes out: <i>CQ CQ DE</i> your call twice
+    <i>K</i>, your call, <i>TU 5NN</i>, <i>TU 73 SK</i>, and the last item clears the decoded text. Knob or
+    <kbd>UP</kbd>/<kbd>DOWN</kbd> chooses, <kbd>OK</kbd> sends (or <kbd>1</kbd>-<kbd>5</kbd> at once), <kbd>BACK</kbd>
+    or side key 2 closes; from another screen it opens the CW screen. <kbd>PTT</kbd> stops a message being sent.</td></tr>
+  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Type a frequency in kHz (up to 6 digits: 144050), then <kbd>OK</kbd> (<kbd>*</kbd> deletes a digit).</td></tr>
+  <tr><td><kbd>A/B/C</kbd></td><td>The next amateur band (160 m to 10 m, then 2 m and 70 cm), at the start of its CW
+    segment (2 m 144.050, 70 cm 432.050 MHz). CW tunes only inside the amateur bands of your region: the knob stops
+    at the band edge, a typed frequency outside one is refused.</td></tr>
   <tr><td>Side key 1 held</td><td>Calibrate the receiver against your transmitter (below).</td></tr>
 </table>
 <p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B: the default, Iambic A, Straight), TOT (the longest single transmission, 30 s to

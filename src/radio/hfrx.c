@@ -58,6 +58,69 @@ uint32_t hfrx_step_hz(const hfrx_t *s)
 
 hfrx_t hfrx_default(void) { return (hfrx_t){7100000u, HFRX_LSB, STEP_SSB, 0}; }
 
+static const uint16_t ssb_bw[] = {500, 1000, 1200, 2200, 3000, 4000};
+static const uint16_t am_bw[] = {1000, 1800, 2000, 2500, 3000, 4000, 6000};
+#define SSB_BW_DEF 4 /* 3.0 kHz */
+#define AM_BW_DEF  5 /* 4.0 kHz */
+#define NB(a)      ((int)(sizeof a / sizeof a[0]))
+
+/* the list of mode, its length, the default's place, the nibble's shift */
+static const uint16_t *bw_list(int mode, int *n, int *def, int *sh)
+{
+    bool am = mode == HFRX_AM;
+    *n = am ? NB(am_bw) : NB(ssb_bw);
+    *def = am ? AM_BW_DEF : SSB_BW_DEF;
+    *sh = am ? 4 : 0;
+    return am ? am_bw : ssb_bw;
+}
+
+static int bw_index(uint8_t bw, int mode)
+{
+    int n, def, sh;
+    bw_list(mode, &n, &def, &sh);
+    int v = (bw >> sh) & 0x0F;
+    return v >= 1 && v <= n ? v - 1 : def;
+}
+
+static uint8_t bw_put(uint8_t bw, int mode, int i)
+{
+    int n, def, sh;
+    bw_list(mode, &n, &def, &sh);
+    return (uint8_t)((bw & ~(0x0F << sh)) | ((i + 1) << sh));
+}
+
+uint16_t hfrx_bw_hz(uint8_t bw, int mode)
+{
+    int n, def, sh;
+    return bw_list(mode, &n, &def, &sh)[bw_index(bw, mode)];
+}
+
+uint8_t hfrx_bw_step(uint8_t bw, int mode, int d)
+{
+    int n, def, sh;
+    bw_list(mode, &n, &def, &sh);
+    int i = bw_index(bw, mode) + (d > 0 ? 1 : d < 0 ? -1 : 0);
+    return bw_put(bw, mode, i < 0 ? 0 : i >= n ? n - 1 : i);
+}
+
+uint8_t hfrx_bw_set(uint8_t bw, int mode, uint32_t hz)
+{
+    int n, def, sh;
+    const uint16_t *l = bw_list(mode, &n, &def, &sh);
+    for (int i = 0; i < n; i++) {
+        if (l[i] == hz) {
+            return bw_put(bw, mode, i);
+        }
+    }
+    return bw;
+}
+
+uint8_t hfrx_bw_mend(uint8_t bw)
+{
+    uint8_t s = bw & 0x0F, a = bw >> 4;
+    return (uint8_t)((s <= NB(ssb_bw) ? s : 0) | ((a <= NB(am_bw) ? a : 0) << 4));
+}
+
 /* A saved HF receiver (cw false) or CW state: kept if it makes sense, else 0 (the app's default) */
 void hfrx_mend(hfrx_t *h, bool cw)
 {

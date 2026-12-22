@@ -448,7 +448,20 @@ static void hf_apply(void)
         e = si_volume(SI_VOLUME); /* a full tune: the BK4829 (CW or FT8 on 2 m / 70 cm) left the Si4732 silent */
     }
     if (e == SI_OK && want == SI_AM) {
-        e = si_tune(s.hz);
+        /* AM_CHANNEL_FILTER: 0 6 kHz, 1 4, 2 3, 3 2, 4 1, 5 1.8, 6 2.5 */
+        static const struct {
+            uint16_t hz;
+            uint8_t v;
+        } am_flt[] = {{6000, 0}, {4000, 1}, {3000, 2}, {2000, 3}, {1000, 4}, {1800, 5}, {2500, 6}};
+        uint16_t bw = hfrx_bw_hz(cfg.hf_bw, HFRX_AM);
+        for (unsigned i = 0; i < sizeof am_flt / sizeof am_flt[0]; i++) {
+            if (am_flt[i].hz == bw) {
+                e = si_set_prop(0x3102, am_flt[i].v);
+            }
+        }
+        if (e == SI_OK) {
+            e = si_tune(s.hz);
+        }
     } else if (e == SI_OK) {
         bool usb = s.mode != HFRX_LSB; /* CW: USB, the pitch below */
         if (up || s.mode != hf_now.mode) {
@@ -457,7 +470,10 @@ static void hf_apply(void)
         }
         static const uint8_t cw_bw[CWF_TYPES] = {SI_BW_500, SI_BW_1000, SI_BW_1200, SI_BW_2200, SI_BW_3000};
         bool cw = s.mode == HFRX_CW;
-        e = si_ssb_bw(cw && cfg.cw_filter < CWF_TYPES ? cw_bw[cfg.cw_filter] : SI_BW_3000);
+        uint16_t bw = hfrx_bw_hz(cfg.hf_bw, s.mode); /* the HF receiver's SSB filter */
+        uint8_t ssb = bw == 500 ? SI_BW_500 : bw == 1000 ? SI_BW_1000 : bw == 1200 ? SI_BW_1200
+                    : bw == 2200 ? SI_BW_2200 : bw == 4000 ? SI_BW_4000 : SI_BW_3000;
+        e = si_ssb_bw(cw ? (cfg.cw_filter < CWF_TYPES ? cw_bw[cfg.cw_filter] : SI_BW_500) : ssb);
         int32_t fix = 0;
         if (cw) {
             radio_cw_fix(&fix);

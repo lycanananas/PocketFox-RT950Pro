@@ -7,24 +7,71 @@
 static numentry_t hf_ne; /* kHz typed (numentry.h) */
 #define HF_DIGITS 5
 #define CW_DIGITS 6 /* 144050, 432050 */
-static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"OK", "Mode"}};
-static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"BACK", "Home"}}; /* # (help) as everywhere */
+static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"UD", "Filter"}};
+static const chip_t ch_hf2[] = {{"OK", "Mode"}, {"ABC", "Band"}, {"0-9", "kHz"}}; /* BACK Home, # help: everywhere */
 static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"*", "Delete"}};
 static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}, {"BACK", "Cancel"}};
 static const chip_t ch_cw_entry2[] = {{"0-9", "kHz, ham band"}, {"BACK", "Cancel"}};
 static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"UD", "RIT"}, {"*", "Zero"}};
-static const chip_t ch_cw2[] = {{"OK", "Setup"}, {"#", "Help"}, {"BACK", "Home"}};
+static const chip_t ch_cw2[] = {{"S2", "Send"}, {"OK", "Setup"}, {"BACK", "Home"}};
+static const chip_t ch_cwm1[] = {{"knob", "Choose"}, {"OK", "Send"}};
+static const chip_t ch_cwm2[] = {{"1-5", "That one"}, {"BACK", "Close"}};
 
-static void cw_message(int n)
+/* CW: the messages (Side 2 opens the list, each shown as it goes out), the last item clears the decoded text */
+#define CW_MSGS  4
+#define CW_ITEMS (CW_MSGS + 1)
+static bool cw_menu;
+static int cw_sel;
+
+static void cw_msg_text(int n, char *t, size_t sz)
 {
-    static const char *const fmt[4] = {"CQ CQ DE %s %s K", "%s", "TU 5NN", "TU 73 <SK>"};
+    static const char *const fmt[CW_MSGS] = {"CQ CQ DE %s %s K", "%s", "TU 5NN", "TU 73 <SK>"};
+    snprintf(t, sz, fmt[n], cfg.call, cfg.call);
+}
+
+static void cw_item(int n)
+{
     char t[64];
-    snprintf(t, sizeof t, fmt[n], cfg.call, cfg.call);
+    cw_menu = false;
+    if (n >= CW_MSGS) {
+        cwrx_clear();
+        toast("Decoded text cleared");
+        return;
+    }
+    cw_msg_text(n, t, sizeof t);
     if (!cfg.call[0] && n < 2) {
         toast("Set your callsign first");
     } else if (!cwtx_send(t)) {
         toast("Still sending");
     }
+}
+
+/* the list over the decoded text (rows 12-16) */
+static void cw_menu_rows(void)
+{
+    for (int i = 0; i < CW_ITEMS; i++) {
+        char t[64] = "Clear the decoded text";
+        if (i < CW_MSGS) {
+            cw_msg_text(i, t, sizeof t);
+            if (!cfg.call[0] && i < 2) {
+                snprintf(t, sizeof t, "(set your callsign)");
+            }
+        }
+        bool on = i == cw_sel;
+        rowf(12 + i, on ? C_BLACK : C_WHITE, on ? C_YELLOW : C_BLACK, " %d %.*s", i + 1, COLS - 3, t);
+    }
+}
+
+/* Side 2 in the CW app (from any screen): the list on the CW screen, or closed */
+static void cw_menu_toggle(void)
+{
+    if (scr != SC_HFRX) {
+        go(SC_HFRX);
+        cw_menu = false;
+    }
+    cw_menu = !cw_menu;
+    cw_sel = 0;
+    ne_close(&hf_ne);
 }
 
 /* CW: the waterfall shows the filter's width around the pitch (what the filter lets through; at most 200-3000 Hz),
@@ -161,7 +208,11 @@ void ui_hfrx_screen(void)
         int hb = bandplan_cw_find(h.hz, (region_t)settings_region());
         rowf(4, h.rit ? C_YELLOW : C_WHITE, C_BLACK, " Step %-7s %-10s %s", st, rit, hb >= 0 ? ham_bands[hb].name : "");
     } else {
-        rowf(4, C_WHITE, C_BLACK, " %-3s  Step %-7s %s", hfrx_mode_name(h.mode), st, b >= 0 ? hfrx_bands[b].name : "");
+        char bw[8];
+        unsigned wd = hfrx_bw_hz(cfg.hf_bw, h.mode);
+        snprintf(bw, sizeof bw, "%u.%uk", wd / 1000u, wd / 100u % 10u);
+        rowf(4, C_WHITE, C_BLACK, " %-3s %-4s Step %-6s %s", hfrx_mode_name(h.mode), bw, st,
+             b >= 0 ? hfrx_bands[b].name : "");
     }
     /* the signal: text and a bar (0-80 dBuV) */
     char sig[12], t[56];
@@ -227,7 +278,7 @@ void ui_hfrx_screen(void)
             nl++;
             i = e;
         }
-        for (int k = 0; k < TEXT_ROWS; k++) {
+        for (int k = 0; k < TEXT_ROWS && !cw_menu; k++) {
             int li = nl - TEXT_ROWS + k; /* text line shown on this row, < 0: none */
             char l[COLS + 1];
             if (!nl && k == TEXT_ROWS - 1) {
@@ -240,7 +291,10 @@ void ui_hfrx_screen(void)
             }
         }
     }
-    if (hf_ne.on && cw) {
+    if (cw && cw_menu) {
+        cw_menu_rows();
+        CHIPS(ch_cwm1, ch_cwm2);
+    } else if (hf_ne.on && cw) {
         CHIPS(ch_hf_entry1, ch_cw_entry2);
     } else if (hf_ne.on) {
         CHIPS(ch_hf_entry1, ch_hf_entry2);
@@ -255,17 +309,17 @@ void ui_hfrx_key(const key_ev_t *e)
 {
     hfrx_t h = radio_hfrx_get();
     bool cwapp = apps_running() == APP_CW;
-    if (cwapp && !hf_ne.on && e->key >= K_1 && e->key <= K_4) {
-        cw_message(e->key - K_1);
-        return;
-    }
-    if (cwapp && !hf_ne.on && e->key == K_5) {
-        cwrx_clear();
-        toast("Decoded text cleared");
-        return;
-    }
-    if (cwapp && !hf_ne.on && e->key == K_0) {
-        ne_open(&hf_ne, CW_DIGITS); /* CW: 1-5 are its keys, 0 starts typing */
+    if (cwapp && cw_menu) {
+        if (e->key == K_KNOB || e->key == K_UP || e->key == K_DOWN) {
+            int d = e->key == K_KNOB ? e->value : e->key == K_DOWN ? 1 : -1;
+            cw_sel = ((cw_sel + d) % CW_ITEMS + CW_ITEMS) % CW_ITEMS;
+        } else if (e->key == K_MENU) {
+            cw_item(cw_sel);
+        } else if (e->key >= K_1 && e->key < K_1 + CW_ITEMS) {
+            cw_item(e->key - K_1);
+        } else if (e->key == K_BACK) {
+            cw_menu = false;
+        }
         return;
     }
     ne_result_t ne = ne_key(&hf_ne, e->key, cwapp ? CW_DIGITS : HF_DIGITS);
@@ -286,7 +340,7 @@ void ui_hfrx_key(const key_ev_t *e)
     }
     region_t reg = (region_t)settings_region();
     bool cw = cwapp;
-    int d = e->key == K_KNOB ? e->value : !cw && e->key == K_UP ? 1 : !cw && e->key == K_DOWN ? -1 : 0;
+    int d = e->key == K_KNOB ? e->value : 0;
     if (d && cw) {
         h.hz = bandplan_cw_tune(h.hz, hfrx_tune(&h, d), d, reg);
     } else if (d) {
@@ -302,6 +356,12 @@ void ui_hfrx_key(const key_ev_t *e)
         h.step = (uint8_t)(st < 0 ? 0 : st >= ns ? ns - 1 : st);
     } else if (cw && (e->key == K_UP || e->key == K_DOWN)) {
         h.rit = (int16_t)(h.rit + (e->key == K_UP ? HFRX_RIT_STEP : -HFRX_RIT_STEP));
+    } else if (e->key == K_UP || e->key == K_DOWN) { /* the filter: UP wider, DOWN narrower */
+        cfg.hf_bw = hfrx_bw_step(cfg.hf_bw, h.mode, e->key == K_UP ? 1 : -1);
+        ui_state_changed();
+        char t[COLS + 1];
+        snprintf(t, sizeof t, "Filter %u Hz", hfrx_bw_hz(cfg.hf_bw, h.mode));
+        toast(t);
     } else if (cw && e->key == K_STAR) {
         cw_zero(&h);
     } else if (cw && e->key == K_MENU) {
@@ -324,8 +384,12 @@ void ui_hfrx_key(const key_ev_t *e)
     radio_hfrx_set(&h);
 }
 
-void ui_hfrx_reset(void) { ne_close(&hf_ne); }
-bool ui_hfrx_typing(void) { return hf_ne.on; }
+void ui_hfrx_reset(void)
+{
+    ne_close(&hf_ne);
+    cw_menu = false;
+}
+bool ui_hfrx_typing(void) { return hf_ne.on || cw_menu; }
 
 /* ---- the CW settings in the menu ---- */
 /* CW pitch (50 Hz steps, 400-800) or filter (cycles); the CW receiver retunes at once. */
@@ -379,13 +443,14 @@ void ui_cw_item_change(int i, int d)
 
 /* ---- what ui.c does for the HF receiver and CW (ui_app_t) ---- */
 static const help_t help_hf[] = {
-    {"knob", "tune (UP DN too)"}, {"LT RT", "step"},           {"OK", "AM / USB / LSB"},
+    {"knob", "tune"},             {"LT RT", "step"},           {"UP DN", "filter wider / narrower"},
+    {"OK", "AM / USB / LSB"},
     {"ABC *", "band up / down"},  {"0-9", "kHz, OK: go there"}, {"BACK", "Home"},
 };
 static const help_t help_cw[] = {
     {"knob", "tune"},           {"LT RT", "step"},           {"UP DN", "RIT"},
-    {"*", "zero on a signal"},  {"OK", "CW settings"},       {"1-4", "send a message"},
-    {"5", "clear the text"},    {"0 0-9", "kHz, OK: go there"}, {"ABC", "next ham band"},
+    {"*", "zero on a signal"},  {"OK", "CW settings"},       {"Side 2", "messages, clear text"},
+    {"0-9", "kHz, OK: go there"}, {"ABC", "next ham band"},
 };
 
 static uint32_t hf_hz(void) { return radio_hfrx_get().hz; }
@@ -414,14 +479,14 @@ static void cw_idle(int r)
     if (rs.err) {
         rowf(r, C_LRED, C_DGRAY, " %s", rs.err);
     } else {
-        row(r, " 1 CQ  2 Call  3 5NN  4 73", C_GRAY, C_DGRAY);
+        row(r, " Side 2: send a message", C_GRAY, C_DGRAY);
     }
 }
 
 /* side key 2 does nothing here (no CQ slot) */
 static bool hf_side(const key_ev_t *e) { return e->key == K_SIDE2; }
 
-/* side key 1 held: calibrate the receiver */
+/* side key 1 held: calibrate the receiver; side key 2: the messages */
 static bool cw_side(const key_ev_t *e)
 {
     if (e->key == K_SIDE1 && e->kind == KE_LONG) {
@@ -429,10 +494,14 @@ static bool cw_side(const key_ev_t *e)
         toast("Calibrating the receiver");
         return true;
     }
+    if (e->key == K_SIDE2 && e->kind == KE_PRESS) {
+        cw_menu_toggle();
+    }
     return e->key == K_SIDE2;
 }
 
 const ui_app_t ui_hfrx = {.screen = SC_HFRX, .name = "HF receiver", .help = HELP(help_hf), .menu = ML_MAIN,
                           .log_mode = QLOG_SSB, .hz = hf_hz, .title = hf_title, .idle = hf_idle, .side = hf_side};
 const ui_app_t ui_cw = {.screen = SC_HFRX, .name = "CW", .help = HELP(help_cw), .menu = ML_CW, .log_mode = QLOG_CW,
+                        .side_help = "cal. (hold) / messages",
                         .hz = hf_hz, .title = hf_title, .idle = cw_idle, .side = cw_side};

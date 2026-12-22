@@ -164,7 +164,7 @@ typedef struct {
     fm_cfg_t fm;
     uint8_t cw_weight;    /* 0: 50 */
     uint8_t cw_keyer;     /* cw_keyer_t */
-    uint8_t spare_wspr;   /* unused (was the WSPR transmit share; WSPR receives only), kept 0 */
+    uint8_t hf_bw;        /* the HF receiver's filters, SSB and AM (hfrx_bw_hz; 0: the defaults) */
     uint8_t sidetone;     /* sidetone_t */
     uint8_t cw_tot;       /* CW TX timeout: tx_tot_s index + 1; 0: 1 minute */
     uint8_t fm_tot;       /* FM TX timeout: tx_tot_s index + 1; 0: 3 minutes */

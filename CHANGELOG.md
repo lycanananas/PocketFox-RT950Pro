@@ -76,6 +76,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   pause can still be misread.
 
 ### Added
+- HF receiver: the filter, UP / DOWN wider / narrower (USB and LSB 0.5-4.0 kHz, AM 1.0-6.0 kHz), each mode its own,
+  shown under the frequency and kept over a restart; console `hf bw <Hz>`. UP / DOWN no longer tune (the knob does).
 - CW on 2 m and 70 cm: ABC steps 160 m ... 10 m, then 2 m (144.050) and 70 cm (432.050). They receive on the band's
   BK4829 in DSB (a station a pitch above the frequency shown is heard too: no sideband), and transmit on the same
   chip, so no calibration is needed (`cw cal` stays 18-30 MHz). The RIT takes up the crystal's error. A kHz typed
@@ -88,6 +90,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- CW: side key 2 opens the messages (CQ, your call, TU 5NN, TU 73 SK, clear the decoded text), each shown in full;
+  OK or 1-5 sends. The digits type a frequency straight away (before: 1-4 sent, 5 cleared, 0 started typing).
 - Tuning steps and band stepping are one implementation (`radio/tuning.c`) for the HF receiver, CW and FM. FM's
   knob now lands on the step grid first when the frequency is off it, as the HF receiver does.
 - Typing a frequency on the keypad works the same on the HF receiver, CW and FM screens (one implementation). A

@@ -109,6 +109,20 @@ int main(void)
     hfrx_mend(&m, true);
     CHECK(m.hz == 0);
 
+    /* the filters: defaults, steps held at the ends, SSB and AM apart, a saved value mended */
+    CHECK(hfrx_bw_hz(0, HFRX_USB) == 3000 && hfrx_bw_hz(0, HFRX_AM) == 4000);
+    uint8_t bw = hfrx_bw_step(0, HFRX_LSB, -1);
+    CHECK(hfrx_bw_hz(bw, HFRX_USB) == 2200 && hfrx_bw_hz(bw, HFRX_AM) == 4000);
+    for (int i = 0; i < 9; i++) {
+        bw = hfrx_bw_step(bw, HFRX_USB, -1);
+    }
+    CHECK(hfrx_bw_hz(bw, HFRX_USB) == 500);
+    bw = hfrx_bw_step(bw, HFRX_AM, 1);
+    bw = hfrx_bw_step(bw, HFRX_AM, 1);
+    CHECK(hfrx_bw_hz(bw, HFRX_AM) == 6000 && hfrx_bw_hz(bw, HFRX_USB) == 500);
+    CHECK(hfrx_bw_hz(hfrx_bw_set(0, HFRX_AM, 1800), HFRX_AM) == 1800 && hfrx_bw_set(0, HFRX_USB, 1800) == 0);
+    CHECK(hfrx_bw_mend(0xFF) == 0 && hfrx_bw_mend(bw) == bw);
+
     printf("hfrx: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

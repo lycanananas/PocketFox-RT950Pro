@@ -33,6 +33,7 @@ DRY_SKIP = {
         "fm_keys", "fm_mem", "rx_fm_10m", "rx_fm_2m", "rx_fm_70cm", "tx_fm_10m", "tx_fm_shift_10m", "tx_fm_2m",
         "tx_fm_70cm")},
     "quick_menu": "the apps' settings menus not in the fake",
+    "hf_cw_keys": "the HF filter and the CW screen keys not in the fake",
     "tx_tot": "FM's TOT (fm ptt) not in the fake",
     "tx_power": "power levels: the fake's RF has one level",
     **{n: "the CW decoder's text not in the fake" for n in ("rx_cw_decode_10m", "rx_cw_2m", "rx_cw_70cm")},

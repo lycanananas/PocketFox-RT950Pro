@@ -281,7 +281,7 @@ bool settings_load(void)
             cfg.mode_band[m] = cfg.band;
         }
     }
-    cfg.spare_wspr = 0;
+    cfg.hf_bw = hfrx_bw_mend(cfg.hf_bw);
     /* each app's own state: what makes no sense goes back to 0, the app's default when it starts */
     hfrx_mend(&cfg.hf_rx, false);
     cw_mend();

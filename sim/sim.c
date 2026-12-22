@@ -579,6 +579,10 @@ int main(int argc, char **argv)
     key(K_HASH);
     shot("help-cw");
     key(K_HASH);
+    key(K_SIDE2); /* the messages */
+    key(K_DOWN);
+    shot("cw-messages");
+    key(K_BACK);
     cwrx_sim = "";
     hf_sim.rit = 0;
     hfrx_t keep = hf_sim;
