@@ -34,6 +34,7 @@ DRY_SKIP = {
         "tx_fm_70cm")},
     "quick_menu": "the apps' settings menus not in the fake",
     "workbench_cmds": "the Workbench's console commands (get keys, log edit, fm step) not in the fake",
+    "new_settings": "the settings' value checks (setdesc) not in the fake",
     "hf_cw_keys": "the HF filter and the CW screen keys not in the fake",
     "tx_tot": "FM's TOT (fm ptt) not in the fake",
     "tx_power": "power levels: the fake's RF has one level",
@@ -51,10 +52,10 @@ class FakeConsole:
         self.mv = 1290
         self.cfg = {"fw": "PocketFox-RT950Pro 0.9.6-dry", "call": "SP9ABC", "grid": "JO90", "band": "3",
                     "freq": "27265", "power": "2", "txhz": "0", "cq": "0", "custom2": "0", "custom3": "0",
-                    "custom4": "0", "autoseq": "1", "calauto": "1", "timeauto": "1", "light": "1", "uart": "1",
+                    "custom4": "0", "autoseq": "1", "calauto": "1", "timeauto": "1", "light": "100", "uart": "1",
                     "pick": "0", "autocq": "0", "tot": "6", "bat": "1", "signal": "0", "gps": "1",
                     "cqslot": "1", "agc": "0", "rx": "0", "drift": "0", "region": "1", "log": "5", "clock": "unset",
-                    "cwpitch": "600", "cwfilter": "500", "cwwpm": "20", "cwkeyer": "0", "sidetone": "0",
+                    "cwpitch": "600", "cwfilter": "500", "cwwpm": "20", "cwkeyer": "0", "sidetone": "5", "cwswap": "0", "start": "0",
                     "cwtot": "60", "fmtot": "180", "modeband": "3,3,3"}
         self.saved = dict(self.cfg)
         self.screen, self.app, self.ask = "home", "FT8", None
@@ -227,11 +228,11 @@ class FakeConsole:
                 self.keyed = None
             fix = "none 0" if self.cw_fix is None else f"{self.cw_fix:+d} {self.hf['hz']}"
             return [f"cw wpm 20 weight 50 {'sending' if busy else 'idle'} last ok pitch {self.cfg['cwpitch']} "
-                    f"filter {self.cfg['cwfilter']} rit {self.hf['rit']} fix {fix} keyer Off sidetone Medium",
+                    f"filter {self.cfg['cwfilter']} rit {self.hf['rit']} fix {fix} keyer Off sidetone 5",
                     "cwrx wpm 0 chars 0 text "]
         elif a[1] == "cal":
             if not 18000000 <= self.hf["hz"] <= 30000000:
-                _err("ERR Calibration: CW 18-30 MHz only")
+                _err("ERR Calibration: 18-30 MHz only")
             self.cw_fix = 12
         elif len(a) > 2 and a[1] == "rit":
             if self.hf["mode"] != "cw":

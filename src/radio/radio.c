@@ -538,11 +538,11 @@ static void cw_calibrate(void)
     uint32_t fref = (zb + CAL_OFFSET_HZ + 5u) / 10u * 10u;
     int32_t off_mhz = ((int32_t)fref - (int32_t)(zb + CAL_OFFSET_HZ)) * 1000;
     if (hf_now.mode != HFRX_CW || fref < QRG_TX_MIN_HZ || fref + 100u > QRG_MAX_HZ) {
-        radio_set_state(RS_RX, "Calibration: CW 18-30 MHz only");
+        radio_set_state(RS_RX, "Calibration: 18-30 MHz only");
         return;
     }
     if (txleak_pause_left_ms() > 0u) {
-        radio_set_state(RS_RX, "Calibration: wait, pause after TX");
+        radio_set_state(RS_RX, "Calibration: wait after TX");
         return;
     }
     radio_set_state(RS_CAL, NULL);
@@ -673,14 +673,14 @@ const char *radio_tx_open(const radio_tx_t *t, uint8_t *drive)
 {
     *drive = 0;
     if (!bandplan_tx_ok(t->lo, t->hi, (region_t)settings_region())) {
-        return tx_refuse(t, "not in an amateur band we key");
+        return tx_refuse(t, "TX not possible here");
     }
     if (txleak_pause_left_ms() > 0u) {
         return tx_refuse(t, "wait, pause after TX");
     }
     uint8_t d = power_drive(cfg.power, t->hz);
     if (!d) {
-        return tx_refuse(t, "no power value for this frequency");
+        return tx_refuse(t, "no power value here");
     }
     radio_speaker(false);
     tx_held_rx = t->audio_hz >= 0;
@@ -692,7 +692,7 @@ const char *radio_tx_open(const radio_tx_t *t, uint8_t *drive)
             radio_tx_end();
             tx_held_rx = false;
         }
-        return tx_refuse(t, "relay switched too often");
+        return tx_refuse(t, "relay busy, wait");
     }
     vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
     xSemaphoreTake(radio_lock, portMAX_DELAY);

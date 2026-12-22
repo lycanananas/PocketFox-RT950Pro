@@ -12,6 +12,7 @@
 #include "console.h"
 #include "dsp.h"
 #include "keys.h"
+#include "lcd.h"
 #include "iflash.h"
 #include "qlog.h"
 #include "qso.h"
@@ -408,6 +409,8 @@ static void cmd_set(const args_t *a)
             }
             if (d->off == offsetof(settings_t, cq_slot) && cfg.cq_slot) {
                 qso_set_parity(cfg.cq_slot - 1); /* a CQ being called moves now */
+            } else if (d->off == offsetof(settings_t, backlight)) {
+                lcd_backlight(light_pct()); /* as the menu: at once */
             }
         } else if (!strcmp(k, "call")) {
             /* as the menu takes it: up to CALL_MAX letters, digits and /, upper case; "-": none */
@@ -446,7 +449,7 @@ static void cmd_set(const args_t *a)
             uint32_t khz = (uint32_t)strtoul(v, NULL, 10);
             if (i < 0 || i >= NCUSTOM || (khz && (khz < QRG_MIN_HZ / 1000u || khz > QRG_MAX_HZ / 1000u)) ||
                 !radio_set_custom(i, khz * 1000u, false)) {
-                cmd_err("custom1-4 1800-30000 (kHz; TX 18000 up); custom2-4 0: not set (not the one in use); freq = custom1");
+                cmd_err("custom1-4 1800-30000 (kHz; TX 18000 up); 0: not set (not the one in use); freq = custom1");
                 return;
             }
         } else if (!strcmp(k, "cwpitch")) {
@@ -495,7 +498,7 @@ static void cmd_set(const args_t *a)
             }
             cwtx_speed(w, 0);
         } else {
-            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwweight|cwkeyer|cwtot|fmtot|sidetone|hfssb|hfam> <value>");
+            cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwweight|cwkeyer|cwswap|cwtot|fmtot|sidetone|start|hfssb|hfam> <value>");
             return;
         }
     }
@@ -533,7 +536,8 @@ static void cmd_get(const args_t *a)
     bool busy;
     const char *e;
     cwtx_get(&wpm, &weight, &busy, &e);
-    OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone);
+    OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\ncwswap=%u\r\nstart=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone,
+        cfg.cw_swap, cfg.start_app);
     OUT("cwtot=%u\r\nfmtot=%u\r\n", tx_tot_s[tx_tot_index(cfg.cw_tot, 1)], tx_tot_s[tx_tot_index(cfg.fm_tot, 3)]);
     OUT("modeband=%u,%u,%u\r\n", cfg.mode_band[0], cfg.mode_band[1], cfg.mode_band[2]);
     OUT("fmactive=%c\r\nfmmic=%u\r\n", 'a' + (cfg.fm.active & 1), cfg.fm.mic ? cfg.fm.mic : 8u);
@@ -896,7 +900,7 @@ static const cmd_t cmds[] = {
     {"kscan", cmd_kscan, "[seconds] [settle us]  (test) key matrix raw: columns low per row, recovery us, keys read"},
     {"ui", cmd_ui, "hold|run  (test) stop / resume drawing"},
     {"get", cmd_get, "all settings as key=value"},
-    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region cwpitch cwfilter cwwpm cwweight cwkeyer sidetone cwtot fmtot hfssb hfam"},
+    {"set", cmd_set, "[name value]  call grid power txhz cq autoseq calauto timeauto light uart freq custom1-4 pick autocq tot gps cqslot agc rx drift region cwpitch cwfilter cwwpm cwweight cwkeyer cwswap sidetone cwtot fmtot start hfssb hfam"},
     {"save", cmd_save, "store the settings (the menu saves on exit)"},
     {"log", cmd_log, "[adif | add <call> <mode> <kHz> [sent] [rcvd] [loc] | edit <no.> <field> <value>... | del <no.> | clear yes]  QSO log"},
     {"halt", cmd_halt, "TX off now"},

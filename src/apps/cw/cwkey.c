@@ -139,6 +139,25 @@ bool cwp_tick(cwp_t *k, unsigned p)
         k->on = p != 0u;
         return k->on;
     }
+    if (k->mode == CWP_BUG) {
+        if (!k->elem) {
+            k->on = (p & CWP_DAH) != 0u; /* the dah paddle: a straight key, between the automatic dits */
+            if (k->on) {
+                return true;
+            }
+        }
+        p &= CWP_DIT; /* the dits: automatic */
+    }
+    if (k->mode == CWP_ULTIMATIC) {
+        unsigned pressed = p & ~(unsigned)k->held;
+        k->held = (uint8_t)p;
+        if (pressed == CWP_DIT || pressed == CWP_DAH) {
+            k->newest = (uint8_t)pressed;
+        }
+        if (p == (CWP_DIT | CWP_DAH)) {
+            p = k->newest ? k->newest : CWP_DIT; /* the one pressed last wins, repeated */
+        }
+    }
     if (k->elem) {
         unsigned other = k->elem == CWP_DIT ? CWP_DAH : CWP_DIT;
         if (p & other) {
@@ -177,4 +196,4 @@ bool cwp_tick(cwp_t *k, unsigned p)
     return k->on;
 }
 
-bool cwp_idle(const cwp_t *k) { return k->mode == CWP_STRAIGHT ? !k->on : !k->elem; }
+bool cwp_idle(const cwp_t *k) { return !k->elem && !k->on; }

@@ -138,7 +138,7 @@ static void apply(void)
     ant[0] = run[0] && (p == PATH_VHF || p == PATH_BOTH);
     ant[1] = run[1] && (p == PATH_UHF || p == PATH_BOTH || p == PATH_HF);
     if (path_get() != p && path_set(p) != PATH_OK) {
-        err = "Relay switched too often: wait";
+        err = "Relay busy: wait";
         want_new = true; /* again at the next pass */
         ant[0] = ant[1] = false;
     }

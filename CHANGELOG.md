@@ -9,6 +9,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 1.0.0-rc1 (unreleased)
 
 ### Fixed
+- CW (and FT8, FT4, the tuning carrier, FM) on a band where the radio may not transmit said "CW: not in an amateur
+  band we key", too long for the screen; it says "CW: TX not possible here". Every message the screen shows was
+  checked: those longer than its 30 columns are shorter now, and CI checks them (`tools/check_text.py`).
+- Custom 1 could not be cleared (it was always set, 27.265 MHz at first). None of Custom 1-4 is set at first, and
+  each can be cleared: `*` on it in the menu, 00000, or `set freq 0` (not the one in use).
+- The CW sidetone's top was one step above the DAC's full scale (a click at each peak).
 - Console `log add` kept the call as typed (small letters went into the log and ADIF); it upper-cases it and takes
   letters, digits and / only, as the Log form does.
 - Home: the FM tile showed the FT8 frequency while FM ran; it shows the selected VFO's frequency.
@@ -78,6 +84,11 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   pause can still be misread.
 
 ### Added
+- Settings, General, **Start app**: the app opened at power-on (Home, the last app used, FT8, FT4, CW, FM, HF
+  receiver); console `set start`.
+- CW keyer: **Ultimatic** (both paddles held: the one pressed last repeats) and **Bug** (automatic dits, the dah
+  paddle keys by hand); **Paddle swap** swaps the dit and dah contacts (console `set cwswap on`).
+- Settings, CW, **Messages**: the four messages side key 2 sends, shown with your callsign.
 - Release candidates: this version is 1.0.0-rc1 (CMakeLists.txt `PF_PRERELEASE`, `tools/version.sh`). The web
   page offers the latest stable release and the release candidate side by side (Install: *Stable* / *Release
   candidate*), the memory tool from the newer one; every page's footer names both. The release workflow makes a
@@ -115,6 +126,17 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- The settings menu is grouped by app: Advanced is gone. Chip pref., Calibration, Drift fix and RX gain (all for
+  FT8 / FT4) are in Settings, FT8 / FT4, **Receiver**; Console log is in General. FM has **VFO A** and **VFO B**,
+  each with its own squelch, shift, sub-tones, width and step (OK on the FM screen opens the VFO in use); Mic gain
+  and TOT stay in FM. The Workbench follows the same groups.
+- CW sidetone: Off and levels 1-5 (5, full scale, the default, much louder than before); console `set sidetone`
+  takes `off` or `0`-`5`.
+- Backlight on / off is now **Brightness**, 10, 25, 50, 75 or 100 % (dimmed by PWM at 20 kHz, 100 % without PWM);
+  console `set light` takes the percent.
+- GPS is on (time and locator) by default.
+- The CW keyer setting is called Keyer (was Paddle).
+- The settings layout changed again: the first start of this version begins from the defaults.
 - Home: every tile has an icon over its name (FT8, FT4 and WSPR a small waterfall, CW "CQ" in its elements, FM a
   handheld, the HF receiver "HF RX" a hexbeam seen from above, open on one side); a running app's frequency is centred on its strip.
 - The TX status line starts at the left edge (no space before its text).

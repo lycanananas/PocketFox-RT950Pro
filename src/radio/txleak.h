@@ -44,7 +44,7 @@ typedef enum {
     TXLEAK_EKEYED,   /* already keyed */
     TXLEAK_EREFUSED, /* the interlock refused a write */
     TXLEAK_EPAPATH,  /* PA stage: not on the hf path with the relay energised, or not chip 1 */
-    TXLEAK_EBAND,    /* PA stage, key over TXLEAK_MAX_MS (FT8, tuning): outside the 17/15/12/10 m amateur bands */
+    TXLEAK_EBAND,    /* PA stage, key over TXLEAK_MAX_MS (FT8, tuning): outside the amateur bands bandplan.c keys */
     TXLEAK_EDRIVE,   /* PA stage: drive above TXPA_DRIVE_MAX, or a stage other than B1 */
 } txleak_err_t;
 

@@ -434,6 +434,48 @@ def workbench_cmds(c, r):
 
 
 @test("radio")
+def new_settings(c, r):
+    """Brightness (percent), sidetone 0-5, the keyer's Ultimatic and Bug, Paddle swap and Start app: `set` takes
+    each one's values and `get` reads them back, wrong values are refused; Custom 1 can be cleared when not in use.
+    All set back."""
+    s0 = settings(c)
+    want = {"light": "25", "sidetone": "3", "cwkeyer": "4", "cwswap": "1", "start": "4"}
+    try:
+        c.cmd("set light 25")
+        c.cmd("set sidetone 3")
+        c.cmd("set cwkeyer ultimatic")
+        c.cmd("set cwswap on")
+        c.cmd("set start cw")
+        s1 = settings(c)
+        r["set"] = {k: s1.get(k) for k in want}
+        c.cmd("set cwkeyer bug")
+        r["bug"] = settings(c).get("cwkeyer")
+        r["bad"] = [refused(c, "set light 0"), refused(c, "set light 1"), refused(c, "set sidetone 6"),
+                    refused(c, "set cwkeyer x"), refused(c, "set start wspr")]
+        c.cmd("set light 10")  # the dimmest, then back below: the display stays readable (by eye)
+    finally:
+        for k in want:
+            c.cmd(f"set {k} {s0[k]}")
+    r["back"] = {k: settings(c).get(k) for k in want}
+    with kept(c) as old:
+        c.cmd("band 10m")
+        time.sleep(1.0)
+        c.cmd("set freq 0")
+        r["custom1_cleared"] = settings(c).get("freq")
+        c.cmd("set freq 28100")
+        c.cmd("band custom1")
+        time.sleep(1.0)
+        r["in_use_kept"] = refused(c, "set freq 0")
+    assert r["set"] == want, r["set"]
+    assert r["bug"] == "5", r["bug"]
+    assert all(r["bad"]), f"a wrong value taken: {r['bad']}"
+    assert r["back"] == {k: s0[k] for k in want}, r["back"]
+    assert r["custom1_cleared"] == "0", r["custom1_cleared"]
+    assert r["in_use_kept"], "Custom 1 cleared while in use"
+    r["cell"] = "light, sidetone, keyer, swap, start, Custom 1 clear"
+
+
+@test("radio")
 def region(c, r):
     for n in (2, 3, 1):
         c.cmd(f"set region {n}")
@@ -470,11 +512,11 @@ def ui_menu(c):
 
 @test("radio")
 def quick_menu(c, r):
-    """Each mode app opens its own settings from its screen (FT8 and FM: OK held, CW: OK) and BACK returns to the
-    app's screen; # opens help there and BACK closes it."""
+    """Each mode app opens its own settings from its screen (FT8 and FM: OK held, CW: OK; FM: the VFO in use) and
+    BACK returns to the app's screen; # opens help there and BACK closes it."""
     steps, bad = [], []
     for app, screen, key, level in (("ft8", "rx", "key ok long", "ft8"), ("cw", "hf", "key ok", "cw"),
-                                    ("fm", "fm", "key ok long", "fm")):
+                                    ("fm", "fm", "key ok long", "fm-a|fm-b")):
         c.cmd(f"app {app}", timeout=35)
         time.sleep(1.0)
         got = [ui_menu(c)]
@@ -490,6 +532,8 @@ def quick_menu(c, r):
         c.cmd("key back")
         time.sleep(0.4)
         got.append(ui_menu(c))
+        if got[1][0] == "menu" and got[1][1] in level.split("|"):
+            level = got[1][1]  # FM: VFO A or B, whichever is in use
         want = [(screen, "-"), ("menu", level), (screen, "-"), ("help", "-"), (screen, "-")]
         steps.append({"app": app, "got": got})
         if got != want:
@@ -2533,7 +2577,7 @@ TX_SAFETY = [("TX lock", ("Q", ["tx_lock_rf"])), ("Band lock", ("Q", ["band_lock
 SYSTEM = [("Version", ("Q", ["version"])), ("MCU temperature", ("Q", ["temp_sensor"])), ("Keys", ("Q", ["keys_idle"])),
           ("Start", ("Q", ["boot_home"])), ("Home and screens", ("Q", ["home_nav", "ui_screens"])),
           ("Quick menu", ("Q", ["quick_menu"])), ("FM keys", ("Q", ["fm_keys"])), ("Apps", ("Q", ["app_switch", "app_state"])),
-          ("Settings", ("Q", ["settings_persist", "custom_freqs", "region", "fm_mem"])),
+          ("Settings", ("Q", ["settings_persist", "custom_freqs", "region", "fm_mem", "new_settings"])),
           ("QSO log", ("Q", ["log_add", "workbench_cmds"])), ("Update", ("F", [])), ("Memory tool", ("F", ["memtool_cycle"]))]
 
 
@@ -2769,7 +2813,7 @@ def main():
             k0 = locals().get("keyer0", "0")
             if k0 != "0":
                 c.cmd("app ft8", timeout=35)
-                c.cmd("set cwkeyer " + {"1": "b", "2": "a", "3": "straight"}.get(k0, "off"))
+                c.cmd("set cwkeyer " + {"1": "b", "2": "a", "3": "straight", "4": "ultimatic", "5": "bug"}.get(k0, "off"))
                 c.cmd("save")
             cl0 = locals().get("call0")
             if cl0:

@@ -106,14 +106,14 @@ const char *txleak_strerror(txleak_err_t e)
     switch (e) {
     case TXLEAK_OK: return "ok";
     case TXLEAK_EARG: return "bad argument";
-    case TXLEAK_EPATH: return "path must be si-am with the relay released";
-    case TXLEAK_EPAUSE: return "pause after the last key not over";
+    case TXLEAK_EPATH: return "wrong path for this key";
+    case TXLEAK_EPAUSE: return "wait, pause after TX";
     case TXLEAK_ECHIP: return "chip not present";
     case TXLEAK_EKEYED: return "already keyed";
     case TXLEAK_EREFUSED: return "interlock refused a write";
-    case TXLEAK_EPAPATH: return "PA stage: path must be hf (relay energised), chip 1";
-    case TXLEAK_EBAND: return "PA stage: 17/15/12/10 m amateur bands only";
-    case TXLEAK_EDRIVE: return "PA stage: drive above TXPA_DRIVE_MAX";
+    case TXLEAK_EPAPATH: return "PA: wrong path or chip";
+    case TXLEAK_EBAND: return "TX not possible here";
+    case TXLEAK_EDRIVE: return "PA: drive too high";
     }
     return "?";
 }

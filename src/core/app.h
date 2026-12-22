@@ -23,7 +23,8 @@
 #define BAND_2M 10
 #define BAND_70CM 11
 #define NCUSTOM 4            /* the user's own dial frequencies: Custom 1-4 */
-#define BAND_QRG NBANDS      /* Custom 1 (cfg.qrg_hz); Custom 2-4 follow (cfg.custom_hz) */
+#define BAND_QRG NBANDS      /* Custom 1 (cfg.qrg_hz); Custom 2-4 follow (cfg.custom_hz); 0 Hz: not used */
+#define BAND_DEFAULT 3       /* 10 m: the band at the first start, and when a Custom one in use is gone */
 #define NBAND_SEL (NBANDS + NCUSTOM)
 #define QRG_MIN_HZ 1800000u     /* receive from 1.8 MHz (the Si4732 tunes from 149 kHz) */
 #define QRG_TX_MIN_HZ 18000000u /* below: receive only, nothing keys (calibration neither; txleak refuses too) */
@@ -117,11 +118,12 @@ typedef struct {
 
 /* CW keyer (cfg.cw_keyer): the paddle on the programming cable's pins (PC10 dit, PC11 dah, to ground); while the
  * CW app runs with a keyer chosen, the console is off. Numbers as CWP_* (cwkey.h). */
-typedef enum { CWK_OFF = 0, CWK_IAMBIC_B, CWK_IAMBIC_A, CWK_STRAIGHT, CWK_TYPES } cw_keyer_t;
-extern const char *const cw_keyer_names[CWK_TYPES]; /* "Off", "Iambic B", "Iambic A", "Straight" */
+typedef enum { CWK_OFF = 0, CWK_IAMBIC_B, CWK_IAMBIC_A, CWK_STRAIGHT, CWK_ULTIMATIC, CWK_BUG, CWK_TYPES } cw_keyer_t;
+extern const char *const cw_keyer_names[CWK_TYPES]; /* "Off", "Iambic B", "Iambic A", "Straight", ... */
 /* CW sidetone (cfg.sidetone): the key heard from the speaker while sending */
-typedef enum { ST_MID = 0, ST_OFF, ST_LOW, ST_HIGH, ST_TYPES } sidetone_t;
-extern const char *const sidetone_names[ST_TYPES];
+/* the level: 0 off, 1 (quiet) .. 5 (full scale, the default) */
+#define ST_LEVELS 6
+#define ST_DEFAULT 5
 
 /* Settings, one 2 KB flash page. During development a new layout is not migrated: another magic, and an older page
  * reads as no settings (the defaults). Fields 0 mean the default where a comment says so. */
@@ -138,7 +140,7 @@ typedef struct {
     uint8_t auto_seq;
     uint8_t cal_auto;  /* cal_auto_t */
     uint8_t time_auto;
-    uint8_t backlight; /* 0 off, 1 on */
+    uint8_t backlight; /* display brightness, percent: 10 25 50 75 100 */
     uint8_t uart_log;  /* decodes on the console */
     uint8_t cq_pick;   /* which caller to answer when calling CQ: pick_t */
     uint8_t auto_cq;   /* after a QSO that answered our CQ: call CQ again */
@@ -146,7 +148,7 @@ typedef struct {
     uint8_t bat_volts; /* top line battery: 0 percent, 1 voltage (the default) */
     uint8_t rsv0;
     uint8_t sig_s;     /* signal level shown as 0: dBm, 1: S units (was padding: 0 in old settings) */
-    uint32_t qrg_hz;   /* own dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG) */
+    uint32_t qrg_hz;   /* Custom 1 dial frequency, QRG_MIN_HZ..QRG_MAX_HZ (band BAND_QRG); 0 not set */
     uint8_t gps;       /* gps_mode_t (v3) */
     uint8_t cq_slot;   /* our CQ's slot: 0 the next one, 1 1st (even), 2 2nd (odd) (was reserved 0) */
     uint8_t agc;       /* agc_mode_t (was reserved 0: old settings get AGC_CHIP) */
@@ -165,14 +167,20 @@ typedef struct {
     uint8_t cw_weight;    /* 0: 50 */
     uint8_t cw_keyer;     /* cw_keyer_t */
     uint8_t hf_bw;        /* the HF receiver's filters, SSB and AM (hfrx_bw_hz; 0: the defaults) */
-    uint8_t sidetone;     /* sidetone_t */
+    uint8_t sidetone;     /* 0 off, 1-5 (ST_DEFAULT) */
     uint8_t cw_tot;       /* CW TX timeout: tx_tot_s index + 1; 0: 1 minute */
     uint8_t fm_tot;       /* FM TX timeout: tx_tot_s index + 1; 0: 3 minutes */
-    uint8_t rsv[6];
+    uint8_t cw_swap;      /* 1: the paddle's dit and dah contacts swapped (a left-handed paddle) */
+    uint8_t start_app;    /* the app opened at power-on: start_app_t */
+    uint8_t last_app;     /* the mode app that ran last (app_id_t + 1; 0 none), for START_LAST */
+    uint8_t rsv[3];
     uint32_t crc;
 } settings_t;
 extern settings_t cfg;
 
+unsigned light_pct(void); /* the display backlight, percent (cfg.backlight) */
+/* cfg.start_app: what power-on opens */
+typedef enum { START_HOME = 0, START_LAST, START_FT8, START_FT4, START_CW, START_FM, START_HFRX, START_TYPES } start_app_t;
 void settings_defaults(void);
 bool settings_load(void);  /* false: none or bad, defaults set */
 bool settings_save(void);  /* erases and writes the settings page */

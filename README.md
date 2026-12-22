@@ -25,7 +25,7 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
   decoded on the radio's MCU, an AT32F403A at 240 MHz with 224 KB of RAM. The decoder is based on ft8_lib and works
   over a 6-bit waterfall. The Si4732's frequency drifts after each of our own transmissions; the drift is measured from
   the sync patterns of all FT8 signals in the slot and taken out before decoding, then refined on the stations
-  already decoded (menu *Advanced, Drift fix*).
+  already decoded (menu *FT8 / FT4, Receiver, Drift fix*).
 - **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory power tables (High is
   full power), inside the amateur bands only (17-10 m, 2 m, 70 cm). The FT8 tones come from the chip's own tone generator,
   phase-continuous and shaped (GFSK) as the protocol defines.
@@ -94,8 +94,8 @@ that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs
 Heat. Transmitting warms the radio, and the Si4732 receiver takes its frequency from a small clock crystal that
 moves with temperature. In the 20 seconds after one of our transmissions the receiver drifts by up to about 30 Hz
 (up to 2-3 Hz per second), which smears each FT8 tone into its neighbours, and it takes over a minute to settle.
-The decoder measures this drift from the stations in the slot and takes it out before decoding (menu *Advanced,
-Drift fix*). After the first decodes, what is left of the drift is measured again on those stations' own tones
+The decoder measures this drift from the stations in the slot and takes it out before decoding (menu *FT8 / FT4,
+Receiver, Drift fix*). After the first decodes, what is left of the drift is measured again on those stations' own tones
 and taken out before a second search. In bench tests (a test signal of 10 stations a slot, from +12 to -12 dB)
 about 96 % of the stations are decoded in the slot after our CQ, against about 98 % without a transmission before
 it; the weakest ones still lose a little more there (85 % against 95 %).

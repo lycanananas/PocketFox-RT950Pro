@@ -27,7 +27,7 @@ does it with buttons. Source, building and the tests: the
 <p>The programming cable carries a text console on the radio's UART4 (PC10 TX, PC11 RX): 115200 baud, 8N1, lines
 ending in CR LF. Any serial terminal works, and so does the Workbench's <b>Console</b> tab. A command answers with
 its lines, then <code>OK</code> or <code>ERR &lt;reason&gt;</code>. <code>help</code> lists every command.</p>
-<p>Lines the radio sends by itself (with <code>set uart on</code>, Settings, Advanced, Console log):
+<p>Lines the radio sends by itself (with <code>set uart on</code>, Settings, General, Console log):
 <code>D &lt;hh:mm:ss&gt; &lt;snr&gt; &lt;dt&gt; &lt;Hz&gt; &lt;message&gt;</code> for each decode, and
 <code>S &lt;hh:mm:ss&gt; dec ...</code> with each slot's decoder figures.</p>
 <p>While the CW app runs with a paddle keyer on, PC10 and PC11 belong to the paddle and the console is off; it comes
@@ -63,7 +63,7 @@ answers <code>ERR</code> with the values it takes.</p>
   <tr><td><code>region</code></td><td><code>1 2 3</code></td><td>Region (IARU)</td></tr>
   <tr><td><code>power</code></td><td><code>low medium high</code></td><td>TX power</td></tr>
   <tr><td><code>freq</code>, <code>custom1</code>-<code>custom4</code></td><td>1800-30000 kHz (TX from 18000);
-    custom2-4 <code>0</code>: not set</td><td>FT8 Custom 1-4</td></tr>
+    <code>0</code>: not set (not the one in use)</td><td>FT8 Custom 1-4</td></tr>
   <tr><td><code>txhz</code></td><td><code>0</code> (auto) or 200-2400</td><td>TX freq</td></tr>
   <tr><td><code>cq</code></td><td><code>plain dx pota test</code></td><td>CQ type</td></tr>
   <tr><td><code>cqslot</code></td><td><code>next 1st 2nd</code></td><td>CQ slot</td></tr>
@@ -73,7 +73,9 @@ answers <code>ERR</code> with the values it takes.</p>
   <tr><td><code>calauto</code></td><td><code>off start 15 30 60</code></td><td>Calibration</td></tr>
   <tr><td><code>timeauto</code></td><td><code>off on</code></td><td>Follow signals</td></tr>
   <tr><td><code>gps</code></td><td><code>off time locator</code></td><td>GPS</td></tr>
-  <tr><td><code>light</code>, <code>uart</code></td><td><code>off on</code></td><td>Backlight, Console log</td></tr>
+  <tr><td><code>light</code></td><td><code>10 25 50 75 100</code> (%)</td><td>Brightness</td></tr>
+  <tr><td><code>uart</code></td><td><code>off on</code></td><td>Console log</td></tr>
+  <tr><td><code>start</code></td><td><code>home last ft8 ft4 cw fm hfrx</code></td><td>Start app</td></tr>
   <tr><td><code>bat</code>, <code>signal</code></td><td><code>percent volts</code>, <code>dbm s</code></td><td>Battery, Signal</td></tr>
   <tr><td><code>agc</code></td><td><code>chip slot</code></td><td>Receiver gain</td></tr>
   <tr><td><code>rx</code></td><td><code>si bk</code></td><td>Chip pref.: Si4732 (SSB) or BK4829 (DSB)</td></tr>
@@ -81,8 +83,9 @@ answers <code>ERR</code> with the values it takes.</p>
   <tr><td><code>cwpitch</code></td><td>400-800 Hz, 10 Hz steps</td><td>CW pitch</td></tr>
   <tr><td><code>cwfilter</code></td><td><code>500 1000 1200 2200 3000</code> Hz</td><td>CW filter</td></tr>
   <tr><td><code>cwwpm</code>, <code>cwweight</code></td><td>5-40, 30-70 %</td><td>CW speed, weight</td></tr>
-  <tr><td><code>cwkeyer</code></td><td><code>off b a straight</code></td><td>Paddle</td></tr>
-  <tr><td><code>sidetone</code></td><td><code>off low mid high</code></td><td>Sidetone</td></tr>
+  <tr><td><code>cwkeyer</code></td><td><code>off b a ultimatic bug straight</code></td><td>Keyer</td></tr>
+  <tr><td><code>cwswap</code></td><td><code>off on</code></td><td>Paddle swap</td></tr>
+  <tr><td><code>sidetone</code></td><td><code>off 1 2 3 4 5</code></td><td>Sidetone</td></tr>
   <tr><td><code>cwtot</code>, <code>fmtot</code></td><td><code>30 60 120 180 300 600</code> s</td><td>CW and FM TOT</td></tr>
   <tr><td><code>hfssb</code></td><td><code>500 1000 1200 2200 3000 4000</code> Hz</td><td>HF receiver SSB filter</td></tr>
   <tr><td><code>hfam</code></td><td><code>1000 1800 2000 2500 3000 4000 6000</code> Hz</td><td>HF receiver AM filter</td></tr>

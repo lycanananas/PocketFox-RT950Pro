@@ -25,11 +25,13 @@ uint32_t cw_text(const char *text, int wpm, int weight, cw_put_t put, void *ctx)
 
 /* Paddle keyer, stepped every 1 ms with the paddles' state (CWP_DIT | CWP_DAH). Iambic: a squeeze alternates dit
  * and dah; the other paddle pressed during an element is remembered and sent next. Mode B keeps that memory when
- * both paddles are let go during the element (one more element after a squeeze), mode A forgets it. Straight: the
- * key follows either contact. Mode numbers as cw_keyer_t (app.h). */
+ * both paddles are let go during the element (one more element after a squeeze), mode A forgets it. Ultimatic: a
+ * squeeze sends the paddle pressed last, repeated, while both are held. Bug (semi-automatic): the dit paddle sends
+ * dits, the dah paddle keys straight for as long as it is held. Straight: the key follows either contact. Mode
+ * numbers as cw_keyer_t (app.h). */
 #define CWP_DIT 1u
 #define CWP_DAH 2u
-enum { CWP_IAMBIC_B = 1, CWP_IAMBIC_A = 2, CWP_STRAIGHT = 3 };
+enum { CWP_IAMBIC_B = 1, CWP_IAMBIC_A = 2, CWP_STRAIGHT = 3, CWP_ULTIMATIC = 4, CWP_BUG = 5 };
 typedef struct {
     uint8_t mode;
     uint16_t dit_on, dah_on, gap; /* ms */
@@ -38,6 +40,8 @@ typedef struct {
     uint8_t mem;                  /* the element remembered for next */
     bool on;                      /* key down */
     uint16_t left;                /* ms left of this key-down or gap */
+    uint8_t held;                 /* the paddles a tick ago (Ultimatic: which came last) */
+    uint8_t newest;               /* Ultimatic: the paddle pressed last */
 } cwp_t;
 void cwp_init(cwp_t *k, int mode, int wpm, int weight);
 bool cwp_tick(cwp_t *k, unsigned paddles); /* one ms; true: key down */

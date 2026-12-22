@@ -17,6 +17,8 @@ static numentry_t fm_ne = {.frac = 5}; /* MHz typed (numentry.h): digits only (1
 #define FM_DIGITS 7
 
 static fm_vfo_cfg_t *fm_sel(void) { return &cfg.fm.vfo[cfg.fm.active & 1]; }
+static int menu_vfo; /* Settings > FM > VFO A or B */
+void ui_fm_menu_vfo(int v) { menu_vfo = v & 1; }
 
 static void fm_touch(void)
 {
@@ -74,7 +76,7 @@ static void fm_tone_long(uint16_t t, char *b, size_t n)
 
 void ui_fm_item_value(int i, char *b, size_t n)
 {
-    const fm_vfo_cfg_t *c = fm_sel();
+    const fm_vfo_cfg_t *c = &cfg.fm.vfo[menu_vfo];
     switch (i) {
     case MI_FMSQL:
         snprintf(b, n, c->squelch ? "%u" : "Open", c->squelch);
@@ -105,7 +107,7 @@ void ui_fm_item_value(int i, char *b, size_t n)
 
 void ui_fm_item_change(int i, int d)
 {
-    fm_vfo_cfg_t *c = fm_sel();
+    fm_vfo_cfg_t *c = &cfg.fm.vfo[menu_vfo];
     switch (i) {
     case MI_FMSQL:
         c->squelch = (uint8_t)((c->squelch + 10 + d) % 10);

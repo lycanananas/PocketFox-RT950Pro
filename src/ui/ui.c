@@ -579,35 +579,126 @@ void step_text(uint32_t hz, char *b, size_t n)
 /* ---- menu ---- */
 /* Two levels: the essentials, then Advanced. Items are named by menu_item_t; the lists give their order. */
 static const char *const menu_names[MI_COUNT] = {
-    "Callsign", "Locator", "Frequency", "Custom freqs", "TX power", "FT8 / FT4", "General", "Advanced", "Clock",
-    "About",
-    "TX freq", "CQ type", "Pick caller", "After QSO", "Idle stop", "Auto reply", "Calibration", "Signal",
-    "Backlight", "Battery", "Console log", "Tune signal", "GPS", "CQ slot", "RX gain",
-    "Chip pref.", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
-    "CW", "Pitch", "Filter", "Speed", "Weight", "Paddle", "Sidetone",
-    "FM", "Squelch", "Shift", "Sub-tone TX", "Sub-tone RX", "Width", "Step", "Mic gain", "TOT", "TOT"};
+    [MI_CALL] = "Callsign",
+    [MI_GRID] = "Locator",
+    [MI_BAND] = "Frequency",
+    [MI_QRG] = "Custom freqs",
+    [MI_POWER] = "TX power",
+    [MI_FT8] = "FT8 / FT4",
+    [MI_DISP] = "General",
+    [MI_FTRX] = "Receiver",
+    [MI_CLOCK] = "Clock",
+    [MI_ABOUT] = "About",
+    [MI_TXHZ] = "TX freq",
+    [MI_CQ] = "CQ type",
+    [MI_PICK] = "Pick caller",
+    [MI_AUTOCQ] = "After QSO",
+    [MI_TOT] = "Idle stop",
+    [MI_AUTOSEQ] = "Auto reply",
+    [MI_CAL] = "Calibration",
+    [MI_SIG] = "Signal",
+    [MI_LIGHT] = "Brightness",
+    [MI_BATT] = "Battery",
+    [MI_UART] = "Console log",
+    [MI_TUNE] = "Tune signal",
+    [MI_GPS] = "GPS",
+    [MI_CQSLOT] = "CQ slot",
+    [MI_AGC] = "RX gain",
+    [MI_RX] = "Chip pref.",
+    [MI_DRIFT] = "Drift fix",
+    [MI_REGION] = "Region",
+    [MI_CUST1] = "Custom 1",
+    [MI_CUST2] = "Custom 2",
+    [MI_CUST3] = "Custom 3",
+    [MI_CUST4] = "Custom 4",
+    [MI_CW] = "CW",
+    [MI_CWPITCH] = "Pitch",
+    [MI_CWFILT] = "Filter",
+    [MI_CWWPM] = "Speed",
+    [MI_CWWEIGHT] = "Weight",
+    [MI_CWKEYER] = "Keyer",
+    [MI_CWSIDE] = "Sidetone",
+    [MI_FM] = "FM",
+    [MI_FMSQL] = "Squelch",
+    [MI_FMSHIFT] = "Shift",
+    [MI_FMTTX] = "Sub-tone TX",
+    [MI_FMTRX] = "Sub-tone RX",
+    [MI_FMWIDE] = "Width",
+    [MI_FMSTEP] = "Step",
+    [MI_FMMIC] = "Mic gain",
+    [MI_CWTOT] = "TOT",
+    [MI_FMTOT] = "TOT",
+    [MI_START] = "Start app",
+    [MI_CWSWAP] = "Paddle swap",
+    [MI_CWMSG] = "Messages",
+    [MI_CWMSG1] = "1",
+    [MI_CWMSG2] = "2",
+    [MI_CWMSG3] = "3",
+    [MI_CWMSG4] = "4",
+    [MI_FMVA] = "VFO A",
+    [MI_FMVB] = "VFO B",
+};
 /* One line under the title for the selected item: what it does (30 columns). */
 static const char *const menu_hints[MI_COUNT] = {
-    " Your callsign (sent on air)",    " Your 4-char locator (JO90)",  " Band preset or Custom 1-4",
-    " Your own dial frequencies",      " TX power, all modes",         " Frequency, CQ, replies",
-    " Clock, GPS, tune, display",      " Receiver, calibration, gain", " Set the time by hand (UTC)",
-    " Version, license, credits",
-    " Our offset above the dial, Hz", " What your CQ call says",      " Who to answer when many call",
-    " What to do when a QSO ends",     " TX off after this idle time", " Send the next message itself",
-    " Hold side key 1 to calibrate",  " Signal level: dBm or S units",
-    " Display backlight",              " Top line: percent or voltage",
-    " Decodes on the cable console",   " Steady carrier, 30 s at most",
-    " Clock (and locator) from GPS",   " Your CQ's slot; side key 2",   " Chip's AGC, or fixed per slot",
-    " Which chip receives (HF)", " Si4732 drift out, in decoder",
-    " Band plan: where TX is legal",   " Dial, kHz",                   " Dial, kHz; 0: not used",
-    " Dial, kHz; 0: not used",         " Dial, kHz; 0: not used",
-    " Speed, paddle, filter, pitch",   " Tone a station is heard at",  " Receive filter; waterfall too",
-    " Keyer speed, words a minute",    " Dit length, 50 % standard",   " Off: cable console stays on",
-    " Your key heard while sending",
-    " Squelch, sub-tones, shift, step", " 0 open .. 9 (selected VFO)",  " Repeater offset (selected VFO)",
-    " Sent with your voice: CTCSS/DCS", " Squelch opens only with it",  " Channel width (selected VFO)",
-    " Knob step (selected VFO)",       " Microphone level 1-9",
-    " Longest single transmission",    " Longest single transmission"};
+    [MI_CALL] = " Your callsign (sent on air)",
+    [MI_GRID] = " Your 4-char locator (JO90)",
+    [MI_BAND] = " Band preset or Custom 1-4",
+    [MI_QRG] = " Your own dial frequencies",
+    [MI_POWER] = " TX power, all modes",
+    [MI_FT8] = " Frequency, CQ, replies",
+    [MI_DISP] = " Start, clock, GPS, display",
+    [MI_FTRX] = " Chip, calibration, gain",
+    [MI_CLOCK] = " Set the time by hand (UTC)",
+    [MI_ABOUT] = " Version, license, credits",
+    [MI_TXHZ] = " Our offset above the dial, Hz",
+    [MI_CQ] = " What your CQ call says",
+    [MI_PICK] = " Who to answer when many call",
+    [MI_AUTOCQ] = " What to do when a QSO ends",
+    [MI_TOT] = " TX off after this idle time",
+    [MI_AUTOSEQ] = " Send the next message itself",
+    [MI_CAL] = " Hold side key 1 to calibrate",
+    [MI_SIG] = " Signal level: dBm or S units",
+    [MI_LIGHT] = " Display brightness",
+    [MI_BATT] = " Top line: percent or voltage",
+    [MI_UART] = " Decodes on the cable console",
+    [MI_TUNE] = " Steady carrier, 30 s at most",
+    [MI_GPS] = " Clock (and locator) from GPS",
+    [MI_CQSLOT] = " Your CQ's slot; side key 2",
+    [MI_AGC] = " Chip's AGC, or ours per slot",
+    [MI_RX] = " Which chip receives (HF)",
+    [MI_DRIFT] = " Si4732 drift out, in decoder",
+    [MI_REGION] = " Band plan: where TX is legal",
+    [MI_CUST1] = " Dial, kHz; * clears",
+    [MI_CUST2] = " Dial, kHz; * clears",
+    [MI_CUST3] = " Dial, kHz; * clears",
+    [MI_CUST4] = " Dial, kHz; * clears",
+    [MI_CW] = " Keyer, messages, filter",
+    [MI_CWPITCH] = " Tone a station is heard at",
+    [MI_CWFILT] = " Receive filter; waterfall too",
+    [MI_CWWPM] = " Keyer speed, words a minute",
+    [MI_CWWEIGHT] = " Dit length, 50 % standard",
+    [MI_CWKEYER] = " Off: cable console stays on",
+    [MI_CWSIDE] = " Your key heard while sending",
+    [MI_FM] = " VFO A and B, mic gain, TOT",
+    [MI_FMSQL] = " 0 open .. 9 strong only",
+    [MI_FMSHIFT] = " Repeater offset",
+    [MI_FMTTX] = " CTCSS/DCS sent while talking",
+    [MI_FMTRX] = " Squelch opens only with it",
+    [MI_FMWIDE] = " Channel width",
+    [MI_FMSTEP] = " Knob step",
+    [MI_FMMIC] = " Microphone level 1-9",
+    [MI_CWTOT] = " Longest single transmission",
+    [MI_FMTOT] = " Longest single transmission",
+    [MI_START] = " App opened at power-on",
+    [MI_CWSWAP] = " Dit and dah contacts swapped",
+    [MI_CWMSG] = " What side key 2 sends",
+    [MI_CWMSG1] = " Side key 2 in CW sends them",
+    [MI_CWMSG2] = " Side key 2 in CW sends them",
+    [MI_CWMSG3] = " Side key 2 in CW sends them",
+    [MI_CWMSG4] = " Side key 2 in CW sends them",
+    [MI_FMVA] = " VFO A: squelch, tones, shift",
+    [MI_FMVB] = " VFO B: squelch, tones, shift",
+};
 /* More about the selected item, at the bottom of the screen when the list leaves room (30 columns). */
 static const char *const rx_help[] = {
     " Si4732 (SSB): one sideband,",
@@ -620,15 +711,18 @@ static const char *const rx_help[] = {
 };
 #define RX_HELP_ROWS (int)(sizeof rx_help / sizeof rx_help[0])
 static int menu_back = -1; /* a mode's settings opened from its screen (quick_menu): BACK goes back there */
-/* Menu levels: the essentials, then the groups (one level deep). */
-static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_REGION, MI_POWER, MI_FT8,
-                                    MI_CW,   MI_FM,   MI_DISP,   MI_ADV,   MI_ABOUT};
-static const uint8_t menu_fm[] = {MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP, MI_FMMIC, MI_FMTOT};
-static const uint8_t menu_cw[] = {MI_CWWPM, MI_CWKEYER, MI_CWSIDE, MI_CWFILT, MI_CWPITCH, MI_CWWEIGHT, MI_CWTOT};
+/* Menu levels: the essentials, then a group per app (and General); a group may hold one more level. */
+static const uint8_t menu_main[] = {MI_CALL, MI_GRID, MI_REGION, MI_POWER, MI_FT8, MI_CW, MI_FM, MI_DISP, MI_ABOUT};
+static const uint8_t menu_fm[] = {MI_FMVA, MI_FMVB, MI_FMMIC, MI_FMTOT};
+static const uint8_t menu_fmvfo[] = {MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP}; /* VFO A and B */
+static const uint8_t menu_cw[] = {MI_CWWPM,   MI_CWKEYER, MI_CWSWAP,  MI_CWWEIGHT, MI_CWSIDE,
+                                  MI_CWMSG,   MI_CWFILT,  MI_CWPITCH, MI_CWTOT};
+static const uint8_t menu_cwmsg[] = {MI_CWMSG1, MI_CWMSG2, MI_CWMSG3, MI_CWMSG4};
 static const uint8_t menu_custom[] = {MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4};
-static const uint8_t menu_ft8[] = {MI_BAND, MI_QRG, MI_TXHZ, MI_CQ, MI_CQSLOT, MI_PICK, MI_AUTOCQ, MI_AUTOSEQ, MI_TOT};
-static const uint8_t menu_gen[] = {MI_CLOCK, MI_GPS, MI_TUNE, MI_SIG, MI_BATT, MI_LIGHT};
-static const uint8_t menu_adv[] = {MI_RX, MI_DRIFT, MI_CAL, MI_AGC, MI_UART};
+static const uint8_t menu_ft8[] = {MI_BAND,   MI_QRG,  MI_TXHZ,    MI_CQ,  MI_CQSLOT,
+                                   MI_PICK,   MI_AUTOCQ, MI_AUTOSEQ, MI_TOT, MI_FTRX};
+static const uint8_t menu_ftrx[] = {MI_RX, MI_CAL, MI_DRIFT, MI_AGC}; /* FT8 / FT4 > Receiver */
+static const uint8_t menu_gen[] = {MI_START, MI_CLOCK, MI_GPS, MI_LIGHT, MI_BATT, MI_SIG, MI_TUNE, MI_UART};
 static const struct {
     const uint8_t *items;
     uint8_t n;
@@ -641,8 +735,11 @@ static const struct {
     {menu_ft8, sizeof menu_ft8, ML_MAIN, MI_FT8, " Settings > FT8 / FT4"},
     {menu_cw, sizeof menu_cw, ML_MAIN, MI_CW, " Settings > CW"},
     {menu_gen, sizeof menu_gen, ML_MAIN, MI_DISP, " Settings > General"},
-    {menu_adv, sizeof menu_adv, ML_MAIN, MI_ADV, " Settings > Advanced"},
+    {menu_ftrx, sizeof menu_ftrx, ML_FT8, MI_FTRX, " FT8 / FT4 > Receiver"},
     {menu_fm, sizeof menu_fm, ML_MAIN, MI_FM, " Settings > FM"},
+    {menu_fmvfo, sizeof menu_fmvfo, ML_FM, MI_FMVA, " Settings > FM > VFO A"},
+    {menu_fmvfo, sizeof menu_fmvfo, ML_FM, MI_FMVB, " Settings > FM > VFO B"},
+    {menu_cwmsg, sizeof menu_cwmsg, ML_CW, MI_CWMSG, " Settings > CW > Messages"},
 };
 #define MENU_ROWS 14 /* rows 3..16 */
 static int menu_top;
@@ -672,8 +769,22 @@ static const uint8_t *menu_list(int *n)
     return menus[menu_lvl].items;
 }
 
+/* the level an item opens, or -1 */
+static int sub_level(int item)
+{
+    for (int l = 0; l < ML_COUNT; l++) {
+        if (l != ML_MAIN && menus[l].opener == item) {
+            return l;
+        }
+    }
+    return -1;
+}
+
 static void menu_goto(int lvl, int pos)
 {
+    if (lvl == ML_FMA || lvl == ML_FMB) {
+        ui_fm_menu_vfo(lvl - ML_FMA); /* the items there set that VFO */
+    }
     menu_lvl = lvl;
     int n;
     const uint8_t *l = menu_list(&n);
@@ -788,7 +899,7 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", cw_keyer_names[cfg.cw_keyer % CWK_TYPES]);
         break;
     case MI_CWSIDE:
-        snprintf(b, n, "%s", sidetone_names[cfg.sidetone % ST_TYPES]);
+        snprintf(b, n, cfg.sidetone ? "%u of 5" : "Off", cfg.sidetone);
         break;
     case MI_CWTOT:
     case MI_FMTOT: {
@@ -810,9 +921,20 @@ static void menu_value(int i, char *b, size_t n)
     case MI_CW:
     case MI_FM:
     case MI_DISP:
-    case MI_ADV:
+    case MI_FTRX:
+    case MI_CWMSG:
+    case MI_FMVA:
+    case MI_FMVB:
         snprintf(b, n, ">");
         break;
+    case MI_CWSWAP:
+        snprintf(b, n, "%s", cfg.cw_swap ? "swapped" : "normal");
+        break;
+    case MI_START: {
+        static const char *const st[START_TYPES] = {"Home", "Last app", "FT8", "FT4", "CW", "FM", "HF receiver"};
+        snprintf(b, n, "%s", st[cfg.start_app < START_TYPES ? cfg.start_app : 0]);
+        break;
+    }
     case MI_CLOCK: {
         char hms[9];
         utc_hms(utc_ms(), hms);
@@ -826,7 +948,7 @@ static void menu_value(int i, char *b, size_t n)
         snprintf(b, n, "%s", gps_mode_names[cfg.gps < GPS_MODES ? cfg.gps : 0]);
         break;
     case MI_LIGHT:
-        snprintf(b, n, "%s", cfg.backlight ? "on" : "off");
+        snprintf(b, n, "%u %%", light_pct());
         break;
     case MI_BATT:
         snprintf(b, n, "%s", cfg.bat_volts ? "voltage" : "percent");
@@ -851,7 +973,7 @@ static const struct {
     {MI_TOT, "tot"},      {MI_AUTOSEQ, "autoseq"}, {MI_CAL, "calauto"}, {MI_AGC, "agc"},      {MI_RX, "rx"},
     {MI_DRIFT, "drift"},  {MI_REGION, "region"},   {MI_CWKEYER, "cwkeyer"}, {MI_CWTOT, "cwtot"}, {MI_FMTOT, "fmtot"},
     {MI_CWSIDE, "sidetone"}, {MI_SIG, "signal"},   {MI_GPS, "gps"},     {MI_LIGHT, "light"},  {MI_BATT, "bat"},
-    {MI_UART, "uart"},
+    {MI_UART, "uart"},    {MI_CWSWAP, "cwswap"}, {MI_START, "start"},
 };
 
 static const setdesc_t *menu_choice(int i)
@@ -872,7 +994,7 @@ static void menu_change(int i, int d)
         if (i == MI_CQSLOT && cfg.cq_slot) {
             qso_set_parity(cfg.cq_slot - 1); /* a CQ being called moves now */
         } else if (i == MI_LIGHT) {
-            lcd_backlight(cfg.backlight);
+            lcd_backlight(light_pct());
         }
         menu_dirty = true;
         return;
@@ -959,6 +1081,16 @@ bool tedit_key(tedit_t *t, const key_ev_t *e)
     return true;
 }
 
+/* Custom c not used any more: never the one in use (or chosen) */
+static void custom_clear(int c)
+{
+    if (shown_band() == BAND_QRG + c || !radio_set_custom(c, 0, false)) {
+        toast("In use: choose another first");
+    } else {
+        menu_dirty = true;
+    }
+}
+
 static void edit_start(void)
 {
     size_t cap;
@@ -1000,11 +1132,8 @@ static void edit_key(const key_ev_t *e)
         int c = custom_of(menu_sel);
         if (c >= 0) {
             unsigned long khz = strtoul(qrg_buf, NULL, 10);
-            if (khz == 0 && c > 0) {
-                /* not used any more: never the one in use (or chosen) */
-                if (shown_band() == BAND_QRG + c || !radio_set_custom(c, 0, false)) {
-                    toast("In use: choose another first");
-                }
+            if (khz == 0) {
+                custom_clear(c);
             } else if (!radio_set_custom(c, (uint32_t)khz * 1000u, false)) {
                 toast("1800-30000 kHz"); /* as the console's `set custom`: refused, not moved to the edge */
             } else {
@@ -1029,6 +1158,7 @@ static const chip_t ch_list2[] = {{"BACK", "List"}, {"#", "Help"}};
 static const chip_t ch_det1[] = {{"OK", "Reply"}};
 static const chip_t ch_menu1[] = {{"UD", "Choose"}, {"LR", "Value"}};
 static const chip_t ch_menu2[] = {{"OK", "Open/change"}, {"BACK", "Back"}};
+static const chip_t ch_menu2c[] = {{"OK", "Edit"}, {"*", "Clear"}, {"BACK", "Back"}}; /* on a Custom frequency */
 static const chip_t ch_edit1[] = {{"0-9", "Letters"}, {"UD", "Char"}, {"LR", "Move"}};
 static const chip_t ch_edit2[] = {{"*", "Delete"}, {"OK", "Done"}, {"BACK", "Cancel"}};
 static const chip_t ch_stat1[] = {{"OK", "Calibrate"}};
@@ -1258,7 +1388,7 @@ static void screen_menu(void)
     } else if (chz && edit_pos < 0 && !dial_tx_ok(chz)) {
         row(2, " RX only: TX in ham bands only", C_ORANGE, C_BLACK);
     } else if (c >= 0 && edit_pos >= 0) {
-        row(2, c ? " 1.8-30 MHz; 0: not used" : " 1.8-30 MHz, TX 18-30 MHz", C_GRAY, C_BLACK);
+        row(2, " 1.8-30 MHz; 00000: not used", C_GRAY, C_BLACK);
     } else {
         row(2, menu_hints[menu_sel], C_GRAY, C_BLACK);
     }
@@ -1290,12 +1420,18 @@ static void screen_menu(void)
             /* cursor: the edited character underlined by a bar */
             lcd_fill((uint16_t)((14 + edit_pos) * CW), (uint16_t)((3 + r) * CH + 14), CW, 2, C_YELLOW);
             rc[3 + r].valid = false;
+        } else if (i >= MI_CWMSG1 && i <= MI_CWMSG4) {
+            char t[64];
+            ui_cw_msg_text(i - MI_CWMSG1, t, sizeof t); /* the whole row: the message as it is sent */
+            rowf(3 + r, s ? C_CY : C_WHITE, bg, " %s %s", menu_names[i], t);
         } else {
             rowf(3 + r, s ? C_CY : C_WHITE, bg, " %-12s %s", menu_names[i], v);
         }
     }
     if (edit_pos >= 0) {
         CHIPS(ch_edit1, ch_edit2);
+    } else if (c >= 0) {
+        CHIPS(ch_menu1, ch_menu2c);
     } else {
         CHIPS(ch_menu1, ch_menu2);
     }
@@ -1951,7 +2087,7 @@ static void screen_status(void)
                  (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u));
         } else {
             char f[14];
-            rowf(3 + k, C_GRAY, C_BLACK, " %-8s %6s   --", band_name(b), freq_mhz(dial, 3, f, sizeof f));
+            rowf(3 + k, C_GRAY, C_BLACK, " %-8s %6s   --", band_name(b), dial ? freq_mhz(dial, 3, f, sizeof f) : "unused");
         }
     }
     rx_stat_t s = rx_stats();
@@ -2431,6 +2567,22 @@ void ui_run_app(int id)
     } else {
         radio_mode(RM_IDLE);
     }
+    if (now >= 0 && cfg.start_app == START_LAST && cfg.last_app != now + 1) {
+        cfg.last_app = (uint8_t)(now + 1); /* saved only when power-on opens the last app: no flash write else */
+        settings_save();
+    }
+}
+
+static void home_open(int a);
+
+/* Power-on (cfg.start_app): Home, or an app opened as from its tile */
+static void start_app(void)
+{
+    static const int8_t id[START_TYPES] = {-1, -1, APP_FT8, APP_FT4, APP_CW, APP_FM, APP_HFRX};
+    int a = cfg.start_app == START_LAST ? cfg.last_app - 1 : cfg.start_app < START_TYPES ? id[cfg.start_app] : -1;
+    if (a >= 0 && a < APP_COUNT && app_info[a].mode && app_info[a].ready) {
+        home_open(a);
+    }
 }
 
 /* Open the app on a Home tile. */
@@ -2541,6 +2693,9 @@ static void leave_menu(void)
 static int quick_level(void)
 {
     const ui_app_t *ua = ui_app(apps_running());
+    if (ua && ua->menu == ML_FM) {
+        return ML_FMA + (cfg.fm.active & 1); /* the FM screen: the settings of the VFO in use */
+    }
     return ua ? ua->menu : ML_MAIN;
 }
 
@@ -2716,7 +2871,7 @@ static void on_key(const key_ev_t *e)
         return;
     }
     if (e->key == K_SIDE1 && e->kind == KE_LONG) {
-        toast("Calibration: FT8, FT4, CW only");
+        toast("Calibration: FT8/FT4/CW only");
         return;
     }
     if (e->key == K_SIDE2 && e->kind == KE_PRESS) {
@@ -2905,18 +3060,8 @@ static void on_key(const key_ev_t *e)
                 snprintf(qrg_buf, sizeof qrg_buf, "%05lu",
                          (unsigned long)(band_dial(BAND_QRG + custom_of(menu_sel)) / 1000u % 100000u));
                 edit_start();
-            } else if (menu_sel == MI_QRG) {
-                menu_goto(ML_CUSTOM, 0);
-            } else if (menu_sel == MI_FT8) {
-                menu_goto(ML_FT8, 0);
-            } else if (menu_sel == MI_CW) {
-                menu_goto(ML_CW, 0);
-            } else if (menu_sel == MI_FM) {
-                menu_goto(ML_FM, 0);
-            } else if (menu_sel == MI_DISP) {
-                menu_goto(ML_GEN, 0);
-            } else if (menu_sel == MI_ADV) {
-                menu_goto(ML_ADV, 0);
+            } else if (sub_level(menu_sel) >= 0) {
+                menu_goto(sub_level(menu_sel), 0);
             } else if (menu_sel == MI_CLOCK) {
                 clk_sel = 0;
                 clk_edit = -1;
@@ -2929,6 +3074,8 @@ static void on_key(const key_ev_t *e)
             } else {
                 menu_change(menu_sel, 1);
             }
+        } else if (e->key == K_STAR && custom_of(menu_sel) >= 0) {
+            custom_clear(custom_of(menu_sel));
         } else if (e->key == K_RIGHT) {
             menu_change(menu_sel, 1);
         } else if (e->key == K_LEFT) {
@@ -3106,12 +3253,13 @@ static void ui_task(void *arg)
 {
     (void)arg;
     lcd_init(C_HEAD);
-    lcd_backlight(cfg.backlight);
+    lcd_backlight(light_pct());
     splash();
     vTaskDelay(pdMS_TO_TICKS(2500));
     lcd_fill(0, 0, LCD_W, LCD_H, C_BLACK);
     row_invalidate_all();
-    radio_speaker_ready(); /* nothing runs at start: Home, the apps start from it */
+    radio_speaker_ready(); /* nothing runs at start: Home, the apps start from it (or the one cfg.start_app names) */
+    start_app();
     for (;;) {
         gps_poll();
         state_poll();
@@ -3146,7 +3294,7 @@ const char *ui_screen_name(void)
 /* The settings level shown (the console's `info`, for the quick menu test): "main", "ft8", ...; "-" off the menu */
 const char *ui_menu_name(void)
 {
-    static const char *const n[] = {"main", "custom", "ft8", "cw", "general", "advanced", "fm"};
+    static const char *const n[] = {"main", "custom", "ft8", "cw", "general", "receiver", "fm", "fm-a", "fm-b", "cw-messages"};
     _Static_assert(sizeof n / sizeof n[0] == ML_COUNT, "a name for every level");
     return scr == SC_MENU && (unsigned)menu_lvl < ML_COUNT ? n[menu_lvl] : "-";
 }

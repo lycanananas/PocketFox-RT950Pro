@@ -134,7 +134,7 @@ const char *band_name(int b)
 
 bool custom_set(int i, uint32_t hz)
 {
-    if (i < 0 || i >= NCUSTOM || (hz && (hz < QRG_MIN_HZ || hz > QRG_MAX_HZ)) || (!hz && i == 0)) {
+    if (i < 0 || i >= NCUSTOM || (hz && (hz < QRG_MIN_HZ || hz > QRG_MAX_HZ))) {
         return false;
     }
     if (i == 0) {
@@ -169,13 +169,17 @@ bool dial_tx_ok(uint32_t d) { return bandplan_tx_ok(d + 200u, d + 3000u, (region
 bool band_tx_ok(int b) { return dial_tx_ok(band_dial(b)); }
 
 const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
-const char *const cw_keyer_names[CWK_TYPES] = {"Off", "Iambic B", "Iambic A", "Straight"};
+const char *const cw_keyer_names[CWK_TYPES] = {"Off", "Iambic B", "Iambic A", "Straight", "Ultimatic", "Bug"};
 
 const uint16_t tx_tot_s[TX_TOTS] = {30, 60, 120, 180, 300, 600};
 int tx_tot_index(uint8_t v, int dflt) { return v >= 1u && v <= TX_TOTS ? v - 1 : dflt; }
 uint32_t cw_tot_ms(void) { return tx_tot_s[tx_tot_index(cfg.cw_tot, 1)] * 1000u; }
 uint32_t fm_tot_ms(void) { return tx_tot_s[tx_tot_index(cfg.fm_tot, 3)] * 1000u; }
-const char *const sidetone_names[ST_TYPES] = {"Medium", "Off", "Low", "High"};
+unsigned light_pct(void)
+{
+    return cfg.backlight >= 10u && cfg.backlight <= 100u ? cfg.backlight : 100u; /* setdesc.c: 10-100 */
+}
+
 
 static const int16_t cw_filter_w[CWF_TYPES] = {500, 1000, 1200, 2200, 3000};
 
@@ -232,17 +236,16 @@ static void fm_mend(void)
 
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
-#define SETTINGS_MAGIC    0x4654380Au /* "FT8" v10 (older layouts are not read: development) */
+#define SETTINGS_MAGIC    0x4654380Bu /* "FT8" v11 (older layouts are not read: development) */
 
 void settings_defaults(void)
 {
     memset(&cfg, 0, sizeof cfg);
     cfg.magic = SETTINGS_MAGIC;
     strcpy(cfg.grid, "JO90");
-    cfg.band = 3;
+    cfg.band = BAND_DEFAULT;
     setdesc_defaults(); /* the choices (setdesc.c: power low, battery in volts, the paddle on in the CW app ...) */
     cfg.tx_hz = 0;
-    cfg.qrg_hz = 27265000u; /* 11 m FT8 */
     for (int m = 0; m < 3; m++) {
         cfg.mode_band[m] = cfg.band;
     }
@@ -262,19 +265,22 @@ static bool custom_ok(uint32_t hz) { return hz >= QRG_MIN_HZ && hz <= QRG_MAX_HZ
 bool settings_load(void)
 {
     const settings_t *f = (const settings_t *)SETTINGS_ADDR;
-    if (!(f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f) && settings_sane(f) && custom_ok(f->qrg_hz))) {
+    if (!(f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f) && settings_sane(f))) {
         settings_defaults();
         return false;
     }
     memcpy(&cfg, f, sizeof cfg);
     setdesc_mend(); /* every choice setting (setdesc.c): an unknown value its default */
+    if (cfg.qrg_hz && !custom_ok(cfg.qrg_hz)) {
+        cfg.qrg_hz = 0;
+    }
     for (int i = 0; i < NCUSTOM - 1; i++) {
         if (cfg.custom_hz[i] && !custom_ok(cfg.custom_hz[i])) {
             cfg.custom_hz[i] = 0;
         }
     }
     if (!band_dial(cfg.band)) {
-        cfg.band = BAND_QRG; /* a Custom frequency that is not set */
+        cfg.band = BAND_DEFAULT; /* a Custom frequency that is not set */
     }
     for (int m = 0; m < 3; m++) {
         if (cfg.mode_band[m] >= NBAND_SEL || !band_dial(cfg.mode_band[m])) {

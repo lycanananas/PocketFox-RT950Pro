@@ -57,7 +57,7 @@ radio's clock is set from this computer. To install or update the firmware, go t
       <label for="s-call">Callsign</label><input type="text" id="s-call" maxlength="10" placeholder="e.g. SP9ABC">
       <span class="hint">Sent in every message. The radio won't transmit without it.</span>
       <label for="s-grid">Locator</label><input type="text" id="s-grid" maxlength="6" placeholder="e.g. JO90 or JO90AB">
-      <span class="hint">4 characters (Maidenhead). Sent in CQ and used for distances.</span>
+      <span class="hint">4 or 6 characters (Maidenhead), like JO90 or JO90AB. The first 4 are sent in CQ and used for distances.</span>
     </div>
     <div class="fields" id="g-main"></div>
 
@@ -75,7 +75,7 @@ radio's clock is set from this computer. To install or update the firmware, go t
           <option value="custom1">Custom 1</option><option value="custom2" class="c4">Custom 2</option>
           <option value="custom3" class="c4">Custom 3</option><option value="custom4" class="c4">Custom 4</option></select>
         <span class="hint">12 m and 10 m work best. Below 18 MHz the radio only receives.</span>
-        <label for="s-freq">Custom 1</label><span><input type="number" id="s-freq" min="1800" max="30000" step="1"> kHz</span>
+        <label for="s-freq">Custom 1</label><span><input type="number" id="s-freq" min="0" max="30000" step="1"> kHz</span>
         <span class="hint" id="freqhint">1 800 - 30 000 kHz.</span>
         <label for="s-custom2" class="c4">Custom 2</label><span class="c4"><input type="number" id="s-custom2" min="0" max="30000" step="1"> kHz</span>
         <span class="hint c4">Custom 2-4: 0 means not used.</span>
@@ -85,6 +85,11 @@ radio's clock is set from this computer. To install or update the firmware, go t
         <span class="hint c4"></span>
       </div>
       <div class="fields" id="g-ft8"></div>
+    </details>
+
+    <details class="group">
+      <summary>FT8 / FT4 receiver</summary>
+      <div class="fields" id="g-ftrx"></div>
     </details>
 
     <details class="group" id="d-cw">
@@ -123,10 +128,6 @@ radio's clock is set from this computer. To install or update the firmware, go t
       <div class="fields" id="g-gen"></div>
     </details>
 
-    <details class="group">
-      <summary>Advanced</summary>
-      <div class="fields" id="g-adv"></div>
-    </details>
   </form>
   <div class="row">
     <button class="btn" id="save" disabled>Save to radio</button>

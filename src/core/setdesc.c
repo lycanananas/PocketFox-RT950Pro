@@ -21,7 +21,8 @@ static const setdesc_t table[] = {
     {"calauto", F(cal_auto), CAL_TYPES, CAL_30, false, {CAL_OFF, CAL_START, CAL_15, CAL_30, CAL_60},
      "off start 15 30|on 60"},
     OFFON("timeauto", time_auto, 1),
-    OFFON("light", backlight, 1),
+    /* display backlight, percent (never off) */
+    {"light", F(backlight), 5, 100, true, {10, 25, 50, 75, 100}, "10 25 50 75 100|on"},
     {"bat", F(bat_volts), 2, 1, false, {0, 1}, "percent volts|voltage"},
     {"signal", F(sig_s), 2, 0, false, {0, 1}, "dbm|dBm s|S"},
     OFFON("uart", uart_log, 1),
@@ -29,16 +30,19 @@ static const setdesc_t table[] = {
      "best farthest strongest first"},
     OFFON("autocq", auto_cq, 0),
     {"tot", F(tot_min), 7, 6, true, {IDLE_STOP_MIN}, "0|off 2 4 6 10 15 30"}, /* Idle stop, minutes */
-    {"gps", F(gps), GPS_MODES, GPS_OFF, false, {GPS_OFF, GPS_TIME, GPS_TIME_GRID}, "off time locator|time+locator"},
+    {"gps", F(gps), GPS_MODES, GPS_TIME_GRID, false, {GPS_OFF, GPS_TIME, GPS_TIME_GRID}, "off time locator|time+locator"},
     {"cqslot", F(cq_slot), 3, 0, false, {0, 1, 2}, "next 1st 2nd"},
     {"agc", F(agc), AGC_TYPES, AGC_CHIP, false, {AGC_CHIP, AGC_SLOT}, "chip slot"},
     {"rx", F(rx), RX_CHIPS, RX_SI4732, false, {RX_SI4732, RX_BK4829}, "si bk"},
     {"drift", F(drift), DRIFT_TYPES, DRIFT_COSTAS, false, {DRIFT_COSTAS, DRIFT_LINE, DRIFT_PIECE, DRIFT_OFF},
      "costas line piecewise off"},
     {"region", F(region), REGIONS, REGION_1, true, {REGION_1, REGION_2, REGION_3}, "1 2 3"}, /* IARU region */
-    {"cwkeyer", F(cw_keyer), CWK_TYPES, CWK_IAMBIC_B, false, {CWK_OFF, CWK_IAMBIC_B, CWK_IAMBIC_A, CWK_STRAIGHT},
-     "off b a straight"},
-    {"sidetone", F(sidetone), ST_TYPES, ST_MID, false, {ST_OFF, ST_LOW, ST_MID, ST_HIGH}, "off low mid high"},
+    {"cwkeyer", F(cw_keyer), CWK_TYPES, CWK_IAMBIC_B, false,
+     {CWK_OFF, CWK_IAMBIC_B, CWK_IAMBIC_A, CWK_ULTIMATIC, CWK_BUG, CWK_STRAIGHT}, "off b a ultimatic bug straight"},
+    OFFON("cwswap", cw_swap, 0),
+    {"start", F(start_app), START_TYPES, START_HOME, false,
+     {START_HOME, START_LAST, START_FT8, START_FT4, START_CW, START_FM, START_HFRX}, "home last ft8 ft4 cw fm hfrx"},
+    {"sidetone", F(sidetone), ST_LEVELS, ST_DEFAULT, false, {0, 1, 2, 3, 4, 5}, "off|0 1 2 3 4 5"},
     /* one transmission at most, seconds (tx_tot_s index + 1) */
     {"cwtot", F(cw_tot), TX_TOTS, 2, true, {1, 2, 3, 4, 5, 6}, "30 60 120 180 300 600"},
     {"fmtot", F(fm_tot), TX_TOTS, 4, true, {1, 2, 3, 4, 5, 6}, "30 60 120 180 300 600"},

@@ -69,7 +69,13 @@ int main(void)
           "region 1-3");
     CHECK(setdesc_parse(setdesc_find("power"), "High") && cfg.power == PWR_HIGH, "power High");
     CHECK(setdesc_parse(setdesc_find("cwtot"), "120") && cfg.cw_tot == 3, "cwtot 120 s");
-    CHECK(setdesc_parse(setdesc_find("sidetone"), "mid") && cfg.sidetone == ST_MID, "sidetone mid");
+    CHECK(setdesc_parse(setdesc_find("sidetone"), "off") && cfg.sidetone == 0 &&
+              setdesc_parse(setdesc_find("sidetone"), "3") && cfg.sidetone == 3 &&
+              !setdesc_parse(setdesc_find("sidetone"), "6"), "sidetone off, 1-5");
+    CHECK(setdesc_parse(setdesc_find("light"), "25") && cfg.backlight == 25 && !setdesc_parse(setdesc_find("light"), "0") &&
+              !setdesc_parse(setdesc_find("light"), "1"), "light: percent from the list only");
+    CHECK(setdesc_parse(setdesc_find("cwkeyer"), "ultimatic") && cfg.cw_keyer == CWK_ULTIMATIC &&
+              setdesc_parse(setdesc_find("start"), "last") && cfg.start_app == START_LAST, "keyer, start app");
     char u[80];
     setdesc_usage(setdesc_find("power"), u, sizeof u);
     CHECK(!strcmp(u, "power low|medium|high"), "usage: %s", u);
@@ -78,10 +84,13 @@ int main(void)
     setdesc_usage(setdesc_find("gps"), u, sizeof u);
     CHECK(!strcmp(u, "gps off|time|locator"), "usage: %s", u);
 
-    /* the menu's order is the list's: sidetone off, low, mid, high (stored mid = 0) */
-    cfg.sidetone = ST_HIGH;
+    /* the menu's order is the list's: sidetone off, 1 .. 5, round */
+    cfg.sidetone = 5;
     setdesc_step(setdesc_find("sidetone"), 1);
-    CHECK(cfg.sidetone == ST_OFF, "sidetone round: %u", cfg.sidetone);
+    CHECK(cfg.sidetone == 0, "sidetone round: %u", cfg.sidetone);
+    cfg.cw_keyer = CWK_IAMBIC_A;
+    setdesc_step(setdesc_find("cwkeyer"), 1);
+    CHECK(cfg.cw_keyer == CWK_ULTIMATIC, "keyer after Iambic A: %u", cfg.cw_keyer);
 
     /* read at start: unknown values to the default, known ones kept */
     setdesc_defaults();

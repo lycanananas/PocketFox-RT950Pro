@@ -69,6 +69,9 @@ static unsigned dah_held(int t) { return t < 200 ? CWP_DAH : 0u; }
 static unsigned squeeze(int t) { return t < 400 ? CWP_DIT | CWP_DAH : 0u; }
 static unsigned squeeze_let_go(int t) { return t < 20 ? CWP_DIT : t < 40 ? CWP_DIT | CWP_DAH : 0u; } /* in the dit */
 static unsigned dah_tap(int t) { return t < 10 ? CWP_DIT : t >= 20 && t < 30 ? CWP_DAH : 0u; }
+/* dah first, then the dit added: Ultimatic sends dahs, then dits while both are held */
+static unsigned dah_then_both(int t) { return t < 100 ? CWP_DAH : t < 600 ? CWP_DIT | CWP_DAH : 0u; }
+static unsigned dit_and_dah(int t) { return t < 300 ? CWP_DIT : t >= 400 && t < 550 ? CWP_DAH : 0u; }
 
 int main(void)
 {
@@ -87,6 +90,12 @@ int main(void)
     CHECK(!strcmp(k, "+60-60+180")); /* the dah tapped during the dit is remembered */
     paddle_run(CWP_STRAIGHT, dah_held, 1000, k, sizeof k);
     CHECK(!strcmp(k, "+200"));
+    paddle_run(CWP_ULTIMATIC, dah_then_both, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+180-60+60-60+60-60+60")); /* the dit pressed last wins, repeated until let go */
+    paddle_run(CWP_ULTIMATIC, squeeze, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+60-60+60-60+60-60+60")); /* pressed together: dits, never alternating */
+    paddle_run(CWP_BUG, dit_and_dah, 1000, k, sizeof k);
+    CHECK(!strcmp(k, "+60-60+60-60+60-100+150")); /* automatic dits; the dah paddle keys by hand */
 
     rec_t r = {0};
     /* PARIS + one word gap is 50 units: at 20 WPM 60 ms each, 3000 ms */

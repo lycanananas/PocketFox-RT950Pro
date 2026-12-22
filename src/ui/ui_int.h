@@ -85,15 +85,20 @@ extern int band_save; /* save the settings once the radio has taken this band */
 
 /* The menu's items (ui.c) */
 typedef enum {
-    MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_ABOUT,
-    MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SIG, MI_LIGHT, MI_BATT, MI_UART,
-    MI_TUNE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4,
-    MI_CW, MI_CWPITCH, MI_CWFILT, MI_CWWPM, MI_CWWEIGHT, MI_CWKEYER, MI_CWSIDE,
-    MI_FM, MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP, MI_FMMIC, MI_CWTOT, MI_FMTOT, MI_COUNT
+    MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_FTRX,
+    MI_CLOCK, MI_ABOUT, MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ,
+    MI_CAL, MI_SIG, MI_LIGHT, MI_BATT, MI_UART, MI_TUNE, MI_GPS, MI_CQSLOT,
+    MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4,
+    MI_CW, MI_CWPITCH, MI_CWFILT, MI_CWWPM, MI_CWWEIGHT, MI_CWKEYER, MI_CWSIDE, MI_FM,
+    MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP, MI_FMMIC, MI_CWTOT,
+    MI_FMTOT, MI_START, MI_CWSWAP, MI_CWMSG, MI_CWMSG1, MI_CWMSG2, MI_CWMSG3, MI_CWMSG4,
+    MI_FMVA, MI_FMVB, MI_COUNT
 } menu_item_t;
 
 /* The menu's levels (ui.c) */
-typedef enum { ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_CW, ML_GEN, ML_ADV, ML_FM, ML_COUNT } menu_level_t;
+typedef enum {
+    ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_CW, ML_GEN, ML_FTRX, ML_FM, ML_FMA, ML_FMB, ML_CWMSG, ML_COUNT
+} menu_level_t;
 
 /* A line of the help screen */
 typedef struct {
@@ -154,8 +159,10 @@ void ui_fm_key(const key_ev_t *e);
 void ui_fm_reset(void);
 bool ui_fm_typing(void);
 void ui_fm_item_value(int i, char *b, size_t n); /* the FM settings in the menu */
+void ui_fm_menu_vfo(int v);                       /* the VFO (0 A, 1 B) the menu's VFO items set */
 void ui_fm_item_change(int i, int d);
 void ui_cw_item_value(int i, char *b, size_t n); /* the CW settings in the menu */
+void ui_cw_msg_text(int n, char *t, size_t sz);   /* CW message n (0-3) as side key 2 sends it, or why not */
 void ui_cw_item_change(int i, int d);
 void ui_hfrx_screen(void); /* the HF receiver's and the CW app's */
 void ui_hfrx_key(const key_ev_t *e);

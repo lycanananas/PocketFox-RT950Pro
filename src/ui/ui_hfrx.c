@@ -29,6 +29,15 @@ static void cw_msg_text(int n, char *t, size_t sz)
     snprintf(t, sz, fmt[n], cfg.call, cfg.call);
 }
 
+void ui_cw_msg_text(int n, char *t, size_t sz)
+{
+    if (!cfg.call[0] && n < 2) {
+        snprintf(t, sz, "(set your callsign)");
+    } else {
+        cw_msg_text(n & 3, t, sz);
+    }
+}
+
 static void cw_item(int n)
 {
     char t[64];

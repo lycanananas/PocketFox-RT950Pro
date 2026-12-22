@@ -62,7 +62,7 @@ static settings_t sample(void)
     s.auto_seq = 1;
     s.cal_auto = CAL_60;
     s.time_auto = 1;
-    s.backlight = 1;
+    s.backlight = 50;
     s.uart_log = 0;
     s.cq_pick = PICK_STRONG;
     s.auto_cq = 1;
@@ -93,6 +93,9 @@ static settings_t sample(void)
     s.cw_keyer = CWK_IAMBIC_A;
     s.cw_tot = 3;
     s.fm_tot = 5;
+    s.sidetone = 2;
+    s.cw_swap = 1;
+    s.start_app = START_FM;
     return s;
 }
 
@@ -115,6 +118,7 @@ static void expect(const settings_t *s, size_t upto, const char *what)
         F(custom_hz[2]), F(mode_band[0]), F(mode_band[1]), F(mode_band[2]), F(hf_rx.hz), F(hf_rx.mode),
         F(hf_rx.step), F(hf_cw.hz), F(hf_cw.rit), F(fm.vfo[0].hz), F(fm.vfo[1].shift_hz), F(fm.vfo[1].tone_rx),
         F(fm.vfo[1].state), F(fm.active), F(fm.vfo[0].squelch), F(fm.vfo[1].squelch), F(cw_wpm), F(cw_weight), F(cw_keyer),
+        F(sidetone), F(cw_swap), F(start_app),
 #undef F
     };
     for (size_t i = 0; i < sizeof f / sizeof f[0]; i++) {
@@ -134,30 +138,30 @@ int main(void)
     CHECK(!settings_load() && cfg.band == 3 && cfg.power == PWR_LOW && cfg.region == REGION_1 && cfg.bat_volts == 1,
           "empty: not defaults");
 
-    /* v8 (current): everything */
-    put_page(&s, 0x4654380Au, offsetof(settings_t, crc));
-    CHECK(settings_load(), "v10 not read");
-    expect(&s, sizeof s, "v10");
+    /* v11 (current): everything */
+    put_page(&s, 0x4654380Bu, offsetof(settings_t, crc));
+    CHECK(settings_load(), "v11 not read");
+    expect(&s, sizeof s, "v11");
 
-    CHECK(cw_pitch_hz() == 750 && cw_filter_hz() == 1200, "v10: CW pitch %d filter %d", cw_pitch_hz(), cw_filter_hz());
+    CHECK(cw_pitch_hz() == 750 && cw_filter_hz() == 1200, "v11: CW pitch %d filter %d", cw_pitch_hz(), cw_filter_hz());
 
     /* CW pitch and filter: 0 is the default 600 Hz / 500 Hz; out of range -> that */
     settings_t c = s;
     c.cw_pitch10 = 0;
     c.cw_filter = 0;
-    put_page(&c, 0x4654380Au, offsetof(settings_t, crc));
+    put_page(&c, 0x4654380Bu, offsetof(settings_t, crc));
     CHECK(settings_load() && cw_pitch_hz() == CW_PITCH_DEFAULT && cw_filter_hz() == 500, "CW defaults: %d %d",
           cw_pitch_hz(), cw_filter_hz());
     c.cw_pitch10 = 90;
     c.cw_filter = CWF_TYPES;
-    put_page(&c, 0x4654380Au, offsetof(settings_t, crc));
+    put_page(&c, 0x4654380Bu, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.cw_pitch10 == 0 && cfg.cw_filter == CWF_500, "CW out of range kept: %u %u",
           cfg.cw_pitch10, cfg.cw_filter);
     CHECK(cw_filter_by_hz(2200) == CWF_2200 && cw_filter_by_hz(2000) < 0, "cw_filter_by_hz");
 
-    /* an older layout (v9, the same size): not read, the defaults */
-    put_page(&s, 0x46543809u, offsetof(settings_t, crc));
-    CHECK(!settings_load() && cfg.band == 3 && !cfg.call[0], "v9 read");
+    /* an older layout (v10, the same size): not read, the defaults */
+    put_page(&s, 0x4654380Au, offsetof(settings_t, crc));
+    CHECK(!settings_load() && cfg.band == 3 && !cfg.call[0], "v11 read");
 
     /* the apps' last state out of range: that app's default (0) */
     settings_t h = s;
@@ -167,7 +171,7 @@ int main(void)
     h.fm.vfo[0].state = 7;
     h.fm.vfo[1].squelch = 12; /* 0-9 */
     h.cw_keyer = 9;
-    put_page(&h, 0x4654380Au, offsetof(settings_t, crc));
+    put_page(&h, 0x4654380Bu, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.hf_rx.hz == 0 && cfg.hf_cw.hz == 0 && cfg.mode_band[1] == s.band &&
               cfg.fm.vfo[0].hz == 0 && cfg.fm.vfo[1].hz == 0 && cfg.cw_keyer == CWK_IAMBIC_B,
           "last state not mended: hf %lu cw %lu band %u fm %lu keyer %u", (unsigned long)cfg.hf_rx.hz,
@@ -175,19 +179,19 @@ int main(void)
     h = s;
     h.hf_rx.step = 40; /* a step the mode does not have: its first */
     h.hf_rx.rit = 500; /* RIT only in CW */
-    put_page(&h, 0x4654380Au, offsetof(settings_t, crc));
+    put_page(&h, 0x4654380Bu, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.hf_rx.hz == s.hf_rx.hz && cfg.hf_rx.step == 0 && cfg.hf_rx.rit == 0,
           "hf step %u rit %d", cfg.hf_rx.step, cfg.hf_rx.rit);
 
     /* damaged: a bit off in the CRC, a band out of range, an unknown magic; v5 with a band v5 did not have */
-    put_page(&s, 0x4654380Au, offsetof(settings_t, crc));
+    put_page(&s, 0x4654380Bu, offsetof(settings_t, crc));
     ((volatile uint8_t *)(uintptr_t)PAGE)[13] ^= 1;
     CHECK(!settings_load() && cfg.band == 3, "a damaged page read");
     settings_t bad = s;
     bad.band = NBAND_SEL;
-    put_page(&bad, 0x4654380Au, offsetof(settings_t, crc));
+    put_page(&bad, 0x4654380Bu, offsetof(settings_t, crc));
     CHECK(!settings_load(), "band %u accepted", NBAND_SEL);
-    put_page(&s, 0x4654380Bu, offsetof(settings_t, crc));
+    put_page(&s, 0x4654380Cu, offsetof(settings_t, crc));
     CHECK(!settings_load(), "an unknown version read");
 
     /* out of range in a valid page: mended */
@@ -198,10 +202,10 @@ int main(void)
     odd.drift = 9;
     odd.region = 9;
     odd.custom_hz[1] = 999u;    /* out of range: not set */
-    odd.band = BAND_QRG + 2;    /* Custom 3: that one */
-    put_page(&odd, 0x4654380Au, offsetof(settings_t, crc));
+    odd.band = BAND_QRG + 2;    /* Custom 3 is not set: the first start's band */
+    put_page(&odd, 0x4654380Bu, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.agc == AGC_CHIP && cfg.cq_slot == 0 && cfg.rx == RX_SI4732 &&
-              cfg.drift == DRIFT_COSTAS && cfg.region == REGION_1 && cfg.custom_hz[1] == 0 && cfg.band == BAND_QRG,
+              cfg.drift == DRIFT_COSTAS && cfg.region == REGION_1 && cfg.custom_hz[1] == 0 && cfg.band == BAND_DEFAULT,
           "not mended: agc %u slot %u rx %u drift %u region %u custom3 %u band %u", cfg.agc, cfg.cq_slot, cfg.rx,
           cfg.drift, cfg.region, cfg.custom_hz[1], cfg.band);
 
@@ -235,8 +239,9 @@ int main(void)
     CHECK(steps == NBAND_SEL - 1 && !seen[BAND_QRG + 2] && seen[BAND_QRG + 3] == 1 && band_step(BAND_QRG + 3, 1) == 4 &&
               band_step(4, -1) == BAND_QRG + 3 && band_step(BAND_QRG + 1, 1) == BAND_QRG + 3,
           "band_step: %d steps round, Custom 3 seen %d", steps, seen[BAND_QRG + 2]);
-    CHECK(!custom_set(0, 0) && !custom_set(4, 28000000u) && !custom_set(1, 1000000u) && custom_set(1, 0) &&
-              cfg.custom_hz[0] == 0 && custom_set(2, 21074000u) && band_dial(BAND_QRG + 2) == 21074000u,
+    CHECK(!custom_set(4, 28000000u) && !custom_set(1, 1000000u) && custom_set(1, 0) && cfg.custom_hz[0] == 0 &&
+              custom_set(2, 21074000u) && band_dial(BAND_QRG + 2) == 21074000u && custom_set(0, 0) &&
+              band_dial(BAND_QRG) == 0, /* Custom 1 too can be cleared */
           "custom_set");
 
     /* save and read back; a second save of the same settings leaves the page alone */

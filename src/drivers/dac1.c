@@ -100,7 +100,7 @@ void dac1_tone_setup(uint32_t hz, int level)
     tmr_primary_mode_select(TMR6, TMR_PRIMARY_SEL_OVERFLOW);
     pin_analog(PIN(GPIOA, 4));
     clock_on();
-    DAC->d1dth12r = 2048u - amp / 2u; /* the triangle's base: centred on mid-scale */
+    DAC->d1dth12r = 2048u - (amp + 1u) / 2u; /* the triangle's base: centred, its top at most 4095 (full scale) */
     DAC->ctrl = (DAC->ctrl & ~CTRL_D1BITS) | CTRL_D1EN | CTRL_D1TRGEN | CTRL_D1TRI | ((uint32_t)level << 8);
     check_d2();
     tone_on = true;

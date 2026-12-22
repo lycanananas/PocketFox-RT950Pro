@@ -79,6 +79,8 @@ jobs:
         run: tests/run.sh
       - name: UI simulator builds and renders every screen
         run: sim/build.sh build-sim/out
+      - name: Screen messages fit 30 columns
+        run: python3 tools/check_text.py
       - name: Python scripts
         run: python3 -m py_compile tools/*.py
       - name: Web page scripts

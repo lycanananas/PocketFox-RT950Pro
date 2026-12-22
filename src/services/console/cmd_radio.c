@@ -502,9 +502,9 @@ static void cmd_cw(const args_t *a)
     hfrx_t h = radio_hfrx_get();
     int32_t fix;
     bool fixed = radio_cw_fix(&fix);
-    OUT("cw wpm %d weight %d %s last %s pitch %d filter %d rit %d fix %s%ld keyer %s sidetone %s\r\n", wpm, weight,
+    OUT("cw wpm %d weight %d %s last %s pitch %d filter %d rit %d fix %s%ld keyer %s sidetone %u\r\n", wpm, weight,
         busy ? "sending" : "idle", e ? e : "ok", cw_pitch_hz(), cw_filter_hz(), h.mode == HFRX_CW ? h.rit : 0,
-        fixed ? "" : "none ", (long)fix, cw_keyer_names[cfg.cw_keyer % CWK_TYPES], sidetone_names[cfg.sidetone % ST_TYPES]);
+        fixed ? "" : "none ", (long)fix, cw_keyer_names[cfg.cw_keyer % CWK_TYPES], cfg.sidetone);
     char t[CWDEC_TEXT];
     uint32_t cnt;
     cwrx_text(t, CWDEC_TEXT - 1, &cnt);

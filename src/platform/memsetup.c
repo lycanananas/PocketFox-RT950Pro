@@ -54,7 +54,7 @@ void memsetup_fail(const char *what, const char *why)
     console_printf("\r\n# ERROR %s: %s\r\n", what, why);
     board_led(true, false);
     lcd_init(C_BLACK);
-    lcd_backlight(true);
+    lcd_backlight(100u);
     char b[40];
     lcd_text(0, 0, " PocketFox memory error       ", C_YELLOW, C_DARK, 1);
     snprintf(b, sizeof b, " %s", what);

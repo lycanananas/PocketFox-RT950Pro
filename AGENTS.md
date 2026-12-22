@@ -30,6 +30,8 @@
   previous / next) and sends old `manual.html#anchor` links on to the page that has the anchor now. A new page goes
   into that list; a moved anchor into its `MOVED` map.
 - After a UI change run `sim/build.sh` and commit the new `docs/img/screens/*.png`; text must fit 30 columns.
+  `tools/check_text.py` (CI runs it) measures every fixed message a screen row shows (toasts, refusals, errors,
+  menu hints); a new kind of message shown on screen gets a pattern there.
 
 ## Replies to the maintainer (2026-12-22)
 

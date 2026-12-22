@@ -54,7 +54,7 @@ static void screen_task(void *p)
 {
     (void)p;
     lcd_init(C_BLACK);
-    lcd_backlight(true);
+    lcd_backlight(100u);
     memtool_draw();
     for (;;) {
         vTaskDelay(portMAX_DELAY);

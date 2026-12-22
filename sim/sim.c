@@ -37,8 +37,8 @@ uint32_t sim_ms;
 
 /* ---- settings, bands, clock ---- */
 settings_t cfg = {.call = "SP9ABC", .grid = "JO90", .band = 3, .power = 0, .tx_hz = 0, .cq_type = 0, .auto_seq = 1,
-                  .cal_auto = 1, .time_auto = 1, .backlight = 1, .bat_volts = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
-                  .tot_min = 6, .qrg_hz = 27265000,
+                  .cal_auto = 1, .time_auto = 1, .backlight = 100, .bat_volts = 1, .uart_log = 0, .cq_pick = 0, .auto_cq = 1,
+                  .tot_min = 6, .qrg_hz = 0, .sidetone = ST_DEFAULT, .gps = 2,
                   .custom_hz = {28180000, 0, 0}, .mode_band = {3, 3, 3}};
 const band_t bands[NBANDS] = {{"17m", 18100000}, {"15m", 21074000}, {"12m", 24915000}, {"10m", 28074000},
                               {"160m", 1840000},  {"80m", 3573000},   {"60m", 5357000},   {"40m", 7074000},
@@ -83,10 +83,10 @@ bool band_tx_ok(int b) { return !band_custom(b) || (band_dial(b) >= 28000000 && 
 bool dial_tx_ok(uint32_t d) { return d >= 28000000u && d < 29700000u; }
 int settings_region(void) { return cfg.region < REGIONS ? cfg.region : REGION_1; }
 const char *const cw_filter_names[CWF_TYPES] = {"500 Hz", "1.0 kHz", "1.2 kHz", "2.2 kHz", "3.0 kHz"};
-const char *const cw_keyer_names[CWK_TYPES] = {"Off", "Iambic B", "Iambic A", "Straight"};
+const char *const cw_keyer_names[CWK_TYPES] = {"Off", "Iambic B", "Iambic A", "Straight", "Ultimatic", "Bug"};
 const uint16_t tx_tot_s[TX_TOTS] = {30, 60, 120, 180, 300, 600};
 int tx_tot_index(uint8_t v, int dflt) { return v >= 1u && v <= TX_TOTS ? v - 1 : dflt; }
-const char *const sidetone_names[ST_TYPES] = {"Medium", "Off", "Low", "High"};
+unsigned light_pct(void) { return cfg.backlight >= 10u && cfg.backlight <= 100u ? cfg.backlight : 100u; }
 /* the CW app: its decoder and calibration */
 static const char *cwrx_sim = "";
 void cwrx_start(void) {}
@@ -550,6 +550,8 @@ int main(int argc, char **argv)
     menu_goto(ML_FM, 0);
     go(SC_MENU);
     shot("menu-fm");
+    menu_goto(ML_FMA, 0);
+    shot("menu-fm-vfo");
     toast_text[0] = 0;
     home_sel = 0;
     ui_run_app(APP_FT8);
@@ -635,12 +637,14 @@ int main(int argc, char **argv)
     shot("menu-ft8");
     menu_goto(ML_CW, 0);
     shot("menu-cw");
+    menu_goto(ML_CWMSG, 0);
+    shot("menu-cw-messages");
     menu_goto(ML_GEN, 0);
     shot("menu-general");
     menu_goto(ML_CUSTOM, 1);
     shot("menu-custom");
-    menu_goto(ML_ADV, 0);
-    shot("menu-advanced");
+    menu_goto(ML_FTRX, 0);
+    shot("menu-receiver");
 
     /* tuning an antenna tuner, from the menu */
     menu_goto(ML_GEN, list_index(menu_gen, (int)sizeof menu_gen, MI_TUNE));

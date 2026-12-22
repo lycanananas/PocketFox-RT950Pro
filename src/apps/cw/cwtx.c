@@ -64,14 +64,20 @@ static unsigned paddle_read(void)
     if (!console_pins_lent()) {
         return 0;
     }
-    return (pin_read(PIN_UART_TX) ? 0u : CWP_DIT) | (pin_read(PIN_UART_RX) ? 0u : CWP_DAH);
+    unsigned dit = pin_read(PIN_UART_TX) ? 0u : 1u, dah = pin_read(PIN_UART_RX) ? 0u : 1u;
+    if (cfg.cw_swap) {
+        unsigned t = dit;
+        dit = dah;
+        dah = t;
+    }
+    return (dit ? CWP_DIT : 0u) | (dah ? CWP_DAH : 0u);
 }
 
 /* sidetone (cfg.sidetone): DAC1 into the speaker, the Si4732 silent meanwhile */
 static int8_t st_level(void)
 {
-    static const int8_t lv[ST_TYPES] = {8, 0, 6, 10};
-    return lv[cfg.sidetone < ST_TYPES ? cfg.sidetone : 0];
+    static const int8_t lv[ST_LEVELS] = {0, 7, 8, 9, 10, 11}; /* DAC1 triangle: 6 dB a step, 11 full scale */
+    return lv[cfg.sidetone < ST_LEVELS ? cfg.sidetone : ST_DEFAULT];
 }
 
 static void st_begin(void)

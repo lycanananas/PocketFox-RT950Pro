@@ -53,9 +53,10 @@ station is at the pitch.</p>
     at the band edge, a typed frequency outside one is refused.</td></tr>
   <tr><td>Side key 1 held</td><td>Calibrate the receiver against your transmitter (below).</td></tr>
 </table>
-<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Paddle (Off, Iambic B: the default, Iambic A, Straight), TOT (the longest single transmission, 30 s to
-10 minutes, 1 minute by default), Sidetone (Off,
-Low, Medium, High), Filter, Pitch and Weight (the dit's length, 50 % standard).</p>
+<p><b>Settings, CW</b>: Speed (5-40 WPM, 20 by default), Keyer (below), Paddle swap, Weight (the dit's length,
+50 % standard), Sidetone (Off, 1-5; 5, the loudest, by default), Messages (the four messages side key 2 sends, as
+they go out with your callsign), Filter, Pitch and TOT (the longest single transmission, 30 s to 10 minutes,
+1 minute by default). See <a href="manual-settings.html">Settings</a>.</p>
 <p><b>Waterfall and decoder.</b> The waterfall shows the last 5 seconds around the pitch, as wide as the filter
 (500 Hz: 350-850 Hz; with 3.0 kHz all of 200-3000 Hz); the scale under it counts Hz from the frequency shown (0 at the pitch: where you
 transmit; a trace at +120 is a station 120 Hz above you, with the RIT on its offset is added) and marks the
@@ -67,11 +68,23 @@ band stays dark blue.</p>
 up to about 200 Hz off your transmit frequency. Hold side key 1: the radio sends three short, very weak keys (as the
 FT8 calibration does, 18-30 MHz), measures where it hears them and corrects the receiver. The correction holds
 within 10 kHz of that frequency (the line under the frequency shows <i>Cal +35</i>); calibrate again further away.</p>
-<p><b>Paddle.</b> A paddle connects to the programming cable's two data lines (how to make the cable:
-<a href="manual-paddle.html">Paddle cable</a>). With Paddle set to a keyer, the cable console is off while the CW app runs
+<p id="keyer"><b>Paddle and keyer.</b> A paddle connects to the programming cable's two data lines (how to make the cable:
+<a href="manual-paddle.html">Paddle cable</a>). Settings, CW, <b>Keyer</b>:</p>
+<ul>
+  <li><b>Iambic B</b> (the default): squeezing both paddles sends dit and dah in turn; the paddle pressed during an
+    element is remembered, and one more element follows when you let go of a squeeze.</li>
+  <li><b>Iambic A</b>: the same, but nothing more follows when you let go.</li>
+  <li><b>Ultimatic</b>: when both paddles are held, the one pressed last repeats.</li>
+  <li><b>Bug</b> (semi-automatic): the dit paddle sends dits, the dah paddle keys by hand for as long as you hold it.</li>
+  <li><b>Straight</b>: either contact keys by hand (a straight key).</li>
+  <li><b>Off</b>: no paddle; the cable console stays on.</li>
+</ul>
+<p><b>Paddle swap</b> swaps the dit and dah contacts (a left-handed paddle, or a cable wired the other way). With a
+keyer chosen, the cable console is off while the CW app runs
 (leaving the app brings it back); unplug the PC side of the cable, as data from the PC would key the radio. A
 transmission lasts from the first element until the paddle has been quiet for 10 dits (at least 0.8 s). The
-sidetone comes from the radio's own speaker (its volume knob); the receiver is silent while you send.</p>
+sidetone comes from the radio's own speaker, at the <b>Sidetone</b> level and the volume knob; the receiver is
+silent while you send.</p>
 <p>The radio sends CW inside the 17, 15, 12 and 10 m, 2 m and 70 cm amateur bands of your region (the whole band,
 not only its CW segment), at the <b>TX power</b> setting; on the other bands the CW app only receives.</p>
 <nav class="mpager" id="mpager"></nav>

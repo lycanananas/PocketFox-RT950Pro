@@ -54,8 +54,12 @@ PocketFox.page = {
 
 // ---- settings: the radio's Settings menu, group by group (src/ui/ui.c menu_names) ----
 // k: the `get` / `set` name; l: label; o: choices [value, text] (the values `get` reports); n: [min, max, step, unit]
-// for a number; c: a check box (0 / 1); h: hint; cmd: the command when not `set k v`.
+// for a number; c: a check box (0 / 1); h: hint; cmd: the command when not `set k v`; only: shown only for the
+// radio's settings when it says true (a setting whose values changed: one item per version, alt names its id).
 const TOT = [[30, '30 s'], [60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min'], [600, '10 min']];
+// after 1.0.0-rc1: the brightness in percent, sidetone levels 0-5, Ultimatic and Bug (`get` has cwswap from then)
+const newer = (s) => 'cwswap' in s;
+const older = (s) => !newer(s);
 const SETTINGS = {
   'g-main': [
     { k: 'region', l: 'Region', o: [[1, 'IARU Region 1 (Europe, Africa, Middle East)'], [2, 'Region 2 (the Americas)'], [3, 'Region 3 (Asia, Pacific)']],
@@ -76,9 +80,18 @@ const SETTINGS = {
   ],
   'g-cw': [
     { k: 'cwwpm', l: 'Speed', n: [5, 40, 1, 'WPM'], h: 'The keyer\'s speed, words a minute.' },
-    { k: 'cwkeyer', l: 'Paddle', o: [[1, 'Iambic B'], [2, 'Iambic A'], [3, 'Straight key'], [0, 'off (the cable console stays on)']],
+    { k: 'cwkeyer', l: 'Keyer', only: newer,
+      o: [[1, 'Iambic B'], [2, 'Iambic A'], [4, 'Ultimatic'], [5, 'Bug (semi-automatic)'], [3, 'Straight key'], [0, 'off (the cable console stays on)']],
+      h: 'A paddle on the radio\'s cable socket takes it over from the console. Ultimatic: when both paddles are held, ' +
+        'the one pressed last repeats. Bug: the dit paddle sends dits, the dah paddle keys by hand.' },
+    { k: 'cwkeyer', alt: '-old', l: 'Paddle', only: older,
+      o: [[1, 'Iambic B'], [2, 'Iambic A'], [3, 'Straight key'], [0, 'off (the cable console stays on)']],
       h: 'A paddle on the radio\'s cable socket takes it over from the console.' },
-    { k: 'sidetone', l: 'Sidetone', o: [[1, 'off'], [2, 'low'], [0, 'medium'], [3, 'high']], h: 'Your key heard while sending.' },
+    { k: 'cwswap', l: 'Paddle swap', c: 'dit and dah contacts swapped (a left-handed paddle)' },
+    { k: 'sidetone', l: 'Sidetone', only: newer, o: [[0, 'off'], [1, '1 (quiet)'], [2, '2'], [3, '3'], [4, '4'], [5, '5 (loudest)']],
+      h: 'Your key heard while sending.' },
+    { k: 'sidetone', alt: '-old', l: 'Sidetone', only: older, o: [[1, 'off'], [2, 'low'], [0, 'medium'], [3, 'high']],
+      h: 'Your key heard while sending.' },
     { k: 'cwfilter', l: 'Filter', o: [[500, '500 Hz'], [1000, '1000 Hz'], [1200, '1200 Hz'], [2200, '2200 Hz'], [3000, '3000 Hz']],
       h: 'The receive filter on HF; the waterfall shows it too. 2 m and 70 cm have none.' },
     { k: 'cwpitch', l: 'Pitch', n: [400, 800, 10, 'Hz'], h: 'The tone a station is heard at.' },
@@ -95,22 +108,27 @@ const SETTINGS = {
     { k: 'hfam', l: 'AM filter', o: [[1000, '1000 Hz'], [1800, '1800 Hz'], [2000, '2000 Hz'], [2500, '2500 Hz'], [3000, '3000 Hz'], [4000, '4000 Hz'], [6000, '6000 Hz']] },
   ],
   'g-gen': [
+    { k: 'start', l: 'Start app', o: [[0, 'Home'], [1, 'the last app used'], [2, 'FT8'], [3, 'FT4'], [4, 'CW'], [5, 'FM'], [6, 'HF receiver']],
+      h: 'The app the radio opens at power-on.' },
     { k: 'gps', l: 'GPS', o: [[0, 'off'], [1, 'time'], [2, 'time and locator']], h: 'The clock (and locator) from the radio\'s GPS.' },
     { k: 'timeauto', l: 'Follow signals', c: 'keep the clock in step from received FT8 signals',
       h: 'At most 1 s from a time set by the PC, GPS or hand.' },
     { k: 'signal', l: 'Signal', o: [[0, 'dBm'], [1, 'S units']], h: 'The signal level on the receive screens.' },
     { k: 'bat', l: 'Battery', o: [[0, 'percent'], [1, 'voltage']], h: 'In the top line.' },
-    { k: 'light', l: 'Backlight', c: 'on' },
+    { k: 'light', l: 'Brightness', only: newer, o: [[10, '10 %'], [25, '25 %'], [50, '50 %'], [75, '75 %'], [100, '100 %']],
+      h: 'The display backlight.' },
+    { k: 'light', alt: '-old', l: 'Backlight', only: older, c: 'on' },
+    { k: 'uart', l: 'Console log', c: 'print FT8 / FT4 decodes on the cable' },
   ],
-  'g-adv': [
+  'g-ftrx': [
     { k: 'rx', l: 'Chip pref.', o: [[0, 'Si4732 (SSB)'], [1, 'BK4829 (DSB)']],
       h: 'The chip that receives FT8 / FT4 at 18-30 MHz (below: the Si4732; 2 m and 70 cm: the BK4829). Si4732: more sensitive, but its clock drifts after each of our transmissions. BK4829: about 2-3 dB more noise, steady.' },
     { k: 'drift', l: 'Drift fix', o: [[0, 'Costas'], [1, 'line'], [2, 'piecewise'], [3, 'off']],
       h: 'The Si4732\'s drift in each slot, taken out before decoding. Costas: from the sync patterns of all stations in the slot.' },
     { k: 'calauto', l: 'Calibration', o: [[0, 'off'], [2, 'start'], [3, '15 min'], [1, '30 min'], [4, '60 min']],
       h: 'Automatic: at start-up, 10 s after a band change, then every 15/30/60 min. Side key 1 held: now.' },
-    { k: 'agc', l: 'RX gain', o: [[0, 'chip\'s AGC'], [1, 'per slot (test)']], h: 'Per slot: fixed through each slot, set between slots.' },
-    { k: 'uart', l: 'Console log', c: 'print decodes on the cable' },
+    { k: 'agc', l: 'RX gain', o: [[0, 'chip\'s AGC'], [1, 'per slot (test)']],
+      h: 'The Si4732\'s gain for FT8 / FT4. Per slot: fixed through each slot, set between slots.' },
   ],
 };
 const ITEMS = Object.values(SETTINGS).flat();
@@ -119,7 +137,7 @@ function buildSettings() {
   for (const [g, items] of Object.entries(SETTINGS)) {
     const box = $(g);
     for (const it of items) {
-      const id = 's-' + it.k;
+      const id = 's-' + it.k + (it.alt || '');
       const lab = document.createElement('label');
       lab.htmlFor = id;
       lab.textContent = it.l;
@@ -202,7 +220,8 @@ const BAND_NAMES = ['17m', '15m', '12m', '10m', '160m', '80m', '60m', '40m', '30
 function fillSettings(s) {
   st = s;
   for (const it of ITEMS) {
-    const have = it.k in s;
+    const have = it.k in s && (!it.only || it.only(s));
+    it.shown = have;
     for (const el of it.rows) el.hidden = !have;
     if (!have) continue;
     if (it.input.type === 'checkbox') it.input.checked = s[it.k] === '1';
@@ -249,6 +268,10 @@ const bandState = () => [$('s-band').value, $('s-freq').value, $('s-custom2').va
 const HAM = [[18068, 18168], [21000, 21450], [24890, 24990], [28000, 29700]];
 function freqHint() {
   const f = Number($('s-freq').value);
+  if (!f) {
+    $('freqhint').textContent = '0: not used.';
+    return;
+  }
   const inHam = HAM.some(([a, b]) => f + 0.2 >= a && f + 3 <= b);
   let t = '1 800 - 30 000 kHz. ';
   if (f < 18000) {
@@ -337,12 +360,15 @@ $('save').onclick = async () => {
   if (call !== (st.call || '')) cmds.push('set call ' + (call || '-'));
   if (grid !== (st.grid || '')) cmds.push('set grid ' + (grid || '-'));
   for (const it of ITEMS) {
-    if (!(it.k in st) || valueOf(it) === it.loaded) continue;
+    if (!it.shown || valueOf(it) === it.loaded) continue;
     cmds.push(it.cmd ? it.cmd(valueOf(it)) : `set ${it.k} ${valueOf(it)}`);
   }
   if (bandState() !== st.loadedBand) {
     const freq = Number($('s-freq').value);
-    if (!(freq >= 1800 && freq <= 30000)) return alert('Custom 1: 1800 to 30000 kHz (TX from 18000).');
+    const free1 = newer(st); // Custom 1 may be cleared too (0: not used)
+    if (!((free1 && freq === 0) || (freq >= 1800 && freq <= 30000))) {
+      return alert(free1 ? 'Custom 1: 0 (not used) or 1800 to 30000 kHz.' : 'Custom 1: 1800 to 30000 kHz (TX from 18000).');
+    }
     const many = 'custom2' in st; // firmware with Custom 2-4
     const custom = [2, 3, 4].map((i) => Number($('s-custom' + i).value));
     if (many && custom.some((f) => f !== 0 && !(f >= 1800 && f <= 30000))) {
@@ -350,12 +376,15 @@ $('save').onclick = async () => {
     }
     const band = $('s-band').value;
     const used = band.startsWith('custom') ? Number(band.slice(6)) : 0;
-    if (used > 1 && (!many || custom[used - 2] === 0)) return alert(`Custom ${used} is not set: give it a frequency.`);
-    // Custom 2-4 first, then the band, then those cleared (the one in use is never cleared)
-    cmds.push('set freq ' + freq);
+    if ((used > 1 && (!many || custom[used - 2] === 0)) || (used === 1 && !freq)) {
+      return alert(`Custom ${used} is not set: give it a frequency.`);
+    }
+    // Custom 1-4 first, then the band, then those cleared (the one in use is never cleared)
+    if (freq) cmds.push('set freq ' + freq);
     if (many) custom.forEach((f, i) => f && cmds.push(`set custom${i + 2} ${f}`));
     cmds.push('band ' + (many || !used ? band : 'custom'));
     if (many) custom.forEach((f, i) => f || cmds.push(`set custom${i + 2} 0`));
+    if (!freq) cmds.push('set freq 0');
   }
   cmds.push(...fmCommands());
   if (!cmds.length) {
@@ -372,7 +401,7 @@ $('save').onclick = async () => {
           await radio.command(c);
           break;
         } catch (e) {
-          if (!/^set custom\d 0$/.test(c) || k >= 10) throw e;
+          if (!/^set (custom\d|freq) 0$/.test(c) || k >= 10) throw e;
           await new Promise((r) => setTimeout(r, 300));
         }
       }

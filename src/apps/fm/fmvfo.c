@@ -154,7 +154,7 @@ const char *fmvfo_put(int b, int i, const fm_mem_t *in, const char *name)
         return "No such memory";
     }
     if (fm_band_of(m.hz) != b || fm_band_of((uint32_t)((int32_t)m.hz + m.shift_hz)) != b) {
-        return "Frequency or shift outside the band";
+        return "Freq. or shift out of band";
     }
     if (m.step >= FM_STEPS) {
         return "No such step";

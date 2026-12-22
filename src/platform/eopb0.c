@@ -109,7 +109,7 @@ const char *eopb0_set(bool big, bool dry)
     __enable_irq();
     if (!err && !dry) {
         if (USD_HW[0] != 0xFFFFu) {
-            err = "FAP readback changed (should be impossible)";
+            err = "FAP readback changed";
         } else if (USD_HW[8] != (big ? EOPB0_224 : 0xFFFFu)) {
             err = "EOPB0 readback wrong";
         }
