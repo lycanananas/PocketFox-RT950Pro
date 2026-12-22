@@ -30,6 +30,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   limit. The keyer leaves the PA alone once a stop has begun.
 - Turning automatic calibration off (`calauto 0`) within 10 s of a band change still calibrated that band when
   the 10 s were up (3 keys). The pending band calibration now follows the setting at that moment.
+- Memory tool: `ram` said "96 KB" whatever the processor was set to. It reads the size from EOPB0 now.
 - The clock went back after 49.7 days of uptime (the millisecond tick wraps); it no longer does.
 - Workbench showed 2 m as Custom 1 and saving then changed the band (it counted bands by number, and 2 m / 70 cm
   had moved the Custom ones). The console's `get` now names the band (`bandname=2m`), the Workbench reads that,
