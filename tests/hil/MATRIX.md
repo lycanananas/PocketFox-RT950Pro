@@ -81,6 +81,7 @@ WSPR receives only (its transmitter was removed on 2026-12-21): no TX column.
 | Settings | Q | Every setting back after a restart; Custom freqs; region; FM memories. |
 | QSO log | Q | A QSO added by hand on the console (`log add`, CW, RST) and on the radio (Log, 0, the call typed as on a phone): listed, ADIF right; both deleted. |
 | Update | F | 0.9.5, then this build: the log stays; settings as the layout rule says. |
+| Memory tool | F | The memory tool flashed: it sets 96 KB (`ram` reads EOPB0) and answers; PocketFox flashed again: 224 KB, settings and log as before. |
 
 ## The report
 

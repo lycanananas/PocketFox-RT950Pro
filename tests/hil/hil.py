@@ -40,6 +40,7 @@ import traceback
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 FW = REPO / "build" / "pocketfox-rt950pro.btf"
+MEMTOOL = REPO / "build" / "pocketfox-memtool.bin"
 FLASH = REPO / "tools" / "flash.py"
 BASELINE = HERE / "baseline.json"
 WORK = CACHE = None  # set by main(): --work
@@ -2035,6 +2036,38 @@ def settings_persist(c, r):
     persist_check(c, r, "reboot")
 
 
+@test("radio")
+def memtool_cycle(c, r):
+    """The memory tool from build/ flashed: it sets 96 KB (restarting once), answers `get` and `ram` (read from EOPB0:
+    96 KB); PocketFox from build/ flashed again: 224 KB (`usd`), every setting and the log as before."""
+    if not hasattr(c, "port"):  # --dry
+        r["skip"] = "flashing: radio only"
+        return
+    fw = FW.with_suffix(".bin")
+    assert MEMTOOL.exists() and fw.exists(), f"build both images first: {MEMTOOL.name}, {fw.name}"
+    old = settings(c)
+    c.p.close()
+    out = subprocess.run([sys.executable, str(FLASH), c.port, str(MEMTOOL)], capture_output=True, text=True,
+                         timeout=180)
+    assert out.returncode == 0, f"flash the memory tool: {out.stdout[-300:]} {out.stderr[-300:]}"
+    time.sleep(8)  # 96 KB written, a restart
+    c.reopen()
+    r["tool_get"] = c.cmd("get")
+    r["tool_ram"] = c.cmd("ram")
+    try:
+        assert any("PocketFox memory tool" in x for x in r["tool_get"]), f"memory tool get: {r['tool_get']}"
+        assert any(x.startswith("ram 96 KB") for x in r["tool_ram"]), f"memory tool ram: {r['tool_ram']}"
+    finally:
+        restart(c, fw)  # PocketFox back whatever happened (it sets 224 KB at its start)
+    r["usd"] = [x for x in c.cmd("usd") if "ram" in x]
+    assert any("ram 224 KB" in x for x in r["usd"]), f"after PocketFox: {r['usd']}"
+    new = settings(c)
+    changed_keys = {k: (old.get(k), new.get(k)) for k in set(old) | set(new) if k not in ("fw", "clock") and
+                    old.get(k) != new.get(k)}
+    assert not changed_keys, f"settings changed (before, after): {changed_keys}"
+    r["cell"] = "96 KB, back to 224 KB"
+
+
 def fw_version_of_build():
     """the firmware version in build/'s image, as `info` prints it after "fw " (from the .bin: the .btf is coded)"""
     b = FW.with_suffix(".bin")
@@ -2257,7 +2290,7 @@ SYSTEM = [("Version", ("Q", ["version"])), ("MCU temperature", ("Q", ["temp_sens
           ("Start", ("Q", ["boot_home"])), ("Home and screens", ("Q", ["home_nav", "ui_screens"])),
           ("Quick menu", ("Q", ["quick_menu"])), ("FM keys", ("Q", ["fm_keys"])), ("Apps", ("Q", ["app_switch", "app_state"])),
           ("Settings", ("Q", ["settings_persist", "custom_freqs", "region", "fm_mem"])),
-          ("QSO log", ("Q", ["log_add"])), ("Update", ("F", []))]
+          ("QSO log", ("Q", ["log_add"])), ("Update", ("F", [])), ("Memory tool", ("F", ["memtool_cycle"]))]
 
 
 def matrix_cells():
