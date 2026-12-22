@@ -11,7 +11,7 @@ const IMAGE_LIMIT = 946 * 1024; // the program stays below 0x080EF800 (the RAM s
 const FW_MARK = 'PocketFox';
 
 // Lines the firmware prints by itself (decodes, slot summaries, calibration, keys): not part of a command's reply.
-const ASYNC_LINE = /^(D \d\d:|S \d\d:|C \S+ |K |# )/;
+const ASYNC_LINE = /^(D \d\d:|S \d\d:|W \d\d:|C \S+ |K |# )/; // W: a WSPR decode (hil.py drops the same)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

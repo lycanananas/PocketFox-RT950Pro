@@ -42,11 +42,11 @@ void pin_analog(pin_t p);
 
 /* RF path selects (active high). The TX selects and the PA drive are only ever driven low by this firmware. */
 #define PIN_VHF_RX   PIN(GPIOB, 0)
-#define PIN_VHF_TX   PIN(GPIOB, 1)  /* never high */
+#define PIN_VHF_TX   PIN(GPIOB, 1)  /* high only while txleak.c keys (FM) */
 #define PIN_UHF_RX   PIN(GPIOE, 12)
-#define PIN_UHF_TX   PIN(GPIOE, 7)  /* never high */
+#define PIN_UHF_TX   PIN(GPIOE, 7)  /* high only while txleak.c keys (FM) */
 #define PIN_HF_RX    PIN(GPIOE, 13)
-#define PIN_HF_TX    PIN(GPIOE, 14) /* never high */
+#define PIN_HF_TX    PIN(GPIOE, 14) /* high only while txleak.c keys */
 #define PIN_PA_DRIVE PIN(GPIOA, 5)  /* DAC2 pin, held as a low GPIO; DAC kept in reset */
 #define PIN_RELAY    PIN(GPIOC, 4)  /* band relay (G6K): energised = chip 1 HF path */
 

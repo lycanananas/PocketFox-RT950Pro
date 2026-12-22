@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paddle cable - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a><a href="developer.html">Developer</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>Paddle cable</h1>
+
+<p>The radio has no key socket. A CW paddle (or a straight key) connects to the radio's side connector through the
+programming cable: the cable's two data lines become dit and dah. No adapter is needed, only a spare programming
+cable to cut.</p>
+
+<h2 id="pins">The side connector</h2>
+<p>The programming cable plugs into the 13-pin side connector (the speaker-microphone socket). Pin numbers as in
+Radtel's drawing, looking at the plug's contacts: 1-6 on the top row, 7-13 on the bottom row.</p>
+<table>
+  <tr><th>Pin</th><th>Line</th><th>For the paddle</th></tr>
+  <tr><td>1</td><td>Speaker −</td><td></td></tr>
+  <tr><td>2</td><td>Microphone</td><td></td></tr>
+  <tr><td>3</td><td>Ground</td><td></td></tr>
+  <tr><td>4</td><td>RXD, the radio's serial input (PC11)</td><td><b>Dah</b></td></tr>
+  <tr><td>7</td><td>Speaker +</td><td></td></tr>
+  <tr><td>9</td><td>PTT</td><td></td></tr>
+  <tr><td>10</td><td>Ground</td><td><b>Common</b></td></tr>
+  <tr><td>11</td><td>TXD, the radio's serial output (PC10)</td><td><b>Dit</b></td></tr>
+</table>
+<p>The programming cable carries three of them: TXD, RXD and ground.</p>
+
+<h2 id="schematic">Schematic</h2>
+<figure class="schematic">
+<svg viewBox="0 0 760 340" role="img" aria-label="Schematic: side connector pin 11 (TXD) through 1 kilo-ohm to the paddle's dit contact, pin 4 (RXD) through 1 kilo-ohm to the dah contact, pin 10 (ground) to the paddle's common">
+  <style>
+    .w { stroke: #d9dde3; stroke-width: 2; fill: none; }
+    .b { stroke: #f39a2b; stroke-width: 2; fill: #1d2127; }
+    .p { stroke: #9aa3ad; stroke-width: 1.5; fill: none; }
+    .u { stroke: #f39a2b; stroke-width: 2; fill: #f39a2b; }
+    .t { fill: #d9dde3; font: 15px sans-serif; }
+    .s { fill: #9aa3ad; font: 13px sans-serif; }
+    .n { fill: #9aa3ad; font: 11px sans-serif; text-anchor: middle; }
+  </style>
+  <!-- the plug's contacts: 1-6 top, 7-13 bottom; the used ones filled -->
+  <rect class="b" x="20" y="30" width="250" height="150" rx="10"/>
+  <text class="t" x="35" y="55">Side connector (plug)</text>
+  <circle class="p" cx="60" cy="95" r="8"/><circle class="p" cx="95" cy="95" r="8"/><circle class="p" cx="130" cy="95" r="8"/>
+  <circle class="u" cx="165" cy="95" r="8"/><circle class="p" cx="200" cy="95" r="8"/><circle class="p" cx="235" cy="95" r="8"/>
+  <text class="n" x="60" y="80">1</text><text class="n" x="95" y="80">2</text><text class="n" x="130" y="80">3</text>
+  <text class="n" x="165" y="80">4</text><text class="n" x="200" y="80">5</text><text class="n" x="235" y="80">6</text>
+  <circle class="p" cx="45" cy="135" r="8"/><circle class="p" cx="77" cy="135" r="8"/><circle class="p" cx="109" cy="135" r="8"/>
+  <circle class="u" cx="141" cy="135" r="8"/><circle class="u" cx="173" cy="135" r="8"/><circle class="p" cx="205" cy="135" r="8"/>
+  <circle class="p" cx="237" cy="135" r="8"/>
+  <text class="n" x="45" y="160">7</text><text class="n" x="77" y="160">8</text><text class="n" x="109" y="160">9</text>
+  <text class="n" x="141" y="160">10</text><text class="n" x="173" y="160">11</text><text class="n" x="205" y="160">12</text>
+  <text class="n" x="237" y="160">13</text>
+  <!-- labels of the three used -->
+  <rect class="b" x="20" y="200" width="250" height="120" rx="10"/>
+  <text class="t" x="35" y="232">11  TXD (PC10)</text>
+  <text class="t" x="35" y="267">4    RXD (PC11)</text>
+  <text class="t" x="35" y="302">10  Ground</text>
+  <path class="w" d="M270 227 H330 M410 227 H560"/>
+  <path class="w" d="M270 262 H330 M410 262 H560"/>
+  <path class="w" d="M270 297 H560"/>
+  <rect class="b" x="330" y="215" width="80" height="24"/>
+  <rect class="b" x="330" y="250" width="80" height="24"/>
+  <text class="s" x="335" y="208">R1 1 kΩ</text>
+  <text class="s" x="415" y="284">R2 1 kΩ</text>
+  <!-- paddle -->
+  <rect class="b" x="560" y="200" width="180" height="120" rx="10"/>
+  <text class="t" x="575" y="232">Dit (left lever)</text>
+  <text class="t" x="575" y="267">Dah (right lever)</text>
+  <text class="t" x="575" y="302">Common</text>
+  <text class="s" x="330" y="60">The contacts as in Radtel's drawing</text>
+  <text class="s" x="330" y="80">(1-6 top, 7-13 bottom).</text>
+  <text class="s" x="330" y="120">Straight key: dit and common only.</text>
+  <text class="s" x="330" y="140">Each lever closes its line to ground.</text>
+</svg>
+</figure>
+
+<h2 id="build">Building it</h2>
+<ol>
+  <li>Cut off the PC end of a spare programming cable and strip the outer jacket. Inside are three wires: TXD, RXD
+    and ground. On many cables TXD is blue, RXD red and ground black, but the colours vary: check them.</li>
+  <li>With a multimeter, find which wire goes to which pin of the plug: pin 11 (TXD), pin 4 (RXD), pin 10 or 3
+    (ground).</li>
+  <li>Put a 1 kΩ resistor (470 Ω-1 kΩ) in the TXD and the RXD wire.</li>
+  <li>TXD to the paddle's dit (left) contact, RXD to dah (right), ground to the common terminal. If dit and dah come
+    out the other way round, swap the two.</li>
+  <li>Insulate each joint with heat-shrink and add strain relief. Check with the multimeter that the three lines do
+    not touch each other before plugging it in.</li>
+</ol>
+<div class="note warn"><b>Why the resistors.</b> Pin 11 is the radio processor's output while the console runs (at
+start-up, and outside the CW app). A lever closing it straight to ground then shorts that output. With 1 kΩ in
+series the current stays a few mA, and the paddle still reads clearly.</div>
+
+<h2 id="use">Using it</h2>
+<ul>
+  <li>Settings, CW, <b>Keyer</b>: Iambic B (the default), Iambic A, Ultimatic, Bug or Straight; <b>Paddle swap</b>
+    if dit and dah come out the wrong way round. Open the CW app: the paddle works at once, no other key is needed.
+    See <a href="manual-cw.html#keyer">CW</a>.</li>
+  <li>While the CW app runs with a keyer on, the two lines belong to the paddle: the console is off and the
+    Workbench cannot connect. Leave the CW app and the console comes back.</li>
+  <li>Never connect a computer and the paddle at the same time: the same lines carry the PC connection, and data
+    from the computer would key the radio.</li>
+  <li>Keep the cable away from the antenna: loop it back down and tie it against the plug. A cable running up
+    towards the antenna picks up RF while you transmit, and the radio can then key or behave erratically.</li>
+</ul>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

@@ -23,7 +23,7 @@
 
 /* Start-up (about 400 ms, sleeps with vTaskDelay: call from a task), screen cleared to `bg`, then on. */
 void lcd_init(uint16_t bg);
-void lcd_backlight(bool on);
+void lcd_backlight(unsigned pct); /* 0 off, 1-99 dimmed (PWM), 100 full */
 /* Pixel streaming: a window, then w*h pixels row by row, then end. */
 void lcd_begin(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
 void lcd_pixels(const uint16_t *px, uint32_t n);

@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+# SPDX-License-Identifier: GPL-3.0-only
+# tests/rx_test.c: messages the receiver decoded (scene, tab, text); written by UPDATE=1
+mixed	CQ SP9ABC FN42
+mixed	TNX 73 GL
+mixed	SP9ABC DL1ABC -12
+mixed	CQ DX G4ABC FN31
+mixed	DL1ABC SP9ABC R-07
+mixed	G4ABC OZ1ABC RR73
+mixed	OZ1ABC DL1ABC 73
+mixed	I2ABC SP9ABC KO02
+mixed	CQ F5ABC JO62
+drift	CQ SP9ABC FN42
+drift	SP9ABC DL1ABC -12
+drift	CQ G4ABC FN31
+drift	DL1ABC SP9ABC R-07
+drift	CQ EA3ABC IM98
+drift	CQ OK1ABC JO70
+drift	G4ABC OZ1ABC RR73
+drift	CQ F5ABC JO62
+strong neighbour	CQ SP9ABC FN42
+strong neighbour	SP9ABC DL1ABC -12
+strong neighbour	CQ G4ABC FN31
+strong neighbour	CQ F5ABC JO62
+crowded	CQ SP2ABC FN42
+crowded	CQ SP2ABK FN42
+crowded	CQ SP2ABO FN42
+crowded	CQ SP2ABA FN42
+crowded	CQ SP2ABX FN42
+crowded	CQ SP2ABM FN42
+crowded	CQ SP2ABB FN42
+crowded	CQ SP2ABQ FN42
+crowded	CQ SP2ABH FN42
+crowded	CQ SP2ABV FN42
+crowded	CQ SP2ABS FN42
+crowded	CQ SP2ABI FN42
+crowded	CQ SP2ABL FN42
+crowded	CQ SP2ABY FN42
+crowded	CQ SP2ABN FN42
+crowded	CQ SP2ABE FN42
+crowded	CQ SP2ABF FN42
+crowded	CQ SP2ABP FN42
+crowded	CQ SP2ABG FN42
+crowded	CQ SP2ABD FN42
+crowded	CQ SP2ABJ FN42
+crowded	CQ SP2ABW FN42
+crowded	CQ SP2ABR FN42
+crowded	CQ SP2ABU FN42
+overlap	CQ G3ABC IO91
+overlap	CQ I3ABC JN45
+overlap	CQ SP3ABC JO82
+overlap	CQ F3ABC JN18
+overlap	I3ABC OK3ABC JO70
+to us	SP5ABC G4ABC JO01
+weak -18 #1	CQ OK9ABC JO29
+weak -18 #1	CQ OK3ABC JO23
+weak -18 #1	CQ OK2ABC JO22
+weak -18 #1	CQ OK4ABC JO24
+weak -18 #1	CQ OK0ABC JO20
+weak -18 #1	CQ OK5ABC JO25
+weak -18 #1	CQ OK1ABC JO21
+weak -18 #1	CQ OK6ABC JO26
+weak -18 #2	CQ OE1ABC JO31
+weak -18 #2	CQ OE3ABC JO33
+weak -18 #2	CQ OE0ABC JO30
+weak -18 #2	CQ OE4ABC JO34
+weak -18 #2	CQ OE6ABC JO36
+weak -18 #2	CQ OE2ABC JO32
+weak -18 #2	CQ OE9ABC JO39
+weak -18 #2	CQ OE8ABC JO38
+weak -18 #2	CQ OE7ABC JO37
+weak -18 #3	CQ HA2ABC JO42
+weak -18 #3	CQ HA0ABC JO40
+weak -18 #3	CQ HA7ABC JO47
+weak -18 #3	CQ HA9ABC JO49
+weak -18 #3	CQ HA8ABC JO48
+weak -18 #3	CQ HA5ABC JO45
+weak -18 #3	CQ HA4ABC JO44
+weak -18 #3	CQ HA1ABC JO41
+weak -18 #3	CQ HA3ABC JO43
+weak -18 #4	CQ YO8ABC JO58
+weak -18 #4	CQ YO1ABC JO51
+weak -18 #4	CQ YO4ABC JO54
+weak -18 #4	CQ YO2ABC JO52
+weak -18 #4	CQ YO0ABC JO50
+weak -18 #4	CQ YO9ABC JO59
+weak -19 #1	CQ LY9ABC JO69
+weak -19 #1	CQ LY4ABC JO64
+weak -19 #2	CQ ES5ABC JO75
+weak -19 #2	CQ ES8ABC JO78
+weak -19 #2	CQ ES9ABC JO79
+weak -19 #2	CQ ES2ABC JO72
+weak -19 #2	CQ ES6ABC JO76
+weak -19 #3	CQ OH2ABC JO22
+weak -19 #3	CQ OH6ABC JO26
+weak -19 #3	CQ OH7ABC JO27
+weak -19 #3	CQ OH3ABC JO23
+weak -19 #3	CQ OH1ABC JO21
+weak -19 #3	CQ OH8ABC JO28
+weak -19 #3	CQ OH4ABC JO24
+weak -19 #4	CQ SM3ABC JO33
+weak -19 #4	CQ SM0ABC JO30
+weak -19 #4	CQ SM7ABC JO37
+weak -19 #4	CQ SM6ABC JO36
+weak -19 #4	CQ SM2ABC JO32
+weak -19 #4	CQ SM5ABC JO35
+weak -19 #4	CQ SM1ABC JO31

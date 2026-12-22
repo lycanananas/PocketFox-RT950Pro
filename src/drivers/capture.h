@@ -30,11 +30,18 @@ cap_info_t capture_info(void);
  * capture_stream_next() waits for the next full half and returns it (NULL on timeout); *lost counts halves the
  * reader was too slow for. */
 int capture_stream_start(uint32_t rate_hz, uint8_t channel, uint32_t half_n);
+/* The same at an exact rate TMR_HZ / divider (FT4: 22500, 10666.67 Hz); divider 0: rate_hz. */
+int capture_stream_start_div(uint32_t divider, uint32_t rate_hz, uint8_t channel, uint32_t half_n);
 const uint16_t *capture_stream_next(uint32_t timeout_ms, uint32_t *lost);
 void capture_stream_stop(void);
 /* Index of the chunk (half buffer) last returned by capture_stream_next, from 1; and the tick at which the
  * stream started (chunk n covers ticks [t0 + T(n-1), t0 + Tn), T = half_n / rate). */
 uint32_t capture_stream_index(void);
 uint32_t capture_stream_t0(void);
+
+/* The MCU's own temperature sensor (ADC1 channel 16) as mV, the mean of 16 preempt conversions: they run between
+ * the audio samples' ordinary ones and do not touch the capture setup. -1 before capture_init. The sensor's offset
+ * varies from chip to chip (V25 1.19-1.37 V, -4.26 mV per degree C): compare with the same radio's cold reading. */
+int capture_temp_mv(void);
 
 #endif

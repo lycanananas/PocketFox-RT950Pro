@@ -4,19 +4,22 @@
 #include "radio_app.h"
 #include "agc.h"
 #include "app.h"
+#include "bandplan.h"
 #include "bk4829.h"
 #include "bkrx.h"
 #include "board.h"
 #include "console.h"
+#include "dac1.h"
+#include "hfrx.h"
 #include "rfpath.h"
-/* The FT8 app, still used by the radio itself: ft8radio (its transmitter, asked every 10 ms), ft8tx (the keyed
- * tone for calibration and the tune signal), rx (the tone measured on the waterfall, slots not decoded), qso (the
- * sequencer off while tuning). AGENTS.md, Source layout. */
-#include "ft8radio.h"
-#include "ft8tx.h"
+#include "tonetx.h"
+/* The FT8 app, still used by the radio itself: rx (the audio service: the tone measured on the waterfall, slots
+ * not decoded), qso (the sequencer off while tuning and on a mode change). The apps it runs are clients
+ * (radio_client_t, registered by main). AGENTS.md, Source layout. */
 #include "qso.h"
 #include "rx.h"
 #include "si4732.h"
+#include "sivfo.h"
 #include "txleak.h"
 
 #include "FreeRTOS.h"
@@ -24,11 +27,13 @@
 #include "task.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #define SI_CORR_DEFAULT 51000 /* ppb: this radio's Si4732 before calibration */
 #define SI_VOLUME       56u
-#define BK_RX_CHIP      1      /* the HF receiver when cfg.rx is RX_BK4829 (the chip that transmits) */
+/* The BK4829 that receives a dial: chip 0 on 2 m (VHF path), chip 1 on 70 cm (UHF path) and on HF when cfg.rx is
+ * RX_BK4829 (HF path); each is also the chip that transmits there. */
 #define BK_RX_GAIN      0x2B8u /* its REG_48 AF gain (12 bits), as measured with (variant C) */
 
 /* Calibration: BK4829 chip 1 keyed (PA stage at CAL_DRIVE, path hf) on a 10 Hz step near dial + 1 kHz with FT8 tone mantissa 22,
@@ -49,10 +54,14 @@ static volatile bool cal_req;      /* calibrate as soon as possible (side key 1,
 static bool cal_band_wait;         /* calibrate at cal_band_at: the band changed */
 static TickType_t cal_band_at;
 static uint32_t cal_tick[NBAND_SEL];
+static sivfo_t si_vfo; /* (test) smooth SSB tuning, radio_si_vfo */
+/* (test) the measured error of each grid point (sivfo.h), until a restart. RAM2 is not cleared at start: si_grid_ok. */
+static int16_t si_grid[SIVFO_GRID_N] __attribute__((section(".ram2")));
+static bool si_grid_ok;
 static volatile radio_fn_t call_fn;
 static void *volatile call_arg;
 static TaskHandle_t call_waiter, radio_task_h;
-volatile bool ft8tx_abort;
+volatile bool radio_abort;
 /* Calibration reference. The PA stage at a low drive (path hf; the Si4732 hears it by leakage) is what we transmit
  * with, so RX lands exactly on our own TX (3 readings within 0.2 Hz). Stage B1 without the PA (path si-am) was off
  * from the PA's frequency by a different 250-500 Hz at every power-up (measured 2026-12-09). */
@@ -61,9 +70,21 @@ static int cal_drive = CAL_DRIVE; /* -1: B1 without PA (path si-am); else PA dri
 static bool rx_bk;                  /* BK4829 chip 1 receives now (cfg.rx, 18-30 MHz) */
 static uint8_t rx_applied = 0xFFu;  /* cfg.rx last applied */
 static bool bk_test;                /* (test) console bkrx: nothing else runs until it is stopped */
+static void pilot_reset(void);
+/* What the radio runs (radio_mode_t): asked for (mode_want), in force (mode_on). Nothing runs at start: the apps
+ * start it (Home). HF receiver (hfrx.h): hf_set the tuning asked for, hf_new: not applied */
+static volatile radio_mode_t mode_want = RM_IDLE;
+static radio_mode_t mode_on = RM_IDLE;
+static volatile bool hf_new;
+static hfrx_t hf_set, hf_now;
+static si_err_t hf_err;
 
 /* The BK4829 receives when chosen and the dial is in its range (18 MHz and up: the HF path's transmit range). */
-static bool rx_wants_bk(void) { return cfg.rx == RX_BK4829 && band_dial(cfg.band) >= QRG_TX_MIN_HZ; }
+static bool rx_wants_bk(void)
+{
+    uint32_t d = band_dial(cfg.band);
+    return d >= RF_VU_HZ || (cfg.rx == RX_BK4829 && d >= QRG_TX_MIN_HZ); /* 2 m / 70 cm: only the BK4829s */
+}
 
 radio_status_t radio_status(void)
 {
@@ -94,22 +115,32 @@ void radio_clear_state(radio_state_t s)
 
 void radio_set_band(int band)
 {
-    if (band >= 0 && band < NBAND_SEL) {
+    if (band >= 0 && band < NBAND_SEL && band_dial(band)) { /* never a Custom frequency that is not set */
         band_req = band;
     }
 }
 
-void radio_set_qrg(uint32_t hz)
+bool radio_set_custom(int i, uint32_t hz, bool use)
 {
-    if (hz < QRG_MIN_HZ || hz > QRG_MAX_HZ) {
-        return;
+    int b = BAND_QRG + i;
+    if (!hz && (cfg.band == b || band_req == b)) {
+        return false; /* the one in use (or asked for) is never cleared: its dial would read 0 */
     }
-    cfg.qrg_hz = hz;
-    bandcal[BAND_QRG].valid = 0; /* another frequency: calibrate (or take over the correction) again */
-    band_req = BAND_QRG;
+    if (!custom_set(i, hz)) {
+        return false;
+    }
+    bandcal[b].valid = 0; /* another frequency: calibrate (or take over the correction) again */
+    if ((use && hz) || cfg.band == b) {
+        band_req = b; /* switch to it, or retune the one in use */
+    }
+    return true;
 }
 
+void radio_set_qrg(uint32_t hz) { radio_set_custom(0, hz, true); }
+
 void radio_calibrate(void) { cal_req = true; }
+
+bool radio_band_pending(void) { return band_req >= 0; }
 
 
 /* ---- speaker ---- */
@@ -132,14 +163,28 @@ void radio_speaker(bool on)
 /* ---- tuning carrier ---- */
 static volatile bool tune_req, tune_on;
 static volatile uint32_t tune_left_ms;
+/* radio_halt() counts here; a tune or CW request keeps the count it was made at and is not keyed if a halt came
+ * after it (a halt between the request and the key would otherwise be lost: the key clears radio_abort). */
+static volatile uint32_t halt_epoch, tune_epoch;
 
 void radio_tune(bool on)
 {
     if (on) {
+        tune_epoch = halt_epoch;
         tune_req = true;
     } else {
-        ft8tx_abort = true;
+        radio_halt();
     }
+}
+
+static const radio_client_t *clients[RM_FM + 1];
+
+void radio_client_set(radio_mode_t m, const radio_client_t *c) { clients[m] = c; }
+
+bool radio_tx_pending(void)
+{
+    const radio_client_t *c = clients[mode_want];
+    return tune_req || (c && c->pending && c->pending());
 }
 
 int32_t radio_tune_left_ms(void) { return tune_on ? (int32_t)tune_left_ms : -1; }
@@ -147,38 +192,31 @@ int32_t radio_tune_left_ms(void) { return tune_on ? (int32_t)tune_left_ms : -1; 
 /* A steady carrier at the dial + 1500 Hz, TXPA_TUNE_MAX_MS at most, until radio_tune(false) or radio_halt(). */
 static void tune(void)
 {
-    uint32_t hz = (band_dial(cfg.band) + 1500u - 56u) / 10u * 10u;
-    if (!band_tx_ok(cfg.band) || !txleak_ham_band(hz)) {
-        radio_set_state(RS_RX, "Tune: not an amateur band");
+    uint32_t dial = band_dial(cfg.band), hz = (dial + 1500u - 56u) / 10u * 10u;
+    if (rx_sink_active()) {
+        radio_set_state(RS_RX, "Tune: not while WSPR runs");
         return;
     }
-    if (txleak_pause_left_ms() > 0u) {
-        radio_set_state(RS_RX, "Tune: wait, pause after TX");
-        return;
-    }
-    qso_halt(); /* the sequencer stays off while tuning */
+    uint32_t ep = tune_epoch;
+    qso_set_tx_quiet(false); /* the sequencer stays off while tuning (not radio_halt(): that would stop this) */
     rx_skip_slot(utc_slot());
-    ft8tx_abort = false;
-    radio_speaker(false);
-    radio_tx_begin((uint16_t)(1500u - 56u));
-    if (path_set(PATH_HF) != PATH_OK) {
-        radio_tx_end();
-        radio_set_state(RS_RX, "Tune: relay");
+    radio_abort = false; /* a halt from here on stops the key loop */
+    if (ep != halt_epoch) {
+        radio_set_state(RS_RX, "Tune: stopped");
         return;
     }
-    vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
-    xSemaphoreTake(radio_lock, portMAX_DELAY);
-    radio_rs.state = RS_TX;
-    strcpy(radio_rs.tx_text, "TUNE");
-    radio_rs.tx_slot = utc_slot();
-    xSemaphoreGive(radio_lock);
+    /* the channel: the band's whole FT8 passband (as band_tx_ok), the carrier inside it */
+    radio_tx_t t = {"Tune", dial + 200u, dial + 3000u, hz, rf_path(dial), (int32_t)(1500u - 56u), "TUNE"};
+    uint8_t drive;
+    if (radio_tx_open(&t, &drive)) {
+        return;
+    }
     TickType_t t0 = xTaskGetTickCount();
-    int32_t tm = ft8tx_tune_start(hz, power_drive(cfg.power, hz));
+    int32_t tm = tonetx_tune_start(hz, drive);
     if (tm < 0) {
-        ft8tx_cal_stop();
+        tonetx_end();
         radio_rx_path();
-        radio_tx_end();
-        radio_set_state(RS_RX, "Tune: refused");
+        radio_tx_close(0, "Tune: refused");
         if (cfg.uart_log) {
             console_printf("K tune refused %ld\r\n", (long)tm);
         }
@@ -186,22 +224,18 @@ static void tune(void)
     }
     tune_on = true;
     uint32_t held = 0;
-    while (!ft8tx_abort && txleak_keyed() && held < TXPA_TUNE_MAX_MS) {
+    while (!radio_abort && txleak_keyed() && held < TXPA_TUNE_MAX_MS) {
         vTaskDelay(pdMS_TO_TICKS(50));
         held = (uint32_t)((xTaskGetTickCount() - t0) * portTICK_PERIOD_MS);
         tune_left_ms = held < TXPA_TUNE_MAX_MS ? TXPA_TUNE_MAX_MS - held : 0;
         rx_skip_slot(utc_slot());
     }
-    ft8tx_cal_stop();
+    tonetx_end();
     tune_on = false;
-    ft8tx_abort = false;
-    xSemaphoreTake(radio_lock, portMAX_DELAY);
-    radio_rs.tx_ms = held;
-    xSemaphoreGive(radio_lock);
+    radio_abort = false;
     radio_rx_path();
     radio_rx_retune();
-    radio_tx_end();
-    radio_clear_state(RS_RX);
+    radio_tx_close(held, NULL);
     if (cfg.uart_log) {
         console_printf("K tune %lu ms\r\n", (unsigned long)held);
     }
@@ -249,10 +283,321 @@ const char *radio_bkrx(int chip, uint32_t hz, int prof, uint16_t gain12)
 
 void radio_halt(void)
 {
-    ft8tx_abort = true;
+    halt_epoch++;
+    tune_req = false;
+    radio_abort = true;
 }
 
 bool radio_busy(void) { return radio_rs.state == RS_TX || radio_rs.state == RS_CAL; }
+
+int radio_si_vfo(uint32_t hz, int32_t rit, bool *full, int32_t *khz, int32_t *bfo)
+{
+    int32_t z = (int32_t)((int64_t)hz - (int64_t)hz * si_corr_ppb() / 1000000000);
+    si_vfo.rit = rit;
+    *full = sivfo_set(&si_vfo, z);
+    *khz = si_vfo.khz;
+    *bfo = sivfo_bfo_cmd(&si_vfo, si_grid_ok ? si_grid : NULL);
+    si_err_t e = si_ssb_set(si_vfo.khz, *bfo, *full);
+    if (e != SI_OK) {
+        si_vfo.khz = 0;
+    }
+    return (int)e;
+}
+
+void radio_mode(radio_mode_t m)
+{
+    if (m != mode_want) {
+        qso_halt(); /* FT8 stops: no TX enable left behind; a CW message stops */
+        if (m == RM_HF) {
+            hf_new = true;
+        }
+    }
+    mode_want = m;
+}
+
+radio_mode_t radio_mode_get(void) { return mode_want; }
+
+bool radio_hfrx_on(void) { return mode_want == RM_HF; }
+
+bool radio_hfrx_set(const hfrx_t *s)
+{
+    hfrx_t c = *s;
+    if (c.mode == HFRX_CW && bandplan_cw_find(c.hz, (region_t)settings_region()) < 0) {
+        return false; /* the CW app transmits: amateur bands only, whoever asks (screen, console, start) */
+    }
+    if (c.rit > HFRX_RIT_MAX || c.rit < -HFRX_RIT_MAX) {
+        c.rit = c.rit > 0 ? HFRX_RIT_MAX : -HFRX_RIT_MAX;
+    }
+    taskENTER_CRITICAL();
+    hf_set = c;
+    hf_new = true;
+    taskEXIT_CRITICAL();
+    return true;
+}
+
+void radio_cw_rx_changed(void)
+{
+    taskENTER_CRITICAL();
+    if (hf_set.mode == HFRX_CW) {
+        hf_new = true;
+    }
+    taskEXIT_CRITICAL();
+}
+
+hfrx_t radio_hfrx_get(void)
+{
+    taskENTER_CRITICAL();
+    hfrx_t s = hf_set;
+    taskEXIT_CRITICAL();
+    return s;
+}
+
+int radio_hfrx_err(void) { return (int)hf_err; }
+
+/* Nothing runs (from idle_enter on): FT8 does not decode (rx_pause), transmit or calibrate, the speaker is off. */
+static void idle_enter(void)
+{
+    rx_pause(true);
+    if (bkrx_active()) {
+        bkrx_stop(); /* path si-am */
+    }
+    rx_bk = false;
+    if (path_get() != PATH_SI_AM) {
+        path_set(PATH_SI_AM);
+    }
+    cal_req = false;
+    cal_band_wait = false;
+    radio_speaker(false);
+}
+
+/* The HF receiver in force (from idle); the Si4732 runs the chip's AGC. */
+static void hf_enter(void)
+{
+    hf_now.mode = 0xFFu; /* nothing tuned yet */
+    hf_new = true;
+}
+
+bool radio_cal_here(int band)
+{
+    return band >= 0 && band < NBAND_SEL && bandcal[band].valid && bandcal[band].dial == band_dial(band);
+}
+
+/* The receiver that tunes anywhere (HF, CW): the crystal's error as well as it is known, this band's calibration or
+ * another band's (each off by its own kHz's error, up to +-10 ppm), else the default. */
+static int32_t cal_crystal_ppb(void)
+{
+    const bandcal_t *c = &bandcal[cfg.band];
+    for (int b = 0; !c->valid && b < NBAND_SEL; b++) {
+        if (bandcal[b].valid) {
+            c = &bandcal[b];
+        }
+    }
+    return c->valid ? c->ppb : SI_CORR_DEFAULT;
+}
+
+/* CW on 2 m / 70 cm: the BK4829 of that band in DSB, its LO the pitch below the frequency shown (plus the RIT), so a
+ * station there is heard at the pitch (and one the pitch above the LO too: no sideband). A step within the band only
+ * moves the LO (bkrx_retune); no calibration: RX and TX are the same chip on the same crystal. */
+static void hf_apply_bk(const hfrx_t *s)
+{
+    uint32_t lo = (uint32_t)((int32_t)s->hz - cw_pitch_hz() + s->rit) / 10u * 10u;
+    bool same = bkrx_active() && hf_now.mode == HFRX_CW && hf_now.hz >= RF_VU_HZ && rf_chip(hf_now.hz) == rf_chip(lo);
+    const char *e = NULL;
+    if (!same || !bkrx_retune(lo)) {
+        si_volume(0); /* the BK4829's audio only */
+        e = bkrx_start(rf_chip(lo), lo, BKRX_DSB, BK_RX_GAIN);
+    }
+    hf_err = SI_OK;
+    hf_now = *s;
+    if (e) {
+        radio_set_state(RS_RX, e);
+        hf_now.mode = 0xFFu;
+    }
+}
+
+/* Tune the Si4732 to hf_set: a mode change powers the chip up again (SSB loads the patch, about 1 s). SSB tunes
+ * smoothly (sivfo: only the BFO, the kHz on a fixed grid), corrected by the crystal's error from calibration. */
+static void hf_apply(void)
+{
+    taskENTER_CRITICAL();
+    hfrx_t s = hf_set;
+    hf_new = false;
+    taskEXIT_CRITICAL();
+    if (s.mode == HFRX_CW && s.hz >= RF_VU_HZ) {
+        hf_apply_bk(&s);
+        return;
+    }
+    if (bkrx_active()) { /* back from 2 m / 70 cm: the Si4732 again, a full tune */
+        bkrx_stop();     /* path si-am */
+        hf_now.mode = 0xFFu;
+    }
+    si_mode_t want = s.mode == HFRX_AM ? SI_AM : SI_SSB;
+    si_err_t e = SI_OK;
+    bool up = si_mode() != want;
+    si_set_corr_ppb(cal_crystal_ppb()); /* anywhere: not radio_rx_retune's (only at its own dial) */
+    if (up) {
+        radio_speaker(false); /* the power-up clicks */
+        e = si_power_up(want);
+        if (e == SI_OK) {
+            e = si_agc_set(false, 0);
+        }
+        if (e == SI_OK) {
+            e = si_volume(SI_VOLUME);
+        }
+    } else if (hf_now.mode == 0xFFu) {
+        e = si_volume(SI_VOLUME); /* a full tune: the BK4829 (CW or FT8 on 2 m / 70 cm) left the Si4732 silent */
+    }
+    if (e == SI_OK && want == SI_AM) {
+        /* AM_CHANNEL_FILTER: 0 6 kHz, 1 4, 2 3, 3 2, 4 1, 5 1.8, 6 2.5 */
+        static const struct {
+            uint16_t hz;
+            uint8_t v;
+        } am_flt[] = {{6000, 0}, {4000, 1}, {3000, 2}, {2000, 3}, {1000, 4}, {1800, 5}, {2500, 6}};
+        uint16_t bw = hfrx_bw_hz(cfg.hf_bw, HFRX_AM);
+        for (unsigned i = 0; i < sizeof am_flt / sizeof am_flt[0]; i++) {
+            if (am_flt[i].hz == bw) {
+                e = si_set_prop(0x3102, am_flt[i].v);
+            }
+        }
+        if (e == SI_OK) {
+            e = si_tune(s.hz);
+        }
+    } else if (e == SI_OK) {
+        bool usb = s.mode != HFRX_LSB; /* CW: USB, the pitch below */
+        if (up || s.mode != hf_now.mode) {
+            si_ssb_sideband(usb); /* the next tune is a full one */
+            si_vfo.khz = 0;
+        }
+        static const uint8_t cw_bw[CWF_TYPES] = {SI_BW_500, SI_BW_1000, SI_BW_1200, SI_BW_2200, SI_BW_3000};
+        bool cw = s.mode == HFRX_CW;
+        uint16_t bw = hfrx_bw_hz(cfg.hf_bw, s.mode); /* the HF receiver's SSB filter */
+        uint8_t ssb = bw == 500 ? SI_BW_500 : bw == 1000 ? SI_BW_1000 : bw == 1200 ? SI_BW_1200
+                    : bw == 2200 ? SI_BW_2200 : bw == 4000 ? SI_BW_4000 : SI_BW_3000;
+        e = si_ssb_bw(cw ? (cfg.cw_filter < CWF_TYPES ? cw_bw[cfg.cw_filter] : SI_BW_500) : ssb);
+        int32_t fix = 0;
+        if (cw) {
+            radio_cw_fix(&fix);
+        }
+        uint32_t dial = cw ? s.hz - (uint32_t)cw_pitch_hz() + (uint32_t)fix : s.hz;
+        int32_t z = (int32_t)((int64_t)dial - (int64_t)dial * si_corr_ppb() / 1000000000);
+        si_vfo.rit = cw ? s.rit : 0; /* receive only: the CW key stays on s.hz */
+        bool full = sivfo_set(&si_vfo, z) || up;
+        /* USB and LSB alike: the chip's zero-beat is kHz * 1000 - BFO (measured with a carrier, 2026-12-20) */
+        if (e == SI_OK) {
+            e = si_ssb_set(si_vfo.khz, si_vfo.bfo, full);
+        }
+        if (e != SI_OK) {
+            si_vfo.khz = 0;
+        }
+    }
+    hf_err = e;
+    hf_now = s;
+    if (e != SI_OK) {
+        radio_set_state(RS_RX, si_strerror(e));
+        hf_now.mode = 0xFFu;
+    }
+}
+
+/* ---- the CW receiver's calibration (`cw cal`, Side 1 long in the CW app); CW keying: src/apps/cw/cwtx.c ---- */
+static volatile bool cwcal_req;
+/* the CW receiver's error measured by radio_cw_calibrate near cw_fix_at (Hz, added to its tuning) */
+static int32_t cw_fix_hz;
+static uint32_t cw_fix_at;
+#define CW_FIX_SPAN_HZ 10000u /* the correction holds this far from where it was measured (the Si4732's kHz grid) */
+
+void radio_cw_calibrate(void) { cwcal_req = true; }
+
+bool radio_cw_fix(int32_t *hz)
+{
+    uint32_t h = hf_set.hz;
+    bool ok = cw_fix_at && (h > cw_fix_at ? h - cw_fix_at : cw_fix_at - h) <= CW_FIX_SPAN_HZ;
+    *hz = ok ? cw_fix_hz : 0;
+    return ok;
+}
+
+hfrx_t radio_hf_now(void) { return hf_now; }
+
+void radio_hf_retune(void)
+{
+    hf_now.mode = 0xFFu; /* a full tune (after our TX) */
+    hf_new = true;
+}
+
+uint32_t radio_halts(void) { return halt_epoch; }
+
+void radio_si_mute(bool mute) { si_volume(mute ? 0u : SI_VOLUME); }
+
+/* Coarse calibration of the CW receiver against our own transmitter: a calibration key (PA at a low drive, short)
+ * CAL_OFFSET_HZ above where the receiver's zero-beat should be, heard by the Si4732 through the full 3 kHz filter;
+ * what it hears off is added to the tuning near this frequency (cw_fix_hz). */
+static int32_t cal_key_err_mhz(uint32_t fref, const char *what, int rep, uint32_t *held_ms);
+static int cal_keys(uint32_t fref, const char *what, int rep, int32_t errs[CAL_REPS], int32_t *median);
+static void cw_calibrate(void)
+{
+    uint32_t zb = hf_now.hz - (uint32_t)cw_pitch_hz() + (uint32_t)(int32_t)hf_now.rit; /* the intended zero-beat */
+    uint32_t fref = (zb + CAL_OFFSET_HZ + 5u) / 10u * 10u;
+    int32_t off_mhz = ((int32_t)fref - (int32_t)(zb + CAL_OFFSET_HZ)) * 1000;
+    if (hf_now.mode != HFRX_CW || fref < QRG_TX_MIN_HZ || fref + 100u > QRG_MAX_HZ) {
+        radio_set_state(RS_RX, "Calibration: 18-30 MHz only");
+        return;
+    }
+    if (txleak_pause_left_ms() > 0u) {
+        radio_set_state(RS_RX, "Calibration: wait after TX");
+        return;
+    }
+    radio_set_state(RS_CAL, NULL);
+    radio_speaker(false);
+    si_ssb_bw(SI_BW_3000);
+    if (cal_drive >= 0 && path_set(PATH_HF) != PATH_OK) {
+        radio_set_state(RS_RX, "calibration: relay");
+        hf_new = true;
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(300)); /* the filter and the relay settle */
+    int32_t ev[CAL_REPS], m;
+    int good = cal_keys(fref, "cw", 0, ev, &m);
+    path_set(PATH_SI_AM);
+    if (good >= 2) { /* a CW correction: two of three heard will do */
+        m -= off_mhz;
+        cw_fix_hz = (cw_fix_at ? cw_fix_hz : 0) + (m + (m >= 0 ? 500 : -500)) / 1000;
+        cw_fix_hz = cw_fix_hz > 2000 ? 2000 : cw_fix_hz < -2000 ? -2000 : cw_fix_hz;
+        cw_fix_at = hf_now.hz;
+        radio_clear_state(RS_RX);
+        if (cfg.uart_log) {
+            console_printf("C cw fix %+ld Hz at %lu\r\n", (long)cw_fix_hz, (unsigned long)cw_fix_at);
+        }
+    } else {
+        radio_set_state(RS_RX, "calibration: no tone");
+    }
+    hf_now.mode = 0xFFu; /* tune again with the filter and the correction */
+    hf_new = true;
+}
+
+/* FT8 / FT4 / WSPR (from idle): the Si4732 in USB on the band's dial, decoding again from the next slot; calibrated
+ * first if the band has no correction yet (automatic calibration on). */
+static void ftx_enter(void)
+{
+    if (band_req >= 0) {
+        cfg.band = (uint8_t)band_req;
+        band_req = -1;
+    }
+    if (si_mode() != SI_SSB) {
+        si_err_t e = si_power_up(SI_SSB);
+        if (e != SI_OK) {
+            radio_set_state(RS_RX, si_strerror(e));
+        }
+    }
+    si_err_t e = si_ssb_bw(SI_BW_3000); /* FT8 / FT4 / WSPR: the full width, not the CW filter */
+    if (e != SI_OK) {
+        radio_set_state(RS_RX, si_strerror(e));
+    }
+    si_ssb_sideband(true);
+    pilot_reset();
+    radio_rx_retune();
+    rx_pause(false);
+    cal_req = cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band) && band_dial(cfg.band) >= QRG_TX_MIN_HZ &&
+              band_dial(cfg.band) < RF_VU_HZ;
+}
 
 bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms)
 {
@@ -264,8 +609,14 @@ bool radio_call(radio_fn_t fn, void *arg, uint32_t timeout_ms)
     call_arg = arg;
     call_fn = fn;
     xTaskNotifyGive(radio_task_h);
-    if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(timeout_ms))) {
-        return false;
+    /* the caller's other notifications (the console's UART) also wake it: done only when call_fn is cleared */
+    TickType_t t0 = xTaskGetTickCount(), lim = pdMS_TO_TICKS(timeout_ms);
+    while (call_fn) {
+        TickType_t used = xTaskGetTickCount() - t0;
+        if (used >= lim) {
+            return false;
+        }
+        ulTaskNotifyTake(pdTRUE, lim - used);
     }
     return true;
 }
@@ -275,7 +626,7 @@ void radio_rx_retune(void)
     rx_applied = cfg.rx;
     if (rx_wants_bk()) {
         /* path hf (as for TX: no relay switching between RX and TX); the Si4732 silent */
-        const char *e = bkrx_start(BK_RX_CHIP, band_dial(cfg.band), BKRX_DSB, BK_RX_GAIN);
+        const char *e = bkrx_start(rf_chip(band_dial(cfg.band)), band_dial(cfg.band), BKRX_DSB, BK_RX_GAIN);
         rx_bk = e == NULL;
         if (rx_bk) {
             return;
@@ -287,13 +638,10 @@ void radio_rx_retune(void)
         bkrx_stop(); /* path si-am */
     }
     radio_rx_path();
-    const bandcal_t *c = &bandcal[cfg.band];
-    for (int b = 0; !c->valid && b < NBAND_SEL; b++) {
-        if (bandcal[b].valid) {
-            c = &bandcal[b]; /* the crystal's error in ppb: the same on every band */
-        }
-    }
-    si_set_corr_ppb(c->valid ? c->ppb : SI_CORR_DEFAULT);
+    /* a calibration only where it was measured: borrowed by another dial it would add that kHz's error (up to
+     * +-300 Hz at 28 MHz: WSPR on 10 m heard FT8's calibration 270 Hz off, out of its 220 Hz window) */
+    si_set_corr_ppb(radio_cal_here(cfg.band) ? bandcal[cfg.band].ppb : SI_CORR_DEFAULT);
+    si_vfo.khz = 0; /* a plain tune: the smooth tuning starts again */
     si_tune(band_dial(cfg.band));
     agc_apply(); /* a tune may restart the chip's AGC; sets the volume */
 }
@@ -310,9 +658,73 @@ void radio_tx_end(void)
     rx_tx_hold(false, 0);
 }
 
+/* ---- the TX gate (radio_app.h) ---- */
+static char tx_why[48];  /* the last refusal: radio_rs.err points here (one gate, in the radio task) */
+static bool tx_held_rx; /* radio_tx_open held the receiver */
+
+static const char *tx_refuse(const radio_tx_t *t, const char *what)
+{
+    snprintf(tx_why, sizeof tx_why, "%s: %s", t->who, what);
+    radio_set_state(RS_RX, tx_why);
+    return tx_why;
+}
+
+const char *radio_tx_open(const radio_tx_t *t, uint8_t *drive)
+{
+    *drive = 0;
+    if (!bandplan_tx_ok(t->lo, t->hi, (region_t)settings_region())) {
+        return tx_refuse(t, "TX not possible here");
+    }
+    if (txleak_pause_left_ms() > 0u) {
+        return tx_refuse(t, "wait, pause after TX");
+    }
+    uint8_t d = power_drive(cfg.power, t->hz);
+    if (!d) {
+        return tx_refuse(t, "no power value here");
+    }
+    radio_speaker(false);
+    tx_held_rx = t->audio_hz >= 0;
+    if (tx_held_rx) {
+        radio_tx_begin((uint16_t)t->audio_hz);
+    }
+    if (path_set(t->path) != PATH_OK) {
+        if (tx_held_rx) {
+            radio_tx_end();
+            tx_held_rx = false;
+        }
+        return tx_refuse(t, "relay busy, wait");
+    }
+    vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
+    xSemaphoreTake(radio_lock, portMAX_DELAY);
+    radio_rs.state = RS_TX;
+    snprintf(radio_rs.tx_text, sizeof radio_rs.tx_text, "%s", t->text);
+    radio_rs.tx_slot = utc_slot();
+    radio_rs.tx_ms = 0;
+    xSemaphoreGive(radio_lock);
+    *drive = d;
+    return NULL;
+}
+
+void radio_tx_close(uint32_t held_ms, const char *err)
+{
+    xSemaphoreTake(radio_lock, portMAX_DELAY);
+    radio_rs.tx_ms = held_ms;
+    xSemaphoreGive(radio_lock);
+    if (tx_held_rx) {
+        radio_tx_end();
+        tx_held_rx = false;
+    }
+    if (err) {
+        radio_set_state(RS_RX, err);
+    } else {
+        radio_clear_state(RS_RX);
+    }
+}
+
+
 bool radio_rx_path(void)
 {
-    path_t p = rx_wants_bk() ? PATH_HF : PATH_SI_AM;
+    path_t p = rx_wants_bk() ? rf_path(band_dial(cfg.band)) : PATH_SI_AM;
     if (path_get() != p) {
         return path_set(p) == PATH_OK;
     }
@@ -345,8 +757,7 @@ static bool radio_init(void)
         radio_set_state(RS_ERROR, si_strerror(e));
         return false;
     }
-    radio_rx_retune();
-    return true;
+    return true; /* not tuned: nothing runs until an app starts (radio_mode) */
 }
 
 /* ---- pilot (test): the Si4732's oscillator drifts tens of Hz after our own TX (agent-docs/si4732-drift-after-tx.md).
@@ -412,7 +823,8 @@ static void pilot_step(int32_t slot, uint32_t pos)
         return;
     }
     bool tx_here;
-    if (ft8radio_sending(slot, &tx_here) && tx_here) {
+    const radio_client_t *c = clients[RM_FTX];
+    if (c && c->sending && c->sending(slot, &tx_here) && tx_here) {
         return;
     }
     uint32_t dial = band_dial(cfg.band);
@@ -467,6 +879,59 @@ static int cmp_i32(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
+/* One calibration key: BK4829 chip 1 at fref with FT8 tone CAL_M (cal_drive), the Si4732 measures the tone.
+ * Returns the tone heard minus the one expected (mHz; + = the Si's zero-beat is below), or INT32_MIN when the key
+ * failed (logged) or no tone was found. *held_ms: how long it was keyed. The caller sets the path and waits out the
+ * pause after the previous key. */
+static int32_t cal_key_err_mhz(uint32_t fref, const char *what, int rep, uint32_t *held_ms)
+{
+    int32_t tone_mhz = (int32_t)(TONETX_TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
+    TickType_t t_on = xTaskGetTickCount();
+    int32_t tm = tonetx_cal_start(fref, CAL_M, cal_drive);
+    if (tm < 0) {
+        tonetx_end();
+        if (cfg.uart_log) {
+            console_printf("C key failed %ld: %s\r\n", (long)tm,
+                           tm <= -100 ? txleak_strerror((txleak_err_t)(-100 - tm)) : "already keyed");
+        }
+        *held_ms = 0;
+        return INT32_MIN;
+    }
+    vTaskDelay(pdMS_TO_TICKS(CAL_SETTLE_MS));
+    uint32_t f = rx_measure_tone(CAL_OFFSET_HZ - 300u, CAL_OFFSET_HZ + 400u, CAL_ROWS);
+    tonetx_end();
+    *held_ms = (uint32_t)((xTaskGetTickCount() - t_on) * portTICK_PERIOD_MS);
+    if (cfg.uart_log) {
+        console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", what, rep, (unsigned long)f, (int)(rx_meas_std * 100.0f));
+    }
+    /* expected: CAL_OFFSET_HZ + tone; heard higher = the Si's zero-beat is below the dial */
+    return f ? (int32_t)f - (int32_t)(CAL_OFFSET_HZ * 1000u) - tone_mhz : INT32_MIN;
+}
+
+/* The calibration's keys: CAL_REPS of them at fref, each after txleak's pause, the Si4732 measuring. errs[]: the
+ * errors heard (mHz, sorted), *median: the middle one (of two: their mean). Returns how many were heard, or -1 when
+ * a key failed (not keyed). Band calibration, CW calibration and the grid measurement all count with this. */
+static int cal_keys(uint32_t fref, const char *what, int rep, int32_t errs[CAL_REPS], int32_t *median)
+{
+    int good = 0;
+    for (int k = 0; k < CAL_REPS; k++) {
+        while (txleak_pause_left_ms() > 0u) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        uint32_t held = 0;
+        int32_t e = cal_key_err_mhz(fref, what, rep + k, &held);
+        if (e == INT32_MIN && !held) {
+            return -1;
+        }
+        if (e != INT32_MIN) {
+            errs[good++] = e;
+        }
+    }
+    qsort(errs, (size_t)good, sizeof errs[0], cmp_i32);
+    *median = good == 3 ? errs[1] : good == 2 ? (errs[0] + errs[1]) / 2 : good ? errs[0] : 0;
+    return good;
+}
+
 static void calibrate(int32_t slot)
 {
     int b = cfg.band;
@@ -475,7 +940,7 @@ static void calibrate(int32_t slot)
         return; /* it measures the Si4732 against our transmitter; the BK4829 is both */
     }
     if (dial < QRG_TX_MIN_HZ) {
-        return; /* receive only: the correction of another band is used (si_retune) */
+        return; /* receive only: the default correction (radio_rx_retune) */
     }
     uint32_t fref = dial + CAL_OFFSET_HZ;
     if (fref + 100u > QRG_MAX_HZ) {
@@ -485,8 +950,6 @@ static void calibrate(int32_t slot)
     /* not decoded: this slot, and the next one if the calibration runs into it */
     rx_skip_slots(slot, slot + ((utc_ms() % RX_SLOT_MS) + CAL_LONG_MS >= RX_SLOT_MS ? 1 : 0));
     int32_t err_mhz[CAL_REPS];
-    int good = 0;
-    int32_t tone_mhz = (int32_t)(FT8TX_TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
     radio_speaker(false);
     if (cal_drive >= 0 && path_set(PATH_HF) != PATH_OK) {
         radio_set_state(RS_RX, "calibration: relay");
@@ -495,46 +958,19 @@ static void calibrate(int32_t slot)
     if (cal_drive >= 0) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
-    uint32_t held_ms = 0;
-    for (int k = 0; k < CAL_REPS; k++) {
-        if (k > 0) {
-            /* txleak's pause after a key: TXLEAK_PAUSE_MS, or as long as the key was held if longer */
-            vTaskDelay(pdMS_TO_TICKS((held_ms > TXLEAK_PAUSE_MS ? held_ms : TXLEAK_PAUSE_MS) + 100u));
-        }
-        TickType_t t_on = xTaskGetTickCount();
-        int32_t tm = ft8tx_cal_start(fref, CAL_M, cal_drive);
-        if (tm < 0) {
-            ft8tx_cal_stop();
-            if (cfg.uart_log) {
-                console_printf("C key failed %ld: %s\r\n", (long)tm,
-                               tm <= -100 ? txleak_strerror((txleak_err_t)(-100 - tm)) : "already keyed");
-            }
-            break;
-        }
-        vTaskDelay(pdMS_TO_TICKS(CAL_SETTLE_MS));
-        uint32_t f = rx_measure_tone(CAL_OFFSET_HZ - 300u, CAL_OFFSET_HZ + 400u, CAL_ROWS);
-        ft8tx_cal_stop();
-        held_ms = (uint32_t)((xTaskGetTickCount() - t_on) * portTICK_PERIOD_MS);
-        if (cfg.uart_log) {
-            console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", band_name(b), k, (unsigned long)f, (int)(rx_meas_std * 100.0f));
-        }
-        if (f) {
-            /* expected: CAL_OFFSET_HZ + tone; heard higher = the Si's zero-beat is below the dial */
-            err_mhz[good++] = (int32_t)f - (int32_t)(CAL_OFFSET_HZ * 1000u) - tone_mhz;
-        }
-    }
+    int32_t e;
+    int good = cal_keys(fref, band_name(b), 0, err_mhz, &e);
     if (cal_drive >= 0) {
         radio_rx_path();
     }
-    if (good == CAL_REPS) {
-        qsort(err_mhz, (size_t)good, sizeof err_mhz[0], cmp_i32);
-        int32_t e = err_mhz[good / 2];
+    if (good == CAL_REPS) { /* a band's correction: all three heard */
         /* zero-beat low by e: the Si runs fast by e/dial more than corrected */
-        int32_t ppb_old = bandcal[b].valid ? bandcal[b].ppb : SI_CORR_DEFAULT;
+        int32_t ppb_old = si_corr_ppb(); /* the correction the key was heard with */
         int64_t resid = -(int64_t)e * 1000000 / (int64_t)dial;
         bandcal[b].ppb = (int32_t)(ppb_old + resid);
         int64_t total_hz = ((int64_t)bandcal[b].ppb - SI_CORR_DEFAULT) * dial / 1000000000; /* vs the default */
         bandcal[b].hz = (int16_t)total_hz;
+        bandcal[b].dial = dial;
         bandcal[b].valid = 1;
         pilot_reset(); /* measured with the trim in: the new correction includes it */
         bandcal[b].when_s = (uint32_t)((utc_ms() / 1000u) % 86400u);
@@ -551,6 +987,102 @@ static void calibrate(int32_t slot)
     cal_tick[b] = xTaskGetTickCount();
 }
 
+
+static void si_grid_clear(void)
+{
+    for (int i = 0; i < SIVFO_GRID_N; i++) {
+        si_grid[i] = SIVFO_UNKNOWN;
+    }
+    si_grid_ok = true;
+}
+
+int radio_si_grid(int32_t khz, int32_t *err_hz)
+{
+    if (!si_grid_ok) {
+        si_grid_clear();
+    }
+    if (khz < 0) {
+        si_grid_clear();
+        return 0;
+    }
+    int i = sivfo_grid_index(khz);
+    if (i < 0) {
+        return -1;
+    }
+    *err_hz = si_grid[i];
+    return 0;
+}
+
+/* One grid point, path hf already set: the Si4732 on grid point khz (BFO 0), a calibration key 940 Hz above. */
+static int si_grid_point(int32_t khz, int32_t *err_hz)
+{
+    int i = sivfo_grid_index(khz);
+    if (i < 0) {
+        return -1;
+    }
+    /* the dial whose zero-beat, with today's correction, is the grid point exactly (BFO 0) */
+    uint32_t hz = (uint32_t)((int64_t)khz * 1000 * 1000000000 / (1000000000 - si_corr_ppb()));
+    uint32_t fref = (hz + CAL_OFFSET_HZ + 5u) / 10u * 10u; /* the key takes 10 Hz steps */
+    int32_t off_mhz = ((int32_t)fref - (int32_t)(hz + CAL_OFFSET_HZ)) * 1000; /* expected that much higher */
+    if (fref < QRG_TX_MIN_HZ || fref + 100u > QRG_MAX_HZ ||
+        !bandplan_tx_ok(fref, fref + 100u, (region_t)settings_region())) {
+        return -3; /* the key would be outside the amateur bands we key (never CB) */
+    }
+    while (txleak_pause_left_ms() > 0u) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    si_vfo.khz = 0;
+    if (si_ssb_set(khz, 0, true) != SI_OK) {
+        return -2;
+    }
+    int32_t ev[CAL_REPS], e;
+    if (cal_keys(fref, "grid", 0, ev, &e) < 2) {
+        return -4;
+    }
+    e -= off_mhz;
+    int32_t c = (e + (e >= 0 ? 500 : -500)) / 1000;
+    if (c < -SIVFO_CORR_MAX || c > SIVFO_CORR_MAX) {
+        return -6;
+    }
+    si_grid[i] = (int16_t)c;
+    *err_hz = c;
+    return 0;
+}
+
+int radio_si_grid_learn(int32_t lo_khz, int32_t hi_khz)
+{
+    if (!si_grid_ok) {
+        si_grid_clear();
+    }
+    if (rx_bk || bk_test || radio_busy() || si_mode() != SI_SSB) {
+        return -2;
+    }
+    radio_set_state(RS_CAL, NULL);
+    radio_speaker(false);
+    if (cal_drive >= 0 && path_set(PATH_HF) != PATH_OK) { /* once for the whole range: the relay's limit */
+        radio_set_state(RS_RX, "calibration: relay");
+        return -5;
+    }
+    vTaskDelay(pdMS_TO_TICKS(20));
+    int n = 0;
+    for (int32_t k = (lo_khz + SIVFO_GRID_KHZ - 1) / SIVFO_GRID_KHZ * SIVFO_GRID_KHZ; k <= hi_khz; k += SIVFO_GRID_KHZ) {
+        rx_skip_slots(utc_slot(), utc_slot() + 1);
+        int32_t c = 0;
+        int r = si_grid_point(k, &c);
+        if (r == 0) {
+            n++;
+            console_printf("grid %ld %+ld Hz\r\n", (long)k, (long)c);
+        } else {
+            console_printf("grid %ld failed %d\r\n", (long)k, r);
+        }
+    }
+    if (cal_drive >= 0) {
+        radio_rx_path();
+    }
+    radio_rx_retune();
+    radio_clear_state(RS_RX);
+    return n;
+}
 
 /* Minutes between automatic calibrations of the band in use; 0: none. cfg.cal_auto: CAL_OFF, CAL_30 (the
  * default), CAL_START (at start and band change only), CAL_15, CAL_60. */
@@ -569,9 +1101,7 @@ static void radio_task(void *arg)
     (void)arg;
     if (radio_init()) {
         radio_set_state(RS_RX, NULL);
-        if (cfg.cal_auto != CAL_OFF) {
-            calibrate(utc_slot()); /* first thing, not waiting for a slot: nothing is sent yet */
-        }
+        idle_enter();
     }
     TickType_t rsq_tick = 0;
     for (;;) {
@@ -585,9 +1115,69 @@ static void radio_task(void *arg)
         if (radio_rs.state == RS_ERROR || radio_rs.state == RS_INIT) {
             continue;
         }
-        radio_speaker(spk_ready && !cfg.spk_off && radio_rs.state == RS_RX && !tune_on);
+        const radio_client_t *cl = clients[mode_on];
+        radio_speaker(spk_ready && radio_rs.state == RS_RX && !tune_on && mode_on != RM_IDLE &&
+                      (!cl || !cl->audio || cl->audio()));
         if (bk_test) {
             continue; /* (test) receiving on a BK4829: nothing else until it is stopped */
+        }
+        radio_mode_t mw = mode_want;
+        if (mw != mode_on) {
+            if (cl && cl->leave) {
+                cl->leave();
+            }
+            idle_enter(); /* the old one stops */
+            mode_on = mw;
+            if (mw == RM_FTX) {
+                ftx_enter();
+            } else if (mw == RM_HF) {
+                hf_enter();
+            }
+            cl = clients[mode_on];
+            if (cl && cl->enter) {
+                cl->enter();
+            }
+        }
+        if (mode_on == RM_FM) {
+            if (cl && cl->poll) {
+                cl->poll(0, 0); /* the FM app: nothing else (no FT8, calibration, tuning carrier) */
+            }
+            tune_req = false;
+            cal_req = false;
+            continue;
+        }
+        if (mode_on == RM_IDLE) {
+            tune_req = false;
+            cal_req = false;
+            continue; /* a band asked for waits (band_req): taken when FT8 / FT4 / WSPR starts */
+        }
+        if (mode_on == RM_HF) {
+            /* the HF receiver: no FT8, no band changes, calibration or tuning carrier */
+            if (hf_new) {
+                hf_apply();
+            }
+            if (cwcal_req) {
+                cwcal_req = false;
+                cw_calibrate();
+            } else if (cl && cl->poll) {
+                cl->poll(0, 0); /* the CW keyer: text, the paddle */
+            }
+            if ((TickType_t)(xTaskGetTickCount() - rsq_tick) >= pdMS_TO_TICKS(250)) {
+                rsq_tick = xTaskGetTickCount();
+                si_rsq_t q;
+                if (bkrx_active()) { /* CW on 2 m / 70 cm */
+                    bk_status_t st = bk_status(bkrx_chip());
+                    int dbuv = st.rssi_half_dbm / 2 + 107; /* dBm + 107 */
+                    radio_rs.rssi = (uint8_t)(dbuv < 0 ? 0 : dbuv > 255 ? 255 : dbuv);
+                    radio_rs.rx_snr = 0;
+                } else if (si_rsq(&q) == SI_OK) {
+                    radio_rs.rssi = q.rssi;
+                    radio_rs.rx_snr = q.snr;
+                }
+            }
+            tune_req = false;
+            cal_req = false;
+            continue;
         }
         if (radio_rs.state == RS_RX && !tune_on && rx_applied != cfg.rx) {
             radio_rx_retune(); /* the receiver changed (menu, console) */
@@ -595,7 +1185,7 @@ static void radio_task(void *arg)
         if (radio_rs.state == RS_RX && !tune_on && (TickType_t)(xTaskGetTickCount() - rsq_tick) >= pdMS_TO_TICKS(1000)) {
             rsq_tick = xTaskGetTickCount();
             if (rx_bk) {
-                bk_status_t st = bk_status(BK_RX_CHIP);
+                bk_status_t st = bk_status(bkrx_chip() >= 0 ? bkrx_chip() : 1);
                 int dbuv = st.rssi_half_dbm / 2 + 107; /* dBm + 107 */
                 radio_rs.rssi = (uint8_t)(dbuv < 0 ? 0 : dbuv > 255 ? 255 : dbuv);
                 radio_rs.rx_snr = 0; /* no SNR estimate from the BK4829 */
@@ -608,6 +1198,11 @@ static void radio_task(void *arg)
             }
         }
         if (tune_req) {
+            uint32_t left = txleak_pause_left_ms();
+            if (left > 0u && left <= TXLEAK_PAUSE_MS) {
+                /* the 2 s after a calibration key: waited out (still pending: the console waits), not a refusal */
+                vTaskDelay(pdMS_TO_TICKS(left + 10u));
+            }
             tune_req = false;
             tune();
             continue;
@@ -618,7 +1213,7 @@ static void radio_task(void *arg)
             pilot_reset();
             radio_rx_retune();
             /* 10 s after the last change: someone stepping through the bands is not keyed on every one */
-            cal_band_wait = cfg.cal_auto != CAL_OFF && !bandcal[cfg.band].valid;
+            cal_band_wait = cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band) && band_dial(cfg.band) < RF_VU_HZ;
             cal_band_at = xTaskGetTickCount() + pdMS_TO_TICKS(CAL_BAND_MS);
         }
         uint64_t now = utc_ms();
@@ -627,7 +1222,13 @@ static void radio_task(void *arg)
         if (!rx_bk) {
             agc_poll(); /* the Si4732's gain */
         }
-        if (ft8radio_poll(slot, pos)) {
+        if (rx_sink_active()) {
+            /* WSPR has the audio: no FT8 / FT4 key, and no calibration (it measures on FT8's waterfall) */
+            cal_band_wait = false;
+            cal_req = false;
+            continue;
+        }
+        if (cl && cl->poll && cl->poll(slot, pos)) {
             continue; /* the FT8 app transmitted */
         }
         /* calibration. Asked for, or after a band change: now, unless we transmit (then at the start of a slot
@@ -638,19 +1239,21 @@ static void radio_task(void *arg)
             cal_band_wait = false;
             if (cal_req) {
                 cal_req = false;
-                radio_set_state(RS_RX, "calibration: Si4732 only");
+                if (band_dial(cfg.band) < RF_VU_HZ) {
+                    radio_set_state(RS_RX, "calibration: Si4732 only");
+                }
             }
         }
         if (cal_band_wait && (int32_t)(tk - cal_band_at) >= 0) {
             cal_band_wait = false;
-            cal_req = cal_req || !bandcal[cfg.band].valid;
+            cal_req = cal_req || (cfg.cal_auto != CAL_OFF && !radio_cal_here(cfg.band)); /* calauto off meanwhile: none */
         }
         uint32_t every = cal_every_min();
-        bool due = every && bandcal[cfg.band].valid && !cal_band_wait &&
+        bool due = every && radio_cal_here(cfg.band) && !cal_band_wait &&
                    (uint32_t)(tk - cal_tick[cfg.band]) > pdMS_TO_TICKS(every * 60u * 1000u);
         if (cal_req || due) {
-            bool tx_here;
-            bool sending = ft8radio_sending(slot, &tx_here);
+            bool tx_here = false;
+            bool sending = cl && cl->sending && cl->sending(slot, &tx_here);
             bool start = pos > 200u && pos < 1500u;
             if ((cal_req && !sending) || (start && !tx_here)) {
                 cal_req = false;
@@ -668,5 +1271,6 @@ void radio_start(void)
     radio_lock = xSemaphoreCreateMutex();
     radio_rs.state = RS_INIT;
     radio_rs.tx_slot = INT32_MIN;
+    hf_set = hfrx_default();
     xTaskCreate(radio_task, "radio", 640, NULL, PRIO_RADIO, &radio_task_h);
 }

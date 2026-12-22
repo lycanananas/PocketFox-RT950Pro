@@ -68,8 +68,19 @@ jobs:
           pipx install 'reuse[charset-normalizer]==6.3.0'
       - name: Licence headers (REUSE)
         run: reuse lint
+      - name: Cache libraries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .deps
+          key: deps-${{ hashFiles('tools/fetch_deps.sh') }}
+      - name: Libraries (pinned commits; the host tests build ft8_lib)
+        run: tools/fetch_deps.sh .deps
+      - name: Host tests
+        run: tests/run.sh
       - name: UI simulator builds and renders every screen
         run: sim/build.sh build-sim/out
+      - name: Screen messages fit 30 columns
+        run: python3 tools/check_text.py
       - name: Python scripts
         run: python3 -m py_compile tools/*.py
       - name: Web page scripts

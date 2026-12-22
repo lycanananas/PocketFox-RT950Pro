@@ -40,6 +40,7 @@ static volatile struct {
     uint32_t heard;   /* tick of the last good sentence */
     uint32_t fixed;   /* tick of the last fix */
     uint8_t sats;
+    uint32_t overruns; /* bytes lost: the interrupt was held off a whole byte (about 1 ms) */
 } g;
 
 static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
@@ -151,6 +152,7 @@ void USART3_IRQHandler(void)
     if (usart_flag_get(USART3, USART_ROERR_FLAG) == SET) {
         (void)usart_data_receive(USART3);
         len = 0;
+        g.overruns++;
     }
     while (usart_flag_get(USART3, USART_RDBF_FLAG) == SET) {
         char c = (char)usart_data_receive(USART3);
@@ -210,17 +212,6 @@ static void power(bool on)
     }
 }
 
-/* days since 1970-01-01 of a civil date (Gregorian) */
-static int32_t days_civil(int y, int m, int d)
-{
-    y -= m <= 2;
-    int32_t era = (y >= 0 ? y : y - 399) / 400;
-    int32_t yoe = y - era * 400;
-    int32_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    int32_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return era * 146097 + doe - 719468;
-}
-
 /* 6-character locator of a position in minutes x 10000 */
 static void locator(int32_t lat, int32_t lon, char out[7])
 {
@@ -257,7 +248,7 @@ void gps_poll(void)
     int dd = (int)(date / 10000u), mo = (int)(date / 100u % 100u), yy = (int)(date % 100u);
     /* yy < 25: a module that lost its almanac or has the week-number rollover (2006...): not a date to trust */
     if (dd >= 1 && dd <= 31 && mo >= 1 && mo <= 12 && yy >= 25) {
-        uint64_t ms = (uint64_t)days_civil(2000 + yy, mo, dd) * 86400000ull + tod + GPS_LAG_MS;
+        uint64_t ms = (uint64_t)utc_days(2000 + yy, mo, dd) * 86400000ull + tod + GPS_LAG_MS;
         int64_t diff = (int64_t)ms - (int64_t)utc_at_tick(tick);
         if (!clock_done || !utc_valid() || diff > RESET_MS || diff < -RESET_MS) {
             utc_set_at(ms, tick, UTC_SRC_GPS);
@@ -295,6 +286,7 @@ gps_status_t gps_status(void)
     s.heard = powered && fresh(g.heard, now);
     s.fix = powered && fresh(g.fixed, now);
     s.sats = g.sats;
+    s.overruns = g.overruns;
     int32_t lat = g.lat, lon = g.lon;
     bool any = g.seq != 0;
     taskEXIT_CRITICAL();

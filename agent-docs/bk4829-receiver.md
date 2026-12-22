@@ -83,6 +83,25 @@ why the BK4829 is better than the Si4732 when the opposite sideband carries no n
 - With a strong carrier the BK4829 audio shows a comb at 506 Hz and its harmonics, whatever the carrier offset.
 - Its absolute frequency error does not matter for FT8 reception (the decoder searches the whole audio band).
 
+## The band relay: 2 m and 10 m at the same time (2026-12-22)
+
+The FM app listens on 2 m (chip 0, VHF LNA select PB0) and 10 m (chip 1, HF select PE13) at once. The band relay
+gives the antenna to one side only. Measured with a steady HackRF carrier through the bench attenuators (the same
+level each time), the `fm` console status (`dbm`, chip RSSI):
+
+| Path | 2 m carrier, VFO A | 10 m carrier, VFO B |
+|---|---|---|
+| VHF only, relay released | -79 dBm | - |
+| HF only, relay energised | - | -80 dBm |
+| VHF + HF selects, relay energised | -108 dBm | -80 dBm |
+| VHF + HF selects, relay released | -79 dBm | -108 dBm (no change from no carrier) |
+| VHF + UHF, relay released (2 m + 70 cm) | -79 dBm | - |
+
+Selecting the second side costs the first nothing. The side without the relay hears through its leak, about 29 dB
+down. The no-signal floor is -112 to -115 dBm on 2 m and -102 to -109 dBm on 10 m. So 2 m + 10 m works as one
+full receiver plus one for strong local signals only. The firmware moves the relay with the selected VFO (paths
+`vhf-hf` and `hf-vhf`) and marks the other VFO *weak*.
+
 ## Open questions
 
 - Multi-bit fields (not only single bits) of the receive registers were not searched exhaustively.

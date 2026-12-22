@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workbench - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a><a href="developer.html">Developer</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>Workbench</h1>
+
+<h2 id="workbench">Workbench</h2>
+<p>The <a href="workbench.html">Workbench</a> page talks to a radio that runs PocketFox over the programming cable,
+in a desktop browser with Web Serial (Firefox 151+, Chromium-based 89+). Press <b>Connect</b> and choose the cable's
+port; with the box ticked it sets the radio's clock from the computer. Its tabs:</p>
+<table>
+  <tr><th>Tab</th><th>Does</th></tr>
+  <tr><td>Settings</td><td>Every setting of the radio's <a href="manual-settings.html">Settings</a> menu, in the same
+    groups: callsign, locator, region and power first, then FT8 / FT4 (frequency, Custom 1-4, how you call and
+    answer), CW, FM (also both VFOs: frequency, squelch, shift, sub-tones, width, step), the HF receiver's filters,
+    General, with the FT8 / FT4 receiver after FT8 / FT4. Only what you change is sent; <b>Save to radio</b> stores it, and the radio's answer to a
+    value it refuses is shown (for example <i>VFO B: 10m and 70cm only</i>).</td></tr>
+  <tr><td>FM memories</td><td>The 16 memories of a band (2 m, 70 cm, 10 m) as a table: frequency, shift, sub-tones,
+    width, step and name. <b>Save</b> writes a row, <b>Delete</b> deletes it, an empty row with a frequency is a new
+    memory. <b>Download CSV</b> saves all three bands to a file; <b>Upload CSV</b> writes such a file back (handy to
+    set up repeaters on the computer). A sub-tone is chosen as its kind (Off, CTCSS, DCS, DCS inverted) and then the tone. A VFO showing a memory that changed shows the new one.</td></tr>
+  <tr><td>QSO log</td><td><b>Show log</b> lists the QSOs. <b>Edit</b> changes one (call, locator, mode, frequency,
+    reports, date and time in UTC, your call and locator; the radio stores it again under the next number), <b>Delete</b> deletes it (asks
+    first), <b>Add a QSO</b> adds one with its own date and time. <b>Download ADIF</b> saves the log for a logbook
+    program; <b>Erase log</b> deletes all of it.</td></tr>
+  <tr><td>Console</td><td>The radio's text console, for testing and development: see <a href="developer.html">Developer</a>. Not needed to use the radio.</td></tr>
+</table>
+<p>Editing the FM memories and the log, and the settings of CW, FM and the HF receiver, need PocketFox 1.0.0-rc1
+or newer on the radio; with an older version the Workbench shows what that version has.</p>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

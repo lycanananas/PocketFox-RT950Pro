@@ -38,8 +38,8 @@ const char *bkrx_start(int chip, uint32_t hz, bkrx_prof_t prof, uint16_t gain12)
     if (prof >= BKRX_PROFILES || hz < 18000000u || hz > 580000000u) {
         return "bad argument";
     }
-    path_t p = chip == 0 ? PATH_VHF : hz < 64000000u ? PATH_HF : PATH_UHF;
-    if (chip == 0 && hz < 64000000u) {
+    path_t p = rf_chip_path(chip, hz);
+    if (chip == 0 && hz < RF_VU_HZ) {
         return "chip 0 has no HF path";
     }
     if (active >= 0 && active != chip) {
@@ -72,6 +72,20 @@ const char *bkrx_start(int chip, uint32_t hz, bkrx_prof_t prof, uint16_t gain12)
     modify(chip, 0x48, 0x0FFF, gain12);
     active = chip;
     return NULL;
+}
+
+bool bkrx_retune(uint32_t hz)
+{
+    if (active < 0 || rf_chip(hz) != active) {
+        return false;
+    }
+    uint32_t w = hz / 10u;
+    uint16_t pw = bk_read(active, 0x30);
+    bk_write(active, 0x38, (uint16_t)w);
+    bk_write(active, 0x39, (uint16_t)(w >> 16));
+    bk_write(active, 0x30, 0); /* the synthesizer locks again on the new frequency; the profile's registers stay */
+    bk_write(active, 0x30, pw);
+    return true;
 }
 
 void bkrx_stop(void)

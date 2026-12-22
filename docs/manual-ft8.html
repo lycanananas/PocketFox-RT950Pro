@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FT8 and FT4 - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a><a href="developer.html">Developer</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>FT8 and FT4</h1>
+<p class="lead muted">The Home tiles FT8 (key 1) and FT4 (key 2): one app, two modes.</p>
+
+<h3 id="rxscreen">Receive screen</h3>
+<div class="side"><img class="screen" src="img/screens/rx.png" alt="Receive screen"><div>
+<p>The top line shows the band, the frequency, TX when transmitting, and the clock (green: set, yellow: not set).
+Below: the signal level (its colour says how loud the band noise is), the calibration and the clock offset; a progress bar for the
+current 15-second slot; a small waterfall (while you transmit it stays dark, with one line where you send); and the list of messages, newest at the bottom, grouped by slot. Each line
+shows the signal in dB, the audio frequency and the text. Green lines are CQ calls, red ones are addressed to you,
+yellow ones are what you sent. The line above the keys says what you transmit next and when (for example
+<i>DL1ABC msg 1 in 12s</i>), or <i>TX off</i>.</p>
+<p>Everything for a QSO happens on this screen: you stay on the list while you call CQ or reply.</p>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>UP</kbd> <kbd>DOWN</kbd>, knob</td><td>Select a message.</td></tr>
+  <tr><td><kbd>OK</kbd></td><td>Reply to the selected message (see <a href="#qso">QSOs</a>).</td></tr>
+  <tr><td><kbd>*</kbd></td><td>Call CQ.</td></tr>
+  <tr><td><kbd>0</kbd></td><td>Filter: all messages / CQ calls only (messages to and from you always show).</td></tr>
+  <tr><td><kbd>RIGHT</kbd></td><td>Details of the selected message.</td></tr>
+  <tr><td><kbd>LEFT</kbd></td><td>QSO screen.</td></tr>
+  <tr><td><kbd>A/B/C</kbd></td><td>Next band (a note on the screen shows which).</td></tr>
+  <tr><td><kbd>BACK</kbd></td><td>Unselect.</td></tr>
+  <tr><td><kbd>1</kbd></td><td>Big waterfall, the cursor on your TX freq: knob, then <kbd>OK</kbd> (also on the QSO screen).</td></tr>
+  <tr><td><kbd>3</kbd></td><td>TX freq back to auto: a free spot now (also on the QSO screen).</td></tr>
+</table>
+<p>The top line also shows the battery, as a percentage or a voltage (menu <b>Battery</b>): green, yellow below
+40 %, red below 15 %.</p>
+</div></div>
+
+<h3>Message screen</h3>
+<div class="side"><img class="screen" src="img/screens/detail.png" alt="Message screen"><div>
+<p>Opened with <kbd>RIGHT</kbd> on a selected message. Time, signal, timing offset, audio and radio frequency, the
+sender's callsign and locator, distance and bearing. <kbd>OK</kbd> replies to the station (see below),
+<kbd>BACK</kbd> goes back.</p>
+</div></div>
+
+<h3>Waterfall screen</h3>
+<div class="side"><img class="screen" src="img/screens/waterfall.png" alt="Waterfall screen"><div>
+<p>Key <kbd>1</kbd> on the receive or QSO screen. The last 16 seconds, 200-3000 Hz above the dial frequency. The cyan mark is a
+free spot, the red one is where you transmit. Move the cursor with the knob (<kbd>UP</kbd>/<kbd>DOWN</kbd>
+faster); <kbd>OK</kbd> fixes your TX freq there; <kbd>BACK</kbd> goes back.</p>
+</div></div>
+
+<h3>QSO screen</h3>
+<div class="side"><img class="screen" src="img/screens/qso.png" alt="QSO screen"><div>
+<p>Opened with <kbd>LEFT</kbd> on the receive screen. The six messages of a QSO with the next one marked, the
+reports, your TX freq and slot, and the automation state. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose the next message,
+<kbd>OK</kbd> turns TX on or off, <kbd>BACK</kbd> goes back.</p>
+</div></div>
+
+<h2 id="qso">Making QSOs</h2>
+<p>A QSO is a short exchange of messages. Your radio sends one of six standard messages; on the QSO screen
+<kbd>UP</kbd>/<kbd>DOWN</kbd> choose one by hand:</p>
+<table>
+  <tr><th>No.</th><th>Example</th><th>Means</th></tr>
+  <tr><td>6</td><td><code>CQ SP9ABC JO90</code></td><td>CQ: calling anyone</td></tr>
+  <tr><td>1</td><td><code>DL1ABC SP9ABC JO90</code></td><td>Calling DL1ABC, my locator</td></tr>
+  <tr><td>2</td><td><code>DL1ABC SP9ABC -05</code></td><td>Your signal report</td></tr>
+  <tr><td>3</td><td><code>DL1ABC SP9ABC R-05</code></td><td>Got yours, here is mine</td></tr>
+  <tr><td>4</td><td><code>DL1ABC SP9ABC RR73</code></td><td>Got it, thanks, bye</td></tr>
+  <tr><td>5</td><td><code>DL1ABC SP9ABC 73</code></td><td>Bye</td></tr>
+</table>
+<p>With <b>Auto reply</b> on (the default), the radio picks the next message itself from what it receives and
+transmits in every other slot until the QSO is done. If the other station's message is decoded only after your transmission started, the radio
+changes the rest of what it is sending to the right answer (in a QSO the messages differ only near their end). <kbd>PTT</kbd> turns TX off from any screen: a transmission on the air stops at once, and a message
+waiting for its slot (the yellow line above the keys) is cancelled. Every few seconds that line itself says so (<i>PTT stops TX ; TX in 12s</i>, <i>PTT stops TX ; 7s left</i>), on every screen. <kbd>OK</kbd> on the QSO screen also turns TX
+on and off.</p>
+<div class="shots">
+  <figure><img src="img/screens/tx-stop.png" alt="The menu while transmitting: the red TX line says PTT stops TX">
+    <figcaption>Transmitting, here with the menu open: the red line says how to stop.</figcaption></figure>
+  <figure><img src="img/screens/tx-cancel.png" alt="A message waiting for its slot: the yellow line says PTT stops TX">
+    <figcaption>A message waiting for its slot: <kbd>PTT</kbd> stops it before it goes out.</figcaption></figure>
+</div>
+
+<h3>Calling CQ</h3>
+<div class="side"><img class="screen" src="img/qso.gif" alt="Animated QSO after a CQ"><div>
+<p>Press <kbd>*</kbd>. The radio calls CQ every other slot. When several stations answer in the same slot, it picks
+one by <b>Pick caller</b>: <i>best</i> (far away and strong enough to finish; stations you already worked come
+last), <i>farthest</i>, <i>strongest</i> or <i>first decoded</i>. To choose yourself, select a red line addressed to
+you and press <kbd>OK</kbd>.</p>
+<p>With <b>After QSO: call CQ again</b>, the radio goes back to CQ after each QSO that answered your CQ. If nobody
+answers, CQ continues until the <b>Idle stop</b>.</p>
+</div></div>
+
+<h3>Answering a CQ</h3>
+<p>Select a green CQ line and press <kbd>OK</kbd>. The radio sends message 1 in the other station's opposite slot
+and carries on.</p>
+<p>That slot is usually the one already running when the CQ appears on the list. The radio still transmits in it:
+it starts at once, in step with the slot, and leaves out the part of the message that is already past, as if the
+message had started on time. The other station often still decodes such a late reply; if not, the radio repeats
+the full message in your next slot. The line above the keys shows <i>now</i> or the seconds until it goes out.
+A message that is a little late (up to half a second) goes out whole.</p>
+
+<h3>Calling a station that is busy in a QSO</h3>
+<p>Select one of its messages, for example <code>DL1ABC G4ABC -09</code>, and press <kbd>OK</kbd>. The radio
+calls the station that <i>sent</i> it (G4ABC, the second callsign), not the one it was sent to. It repeats your
+call until G4ABC answers you or 6 tries pass.</p>
+
+<h3>Long and compound callsigns</h3>
+<p>Calls like <code>SP9ABC/P</code> or <code>3DA0ABC</code> fit a normal FT8 message. Longer or compound ones, like
+<code>PJ4/SP9ABC</code> or <code>SP9ABC/MM</code>, do not: FT8 then sends the long call in full in the messages
+without a report (CQ, the first call, RR73, 73) and as a short code in the ones with a report. On screen the code
+shows as the call in angle brackets, <code>&lt;PJ4/SP9ABC&gt;</code>, or as <code>&lt;...&gt;</code> while the
+radio has not yet heard that call in full. The radio does this by itself; the protocol has two limits:</p>
+<ul>
+  <li>With a long call of your own, your CQ carries no locator and no CQ type (DX, POTA...).</li>
+  <li>Two long calls can't be in one QSO.</li>
+</ul>
+
+<h3>When does it stop?</h3>
+<ul>
+  <li>The QSO ends after 73, or after your RR73 was sent twice. It is then written to the log.</li>
+  <li>The same message 6 times with no answer: TX off (or back to CQ, see above). A reply that started very late
+    (most of it left out) does not count.</li>
+  <li><b>Idle stop</b> (default 6 minutes): no key pressed and no progress in a QSO for that long.</li>
+</ul>
+
+<h2 id="freq">Bands and frequencies</h2>
+<p>The presets are the usual FT8 frequencies: 17 m 18.100, 15 m 21.074, 12 m 24.915, 10 m 28.074 MHz, and for
+receiving only 160 m 1.840, 80 m 3.573, 60 m 5.357, 40 m 7.074, 30 m 10.136, 20 m 14.074 MHz. <kbd>A/B/C</kbd> and
+the menu go through them in order of frequency.
+<b>Custom 1</b> to <b>Custom 4</b> (Settings, Custom freqs) hold dial frequencies of your own from 1.8 to 30 MHz;
+<kbd>A/B/C</kbd> and the menu go through the ones set after 10 m.</p>
+<ul>
+  <li>Below 18 MHz (the presets 160 m to 20 m, or a Custom one) the radio only receives (the transmitter and the calibration are not built for it):
+    <i>RX only below 18 MHz</i> shows on the receive screen and while you choose the frequency, and replying or
+    calling CQ there shows the same note instead of starting a QSO. The
+    receiver's frequency correction there is the radio's default one (no calibration). Reception there is
+    untested and may be weak (the receiver's input is built for 12 m and 10 m).</li>
+  <li>The radio transmits FT8 only inside the amateur bands (17, 15, 12 and 10 m, 2 m and 70 cm). Elsewhere it only
+    receives, and the screen says so.</li>
+  <li>12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and
+    measurements.</li>
+</ul>
+
+<h3 id="ft4">FT4</h3>
+<p>The Home tile <b>FT4</b> (key <kbd>2</kbd>) runs the same app in FT4: slots of 7.5 s instead of 15, messages of 5 s.
+Everything else works as in FT8: the screens, keys, calling CQ and answering, the QSO log. The presets are then the
+FT4 frequencies: 17 m 18.104, 15 m 21.140, 12 m 24.919, 10 m 28.180 MHz (receive only: 80 m 3.575, 40 m 7.0475,
+30 m 10.140, 20 m 14.080), 2 m 144.170 MHz; 160 m, 60 m and 70 cm stay on the FT8 frequency. Switching between FT8 and FT4 asks first and
+starts the waterfall empty. FT4 needs stronger signals than FT8: it decodes down to about -14 dB (FT8 about -19).
+FT4 QSOs are exported in ADIF as <code>MODE MFSK</code>, <code>SUBMODE FT4</code>.</p>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

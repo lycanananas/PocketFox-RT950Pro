@@ -3,7 +3,9 @@
 #include "dac1.h"
 #include "board.h"
 #include "txleak.h"
+#include "clock.h"
 #include "at32f403a_407_dac.h"
+#include "at32f403a_407_tmr.h"
 
 #if !POC_TXLEAK
 #error "dac1.c belongs to the TXLEAK image only"
@@ -69,6 +71,61 @@ void dac1_off(void)
         maybe_reset();
     }
     on = false;
+}
+
+#define CTRL_D1BITS  0xFFFFu    /* channel 1's half of the control register */
+#define CTRL_D1TRGEN (1u << 2)  /* trigger on; select 0: TMR6 */
+#define CTRL_D1TRI   (2u << 6)  /* triangle */
+static bool tone_on;
+
+void dac1_tone_setup(uint32_t hz, int level)
+{
+    if (!hz) {
+        dac1_tone_off();
+        return;
+    }
+    level = level < 1 ? 1 : level > 11 ? 11 : level;
+    uint32_t amp = (1u << (level + 1)) - 1u;
+    uint32_t trig = hz * 2u * amp; /* steps per second: up and down the triangle */
+    uint32_t total = (TMR_HZ + trig / 2u) / trig;
+    total = total < 2u ? 2u : total;
+    uint32_t psc = (total - 1u) / 65536u + 1u;
+    uint32_t div = (total + psc / 2u) / psc;
+    div = div < 2u ? 2u : div > 65536u ? 65536u : div;
+    pin_clr(PIN_MIC_INJ); /* never into the BK4829's microphone input */
+    on = false;
+    crm_periph_clock_enable(CRM_TMR6_PERIPH_CLOCK, TRUE);
+    tmr_counter_enable(TMR6, FALSE);
+    tmr_base_init(TMR6, div - 1u, psc - 1u);
+    tmr_primary_mode_select(TMR6, TMR_PRIMARY_SEL_OVERFLOW);
+    pin_analog(PIN(GPIOA, 4));
+    clock_on();
+    DAC->d1dth12r = 2048u - (amp + 1u) / 2u; /* the triangle's base: centred, its top at most 4095 (full scale) */
+    DAC->ctrl = (DAC->ctrl & ~CTRL_D1BITS) | CTRL_D1EN | CTRL_D1TRGEN | CTRL_D1TRI | ((uint32_t)level << 8);
+    check_d2();
+    tone_on = true;
+}
+
+void dac1_tone_gate(bool g)
+{
+    if (tone_on) {
+        tmr_counter_enable(TMR6, g ? TRUE : FALSE);
+    }
+}
+
+void dac1_tone_off(void)
+{
+    if (!tone_on) {
+        return;
+    }
+    tmr_counter_enable(TMR6, FALSE);
+    pin_clr(PIN_MIC_INJ);
+    if ((CRM->apb1en & DAC_RST_BIT) && !(CRM->apb1rst & DAC_RST_BIT)) {
+        DAC->ctrl &= ~CTRL_D1BITS;
+        maybe_reset();
+    }
+    crm_periph_clock_enable(CRM_TMR6_PERIPH_CLOCK, FALSE);
+    tone_on = false;
 }
 
 void dac2_pa_set(uint8_t v)

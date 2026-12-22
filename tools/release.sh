@@ -5,22 +5,24 @@
 # of everything since then, without merge conflicts). Pushing it starts .github/workflows/release.yml.
 #
 #   tools/release.sh 0.9.1          # check, show what will happen, ask, push
+#   tools/release.sh 1.0.0-rc1      # a release candidate: a GitHub pre-release, offered on the page next to the
+#                                   # latest stable release
 #
-# Before: on dev, the version in CMakeLists.txt is 0.9.1, CHANGELOG.md has "## 0.9.1 (YYYY-MM-DD)", everything is
-# committed and pushed, and CI on dev is green. See CONTRIBUTING.md.
+# Before: on dev, tools/version.sh prints the version (CMakeLists.txt: VERSION and PF_PRERELEASE), CHANGELOG.md has
+# "## <version> (YYYY-MM-DD)", everything is committed and pushed, and CI on dev is green. See CONTRIBUTING.md.
 set -e
 cd "$(dirname "$0")/.."
 v=$1
-[ -n "$v" ] || { echo "usage: tools/release.sh x.y.z"; exit 2; }
+[ -n "$v" ] || { echo "usage: tools/release.sh x.y.z[-rcN]"; exit 2; }
 die() { echo "release: $*" >&2; exit 1; }
-printf %s "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "version must be x.y.z, not '$v'"
+printf %s "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$' || die "version must be x.y.z or x.y.z-rcN, not '$v'"
 v_re=$(printf %s "$v" | sed 's/\./\\./g') # the version as a regex: dots matched literally
 
 [ "$(git rev-parse --abbrev-ref HEAD)" = dev ] || die "not on dev"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || die "uncommitted changes"
 git fetch -q origin
 [ "$(git rev-parse dev)" = "$(git rev-parse origin/dev)" ] || die "dev is not pushed (or not up to date)"
-grep -q "^project(.* VERSION $v_re " CMakeLists.txt || die "CMakeLists.txt does not say VERSION $v"
+[ "$(tools/version.sh)" = "$v" ] || die "CMakeLists.txt says $(tools/version.sh) (VERSION and PF_PRERELEASE), not $v"
 grep -Eq "^## $v_re \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" CHANGELOG.md || die "CHANGELOG.md has no dated section '## $v (YYYY-MM-DD)'"
 ! git rev-parse -q --verify "refs/tags/v$v" >/dev/null || die "tag v$v exists"
 

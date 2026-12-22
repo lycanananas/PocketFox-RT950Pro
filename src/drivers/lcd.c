@@ -3,6 +3,8 @@
 #include "lcd.h"
 #include "board.h"
 #include "clock.h"
+#include "at32f403a_407_gpio.h"
+#include "at32f403a_407_tmr.h"
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -100,7 +102,44 @@ void lcd_pixels(const uint16_t *px, uint32_t n)
 
 void lcd_end(void) { pin_set(PIN_LCD_CS); }
 
-void lcd_backlight(bool on) { pin_write(PIN_LIGHT_LCD, on); }
+/* Backlight on PC6. Full brightness: the pin held high, nothing switching. Dimmer: TMR3 channel 1 (remapped to
+ * PC6, IOMUX TMR3_GMUX_0011) as PWM at 20 kHz, above hearing, so no audio tone from the LED current. */
+#define BL_PWM_HZ 20000u
+#define BL_TOP    (TMR_HZ / BL_PWM_HZ) /* 12000 counts: 0.01 % steps */
+
+void lcd_backlight(unsigned pct)
+{
+    static bool pwm;
+    if (pct >= 100u || pct == 0u) {
+        pin_output(PIN_LIGHT_LCD, pct != 0u); /* the pin itself, the timer let go */
+        if (pwm) {
+            tmr_counter_enable(TMR3, FALSE);
+            pwm = false;
+        }
+        return;
+    }
+    if (!pwm) {
+        crm_periph_clock_enable(CRM_TMR3_PERIPH_CLOCK, TRUE);
+        crm_periph_clock_enable(CRM_IOMUX_PERIPH_CLOCK, TRUE);
+        gpio_pin_remap_config(TMR3_GMUX_0011, TRUE); /* CH1 on PC6; CH2-4 (PC7-PC9) stay plain pins */
+        tmr_counter_enable(TMR3, FALSE);
+        tmr_base_init(TMR3, BL_TOP - 1u, 0u);
+        tmr_cnt_dir_set(TMR3, TMR_COUNT_UP);
+        tmr_output_config_type o;
+        tmr_output_default_para_init(&o);
+        o.oc_mode = TMR_OUTPUT_CONTROL_PWM_MODE_A; /* high while the count is below the compare value */
+        o.oc_output_state = TRUE;
+        o.oc_polarity = TMR_OUTPUT_ACTIVE_HIGH;
+        tmr_output_channel_config(TMR3, TMR_SELECT_CHANNEL_1, &o);
+        tmr_output_channel_buffer_enable(TMR3, TMR_SELECT_CHANNEL_1, TRUE);
+    }
+    tmr_channel_value_set(TMR3, TMR_SELECT_CHANNEL_1, BL_TOP * pct / 100u);
+    if (!pwm) {
+        tmr_counter_enable(TMR3, TRUE);
+        pin_mode(PIN_LIGHT_LCD, PIN_CFG_AF_PP); /* the timer drives the pin from now */
+        pwm = true;
+    }
+}
 
 void lcd_on(bool on) { cmd(on ? DISPON : DISPOFF); }
 

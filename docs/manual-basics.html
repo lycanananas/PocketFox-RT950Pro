@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screens and keys - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a><a href="developer.html">Developer</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>Screens and keys</h1>
+<p class="lead muted" id="screens">What works the same in every app: the keys, typing text, help and the status screen.</p>
+
+<p>Press <kbd>#</kbd> on any screen for the keys of that screen. The two lines at the bottom always show the keys
+you need there. These keys work on most screens (the FM app gives the side keys its own jobs: <a href="manual-fm.html#fm">FM</a>):</p>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>PTT</kbd></td><td>Stop: a transmission on the air stops at once, a message waiting for its slot is
+    cancelled (TX off), and the tune signal stops. It never starts a transmission, except in the FM app, where it
+    is the microphone key (<a href="manual-fm.html#fm">FM</a>).</td></tr>
+  <tr><td><kbd>BACK</kbd></td><td>Back (it does not touch TX, so leaving the menu never stops a QSO).</td></tr>
+  <tr><td><kbd>OK</kbd> held</td><td>The settings of the app that runs: FT8 / FT4, CW or FM (with another app
+    running, or none: all settings). <kbd>BACK</kbd> there returns to the screen you came from.</td></tr>
+  <tr><td><kbd>V/M</kbd></td><td>Status screen (not on Home, in the menu or in FM, where it switches VFO and memory);
+    <kbd>BACK</kbd> or <kbd>V/M</kbd> returns to the screen it was opened from.</td></tr>
+  <tr><td><kbd>#</kbd></td><td>Help for the current screen (every screen, Home and the apps too).</td></tr>
+  <tr><td>Side key 1 held</td><td>Calibrate now, in FT8, FT4 and CW (when a QSO is sending: at the start of a slot it
+    does not send in).</td></tr>
+  <tr><td>Side key 2</td><td>FT8 / FT4: CQ slot, 1st (even) / 2nd (odd). A CQ being called moves to the other slot at once; the
+    choice stays as the <b>CQ slot</b> setting. In a QSO the slot follows the other station and does not change. CW:
+    the messages; FM: the squelch.</td></tr>
+</table>
+<p>A short press of <kbd>OK</kbd> acts when you let go of the key, so holding it for the menu never does
+anything else. What the number keys do depends on the screen; <kbd>#</kbd> shows it.</p>
+<p>The LED is green while receiving and red while transmitting.</p>
+
+<h3 id="typing">Typing text</h3>
+<p>Every text field (callsign, locator, a Custom frequency, an FM memory's name) is typed the same way. The
+underlined character is where the cursor is.</p>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>0</kbd>-<kbd>9</kbd></td><td>Letters as on a phone: each key gives its letters in turn, pressed again
+    within a second (<kbd>2</kbd> A B C 2, <kbd>7</kbd> P Q R S 7, <kbd>1</kbd> 1 - / ., <kbd>0</kbd> space 0). Only
+    what the field takes is offered: a callsign has no space, <kbd>-</kbd> or <kbd>.</kbd>, a frequency only digits
+    (each press a new digit). Another key, or <kbd>RIGHT</kbd>, keeps the letter (two letters on one key:
+    <kbd>2</kbd> <kbd>RIGHT</kbd> <kbd>2</kbd> is AA). A letter replaces the one under the cursor.</td></tr>
+  <tr><td>Knob, <kbd>UP</kbd>/<kbd>DOWN</kbd></td><td>Step the character under the cursor through all the field
+    takes.</td></tr>
+  <tr><td><kbd>LEFT</kbd>/<kbd>RIGHT</kbd></td><td>Move the cursor.</td></tr>
+  <tr><td><kbd>*</kbd></td><td>Delete the character before the cursor (a Custom frequency and the clock keep their
+    digits in place: <kbd>*</kbd> moves back one).</td></tr>
+  <tr><td><kbd>OK</kbd> / <kbd>BACK</kbd></td><td>Done / cancel. A callsign, locator or Custom frequency changes only
+    on <kbd>OK</kbd>; <kbd>BACK</kbd> leaves the old one.</td></tr>
+</table>
+<p>A locator has 4 or 6 characters (JO90 or JO90AB); FT8 and FT4 messages carry its first 4. A field opens with the
+cursor after the text (a Custom frequency: on its first digit). Example: SP9ABC is
+<kbd>7</kbd><kbd>7</kbd><kbd>7</kbd><kbd>7</kbd> <kbd>RIGHT</kbd> <kbd>7</kbd> <kbd>9</kbd><kbd>9</kbd><kbd>9</kbd><kbd>9</kbd><kbd>9</kbd>
+<kbd>2</kbd> <kbd>RIGHT</kbd> <kbd>2</kbd><kbd>2</kbd> <kbd>RIGHT</kbd> <kbd>2</kbd><kbd>2</kbd><kbd>2</kbd>.</p>
+
+<h3 id="status">Status screen</h3>
+<div class="side"><img class="screen" src="img/screens/status.png" alt="Status screen"><div>
+<p><kbd>V/M</kbd> opens it from any screen except the menu and the Clock screen; <kbd>V/M</kbd> or
+<kbd>BACK</kbd> goes back to the receive screen. <kbd>OK</kbd> calibrates the frequency now (three short,
+low-power keys).</p>
+</div></div>
+<table>
+  <tr><th>Line</th><th>What it shows</th></tr>
+  <tr><td>Frequency calibration</td><td>One line per band the radio can calibrate (17, 15, 12, 10 m, and the Custom frequency in use, or Custom 1): the
+    correction in Hz and when it was measured (UTC). <i>--</i>: not calibrated since power-on. The receive-only bands
+    below 18 MHz are not listed: they use the correction of a band above 18 MHz.</td></tr>
+  <tr><td>Clock</td><td>Set or not, and how far decoded stations are off on average (should stay within a few tenths
+    of a second).</td></tr>
+  <tr><td>Decoded</td><td>The last slot: messages decoded, of how many candidates, and how long the decoder took.</td></tr>
+  <tr><td>Signal</td><td>The signal level (see <a href="#signal">below</a>) and the audio level into the processor
+    (about 200 is right).</td></tr>
+  <tr><td>clip, gap, err, late</td><td>Audio problems since power-on: samples at the limit (too loud), lost
+    samples, read errors, slots decoded late. All should stay at or near 0.</td></tr>
+  <tr><td>TX last</td><td>When the last transmission started and how long it lasted.</td></tr>
+  <tr><td>Cal err</td><td>The three readings of the last calibration, in Hz; they should agree within a few Hz.</td></tr>
+  <tr><td>Memory</td><td>Free memory now and the lowest so far.</td></tr>
+  <tr><td>Battery</td><td>Voltage and percentage.</td></tr>
+  <tr><td>last line</td><td>The last error (a refused transmission, a calibration that heard no tone), or <i>no
+    errors</i>.</td></tr>
+</table>
+<p id="signal"><b>The signal level reads high.</b> It is the receiver chip's own reading and it is not calibrated. On the test radio it shows about &minus;45 dBm (S9+25) on
+plain band noise, where a calibrated receiver would show S3 or less. Use it to compare (antenna or none, one band
+against another, a noise source on or off), not as a real level; its colour likewise. Whether a station decodes
+depends on its own signal-to-noise ratio, which the decoded list shows.</p>
+<h3 id="help">Help</h3>
+<div class="side"><img class="screen" src="img/screens/help.png" alt="Help screen"><div>
+<p><kbd>#</kbd> shows the keys of the screen you are on, then the keys that work everywhere. <kbd>#</kbd> again goes
+back.</p>
+</div></div>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

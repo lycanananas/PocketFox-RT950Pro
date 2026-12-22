@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Developer - PocketFox</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html">Manual</a><a href="developer.html" aria-current="page">Developer</a></nav>
+</div></header>
+
+<main class="dev"><div class="wrap">
+<h1>Developer</h1>
+<p>For scripts, testing and development. Using the radio needs none of this: the <a href="workbench.html">Workbench</a>
+does it with buttons. Source, building and the tests: the
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro#building">README</a>,
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/CONTRIBUTING.md">CONTRIBUTING</a> and the
+<a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md">command-line tools</a>.</p>
+
+<h2 id="console">The cable console</h2>
+<p>The programming cable carries a text console on the radio's UART4 (PC10 TX, PC11 RX): 115200 baud, 8N1, lines
+ending in CR LF. Any serial terminal works, and so does the Workbench's <b>Console</b> tab. A command answers with
+its lines, then <code>OK</code> or <code>ERR &lt;reason&gt;</code>. <code>help</code> lists every command.</p>
+<p>Lines the radio sends by itself (with <code>set uart on</code>, Settings, General, Console log):
+<code>D &lt;hh:mm:ss&gt; &lt;snr&gt; &lt;dt&gt; &lt;Hz&gt; &lt;message&gt;</code> for each decode, and
+<code>S &lt;hh:mm:ss&gt; dec ...</code> with each slot's decoder figures.</p>
+<p>While the CW app runs with a paddle keyer on, PC10 and PC11 belong to the paddle and the console is off; it comes
+back when the app closes.</p>
+
+<h2 id="general">General</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>help</code></td><td>The list of commands</td></tr>
+  <tr><td><code>info</code></td><td>Firmware, clock, band, radio state</td></tr>
+  <tr><td><code>ver</code></td><td>The build, one <code>key=value</code> a line: version, commit, branch, commit date,
+    settings layout, <code>caps</code> (what this console takes, one word each: check a word, not a version number), the apps</td></tr>
+  <tr><td><code>stat</code></td><td>Receiver, TX, memory, task stacks</td></tr>
+  <tr><td><code>temp</code></td><td>MCU temperature: mV, about °C, change since the first reading</td></tr>
+  <tr><td><code>time [ms]</code></td><td>Show the clock, or set it (UTC, ms since 1970)</td></tr>
+  <tr><td><code>app [ft8|ft4|cw|fm|hf|log|settings|about|home]</code></td><td>The app running; open one as from
+    Home (a mode app starts, the one before stops)</td></tr>
+  <tr><td><code>key &lt;name&gt; [long | knob steps]</code></td><td>Press a key: <code>ok back up down left right
+    0-9 * # abc vm ptt knob</code></td></tr>
+  <tr><td><code>halt</code></td><td>TX off now</td></tr>
+  <tr><td><code>reboot</code></td><td>Restart; opens the bootloader window (flashing)</td></tr>
+  <tr><td><code>ram [96 yes]</code></td><td>RAM size (PocketFox needs 224 KB; 96: a test at the next start, then back)</td></tr>
+  <tr><td><code>sfread &lt;addr&gt; &lt;len&gt;</code></td><td>Read the SPI flash (the factory data backup; read only)</td></tr>
+  <tr><td><code>usd</code></td><td>MCU option bytes and flash protection (read only)</td></tr>
+</table>
+
+<h2 id="settings">Settings</h2>
+<p><code>get</code> prints every setting as <code>key=value</code>; <code>set &lt;name&gt; &lt;value&gt;</code>
+changes one; <code>save</code> stores them (the radio's menu saves when you leave it). A value the radio refuses
+answers <code>ERR</code> with the values it takes.</p>
+<table class="set">
+  <tr><th>Name</th><th>Values</th><th>Menu</th></tr>
+  <tr><td><code>call</code></td><td>up to 10 letters, digits and /; <code>-</code> none</td><td>Callsign</td></tr>
+  <tr><td><code>grid</code></td><td>4 or 6 characters (JO90, JO90AB); <code>-</code> none</td><td>Locator</td></tr>
+  <tr><td><code>region</code></td><td><code>1 2 3</code></td><td>Region (IARU)</td></tr>
+  <tr><td><code>power</code></td><td><code>low medium high</code></td><td>TX power</td></tr>
+  <tr><td><code>freq</code>, <code>custom1</code>-<code>custom4</code></td><td>1800-30000 kHz (TX from 18000);
+    <code>0</code>: not set (not the one in use)</td><td>FT8 Custom 1-4</td></tr>
+  <tr><td><code>txhz</code></td><td><code>0</code> (auto) or 200-2400</td><td>TX freq</td></tr>
+  <tr><td><code>cq</code></td><td><code>plain dx pota test</code></td><td>CQ type</td></tr>
+  <tr><td><code>cqslot</code></td><td><code>next 1st 2nd</code></td><td>CQ slot</td></tr>
+  <tr><td><code>pick</code></td><td><code>best farthest strongest first</code></td><td>Pick caller</td></tr>
+  <tr><td><code>autocq</code>, <code>autoseq</code></td><td><code>off on</code></td><td>After QSO, Auto reply</td></tr>
+  <tr><td><code>tot</code></td><td><code>off 2 4 6 10 15 30</code> (minutes)</td><td>Idle stop</td></tr>
+  <tr><td><code>calauto</code></td><td><code>off start 15 30 60</code></td><td>Calibration</td></tr>
+  <tr><td><code>timeauto</code></td><td><code>off on</code></td><td>Follow signals</td></tr>
+  <tr><td><code>gps</code></td><td><code>off time locator</code></td><td>GPS</td></tr>
+  <tr><td><code>light</code></td><td><code>10 25 50 75 100</code> (%)</td><td>Brightness</td></tr>
+  <tr><td><code>uart</code></td><td><code>off on</code></td><td>Console log</td></tr>
+  <tr><td><code>start</code></td><td><code>home last ft8 ft4 cw fm hfrx</code></td><td>Start app</td></tr>
+  <tr><td><code>bat</code>, <code>signal</code></td><td><code>percent volts</code>, <code>dbm s</code></td><td>Battery, Signal</td></tr>
+  <tr><td><code>agc</code></td><td><code>chip slot</code></td><td>Receiver gain</td></tr>
+  <tr><td><code>rx</code></td><td><code>si bk</code></td><td>Chip pref.: Si4732 (SSB) or BK4829 (DSB)</td></tr>
+  <tr><td><code>drift</code></td><td><code>costas line piecewise off</code></td><td>Drift fix</td></tr>
+  <tr><td><code>cwpitch</code></td><td>400-800 Hz, 10 Hz steps</td><td>CW pitch</td></tr>
+  <tr><td><code>cwfilter</code></td><td><code>500 1000 1200 2200 3000</code> Hz</td><td>CW filter</td></tr>
+  <tr><td><code>cwwpm</code>, <code>cwweight</code></td><td>5-40, 30-70 %</td><td>CW speed, weight</td></tr>
+  <tr><td><code>cwkeyer</code></td><td><code>off b a ultimatic bug straight</code></td><td>Keyer</td></tr>
+  <tr><td><code>cwswap</code></td><td><code>off on</code></td><td>Paddle swap</td></tr>
+  <tr><td><code>sidetone</code></td><td><code>off 1 2 3 4 5</code></td><td>Sidetone</td></tr>
+  <tr><td><code>cwtot</code>, <code>fmtot</code></td><td><code>30 60 120 180 300 600</code> s</td><td>CW and FM TOT</td></tr>
+  <tr><td><code>hfssb</code></td><td><code>500 1000 1200 2200 3000 4000</code> Hz</td><td>HF receiver SSB filter</td></tr>
+  <tr><td><code>hfam</code></td><td><code>1000 1800 2000 2500 3000 4000 6000</code> Hz</td><td>HF receiver AM filter</td></tr>
+</table>
+
+<h2 id="ft8">FT8 and FT4</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>band [160m..10m|2m|70cm|custom1-4]</code>, <code>band custom 27265</code></td><td>Change band; a
+    frequency of your own (kHz)</td></tr>
+  <tr><td><code>msgs [n]</code></td><td>The last n received and sent messages</td></tr>
+  <tr><td><code>qso cq</code>, <code>qso reply &lt;msg no.&gt;</code></td><td>Call CQ; answer a message</td></tr>
+  <tr><td><code>qso tx on|off</code>, <code>qso pick &lt;1-6&gt;</code>, <code>qso clear</code>,
+    <code>qso hz &lt;Hz&gt;</code></td><td>TX on or off, the next message, end the QSO, the TX audio frequency</td></tr>
+  <tr><td><code>cal now</code></td><td>Calibrate the receiver now (18-30 MHz)</td></tr>
+  <tr><td><code>agc</code></td><td>Receiver gain state</td></tr>
+  <tr><td><code>tune on|off</code></td><td>Tune signal: a steady carrier for an antenna tuner (30 s at most)</td></tr>
+</table>
+
+<h2 id="cw">CW</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>cw</code></td><td>State and decoded text</td></tr>
+  <tr><td><code>cw send &lt;text&gt;</code></td><td>Send text (prosigns as <code>&lt;AR&gt;</code>,
+    <code>&lt;SK&gt;</code>)</td></tr>
+  <tr><td><code>cw wpm &lt;n&gt;</code>, <code>cw weight &lt;n&gt;</code></td><td>Keyer speed and weight</td></tr>
+  <tr><td><code>cw rit &lt;Hz&gt;</code></td><td>Receive offset</td></tr>
+  <tr><td><code>cw cal</code>, <code>cw clear</code></td><td>Calibrate (18-30 MHz); clear the decoded text</td></tr>
+  <tr><td><code>hf &lt;Hz&gt; cw</code></td><td>Tune the CW app</td></tr>
+</table>
+
+<h2 id="fm">FM</h2>
+<p>Tones: <code>off</code>, a CTCSS tone in Hz (<code>88.5</code>), or a DCS code: <code>D023N</code> (normal),
+<code>D023I</code> (inverted). Frequencies and shifts in Hz.</p>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>fm</code></td><td>State: both VFOs (<code>dbm</code>, <code>open</code>, <code>ant</code>; <code>weak 1</code>: 2 m + 10 m, the VFO not selected hears through the relay, ~30 dB lower), squelch, mic, TX</td></tr>
+  <tr><td><code>fm a|b &lt;Hz&gt;</code></td><td>A VFO's frequency (VFO A 2 m, VFO B 70 cm or 10 m). Every <code>fm a|b ...</code> also selects that VFO</td></tr>
+  <tr><td><code>fm a|b active|mute|off</code></td><td>The VFO's state: heard, muted, or off</td></tr>
+  <tr><td><code>fm a|b shift &lt;Hz&gt;</code></td><td>Repeater shift (negative below; 0 simplex)</td></tr>
+  <tr><td><code>fm a|b txtone|rxtone &lt;tone&gt;</code></td><td>Sub-tones</td></tr>
+  <tr><td><code>fm a|b wide|narrow</code></td><td>25 kHz or 12.5 kHz</td></tr>
+  <tr><td><code>fm a|b squelch 0-9</code>, <code>fm squelch 0-9</code></td><td>Squelch of one VFO, of both</td></tr>
+  <tr><td><code>fm a|b step &lt;Hz&gt;</code></td><td><code>1000 2500 5000 6250 10000 12500 20000 25000</code></td></tr>
+  <tr><td><code>fm a|b power 0-2</code></td><td>TX power</td></tr>
+  <tr><td><code>fm mic 1-9</code></td><td>Microphone level</td></tr>
+  <tr><td><code>fm ptt on|off</code>, <code>fm monitor on|off</code></td><td>Transmit; open the selected VFO's squelch (the FM app running)</td></tr>
+  <tr><td><code>fm mem list [band]</code></td><td>The memories (of the selected VFO's band, or <code>2m 70cm 10m</code>):
+    <code>m &lt;n&gt; &lt;Hz&gt; shift &lt;Hz&gt; txtone &lt;t&gt; rxtone &lt;t&gt; wide|narrow step &lt;Hz&gt; &lt;name&gt;</code></td></tr>
+  <tr><td><code>fm mem store|load|del &lt;1-16&gt; [name]</code></td><td>The selected VFO into a memory; a memory into
+    it; delete one</td></tr>
+  <tr><td><code>fm mem put &lt;band&gt; &lt;n&gt; &lt;Hz&gt; &lt;shift&gt; &lt;txtone&gt; &lt;rxtone&gt;
+    wide|narrow &lt;step Hz&gt; [name]</code></td><td>Write a memory of any band, e.g.
+    <code>fm mem put 70cm 3 439100000 -7600000 88.5 off narrow 12500 RPT</code></td></tr>
+  <tr><td><code>fm mem del &lt;band&gt; &lt;n&gt;</code></td><td>Delete a memory of any band</td></tr>
+</table>
+
+<h2 id="hf">HF receiver</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>hf</code></td><td>State</td></tr>
+  <tr><td><code>hf &lt;Hz&gt; [am|usb|lsb] [step Hz]</code></td><td>Tune, e.g. <code>hf 7100000 lsb</code></td></tr>
+  <tr><td><code>hf bw &lt;Hz&gt;</code></td><td>The filter of the mode in use</td></tr>
+</table>
+
+<h2 id="log">QSO log</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>log</code></td><td>Every QSO: <code>Q &lt;no.&gt; &lt;YYYYMMDD|unknown&gt; &lt;HHMMSS|------&gt; &lt;call&gt;
+    &lt;loc|-&gt; &lt;sent|--&gt; &lt;rcvd|--&gt; &lt;MHz&gt; &lt;mode&gt; &lt;my call|-&gt; &lt;my loc|-&gt;</code></td></tr>
+  <tr><td><code>log adif</code></td><td>The log as ADIF</td></tr>
+  <tr><td><code>log add &lt;call&gt; &lt;mode&gt; &lt;kHz&gt; [sent] [rcvd] [loc]</code></td><td>Add a QSO (now, UTC),
+    e.g. <code>log add G4ABC cw 7020 579 559 IO91</code></td></tr>
+  <tr><td><code>log edit &lt;no.&gt; &lt;field&gt; &lt;value&gt; ...</code></td><td>Change a QSO; fields <code>call loc
+    mode khz sent rcvd mycall myloc</code>, <code>time &lt;YYYYMMDD&gt; &lt;HHMM[SS]&gt;</code>, <code>time -</code>
+    (unknown). The QSO is stored again under the next number.</td></tr>
+  <tr><td><code>log del &lt;no.&gt;</code>, <code>log clear yes</code></td><td>Delete one QSO; erase the log</td></tr>
+</table>
+
+<h2 id="test">Test commands</h2>
+<p>For development and measurements; they may change or go away between versions, and some leave the radio in an
+unusual state until a restart: <code>budget</code>, <code>dectune</code>, <code>wfosr</code>, <code>busy</code>,
+<code>wf</code>, <code>kscan</code>, <code>ui</code>, <code>tone</code>, <code>siv</code>, <code>sigrid</code>,
+<code>siprop</code>, <code>pilot</code>, <code>bkrx</code>, <code>bkreg</code>, <code>bkst</code>,
+<code>agc &lt;index&gt;</code>, <code>cal mode</code>, <code>wspr</code>. <code>help</code> describes each.</p>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+</body>
+</html>

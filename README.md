@@ -5,8 +5,9 @@
 
 <p align="center"><img src="docs/img/logo.png" alt="PocketFox logo" width="128"></p>
 
-A stand-alone FT8 firmware for the RT-950 Pro handheld. It works without a computer: the radio receives, decodes,
-shows the band and holds QSOs on its own display, from its own keys.
+A stand-alone firmware for the RT-950 Pro handheld: FT8 and FT4, CW, FM and an HF receiver, with
+a QSO log. It works without a computer: the radio receives, decodes, shows the band and holds QSOs on its own
+display, from its own keys. The apps start from a Home screen of tiles.
 
 By **Adrian Grzeca, SQ5FOX** (Lycanananas), vibed with Claude.
 
@@ -24,12 +25,12 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
   decoded on the radio's MCU, an AT32F403A at 240 MHz with 224 KB of RAM. The decoder is based on ft8_lib and works
   over a 6-bit waterfall. The Si4732's frequency drifts after each of our own transmissions; the drift is measured from
   the sync patterns of all FT8 signals in the slot and taken out before decoding, then refined on the stations
-  already decoded (menu *Advanced, Drift fix*).
-- **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory HF power table (High is
-  full power), FT8 inside the amateur bands only. The FT8 tones come from the chip's own tone generator,
+  already decoded (menu *FT8 / FT4, Receiver, Drift fix*).
+- **TX** through the BK4829's PA stage: Low / Medium / High from the radio's own factory power tables (High is
+  full power), inside the amateur bands only (17-10 m, 2 m, 70 cm). The FT8 tones come from the chip's own tone generator,
   phase-continuous and shaped (GFSK) as the protocol defines.
 - **Calibration**: the radio measures its own transmit tone with its receiver and corrects the RX/TX frequency.
-  This runs at boot, at every band change and every 30 minutes. It uses short, low-power keys (about 1 s) and works
+  This runs when FT8 or FT4 opens, at every band change and every 30 minutes. It uses short, low-power keys (about 1 s) and works
   anywhere from 18 to 30 MHz, also on frequencies where the radio does not transmit FT8.
 - **Time**: from the radio's GPS (menu *GPS*, off by default), from the Workbench or the console, and kept in step
   from the DT of decoded signals.
@@ -38,28 +39,31 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
     worked last), *farthest*, *strongest* or *first*. You can also pick a caller from the list by hand.
   - Replying to a message from someone else's QSO (`DL1ABC G4ABC -09`) calls the station that sent it (G4ABC).
   - *Auto CQ*: after a QSO that answered our CQ, the radio goes back to calling CQ.
-  - *TX watchdog*: TX turns off after 2–30 minutes (default 6) with no key press and no progress in a QSO.
+  - *Idle stop*: TX turns off after 2–30 minutes (default 6) with no key press and no progress in a QSO.
 - **Long callsigns** (`PJ4/SP9ABC`, `SP9ABC/MM`): sent in full or hashed the way the FT8 protocol defines.
 - **Tune signal**: a steady carrier for up to 30 s (menu *Tune signal*); any key stops it.
-- **Battery** level in the top line, the voltage on the Status screen.
+- **FT4** on the same bands (key `2` on Home), **CW** (keyer, paddle, messages, decoder, RIT, 160-10 m receive),
+  **FM** (two VFOs receiving together: 2 m + 70 cm, or 2 m + 10 m with the other VFO weaker; CTCSS and DCS,
+  repeater shift, 16 memories per band), **HF receiver** (AM, USB, LSB, 150 kHz to 30 MHz).
+- **Battery** voltage in the top line (or percent, menu *General, Battery*), on the Status screen too.
 - **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time once the clock
   has a date (from the GPS, the Workbench, the console or the Clock screen); otherwise the time is marked unknown and
   the running number keeps the order. Download it
   as ADIF from the web tool (below), with `tools/getlog.py [port] [file.adi]`, or type `log adif` in the console.
-- **Frequency**: the FT8 frequencies of 160 to 10 m, or a custom dial frequency from 1.8 to 30 MHz. FT8 is
-  transmitted only inside the 17 / 15 / 12 / 10 m amateur bands; elsewhere the radio only receives. 12 m and 10 m work best;
+- **Frequency**: the FT8 frequencies of 160 to 10 m, 2 m and 70 cm, or up to four custom dial frequencies. FT8 is
+  transmitted only inside the 17 / 15 / 12 / 10 m, 2 m and 70 cm amateur bands; elsewhere the radio only receives. 12 m and 10 m work best;
   17 m and 15 m may work noticeably worse and still need more testing and measurements.
-- **GUI**: boot splash, band and clock header, waterfall, message list with a filter (all / CQ only, key `0`;
-  messages to and from you always show), QSO screen, detail view (distance, azimuth), menu with the callsign, locator and frequency editors, status, About, and a help screen for
-  each screen (key `#`). The LED is green on RX and red on TX.
+- **GUI**: Home with app tiles, band and clock header, waterfall, message list with a filter (all / CQ only, key
+  `0`; messages to and from you always show), QSO screen, detail view (distance, azimuth), settings (text typed as on
+  a phone), status, About, and a help screen for each screen (key `#`). The LED is green on RX and red on TX.
 - **Web pages** ([docs/](docs/), https://lycanananas.github.io/PocketFox-RT950Pro/), desktop browsers with Web
-  Serial: **Install** (flasher, and a backup of the radio's factory data from its SPI flash) and **Workbench** (QSO
-  log as ADIF, settings, console). With a manual that shows
-  every screen.
+  Serial: **Install** (the stable release or the release candidate, a backup of the radio's factory data from its
+  SPI flash, the memory tool) and **Workbench** (every setting, the FM memories with CSV, the QSO log: edit, add,
+  ADIF; console). With a manual, a page per app, that shows every screen.
 - **Debug console** on the programming cable (115200 8N1). Type `help` for the command list, `get` for all settings.
 
-**Status: beta (0.9.2).** See [CHANGELOG.md](CHANGELOG.md). Builds carry the git commit in their version
-(`0.9.2-1a2b3c4`, `-dirty` with uncommitted changes). RX, TX, calibration and full QSOs in both directions are tested against an SDR transceiver and an
+**Status: beta.** See [CHANGELOG.md](CHANGELOG.md) for the version and what changed. Builds carry the git commit in
+their version (`1.0.0-rc1-1a2b3c4`, `-dirty` with uncommitted changes). RX, TX, calibration and full QSOs in both directions are tested against an SDR transceiver and an
 independent reference decoder.
 
 ## Measured on the bench
@@ -90,17 +94,17 @@ that does SSB only with a patch, and its frequency jitter (about 1 Hz rms) costs
 Heat. Transmitting warms the radio, and the Si4732 receiver takes its frequency from a small clock crystal that
 moves with temperature. In the 20 seconds after one of our transmissions the receiver drifts by up to about 30 Hz
 (up to 2-3 Hz per second), which smears each FT8 tone into its neighbours, and it takes over a minute to settle.
-The decoder measures this drift from the stations in the slot and takes it out before decoding (menu *Advanced,
-Drift fix*). After the first decodes, what is left of the drift is measured again on those stations' own tones
+The decoder measures this drift from the stations in the slot and takes it out before decoding (menu *FT8 / FT4,
+Receiver, Drift fix*). After the first decodes, what is left of the drift is measured again on those stations' own tones
 and taken out before a second search. In bench tests (a test signal of 10 stations a slot, from +12 to -12 dB)
 about 96 % of the stations are decoded in the slot after our CQ, against about 98 % without a transmission before
 it; the weakest ones still lose a little more there (85 % against 95 %).
 
-**Why only HF, and not 2 m and 70 cm?**
-FT8 is received with the Si4732, not with the radio's BK4829 chips, and the Si4732 does not tune 2 m or 70 cm: it
-covers HF only, up to 30 MHz. The radio's own 2 m and 70 cm receivers are the BK4829s, and this firmware does not
-receive FT8 through them.
-They could, but PocketFox stays on HF: the BK4829 transmitter's spurious signals, measured on HF, are not risked on 2 m and 70 cm.
+**Does it work on 2 m and 70 cm?**
+Yes, from 1.0.0-rc1. On HF the Si4732 receives FT8 (single sideband). It does not tune 2 m or 70 cm, so there the
+radio's BK4829 chips receive and transmit. They receive both sidebands, so the band noise counts twice (about 3 dB
+worse than a single-sideband receiver). The transmitter's harmonics were measured 60-73 dB down
+(agent-docs/vhf-uhf-tx-spectrum.md).
 
 **Why does the signal level read so high?**
 The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about −45 dBm (S9+25) on plain band noise, where a calibrated
@@ -203,13 +207,15 @@ browser with Web Serial (Firefox 151+ or Chromium-based 89+).
 The image is loaded by the radio's own bootloader, which stays untouched. Nothing in this firmware writes the radio's
 calibration data. The SPI flash is only read. The only MCU option byte it changes is the RAM size (EOPB0,
 96 KB or 224 KB): to 224 KB at the first start, back to 96 KB from the memory tool; read protection and the other
-option bytes stay as they are. Settings are kept in the last 2 KB of the MCU's internal flash (0x080FF800) and the
-QSO log just below it (0x080F8000–0x080FF7FF); both survive firmware updates. A counter of RAM size tries uses
+option bytes stay as they are. Settings are kept in the last 2 KB of the MCU's internal flash (0x080FF800), the
+QSO log just below it (0x080F8000–0x080FF7FF) and the FM memories below that (0x080F7800–0x080F7FFF); they survive
+firmware updates (a development version may reset the settings once when their layout changes). A counter of RAM size tries uses
 0x080EF800–0x080EFFFF. The program stays below 0x080EF800.
 
-You need an amateur radio licence to transmit. The firmware transmits FT8 only inside the 17 / 15 / 12 / 10 m amateur
-bands, with limits on key time (an FT8 message, or a tune signal of at most 30 s, then at least as long a pause).
-Calibration keys last about 1 s at low drive.
+You need an amateur radio licence to transmit. The firmware transmits only inside the amateur bands it keys (17 /
+15 / 12 / 10 m, 2 m, 70 cm; never CB), with a limit per mode: an FT8 message 15 s, FT4 7 s, the tune signal 30 s,
+CW and FM a TOT set in the menu (30 s to 10 minutes). Calibration keys last about 1 s at low drive, with 2 s off
+after each.
 
 ## Layout
 
@@ -220,22 +226,24 @@ Calibration keys last about 1 s at low drive.
 | `src/platform/` | start-up, clocks, board pins, RAM size (224 KB), faults |
 | `src/drivers/` | chips and peripherals: Si4732, BK4829, RF relays, display, keys, ADC capture, GPS, battery, SPI flash |
 | `src/radio/` | the radio itself: band, receiver tuning, calibration, keying the transmitter |
-| `src/apps/ft8/` | the FT8 app: waterfall and decoder, encoder and tones, QSO sequencing, QSO log |
-| `src/ui/`, `src/console/` | the GUI, the cable console |
-| `src/core/` | `main.c`, settings, bands, clock |
+| `src/services/` | system services: the QSO log (`qlog/`), the cable console (`console/`) |
+| `src/apps/ftx/` | the FT8 / FT4 app: waterfall and decoder, encoder and tones, QSO sequencing |
+| `src/apps/wspr/`, `src/apps/cw/`, `src/apps/fm/`, `src/apps/hfrx/` | the WSPR receiver, the CW app (keyer and decoder), the FM app (tones, memories), the HF receiver app; each app's start / stop in `<name>app.c` |
+| `src/ui/` | the GUI: `ui.c` the frame, FT8 / FT4, menus and Home; each app's screen in `ui_<app>.c` (`ui_int.h`) |
+| `src/core/` | `main.c`, settings, bands, clock, the apps' list (`apps.c`, `appops.c`) |
 | `src/memtool/` | the memory tool (a separate image) |
 
 | Path | Contents |
 |---|---|
-| `src/apps/ft8/rx.c` | audio stream, waterfall, slot timing, decode task |
-| `src/apps/ft8/ft8dec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
-| `src/radio/radio.c`, `src/radio/radio_app.h` | radio task: band, receiver, calibration, tune signal; what it offers an app |
-| `src/apps/ft8/ft8radio.c` | the FT8 app's transmitter in the radio task: slot timing, late start, swap |
-| `src/apps/ft8/qso.c` | QSO sequencing, caller pick, auto CQ, TX watchdog |
-| `src/apps/ft8/qlog.c` | QSO log in flash |
-| `src/apps/ft8/ft8tx.c`, `src/radio/txleak.c` | FT8 tone generation, BK4829 keying and PA path |
+| `src/apps/ftx/rx.c`, `src/apps/ftx/ftxdecode.c` | audio stream, waterfall, slot timing (the audio service); the FT8 / FT4 decode task and messages |
+| `src/apps/ftx/ftxdec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
+| `src/radio/radio.c`, `src/radio/radio_app.h` | radio task: band, receiver, calibration, tune signal, the TX gate; what it offers an app (the apps it runs are its clients) |
+| `src/apps/ftx/ftxradio.c` | the FT8 / FT4 app's transmitter in the radio task: slot timing, late start, swap |
+| `src/apps/ftx/qso.c` | QSO sequencing, caller pick, auto CQ, idle stop |
+| `src/services/qlog/qlog.c` | the QSO log service, in flash |
+| `src/apps/ftx/ftxtx.c`, `src/radio/tonetx.c`, `src/radio/txleak.c` | FT8 / FT4 tone generation, the tone keying (also calibration and tune), BK4829 keying and PA path |
 | `src/ui/ui.c`, `src/drivers/lcd.c`, `src/drivers/keys.c` | GUI, ST7789 display, keypad and encoder |
-| `src/console/cmd.c` | debug console |
+| `src/services/console/cmd.c` | debug console |
 | `src/drivers/si4732.c`, `src/drivers/bk4829.c`, `src/drivers/rfpath.c`, `src/platform/board.c` | chip drivers and board support |
 | `tools/` | command-line flasher, backup and log download, image packer, SSB patch tool, logo and font generators ([tools/README.md](tools/README.md)) |
 | `docs/` | the web page: Install, Workbench, manual (static HTML, CSS and JavaScript); `docs/img/screens/` from the simulator |
@@ -246,8 +254,9 @@ Calibration keys last about 1 s at low drive.
 Copyright (C) 2026 Adrian Grzeca, SQ5FOX (Lycanananas). GNU General Public License v3.0 (GPL-3.0-only), see
 [LICENSE](LICENSE).
 
-`src/apps/ft8/ft8dec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
-in at build time is MIT-licensed. The bitmap font in `src/drivers/font8x16.c` is rendered from Noto Sans Mono (SIL OFL 1.1).
+`src/apps/ftx/ftxdec.c` is a modified copy of ft8_lib's `decode.c` and keeps its MIT notice. The ft8_lib and FreeRTOS code linked
+in at build time is MIT-licensed. The bitmap font in `src/drivers/font8x16.c` is the Linux console's Terminus 8x16, bold
+(Terminus Font 4.20 by Dimitar Toshkov Zhekov, GPL-2.0-or-later, used under GPL-3.0-only).
 
 ## Notes
 

@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* PocketFox-RT950Pro: FT8 on 17/15/12/10 m. Receive through the Si4732 (USB), transmit through the BK4829's PA
- * stage. Tasks: audio (waterfall rows), decode, radio (tuning, calibration, TX), ui, keys, console, guard. */
+/* PocketFox-RT950Pro: FT8 / FT4, CW, FM, a WSPR receiver and an HF receiver. HF receive through the Si4732, 2 m /
+ * 70 cm through the BK4829s; transmit through the BK4829's PA stage. Tasks: audio (waterfall rows), decode, radio (tuning, calibration, TX), ui, keys, console, guard. */
 #include "battery.h"
 #include "app.h"
 #include "bk4829.h"
@@ -9,11 +9,15 @@
 #include "capture.h"
 #include "clock.h"
 #include "console.h"
+#include "iflash.h"
 #include "keys.h"
 #include "mem.h"
 #include "memsetup.h"
 #include "qlog.h"
 #include "qso.h"
+#include "cwtx.h"
+#include "fmradio.h"
+#include "ftxradio.h"
 #include "radio.h"
 #include "rx.h"
 #include "si4732.h"
@@ -70,9 +74,14 @@ int main(void)
     battery_init();
     power_table_load();
     settings_load();
+    iflash_init();
     qlog_init();
     qso_init();
     rx_start();
+    /* the apps the radio task runs, by radio mode */
+    radio_client_set(RM_FTX, &ftxradio_client);
+    radio_client_set(RM_HF, &cwtx_client);
+    radio_client_set(RM_FM, &fm_client);
     radio_start();
     keys_start();
     ui_start();

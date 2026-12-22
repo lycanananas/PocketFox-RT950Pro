@@ -3,9 +3,10 @@
 # Everything published comes from main, through this one workflow. A push to main does something only when the
 # commit's first line starts with:
 #   "Release x.y.z" (made by tools/release.sh): build the firmware as x.y.z, create the tag vx.y.z and the GitHub
-#                   release, then the web page with that release's firmware.
-#   "Docs update"   (procedure in AGENTS.md): only the web page, with the latest release's firmware; refused when
-#                   src/ differs from that release, so the page never describes firmware that is not released.
+#                   release, then the web page. "Release x.y.z-rcN" is a release candidate: a GitHub pre-release.
+#   "Docs update"   (procedure in AGENTS.md): only the web page; refused when src/ differs from the newest release
+#                   (a release candidate included), so the page never describes firmware that is not released.
+# The page offers the latest stable release and, when there is a newer one, the release candidate (tools/site.sh).
 # Any other commit on main is an error (job guard): main gets only these two.
 # Both build the page with the same job (site), from the release's own files, so the page and the firmware always
 # belong to the same release. The .btf has no SSB patch: the installers add it.
@@ -51,7 +52,7 @@ jobs:
           MSG: ${{ github.event.head_commit.message }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          v=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          v=$(tools/version.sh)
           [ "$(printf '%s' "$MSG" | head -1)" = "Release $v" ] || { echo "::error::commit says '$(printf '%s' "$MSG" | head -1)', CMakeLists.txt says $v"; exit 1; }
           v_re=$(printf %s "$v" | sed 's/\./\\./g')
           grep -Eq "^## $v_re \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" CHANGELOG.md || { echo "::error::CHANGELOG.md has no dated section for $v"; exit 1; }
@@ -86,7 +87,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.v.outputs.version }}
-        run: gh release create "v$V" out/* --target "$GITHUB_SHA" --title "PocketFox $V" --notes-file notes.md
+        run: |
+          pre=""
+          case "$V" in *-rc*) pre="--prerelease" ;; esac
+          gh release create "v$V" out/* --target "$GITHUB_SHA" --title "PocketFox $V" --notes-file notes.md $pre
 
   site:
     needs: firmware
@@ -100,55 +104,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Which release
-        id: rel
+      - name: "Docs update: src/ is the newest release's"
+        if: ${{ !needs.firmware.outputs.tag }}
         env:
           GH_TOKEN: ${{ github.token }}
-          NEW_TAG: ${{ needs.firmware.outputs.tag }}
         run: |
-          if [ -n "$NEW_TAG" ]; then
-            tag=$NEW_TAG # the release just made
-          else
-            tag=$(gh release view --json tagName --jq .tagName)
-            [ -n "$tag" ] || { echo "::error::no release yet"; exit 1; }
-            git fetch -q --tags
-            if ! git diff --quiet "$tag" HEAD -- src; then
-              echo "::error::src/ differs from $tag: the page would describe unreleased firmware; make a release instead"
-              git diff --stat "$tag" HEAD -- src
-              exit 1
-            fi
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - name: Web page with the release's firmware
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.rel.outputs.tag }}
-        run: |
-          v=${TAG#v}
-          f="pocketfox-rt950pro-$v.btf"
-          cp -r docs _site
-          mkdir -p _site/fw
-          gh release download "$TAG" -p "$f" -D _site/fw
-          gh release download "$TAG" -p SHA256SUMS -D /tmp
-          (cd _site/fw && grep " $f\$" /tmp/SHA256SUMS | sha256sum -c -)
+          tag=$(gh release list -L 1 --exclude-drafts --json tagName --jq '.[0].tagName')
+          [ -n "$tag" ] || { echo "::error::no release yet"; exit 1; }
           git fetch -q --tags
-          commit=$(git rev-list -n1 "$TAG" | cut -c1-7)
-          date=$(gh release view "$TAG" --json publishedAt --jq '.publishedAt[:10]')
-          sha=$(sha256sum "_site/fw/$f" | cut -d' ' -f1)
-          # the memory tool (releases from 0.9.4 on): optional
-          m="pocketfox-memtool-$v.btf"
-          memtool=""
-          if gh release download "$TAG" -p "$m" -D _site/fw 2>/dev/null; then
-            (cd _site/fw && grep " $m\$" /tmp/SHA256SUMS | sha256sum -c -)
-            msha=$(sha256sum "_site/fw/$m" | cut -d' ' -f1)
-            memtool=", \"memtool\": {\"file\": \"fw/$m\", \"size\": $(stat -c%s "_site/fw/$m"), \"sha256\": \"$msha\"}"
+          if ! git diff --quiet "$tag" HEAD -- src; then
+            echo "::error::src/ differs from $tag: the page would describe unreleased firmware; make a release instead"
+            git diff --stat "$tag" HEAD -- src
+            exit 1
           fi
-          cat > _site/release.json <<JSON
-          {"version": "$v", "tag": "$TAG", "commit": "$commit", "date": "$date",
-           "url": "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG",
-           "firmware": {"file": "fw/$f", "size": $(stat -c%s "_site/fw/$f"), "sha256": "$sha"}$memtool}
-          JSON
-          cat _site/release.json
+      - name: Web page with the releases' firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/site.sh _site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site

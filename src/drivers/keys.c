@@ -16,6 +16,9 @@
 #define SCAN_MS    10u
 #define LONG_MS    700u
 #define PER_DETENT 2
+#define SETTLE_US  10u  /* a driven row to the column read */
+#define RECOVER_US 100u /* at most, for a released row to come back up */
+#define MATRIX_KEYS ((1u << (K_VM + 1)) - 1u) /* K_0 .. K_VM */
 
 static const pin_t drive[4] = {PIN(GPIOC, 0), PIN(GPIOC, 1), PIN(GPIOC, 2), PIN(GPIOC, 3)};
 static const pin_t sense[4] = {PIN(GPIOD, 7), PIN(GPIOD, 6), PIN(GPIOD, 5), PIN(GPIOD, 4)};
@@ -81,26 +84,66 @@ static void put(uint8_t k, uint8_t kind, int8_t v)
     xQueueSend(q, &e, 0);
 }
 
-static uint32_t scan(void)
+static uint8_t cols_low(void)
 {
-    uint32_t m = 0;
+    uint8_t m = 0;
     for (int c = 0; c < 4; c++) {
         if (!pin_read(sense[c])) {
+            m |= (uint8_t)(1u << c);
+        }
+    }
+    return m;
+}
+
+/* A released row is pulled back up only through the pressed key and its column's pull-up: measured 5-8 us
+ * (2026-12-21, console kscan), longer than the old fixed 5 us, so the next rows saw the same key (3 read as 2, 3,
+ * up). Wait for the columns instead; a line still low after RECOVER_US spoils the scan. */
+static bool cols_back(uint8_t want)
+{
+    for (uint32_t us = 0; us < RECOVER_US; us++) {
+        if (cols_low() == want) {
+            return true;
+        }
+        delay_us(1);
+    }
+    return cols_low() == want;
+}
+
+/* One reading of every key into *out (1 << key_id_t). False: the matrix part is not to be trusted (a line did not
+ * recover, or two rows in one column: one key bridging, or a ghost of three); *out then holds only the PTTs and the
+ * side keys. */
+static bool scan(uint32_t *out)
+{
+    uint32_t m = 0;
+    bool ok = true;
+    uint8_t gnd = cols_low(); /* the ground row: a column shorted with no row driven */
+    for (int c = 0; c < 4; c++) {
+        if (gnd & (1u << c)) {
             m |= 1u << ground[c];
         }
     }
-    uint32_t gnd = m;
-    for (int r = 0; r < 4; r++) {
+    uint8_t seen = 0;
+    for (int r = 0; r < 4 && ok; r++) {
         pin_clr(drive[r]);
-        delay_us(5);
+        delay_us(SETTLE_US);
+        uint8_t low = (uint8_t)(cols_low() & ~gnd);
+        pin_set(drive[r]);
+        if (low & seen) {
+            ok = false;
+        }
+        seen |= low;
         for (int c = 0; c < 4; c++) {
-            if (!pin_read(sense[c]) && !(gnd & (1u << ground[c]))) {
+            if (low & (1u << c)) {
                 m |= 1u << rows[r][c];
             }
         }
-        pin_set(drive[r]);
+        if (!cols_back(gnd)) {
+            ok = false;
+        }
     }
-    delay_us(5);
+    if (!ok) {
+        m = 0;
+    }
     if (!pin_read(PIN_PTT_A) || !pin_read(PIN_PTT_B) || !pin_read(PIN_PTT_X)) {
         m |= 1u << K_PTT;
     }
@@ -110,7 +153,8 @@ static uint32_t scan(void)
     if (!pin_read(PIN_SIDE2)) {
         m |= 1u << K_SIDE2;
     }
-    return m;
+    *out = m;
+    return ok;
 }
 
 void keys_pins_init(void)
@@ -129,7 +173,42 @@ void keys_pins_init(void)
     pin_input_pullup(PIN_ENC_B);
 }
 
-uint32_t keys_raw(void) { return scan(); }
+uint32_t keys_raw(void)
+{
+    uint32_t m;
+    (void)scan(&m);
+    return m;
+}
+
+void keys_matrix(keys_matrix_t *out, uint32_t settle_us)
+{
+    vTaskSuspendAll(); /* the input task scans the same pins */
+    out->ground = cols_low();
+    for (int r = 0; r < 4; r++) {
+        pin_clr(drive[r]);
+        delay_us(settle_us);
+        out->row[r] = cols_low();
+        pin_set(drive[r]);
+        uint32_t us = 0;
+        while (cols_low() != out->ground && us < 255u) {
+            delay_us(1);
+            us++;
+        }
+        out->recover_us[r] = (uint8_t)us;
+        delay_us(settle_us);
+    }
+    for (int r = 0; r < 4; r++) {
+        pin_clr(drive[r]);
+    }
+    delay_us(settle_us);
+    out->all = cols_low();
+    for (int r = 0; r < 4; r++) {
+        pin_set(drive[r]);
+    }
+    (void)cols_back(out->ground);
+    out->ok = scan(&out->keys);
+    xTaskResumeAll();
+}
 
 static void input_task(void *arg)
 {
@@ -161,7 +240,10 @@ static void input_task(void *arg)
             continue;
         }
         t = 0;
-        uint32_t raw = scan();
+        uint32_t raw;
+        if (!scan(&raw)) {
+            raw = (stable & MATRIX_KEYS) | (raw & ~MATRIX_KEYS); /* the matrix as it was; PTT and side keys read */
+        }
         if (raw == last_raw) { /* two equal readings: debounced */
             uint32_t ch = raw ^ stable;
             for (int k = 0; k < K_COUNT; k++) {

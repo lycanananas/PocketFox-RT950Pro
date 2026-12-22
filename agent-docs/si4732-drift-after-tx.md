@@ -66,7 +66,7 @@ ramps; neither was tried.
 
 ## Drift taken out in the decoder, segments (2026-12-11; now *Drift fix: line*)
 
-The first method, kept as `set drift line`. `src/apps/ft8/dedrift.c`, before the candidate search: the slot (blocks -4..88) in 8 segments of 10 blocks (1.6 s);
+The first method, kept as `set drift line`. `src/apps/ftx/dedrift.c`, before the candidate search: the slot (blocks -4..88) in 8 segments of 10 blocks (1.6 s);
 each segment's mean spectrum on the 3.125 Hz plane, minus its moving average (33 bins), cross-correlated with the
 middle segment over +-12 bins; a straight line through the segments that correlate (normalised peak >= 0.25); if it
 moves either end of the slot by 2 bins (6.25 Hz) or more, every block is moved back by the line, in whole 3.125 Hz
@@ -168,7 +168,7 @@ LDPC runs once more (OSD still uses the first reading). Host bench:
 It made no false decodes and needed 60 % more LDPC calls. Using that reading for every candidate, rather than only
 for a retry, lost weak signals (-19 dB: 31 % to 21 %).
 
-**Tone tracking** was tried too and is not built (`FT8DEC_TRACK` in `ft8dec.c`). It read each data symbol on the
+**Tone tracking** was tried too and is not built (`FTXDEC_TRACK` in `ftxdec.c`). It read each data symbol on the
 grid shifted by -1, 0 or +1 fine bin, whichever had the strongest tones over the symbols around it. On radio dumps
 it decoded fewer messages (136 to about 129).
 

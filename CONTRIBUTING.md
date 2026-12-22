@@ -23,9 +23,17 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
 
 ## Versions
 
-- `project(... VERSION x.y.z)` in CMakeLists.txt is the version being worked on (the next release).
-- Builds from dev show `x.y.z-<commit>`, plus `-dirty` with uncommitted changes. Release builds show `x.y.z`.
-- CHANGELOG.md: every user-visible change goes under `## x.y.z (unreleased)` as it is made.
+- `project(... VERSION x.y.z)` in CMakeLists.txt is the version being worked on (the next release), and
+  `set(PF_PRERELEASE "rcN")` under it makes it a release candidate, `x.y.z-rcN` (empty: the final release).
+  `tools/version.sh` prints the result; the simulator, `tools/release.sh` and the release workflow read it there.
+- Builds from dev show `<version>-<commit>`, plus `-dirty` with uncommitted changes. Release builds show the version.
+- CHANGELOG.md: every user-visible change goes under `## <version> (unreleased)` as it is made.
+
+A **release candidate** (`1.0.0-rc1`) is released like any version: a GitHub pre-release, and the web page then
+offers it next to the latest stable release (Install: *Stable* and *Release candidate*; the memory tool from the
+newer one). The manual describes the newest release, the candidate included. When the candidate holds, clear
+`PF_PRERELEASE` (or raise it to `rc2`) and release again; a stable release newer than a candidate takes the
+candidate off the page.
 
 ## Making a release
 
@@ -33,14 +41,15 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
    features changed in this release).
 2. In CHANGELOG.md change `## x.y.z (unreleased)` to `## x.y.z (YYYY-MM-DD)` (the section must not be empty), run
    `sim/build.sh` so the screenshots in `docs/img/screens` show the new version; commit and push.
-3. `tools/release.sh x.y.z`. It checks all of the above (it renders the screens again and compares), shows what goes
+3. `tools/release.sh <version>` (`x.y.z` or `x.y.z-rcN`). It checks all of the above (it renders the screens again and compares), shows what goes
    in, asks, and pushes one commit to main.
 4. The release workflow (`.github/workflows/release.yml`) then:
    - builds the firmware as `x.y.z` with the libraries pinned in `tools/fetch_deps.sh`;
-   - creates the tag `vx.y.z` and the GitHub release: `pocketfox-rt950pro-x.y.z.btf`, `SHA256SUMS`, and the
-     CHANGELOG section as the notes;
-   - then, in its `site` job, publishes the web page with that release's firmware (`fw/`) and `release.json`, so
-     the Install page offers it and every page shows the version.
+   - creates the tag `vx.y.z` and the GitHub release (a pre-release for `-rcN`): `pocketfox-rt950pro-x.y.z.btf`,
+     `pocketfox-memtool-x.y.z.btf`, `SHA256SUMS`, and the CHANGELOG section as the notes;
+   - then, in its `site` job, publishes the web page with `tools/site.sh`: the latest stable release's and the newer
+     release candidate's firmware (`fw/`) and `release.json` (`{stable, rc}`), so the Install page offers them and
+     every page shows the versions.
 5. On dev: raise the version in CMakeLists.txt and add `## <next> (unreleased)` to CHANGELOG.md.
 
 **The first release only** (once, when main does not exist yet):
@@ -52,16 +61,16 @@ main         R 0.9.0         R 0.9.1     R 0.9.2   one commit per release, files
 
 The web page is always published from main. It changes with a release; text fixes between releases go out as a
 "Docs update" commit on main (procedure in AGENTS.md, Branches and releases). The same workflow (`release.yml`) then
-skips the firmware and runs only its `site` job: main's `docs/` with the latest release's firmware. It refuses
-when `src/` differs from that release, so the page never describes firmware that is not released; then make a
-release instead.
+skips the firmware and runs only its `site` job: main's `docs/` with the releases' firmware. It refuses
+when `src/` differs from the newest release (a release candidate included), so the page never describes firmware
+that is not released; then make a release instead.
 
 ## CI
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | push to dev, "Release x.y.z" commits on main, pull requests | firmware build (no compiler warnings allowed), UI simulator, Python and JavaScript syntax, `reuse lint` |
-| `release.yml` | push to main: "Release x.y.z" commit | release build, tag, GitHub release, then the web page (job `site`) |
+| `ci.yml` | push to dev, "Release x.y.z" commits on main, pull requests | firmware build (no compiler warnings allowed), host tests (`tests/run.sh`), UI simulator, Python and JavaScript syntax, `reuse lint` |
+| `release.yml` | push to main: "Release x.y.z" commit | release build (firmware and the memory tool `pocketfox-memtool-x.y.z.btf`), tag, GitHub release, then the web page (job `site`, which serves both) |
 | `release.yml` | push to main: "Docs update" commit | only the web page (job `site`) with the latest release's firmware; refused if `src/` changed since that release |
 | `release.yml` | push to main: any other commit | fails (job `guard`): only "Release" and "Docs update" commits belong on main |
 

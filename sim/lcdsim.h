@@ -14,7 +14,7 @@ static uint16_t fb[LCD_H][LCD_W];
 static uint16_t win_x, win_y, win_w, win_h, win_i;
 
 void lcd_init(uint16_t bg) { lcd_fill(0, 0, LCD_W, LCD_H, bg); }
-void lcd_backlight(bool on) { (void)on; }
+void lcd_backlight(unsigned pct) { (void)pct; }
 void lcd_on(bool on) { (void)on; }
 void lcd_begin(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 {

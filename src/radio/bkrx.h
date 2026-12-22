@@ -21,6 +21,9 @@ typedef enum {
 const char *bkrx_prof_name(int p);
 /* chip 0/1, hz (multiple of 10), REG_48 low 12 bits (AF gain); returns NULL or an error. Radio task only. */
 const char *bkrx_start(int chip, uint32_t hz, bkrx_prof_t prof, uint16_t gain12);
+/* The chip that receives (bkrx_start) to hz, keeping its profile: only the frequency and a relock (a knob step).
+ * false: none receives, or hz needs the other chip (then bkrx_start). Radio task only. */
+bool bkrx_retune(uint32_t hz);
 void bkrx_stop(void); /* back to the Si4732 (the caller retunes it). Radio task only. */
 bool bkrx_active(void);
 int bkrx_chip(void);

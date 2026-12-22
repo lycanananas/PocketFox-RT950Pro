@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a><a href="developer.html">Developer</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>Settings</h1>
+
+<span id="menu"></span>
+<div class="side"><img class="screen" src="img/screens/menu.png" alt="Settings menu"><div>
+<p>The <b>Settings</b> tile on Home opens all of them; <kbd>OK</kbd> held in an app opens that app's group (FT8 / FT4,
+CW; in FM the settings of the VFO in use), and <kbd>BACK</kbd> there returns to the app. <kbd>UP</kbd>/<kbd>DOWN</kbd> choose, <kbd>OK</kbd> or <kbd>RIGHT</kbd> changes,
+<kbd>LEFT</kbd> changes back, <kbd>BACK</kbd> goes back and, from the first page, leaves and saves. The line under
+the title explains the selected item. The same settings are on the Workbench's <b>Settings</b> tab.</p>
+<p>The first page has what every mode uses; the rest is in four groups: <b>FT8 / FT4</b> (with its
+<b>Receiver</b>), <b>CW</b>, <b>FM</b> (with <b>VFO A</b> and <b>VFO B</b>) and <b>General</b>.</p>
+</div></div>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Callsign</td><td></td><td>Yours. Without it the radio does not transmit.</td></tr>
+  <tr><td>Locator</td><td>e.g. JO90</td><td>Your 4-character Maidenhead locator (6 characters work too). With
+    <b>GPS</b> on <i>time+locator</i> the GPS keeps it.</td></tr>
+  <tr><td>Region</td><td>IARU 1, 2, 3</td><td>The band plan: where the radio may transmit.</td></tr>
+  <tr><td>TX power</td><td>Low, Medium, High</td><td>One for all modes (FT8, FT4, CW, FM, the tune signal):
+    the radio's own factory levels (High, full power, by default).</td></tr>
+  <tr><td>FT8 / FT4, CW, FM, General</td><td></td><td>The groups below.</td></tr>
+  <tr><td>About</td><td></td><td>Version (with the build's commit), licence, credits.</td></tr>
+</table>
+<div class="side"><img class="screen" src="img/screens/menu-ft8.png" alt="FT8 / FT4 settings"><div>
+<p><b>FT8 / FT4</b>: the frequency, and how you call and answer.</p>
+</div></div>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Frequency</td><td>160 m ... 10 m, 2 m, 70 cm, Custom 1-4</td><td>The FT8 (or FT4) frequency of a band, or one of
+    yours (the Custom ones not used are passed over). 160 m to 20 m receive only (<i>RX only below 18 MHz</i> shows).
+    2 m (144.174 MHz) and 70 cm (432.174 MHz) receive and transmit on the BK4829 chip (both sidebands: a signal
+    mirrored below the dial is heard too) and need no calibration. The radio changes over (and calibrates) when you
+    leave the menu.</td></tr>
+  <tr><td>Custom freqs</td><td></td><td>Your own dial frequencies, Custom 1 to 4 (see below).</td></tr>
+  <tr><td>TX freq</td><td>auto, 200-2400 Hz</td><td>How far above the dial frequency you transmit. Auto picks a free spot.</td></tr>
+  <tr><td>CQ type</td><td>CQ, CQ DX, CQ POTA, CQ TEST</td><td>What your CQ says.</td></tr>
+  <tr><td>CQ slot</td><td>the next one, 1st (even), 2nd (odd)</td><td>Which slot your CQ goes in. Side key 2 switches 1st / 2nd.</td></tr>
+  <tr><td>Pick caller</td><td>best, farthest, strongest, first</td><td>Who to answer when many answer your CQ.</td></tr>
+  <tr><td>After QSO</td><td>stop, call CQ again</td><td>For QSOs that answered your CQ.</td></tr>
+  <tr><td>Auto reply</td><td>on, off</td><td>Off: you choose every message yourself.</td></tr>
+  <tr><td>Idle stop</td><td>off, 2-30 min</td><td>TX stops after this long without activity.</td></tr>
+  <tr><td>Receiver</td><td></td><td>How FT8 / FT4 receive (<a href="#ftrx">below</a>).</td></tr>
+</table>
+<div class="side"><img class="screen" src="img/screens/menu-custom.png" alt="Custom frequencies"><div>
+<p><b>Custom freqs</b>: up to four dial frequencies of your own, 1800-30000 kHz, typed digit by digit (<a href="manual-basics.html#typing">Typing text</a>). None
+is set at first. <kbd>*</kbd> on one (or typing 00000) makes it <i>not used</i>; the one in use cannot be cleared:
+choose another frequency first. A frequency you type becomes the one in use when you leave the menu. Below
+18000 kHz receive only: <i>RX only below 18 MHz</i> shows.</p>
+</div></div>
+<div class="side"><img class="screen" src="img/screens/menu-cw.png" alt="CW settings"><div>
+<p><b>CW</b>: the keyer and how the <a href="manual-cw.html#cw">CW</a> app receives.</p>
+</div></div>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Speed</td><td>5-40 WPM</td><td>The keyer's and the messages' speed (20 by default).</td></tr>
+  <tr><td>Keyer</td><td>Off, Iambic B, Iambic A, Ultimatic, Bug, Straight</td><td>How the paddle keys (<a href="manual-cw.html#keyer">Keyer</a>). Off: the cable console stays on.</td></tr>
+  <tr><td>Paddle swap</td><td>normal, swapped</td><td>Swaps the dit and dah contacts (a left-handed paddle).</td></tr>
+  <tr><td>Weight</td><td>30-70 %</td><td>The dit's length against its gap: 50 % is the standard.</td></tr>
+  <tr><td>Sidetone</td><td>Off, 1-5</td><td>Your key heard from the speaker while sending; 5 (the default) is the loudest.</td></tr>
+  <tr><td>Messages</td><td></td><td>Shows the four messages side key 2 sends (your callsign in them).</td></tr>
+  <tr><td>Pitch</td><td>400-800 Hz</td><td>The tone a station on your frequency is heard at (600 by default).</td></tr>
+  <tr><td>Filter</td><td>500 Hz, 1.0, 1.2, 2.2, 3.0 kHz</td><td>The receiver's audio filter in CW (500 Hz by
+    default). The CW waterfall is as wide as the filter.</td></tr>
+  <tr><td>TOT</td><td>30 s - 10 min</td><td>The longest single transmission (1 minute by default).</td></tr>
+</table>
+<div class="side"><img class="screen" src="img/screens/menu-fm.png" alt="FM settings"><div>
+<p><b>FM</b>: <b>VFO A</b> and <b>VFO B</b>, each with its own settings, the microphone and the TOT (see <a href="manual-fm.html#fm">FM</a>).</p>
+</div></div>
+<div class="side"><img class="screen" src="img/screens/menu-fm-vfo.png" alt="FM settings of one VFO"><div>
+<p><b>VFO A</b> or <b>VFO B</b>: that VFO's channel. <kbd>OK</kbd> held on the FM screen opens the VFO in use.</p>
+</div></div>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Squelch</td><td>Open, 1-9</td><td>9 opens only for strong signals (3 by default).</td></tr>
+  <tr><td>Shift</td><td>Simplex, &plusmn; MHz</td><td>The repeater offset: TX = RX + shift.</td></tr>
+  <tr><td>Sub-tone TX</td><td>Off, CTCSS, DCS</td><td>Sent while you talk.</td></tr>
+  <tr><td>Sub-tone RX</td><td>Off, CTCSS, DCS</td><td>The squelch opens only with it.</td></tr>
+  <tr><td>Width</td><td>Narrow (12.5k), Wide (25k)</td><td>The channel width.</td></tr>
+  <tr><td>Step</td><td>1k ... 25k</td><td>The knob's step.</td></tr>
+</table>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Mic gain</td><td>1-9</td><td>The microphone level (8 by default).</td></tr>
+  <tr><td>TOT</td><td>30 s - 10 min</td><td>The longest single transmission (3 minutes by default).</td></tr>
+</table>
+<div class="side"><img class="screen" src="img/screens/menu-general.png" alt="General settings"><div>
+<p><b>General</b>: what opens at power-on, the clock, the display and the tune signal.</p>
+</div></div>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Start app</td><td>Home, Last app, FT8, FT4, CW, FM, HF receiver</td><td>The app the radio opens at
+    power-on (Home by default). Last app: the one that ran last.</td></tr>
+  <tr><td>Clock</td><td></td><td>The time (UTC); <kbd>OK</kbd> opens the <a href="#clock">Clock screen</a>.</td></tr>
+  <tr><td>GPS</td><td>off, time, time+locator</td><td>The radio's GPS sets the clock, and with <i>time+locator</i>
+    your locator too (see <a href="#cal">Calibration and clock</a>). <i>time+locator</i> by default.</td></tr>
+  <tr><td>Brightness</td><td>10, 25, 50, 75, 100 %</td><td>The display backlight (100 % by default).</td></tr>
+  <tr><td>Signal</td><td>dBm, S units</td><td>The signal level on the receive screen (S9 = &minus;73 dBm). It is the
+    receiver chip's own reading, not calibrated, and it reads far too high (<a href="manual-basics.html#signal">why</a>). Its colour:
+    green S3 or less, yellow S4&ndash;S5, orange S6&ndash;S7, red S8 and up.</td></tr>
+  <tr><td>Battery</td><td>percent, voltage</td><td>How the top line shows the battery.</td></tr>
+  <tr><td>Tune signal</td><td></td><td>OK: send a steady carrier (see <a href="#tune">Tune signal</a>).</td></tr>
+  <tr><td>Console log</td><td>on, off</td><td>Prints FT8 / FT4 decodes on the cable (for the Workbench's console).</td></tr>
+</table>
+<h3 id="ftrx">FT8 / FT4 receiver</h3>
+<div class="side"><img class="screen" src="img/screens/menu-receiver.png" alt="FT8 / FT4 receiver settings"><div>
+<p>Settings, FT8 / FT4, <b>Receiver</b>: how FT8 and FT4 receive on HF. The other apps are not affected.</p>
+</div></div>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Chip pref.</td><td>Si4732 (SSB), BK4829 (DSB)</td><td>The chip that receives from 18 to 30 MHz (below that
+    always the Si4732). Si4732 (the default): one sideband, the more sensitive one, but its clock drifts after each of
+    our transmissions, so the slot after it decodes fewer stations. BK4829: both sidebands, so about 2-3 dB more
+    noise, but it stays on frequency after we transmit; it is also our transmitter, so it needs no calibration.
+    The BK4829 receiver is experimental (see below). The screen explains it under the list.</td></tr>
+  <tr><td>Drift fix</td><td>Costas, line, piecewise, off</td><td>How the decoder takes the receiver's drift out of
+    each slot before decoding (the Si4732 drifts after we transmit). Costas (the default): every FT8 message carries
+    the same sync pattern at its start, middle and end; the drift is the one that lines up these patterns best for
+    all stations in the slot together. After the first decodes, what is left is measured on those stations' own
+    tones and taken out before a second search. Line and piecewise: older methods, kept for tests. Off: no
+    correction.</td></tr>
+  <tr><td>Calibration</td><td>off, start, 15, 30, 60 min</td><td>Start: at start-up and 10 s after a band change. 15, 30, 60 min: that, and again every 15, 30 or 60 minutes. Off: only when you ask (side key 1 held). See <a href="#cal">Calibration and clock</a>.</td></tr>
+  <tr><td>RX gain</td><td>chip's AGC, per slot</td><td>The Si4732's gain. Chip's AGC (the default): the chip's own automatic gain; it is held while you transmit. Per slot (a test): the gain stays the same through each slot and is set between slots from the noise of the last one; it loses weak stations next to strong ones.</td></tr>
+</table>
+<div class="note warn"><b>Chip pref. BK4829 is experimental.</b> The BK4829 is the radio's VHF/UHF chip; PocketFox uses
+  it as an HF receiver in a mode it was not made for. It hears both sidebands, so the noise from the other sideband
+  comes in too (about 2-3 dB less sensitive), and signals below the dial frequency show up on the waterfall as
+  mirror images (they are not decoded, but they add to the noise). It works from 18 to 30 MHz only, and it has been tested only on the bench, not on the air. Keep the
+  Si4732 for normal use; try the BK4829 if the slots after your own transmissions decode badly, and switch back if
+  it hears less.</div>
+
+<h3 id="clock">Clock screen</h3>
+<div class="side"><img class="screen" src="img/screens/clock-set.png" alt="Setting the clock by hand"><div>
+<p>Settings, General, <b>Clock</b>. The time in UTC (the <i>Z</i> after it), the date if known, who set the clock (the PC, hand,
+signals or GPS), how far off the decoded stations say it is, and the GPS: <i>off</i>, <i>no data</i>,
+<i>searching...</i>, or the satellites in use and the locator of the fix.</p>
+<ul>
+  <li><b>Set the time</b>, <kbd>OK</kbd>: date and time digits appear, the cursor on the hours. Type the digits
+    (<a href="manual-basics.html#typing">Typing text</a>; <kbd>*</kbd> here only moves back). <b>The clock starts when you press <kbd>OK</kbd></b>:
+    set the seconds a little ahead of an exact clock and press <kbd>OK</kbd> on that second. <kbd>BACK</kbd>
+    cancels. Leave the date alone if you don't know it; then only the time is set.</li>
+  <li><b>Follow signals</b>: on keeps the clock in step with the stations it decodes.</li>
+</ul>
+</div></div>
+
+<h2 id="cal">Calibration and clock</h2>
+<p class="small muted">More on both calibrations, and why a factory data backup matters: <a href="index.html#faq">FAQ</a>.</p>
+<p>The receiver's frequency drifts a little with temperature. To stay exact, the radio sends a very weak tone
+(about one second, three times; about 7 seconds in all) and measures it with its own receiver. This happens when
+FT8 or FT4 is opened, 10 seconds after the last band change (so stepping through the bands does not calibrate on each
+one), every 30 minutes, and when you hold side key 1 or press <kbd>OK</kbd> on the status screen. Settings,
+<b>FT8 / FT4, Receiver, Calibration</b> sets how often: <i>off</i>, <i>start</i> (start-up and band change only), or that and
+every <i>15</i>, <i>30</i> (the default) or <i>60 min</i>. It works anywhere from 18 to 30 MHz.</p>
+<p>The clock is set by the GPS, from the Workbench, or by hand on the <a href="#clock">Clock
+screen</a>. After that, <b>Follow signals</b> keeps it within a fraction of a second by watching the timing of decoded
+stations; it moves the clock at most 0.1 s a slot, and at most 1 s from a time set by the GPS, the Workbench or
+by hand. The firmware forgets the clock when the radio is turned off: set it again after each power-on, or leave
+the GPS on.</p>
+<p><b>GPS</b> (menu, <i>time+locator</i> by default): the radio's GPS module is powered and its time messages read. With a fix
+(outdoors, a minute or more after power-on) it sets the date and the time, and again whenever the clock is more than
+half a second away from it. The module sends no pulse-per-second signal, so the clock it gives is within a few tenths
+of a second; Follow signals fine-tunes it. With <i>time+locator</i> your locator follows the fix (4 or 6 characters,
+as you entered it); a new 4-character square is saved at most every 10 minutes. The module draws current from the
+battery: turn it off when the clock is set and you stay in one place.</p>
+
+<h2 id="tune">Tune signal</h2>
+<div class="side"><img class="screen" src="img/screens/tune.png" alt="Tune signal"><div>
+<p>Settings, <b>General</b>, <b>Tune signal</b>, <kbd>OK</kbd>: the radio sends a steady carrier at the dial frequency plus 1500 Hz, at
+the <b>TX power</b> setting, for example to set an external antenna tuner or to check an SWR meter. The bottom line
+counts down. It stops by itself
+after 30 seconds; any key stops it sooner (except the side keys).</p>
+<p>Like FT8, the tune signal works only inside the amateur bands.</p>
+</div></div>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

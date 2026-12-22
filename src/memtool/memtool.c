@@ -6,8 +6,8 @@
  * (src/platform/memsetup.h, restarting once), then says so on the screen and on the console. It keys nothing and sets up no
  * radio chip.
  *
- * Console (115200 Bd, the PocketFox protocol): get (fw=...), ram ("ram 96 KB, ready for the original firmware"),
- * reboot (into the bootloader window, to install other firmware). */
+ * Console (115200 Bd, the PocketFox protocol): get (fw=...), ram (the size read from EOPB0: "ram 96 KB, ready for the
+ * original firmware"), reboot (into the bootloader window, to install other firmware). */
 #include "app.h"
 #include "board.h"
 #include "clock.h"
@@ -54,7 +54,7 @@ static void screen_task(void *p)
 {
     (void)p;
     lcd_init(C_BLACK);
-    lcd_backlight(true);
+    lcd_backlight(100u);
     memtool_draw();
     for (;;) {
         vTaskDelay(portMAX_DELAY);
@@ -66,7 +66,8 @@ static void run_line(const char *l)
     if (!strcmp(l, "get")) {
         console_printf("fw=%s %s\r\nsetup=1\r\nOK\r\n", TOOL_NAME, FW_VERSION);
     } else if (!strcmp(l, "ram")) {
-        console_puts("ram 96 KB, ready for the original firmware\r\nOK\r\n");
+        console_puts(eopb0_big() ? "ram 224 KB, not ready (EOPB0 not set back)\r\nOK\r\n"
+                                 : "ram 96 KB, ready for the original firmware\r\nOK\r\n");
     } else if (!strcmp(l, "reboot")) {
         console_puts("OK\r\n");
         vTaskDelay(pdMS_TO_TICKS(50));

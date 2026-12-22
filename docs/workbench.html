@@ -12,14 +12,14 @@
 <body>
 <header class="top"><div class="wrap">
   <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
-  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html" aria-current="page">Workbench</a><a href="manual.html">Manual</a></nav>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html" aria-current="page">Workbench</a><a href="manual.html">Manual</a><a href="developer.html">Developer</a></nav>
 </div></header>
 
-<main><div class="wrap">
+<main><div class="wrap wide">
 <h1>Workbench</h1>
-<p class="lead muted">The Workbench is for a radio that runs PocketFox: download the QSO log, change the
-settings and use the console. Connect the programming cable and press <b>Connect</b>; the radio's clock is set from
-this computer. To install or update the firmware, go to <a href="install.html">Install</a>.</p>
+<p class="lead muted">The Workbench is for a radio that runs PocketFox: change every setting, edit the FM memories,
+download and edit the QSO log, and use the console. Connect the programming cable and press <b>Connect</b>; the
+radio's clock is set from this computer. To install or update the firmware, go to <a href="install.html">Install</a>.</p>
 
 <div id="unsupported" class="note bad" hidden>
   This browser can't talk to a serial port. Use a desktop browser with Web Serial: Firefox 151 or newer, or a
@@ -41,92 +41,93 @@ this computer. To install or update the firmware, go to <a href="install.html">I
   <div class="row small muted" id="clockline"></div>
 </div>
 
+<div class="note warn" id="oldfw" hidden></div>
 <div class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-tab="settings">Settings</button>
+  <button role="tab" aria-selected="false" data-tab="fmmem">FM memories</button>
   <button role="tab" aria-selected="false" data-tab="log">QSO log</button>
   <button role="tab" aria-selected="false" data-tab="console">Console</button>
 </div>
 
 <section class="panel card active" id="p-settings">
+  <p class="small muted">The same settings as the radio's <b>Settings</b> menu, in the same groups. Only what you
+  change is sent; <b>Save to radio</b> stores it. A setting the radio's firmware does not have is not shown.</p>
   <form class="settings" id="settings" autocomplete="off">
     <div class="fields">
-      <label for="s-call">Callsign</label><input type="text" id="s-call" maxlength="11" placeholder="e.g. SP9ABC">
+      <label for="s-call">Callsign</label><input type="text" id="s-call" maxlength="10" placeholder="e.g. SP9ABC">
       <span class="hint">Sent in every message. The radio won't transmit without it.</span>
-      <label for="s-grid">Locator</label><input type="text" id="s-grid" maxlength="4" placeholder="e.g. JO90">
-      <span class="hint">4 characters (Maidenhead). Sent in CQ and used for distances.</span>
-      <label for="s-band">Band</label>
-      <select id="s-band"><option value="160m">160 m (1.840 MHz, receive only)</option>
-        <option value="80m">80 m (3.573 MHz, receive only)</option><option value="60m">60 m (5.357 MHz, receive only)</option>
-        <option value="40m">40 m (7.074 MHz, receive only)</option><option value="30m">30 m (10.136 MHz, receive only)</option>
-        <option value="20m">20 m (14.074 MHz, receive only)</option>
-        <option value="17m">17 m (18.100 MHz)</option><option value="15m">15 m (21.074 MHz)</option>
-        <option value="12m">12 m (24.915 MHz)</option><option value="10m">10 m (28.074 MHz)</option>
-        <option value="custom">Custom frequency</option></select>
-      <span class="hint">12 m and 10 m work best. Below 18 MHz the radio only receives.</span>
-      <label for="s-freq" class="qrg">Custom frequency</label><span class="qrg"><input type="number" id="s-freq" min="1800" max="30000" step="1"> kHz</span>
-      <span class="hint qrg" id="freqhint">1 800 - 30 000 kHz.</span>
-      <label for="s-power">TX power</label>
-      <select id="s-power"><option value="0">Low</option><option value="1">Medium</option><option value="2">High (full)</option></select>
-      <span class="hint">Levels come from the radio&#39;s own factory power table. High is full power.</span>
+      <label for="s-grid">Locator</label><input type="text" id="s-grid" maxlength="6" placeholder="e.g. JO90 or JO90AB">
+      <span class="hint">4 or 6 characters (Maidenhead), like JO90 or JO90AB. The first 4 are sent in CQ and used for distances.</span>
     </div>
+    <div class="fields" id="g-main"></div>
 
-    <details class="advanced">
-      <summary>Advanced</summary>
-      <h3>Transmitting</h3>
+    <details class="group" open>
+      <summary>FT8 / FT4</summary>
       <div class="fields">
-        <label for="s-txhz">TX freq</label><span><input type="number" id="s-txhz" min="0" max="2400" step="25"> Hz</span>
-        <span class="hint">How far above the dial frequency you transmit (200-2400 Hz). 0 = pick a free spot automatically.</span>
-        <label for="s-tot">TX timeout</label>
-        <select id="s-tot"><option value="0">off</option><option value="2">2 min</option><option value="4">4 min</option>
-          <option value="6">6 min</option><option value="10">10 min</option><option value="15">15 min</option>
-          <option value="30">30 min</option></select>
-        <span class="hint">TX turns off after this long with no key press and no progress in a QSO.</span>
+        <label for="s-band">Frequency</label>
+        <select id="s-band"><option value="160m">160 m (1.840 MHz, receive only)</option>
+          <option value="80m">80 m (3.573 MHz, receive only)</option><option value="60m">60 m (5.357 MHz, receive only)</option>
+          <option value="40m">40 m (7.074 MHz, receive only)</option><option value="30m">30 m (10.136 MHz, receive only)</option>
+          <option value="20m">20 m (14.074 MHz, receive only)</option>
+          <option value="17m">17 m (18.100 MHz)</option><option value="15m">15 m (21.074 MHz)</option>
+          <option value="12m">12 m (24.915 MHz)</option><option value="10m">10 m (28.074 MHz)</option>
+          <option value="2m" class="c4">2 m (144.174 MHz)</option><option value="70cm" class="c4">70 cm (432.174 MHz)</option>
+          <option value="custom1">Custom 1</option><option value="custom2" class="c4">Custom 2</option>
+          <option value="custom3" class="c4">Custom 3</option><option value="custom4" class="c4">Custom 4</option></select>
+        <span class="hint">12 m and 10 m work best. Below 18 MHz the radio only receives.</span>
+        <label for="s-freq">Custom 1</label><span><input type="number" id="s-freq" min="0" max="30000" step="1"> kHz</span>
+        <span class="hint" id="freqhint">1 800 - 30 000 kHz.</span>
+        <label for="s-custom2" class="c4">Custom 2</label><span class="c4"><input type="number" id="s-custom2" min="0" max="30000" step="1"> kHz</span>
+        <span class="hint c4">Custom 2-4: 0 means not used.</span>
+        <label for="s-custom3" class="c4">Custom 3</label><span class="c4"><input type="number" id="s-custom3" min="0" max="30000" step="1"> kHz</span>
+        <span class="hint c4"></span>
+        <label for="s-custom4" class="c4">Custom 4</label><span class="c4"><input type="number" id="s-custom4" min="0" max="30000" step="1"> kHz</span>
+        <span class="hint c4"></span>
       </div>
-      <h3>QSOs</h3>
-      <div class="fields">
-        <label for="s-cq">CQ type</label>
-        <select id="s-cq"><option value="0">CQ</option><option value="1">CQ DX</option><option value="2">CQ POTA</option>
-          <option value="3">CQ TEST</option></select>
-        <span class="hint"></span>
-        <label for="s-cqslot">CQ slot</label>
-        <span><select id="s-cqslot"><option value="0">the next one</option><option value="1">1st (even)</option><option value="2">2nd (odd)</option></select> side key 2 switches it</span>
-        <span class="hint"></span>
-        <label for="s-pick">Pick caller</label>
-        <select id="s-pick"><option value="0">best (distance and signal)</option><option value="1">farthest</option>
-          <option value="2">strongest</option><option value="3">first decoded</option></select>
-        <span class="hint">Who to answer when several stations answer your CQ at once.</span>
-        <label for="s-autocq">After a QSO</label>
-        <select id="s-autocq"><option value="0">stop</option><option value="1">call CQ again</option></select>
-        <span class="hint">Applies to QSOs that answered your CQ.</span>
-        <label for="s-autoseq">Auto reply</label><span><input type="checkbox" id="s-autoseq"> send the next message by itself</span>
-        <span class="hint"></span>
-      </div>
-      <h3>Radio</h3>
-      <div class="fields">
-        <label for="s-rx">Receiver</label><span><select id="s-rx"><option value="0">Si4732 (SSB)</option><option value="1">BK4829 (DSB)</option></select> the chip that receives, 18-30 MHz (below: the Si4732)</span>
-        <span class="hint">Si4732: more sensitive, but its clock drifts after each of our transmissions and the slot after it decodes less. BK4829: about 2-3 dB more noise (both sidebands), steady after TX; no calibration needed.</span>
-        <label for="s-drift">Drift fix</label><span><select id="s-drift"><option value="0">Costas</option><option value="1">line</option><option value="2">piecewise</option><option value="3">off</option></select> the receiver's drift in each slot, taken out before decoding</span>
-        <span class="hint">Costas: measured from the sync patterns of all stations in the slot. Line, piecewise: older methods, for tests.</span>
-        <label for="s-calauto">Calibration</label><span><select id="s-calauto"><option value="0">off</option><option value="2">start</option><option value="3">15 min</option><option value="1">30 min</option><option value="4">60 min</option></select> automatic: at start-up, 10 s after a band change, then every 15/30/60 min</span>
-        <span class="hint"></span>
-        <label for="s-agc">RX gain</label><span><select id="s-agc"><option value="0">chip's AGC</option><option value="1">per slot</option></select> per slot (test): fixed through each slot, set between slots</span>
-        <span class="hint">Chip's AGC: how earlier versions worked.</span>
-        <label for="s-timeauto">Clock</label><span><input type="checkbox" id="s-timeauto"> keep in step from received signals (at most 1 s from a time set by the PC, GPS or hand)</span>
-        <span class="hint"></span>
-        <label for="s-gps">GPS</label><span><select id="s-gps"><option value="0">off</option><option value="1">time</option><option value="2">time and locator</option></select> clock (and locator) from the radio's GPS</span>
-        <span class="hint"></span>
-        <label for="s-light">Backlight</label><span><input type="checkbox" id="s-light"> on</span>
-        <span class="hint"></span>
-        <label for="s-speaker">Speaker</label><span><input type="checkbox" id="s-speaker"> received audio (volume knob sets the level)</span>
-        <span class="hint"></span>
-        <label for="s-signal">Signal</label><span><select id="s-signal"><option value="0">dBm</option><option value="1">S units</option></select> signal level on the receive screen</span>
-        <span class="hint"></span>
-        <label for="s-bat">Battery</label><span><select id="s-bat"><option value="0">percent</option><option value="1">voltage</option></select> in the top line</span>
-        <span class="hint"></span>
-        <label for="s-uart">Console log</label><span><input type="checkbox" id="s-uart"> print decodes on the cable</span>
-        <span class="hint"></span>
+      <div class="fields" id="g-ft8"></div>
+    </details>
+
+    <details class="group">
+      <summary>FT8 / FT4 receiver</summary>
+      <div class="fields" id="g-ftrx"></div>
+    </details>
+
+    <details class="group" id="d-cw">
+      <summary>CW</summary>
+      <div class="fields" id="g-cw"></div>
+    </details>
+
+    <details class="group" id="d-fm">
+      <summary>FM</summary>
+      <div class="fields" id="g-fm"></div>
+      <div id="fmvfo" hidden>
+        <h3>VFO A and VFO B</h3>
+        <table class="vfo">
+          <tr><th></th><th>VFO A (2 m)</th><th>VFO B (70 cm or 10 m)</th></tr>
+          <tr><td>Frequency</td><td><input type="number" id="fa-hz" step="0.0001"> MHz</td><td><input type="number" id="fb-hz" step="0.0001"> MHz</td></tr>
+          <tr><td>Squelch</td><td><input type="number" id="fa-squelch" min="0" max="9"></td><td><input type="number" id="fb-squelch" min="0" max="9"></td></tr>
+          <tr><td>Shift</td><td><input type="number" id="fa-shift" step="0.0125"> MHz</td><td><input type="number" id="fb-shift" step="0.0125"> MHz</td></tr>
+          <tr><td>Sub-tone TX</td><td><span class="tone" id="fa-txtone"></span></td><td><span class="tone" id="fb-txtone"></span></td></tr>
+          <tr><td>Sub-tone RX</td><td><span class="tone" id="fa-rxtone"></span></td><td><span class="tone" id="fb-rxtone"></span></td></tr>
+          <tr><td>Width</td><td><select id="fa-wide"><option value="narrow">12.5k</option><option value="wide">25k</option></select></td>
+            <td><select id="fb-wide"><option value="narrow">12.5k</option><option value="wide">25k</option></select></td></tr>
+          <tr><td>Step</td><td><select id="fa-step" class="steps"></select></td><td><select id="fb-step" class="steps"></select></td></tr>
+        </table>
+        <p class="small muted">Sub-tone: its kind (Off, CTCSS, DCS or DCS inverted), then the tone or the code. Shift: the repeater offset, negative below; 0 is simplex.
+        A new frequency takes the band plan's usual shift, so set the shift after it.</p>
       </div>
     </details>
+
+    <details class="group" id="d-hf">
+      <summary>HF receiver</summary>
+      <div class="fields" id="g-hf"></div>
+    </details>
+
+    <details class="group">
+      <summary>General</summary>
+      <div class="fields" id="g-gen"></div>
+    </details>
+
   </form>
   <div class="row">
     <button class="btn" id="save" disabled>Save to radio</button>
@@ -135,20 +136,39 @@ this computer. To install or update the firmware, go to <a href="install.html">I
   </div>
 </section>
 
+<section class="panel card" id="p-fmmem">
+  <p class="small muted">16 memories for each FM band. <b>Read</b> loads them from the radio; change a row and press
+  its <b>Save</b>, or <b>Delete</b> it. An empty row with a frequency is a new memory. <b>Download CSV</b> keeps a
+  copy; <b>Upload CSV</b> writes a saved copy back (every memory in the file, the others left as they are).</p>
+  <div class="row">
+    <select id="mb"><option value="2m">2 m (VFO A)</option><option value="70cm">70 cm (VFO B)</option><option value="10m">10 m (VFO B)</option></select>
+    <button class="btn" id="mread" disabled>Read</button>
+    <span style="margin-left:auto"></span>
+    <button class="btn secondary" id="mcsv" disabled>Download CSV</button>
+    <label class="btn secondary off" id="mupl-l">Upload CSV<input type="file" id="mupl" accept=".csv" hidden disabled></label>
+  </div>
+  <div class="small" id="mmsg"></div>
+  <div id="mtable" class="scroll"></div>
+</section>
+
 <section class="panel card" id="p-log">
   <div class="row">
-    <button class="btn" id="adif" disabled>Download ADIF</button>
-    <button class="btn secondary" id="readlog" disabled>Show log</button>
+    <button class="btn" id="readlog" disabled>Show log</button>
+    <button class="btn secondary" id="adif" disabled>Download ADIF</button>
+    <button class="btn secondary" id="addqso" disabled>Add a QSO</button>
     <span style="margin-left:auto"></span>
     <button class="btn danger" id="clearlog" disabled>Erase log</button>
   </div>
-  <p class="small muted">The ADIF file imports into most logbook programs. QSOs made
-  before the clock was set have no date: they keep their order number and the comment "time unknown".
-  <b>Show log</b> lists the QSOs with a <b>Delete</b> button for each (it asks first).</p>
-  <div id="logtable"></div>
+  <p class="small muted">The ADIF file imports into most logbook programs. QSOs made before the clock was set have no
+  date: they keep their order number and the comment "time unknown". <span class="newfw"><b>Edit</b> changes a QSO (call, locator, mode,
+  frequency, reports, date and time in UTC, your call and locator): the radio stores it again under the next number.</span>
+  <b>Delete</b> asks first.</p>
+  <div class="small" id="logmsg"></div>
+  <div id="logtable" class="scroll"></div>
 </section>
 
 <section class="panel card" id="p-console">
+  <p class="small muted">The radio's text console. Every command is on the <a href="developer.html">Developer</a> page; <code>help</code> lists them too.</p>
   <div class="row">
     <input type="text" id="cmd" placeholder="command, e.g. help" style="flex:1" disabled>
     <button class="btn" id="send" disabled>Send</button>

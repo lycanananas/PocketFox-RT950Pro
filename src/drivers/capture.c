@@ -79,6 +79,40 @@ static void stop(void)
 
 static int setup(uint32_t n, uint32_t rate_hz, uint8_t channel, bool loop);
 
+int capture_temp_mv(void)
+{
+    static bool ready;
+    if (!done) {
+        return -1;
+    }
+    if (!ready) {
+        taskENTER_CRITICAL(); /* ctrl2 is read-modify-written; the audio task may change it too */
+        adc_tempersensor_vintrv_enable(TRUE);
+        adc_preempt_channel_length_set(ADC1, 1);
+        adc_preempt_channel_set(ADC1, ADC_CHANNEL_16, 1, ADC_SAMPLETIME_239_5); /* 24 us, >= 5.1 us */
+        adc_preempt_conversion_trigger_set(ADC1, ADC12_PREEMPT_TRIG_SOFTWARE, TRUE);
+        taskEXIT_CRITICAL();
+        delay_us(100); /* sensor start-up */
+        ready = true;
+    }
+    uint32_t sum = 0;
+    for (int i = 0; i < 16; i++) {
+        adc_flag_clear(ADC1, ADC_PCCE_FLAG);
+        taskENTER_CRITICAL();
+        adc_preempt_software_trigger_enable(ADC1, TRUE);
+        taskEXIT_CRITICAL();
+        int t = 0;
+        while (!adc_flag_get(ADC1, ADC_PCCE_FLAG) && t++ < 2000) {
+            delay_us(1);
+        }
+        if (t >= 2000) {
+            return -1;
+        }
+        sum += adc_preempt_conversion_data_get(ADC1, ADC_PREEMPT_CHANNEL_1);
+    }
+    return (int)((sum * 3300u + 16u * 4095u / 2u) / (16u * 4095u)); /* VDDA 3.3 V */
+}
+
 int capture_run(uint32_t n, uint32_t rate_hz, uint8_t channel)
 {
     if (streaming) {
@@ -87,12 +121,18 @@ int capture_run(uint32_t n, uint32_t rate_hz, uint8_t channel)
     return setup(n, rate_hz, channel, false);
 }
 
-static int setup(uint32_t n, uint32_t rate_hz, uint8_t channel, bool loop)
+/* pr: the timer period in TMR_HZ ticks, 0: from rate_hz */
+static int setup_pr(uint32_t n, uint32_t rate_hz, uint32_t pr, uint8_t channel, bool loop)
 {
+    if (pr) {
+        rate_hz = (TMR_HZ + pr / 2u) / pr;
+    }
     if (n == 0 || n > CAP_MAX || rate_hz < 4000u || rate_hz > 240000u || (channel != 2 && channel != 3)) {
         return -1;
     }
-    uint32_t pr = (TMR_HZ + rate_hz / 2u) / rate_hz;
+    if (!pr) {
+        pr = (TMR_HZ + rate_hz / 2u) / rate_hz;
+    }
     if (pr < 2u || pr > 65536u) {
         return -1;
     }
@@ -170,7 +210,17 @@ uint32_t capture_stream_t0(void)
     return stream_t1 - (stream_half * 1000u + info.rate_hz / 2u) / info.rate_hz;
 }
 
+static int setup(uint32_t n, uint32_t rate_hz, uint8_t channel, bool loop)
+{
+    return setup_pr(n, rate_hz, 0, channel, loop);
+}
+
 int capture_stream_start(uint32_t rate_hz, uint8_t channel, uint32_t half_n)
+{
+    return capture_stream_start_div(0, rate_hz, channel, half_n);
+}
+
+int capture_stream_start_div(uint32_t divider, uint32_t rate_hz, uint8_t channel, uint32_t half_n)
 {
     if (streaming || half_n == 0 || 2u * half_n > CAP_MAX) {
         return -1;
@@ -178,7 +228,7 @@ int capture_stream_start(uint32_t rate_hz, uint8_t channel, uint32_t half_n)
     stream_half = half_n;
     produced = consumed = 0;
     streaming = true;
-    int r = setup(2u * half_n, rate_hz, channel, true);
+    int r = setup_pr(2u * half_n, rate_hz, divider, channel, true);
     if (r != 0) {
         streaming = false;
     }
