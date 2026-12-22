@@ -78,7 +78,7 @@ static void cw_menu_toggle(void)
  * in 25 Hz channels: *lo the first, the count returned. */
 static int cw_window(int *lo)
 {
-    int span = cw_filter_hz();
+    int span = radio_hfrx_get().hz >= RF_VU_HZ ? (int)(RX_HZ_MAX - RX_HZ_MIN) : cw_filter_hz(); /* BK4829: no filter */
     if (span > (int)(RX_HZ_MAX - RX_HZ_MIN)) {
         span = (int)(RX_HZ_MAX - RX_HZ_MIN);
     }
@@ -180,7 +180,11 @@ void ui_hfrx_screen(void)
         bool busy;
         const char *e;
         cwtx_get(&wpm, &weight, &busy, &e);
-        title_row(" CW  %d WPM  Filter %s", wpm, cw_filter_names[cfg.cw_filter % CWF_TYPES]);
+        if (h.hz >= RF_VU_HZ) { /* the BK4829: DSB, its IF filter only (kHz wide), the Filter setting is the Si4732's */
+            title_row(" CW  %d WPM  DSB, no filter", wpm);
+        } else {
+            title_row(" CW  %d WPM  Filter %s", wpm, cw_filter_names[cfg.cw_filter % CWF_TYPES]);
+        }
     } else {
         title_row(" HF receiver");
     }

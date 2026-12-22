@@ -79,9 +79,11 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - HF receiver: the filter, UP / DOWN wider / narrower (USB and LSB 0.5-4.0 kHz, AM 1.0-6.0 kHz), each mode its own,
   shown under the frequency and kept over a restart; console `hf bw <Hz>`. UP / DOWN no longer tune (the knob does).
 - CW on 2 m and 70 cm: ABC steps 160 m ... 10 m, then 2 m (144.050) and 70 cm (432.050). They receive on the band's
-  BK4829 in DSB (a station a pitch above the frequency shown is heard too: no sideband), and transmit on the same
+  BK4829 in DSB (a station a pitch above the frequency shown is heard too: no sideband; no CW filter there, the
+  title says "DSB, no filter" and the waterfall shows the whole audio), and transmit on the same
   chip, so no calibration is needed (`cw cal` stays 18-30 MHz). The RIT takes up the crystal's error. A kHz typed
-  in the CW app takes 6 digits (144050).
+  in the CW app takes 6 digits (144050). Key-up turns the BK4829's own PA gains off too: the carrier between the
+  elements is 52-57 dB down (was 34 dB through the unbiased PA).
 - WSPR: a waterfall of 1390-1610 Hz (the decoder's own spectrogram) for the period being received, over the list.
 - QSO log: QSOs added by hand, in FT8, FT4, CW, SSB, FM, AM, RTTY, PSK31, JT65 or SSTV: 0 on the Log list opens
   a form (call, mode, frequency, reports, locator, UTC; your call and locator shown read only; it starts from the
