@@ -97,6 +97,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   FM now holds a channel's whole width inside the band also at the gate. Tone keying (FT8 / FT4, calibration, tune)
   is the radio's own (`radio/tonetx.c`); the three calibrations (band, CW, grid) count their keys alike; every key
   turns the BK4829's FSK modem off (only FM did).
+- The radio runs the apps that transmit (FT8 / FT4, the CW keyer, FM) as clients registered at start, not by name;
+  the CW keyer and its timing moved from the radio to the CW app (`apps/cw/cwtx.c`, `cwkey.c`).
 - `info`: the GPS line ends with `rx_err N`, the UART overruns seen (a byte lost drops its sentence).
 - The battery shows in volts on the top line by default (Settings, General, Battery: percent still there).
 - HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes

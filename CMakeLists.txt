@@ -72,7 +72,8 @@ set(APP_SRC
   src/drivers/ssbpatch.c
   src/radio/txleak.c
   src/radio/bandplan.c
-  src/radio/cwkey.c
+  src/apps/cw/cwkey.c
+  src/apps/cw/cwtx.c
   src/radio/hfrx.c
   src/radio/sivfo.c
   src/core/apps.c

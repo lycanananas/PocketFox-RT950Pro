@@ -290,3 +290,5 @@ bool ftxradio_poll(int32_t slot, uint32_t pos)
     }
     return false;
 }
+
+const radio_client_t ftxradio_client = {.poll = ftxradio_poll, .sending = ftxradio_sending};

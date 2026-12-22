@@ -370,3 +370,13 @@ void fm_poll(void)
         listen();
     }
 }
+
+static bool fm_client_poll(int32_t slot, uint32_t pos)
+{
+    (void)slot;
+    (void)pos;
+    fm_poll();
+    return true;
+}
+
+const radio_client_t fm_client = {.enter = fm_enter, .leave = fm_leave, .poll = fm_client_poll, .audio = fm_audio};

@@ -66,11 +66,6 @@ void radio_hfrx_set(const hfrx_t *s);
 hfrx_t radio_hfrx_get(void);
 void radio_cw_rx_changed(void); /* cfg.cw_pitch10 / cw_filter changed: the CW receiver retunes */
 int radio_hfrx_err(void); /* the last tune's si_err_t, 0 OK */
-/* (test keyer) CW: send text on the HF receiver's frequency when it is in CW mode (its own checks: amateur band we
- * key), at cfg.power. False: one is being sent, or the HF receiver is not running. */
-bool radio_cw_send(const char *text);
-void radio_cw_speed(int wpm, int weight); /* <= 0 keeps a value */
-void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err);
 /* CW: calibrate the receiver against our own transmitter here (a short calibration key, 18-30 MHz); the correction
  * holds within 10 kHz of this frequency. radio_cw_fix: the correction in use (false: none here). */
 void radio_cw_calibrate(void);

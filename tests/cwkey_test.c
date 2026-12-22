@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* Host test of src/radio/cwkey.c (tests/run.sh): PARIS timing, gaps, weight, prosigns; the paddle keyer (iambic A
+/* Host test of src/apps/cw/cwkey.c (tests/run.sh): PARIS timing, gaps, weight, prosigns; the paddle keyer (iambic A
  * and B, squeeze, memory, straight). */
 #include "cwkey.h"
 #include <stdio.h>

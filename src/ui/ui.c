@@ -21,6 +21,7 @@
 #include "textedit.h"
 #include "qlog.h"
 #include "qso.h"
+#include "cwtx.h"
 #include "radio.h"
 #include "ftxradio.h"
 #include "rx.h"
@@ -873,7 +874,7 @@ static void menu_value(int i, char *b, size_t n)
         int wpm, weight;
         bool busy;
         const char *e;
-        radio_cw_get(&wpm, &weight, &busy, &e);
+        cwtx_get(&wpm, &weight, &busy, &e);
         snprintf(b, n, i == MI_CWWPM ? "%d WPM" : "%d %%", i == MI_CWWPM ? wpm : weight);
         break;
     }
@@ -1035,11 +1036,11 @@ static void menu_change(int i, int d)
         int wpm, weight;
         bool busy;
         const char *e;
-        radio_cw_get(&wpm, &weight, &busy, &e);
+        cwtx_get(&wpm, &weight, &busy, &e);
         if (i == MI_CWWPM) {
-            radio_cw_speed(wpm + d, 0);
+            cwtx_speed(wpm + d, 0);
         } else {
-            radio_cw_speed(0, weight + 5 * d);
+            cwtx_speed(0, weight + 5 * d);
         }
         break;
     }
@@ -3286,7 +3287,7 @@ static void cw_message(int n)
     snprintf(t, sizeof t, fmt[n], cfg.call, cfg.call);
     if (!cfg.call[0] && n < 2) {
         toast("Set your callsign first");
-    } else if (!radio_cw_send(t)) {
+    } else if (!cwtx_send(t)) {
         toast("Still sending");
     }
 }
@@ -3398,7 +3399,7 @@ static void screen_hfrx(void)
         int wpm, weight;
         bool busy;
         const char *e;
-        radio_cw_get(&wpm, &weight, &busy, &e);
+        cwtx_get(&wpm, &weight, &busy, &e);
         rowf(1, C_YELLOW, C_DARK, " CW  %d WPM  Filter %s", wpm, cw_filter_names[cfg.cw_filter % CWF_TYPES]);
     } else {
         row(1, " HF receiver", C_YELLOW, C_DARK);

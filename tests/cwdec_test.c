@@ -4,7 +4,7 @@
  * noise, decoded back; also with a receiver's AGC lifting the noise after each gap; a gap (our own TX) and noise
  * alone give no text.
  *
- * run.sh: deps src/radio/cwkey.c
+ * run.sh: deps src/apps/cw/cwkey.c
  */
 #include "cwdec.h"
 #include "cwkey.h"

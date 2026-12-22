@@ -228,7 +228,7 @@ after each.
 | `src/radio/` | the radio itself: band, receiver tuning, calibration, keying the transmitter |
 | `src/services/` | system services: the QSO log (`qlog/`), the cable console (`console/`) |
 | `src/apps/ftx/` | the FT8 / FT4 app: waterfall and decoder, encoder and tones, QSO sequencing |
-| `src/apps/wspr/`, `src/apps/cw/`, `src/apps/fm/` | the WSPR receiver, the CW decoder, the FM app (tones, memories) |
+| `src/apps/wspr/`, `src/apps/cw/`, `src/apps/fm/` | the WSPR receiver, the CW app (keyer and decoder), the FM app (tones, memories) |
 | `src/ui/` | the GUI |
 | `src/core/` | `main.c`, settings, bands, clock |
 | `src/memtool/` | the memory tool (a separate image) |
@@ -237,7 +237,7 @@ after each.
 |---|---|
 | `src/apps/ftx/rx.c` | audio stream, waterfall, slot timing, decode task |
 | `src/apps/ftx/ftxdec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
-| `src/radio/radio.c`, `src/radio/radio_app.h` | radio task: band, receiver, calibration, tune signal; what it offers an app |
+| `src/radio/radio.c`, `src/radio/radio_app.h` | radio task: band, receiver, calibration, tune signal, the TX gate; what it offers an app (the apps it runs are its clients) |
 | `src/apps/ftx/ftxradio.c` | the FT8 / FT4 app's transmitter in the radio task: slot timing, late start, swap |
 | `src/apps/ftx/qso.c` | QSO sequencing, caller pick, auto CQ, idle stop |
 | `src/services/qlog/qlog.c` | the QSO log service, in flash |

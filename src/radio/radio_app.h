@@ -41,6 +41,26 @@ typedef struct {
     const char *text; /* radio_rs.tx_text */
 } radio_tx_t;
 const char *radio_tx_open(const radio_tx_t *t, uint8_t *drive);
+/* An app the radio task runs (radio_client_set, from main): FT8 / FT4 / WSPR on RM_FTX, the CW keyer on RM_HF, FM on
+ * RM_FM. Every hook may be NULL. enter / leave: when its mode comes in / goes (leave before the radio's own idle
+ * state); poll: every turn of the radio task in its mode (slot and ms into it), true when the turn was its own (it
+ * transmitted); sending: whether it transmits in this slot (here: in this very slot), for the calibration's timing;
+ * pending: a TX request not yet keyed; audio: whether the speaker may be on (NULL: yes). */
+typedef struct {
+    void (*enter)(void);
+    void (*leave)(void);
+    bool (*poll)(int32_t slot, uint32_t pos);
+    bool (*sending)(int32_t slot, bool *here);
+    bool (*pending)(void);
+    bool (*audio)(void);
+} radio_client_t;
+void radio_client_set(radio_mode_t m, const radio_client_t *c);
+
+hfrx_t radio_hf_now(void);   /* the HF receiver as tuned now */
+void radio_hf_retune(void);  /* tune it again in full (after our TX) */
+void radio_si_mute(bool mute); /* the Si4732's volume 0 (a sidetone instead) or back */
+uint32_t radio_halts(void);  /* radio_halt() calls so far: a request made before a halt is not keyed */
+
 /* After the key (txleak_stop) and the receive path back: the time keyed, the receiver released, RS_RX with err
  * (NULL: success, the last error cleared). */
 void radio_tx_close(uint32_t held_ms, const char *err);

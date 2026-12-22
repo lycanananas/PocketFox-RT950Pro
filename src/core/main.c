@@ -15,6 +15,9 @@
 #include "memsetup.h"
 #include "qlog.h"
 #include "qso.h"
+#include "cwtx.h"
+#include "fmradio.h"
+#include "ftxradio.h"
 #include "radio.h"
 #include "rx.h"
 #include "si4732.h"
@@ -75,6 +78,10 @@ int main(void)
     qlog_init();
     qso_init();
     rx_start();
+    /* the apps the radio task runs, by radio mode */
+    radio_client_set(RM_FTX, &ftxradio_client);
+    radio_client_set(RM_HF, &cwtx_client);
+    radio_client_set(RM_FM, &fm_client);
     radio_start();
     keys_start();
     ui_start();

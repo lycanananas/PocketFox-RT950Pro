@@ -7,17 +7,15 @@
 #include "bandplan.h"
 #include "bk4829.h"
 #include "bkrx.h"
-#include "fmradio.h"
 #include "board.h"
 #include "console.h"
-#include "cwkey.h"
 #include "dac1.h"
 #include "hfrx.h"
 #include "rfpath.h"
 #include "tonetx.h"
-/* The FT8 app, still used by the radio itself: ftxradio (its transmitter, asked every 10 ms), rx (the tone measured
- * on the waterfall, slots not decoded), qso (the sequencer off while tuning). AGENTS.md, Source layout. */
-#include "ftxradio.h"
+/* The FT8 app, still used by the radio itself: rx (the audio service: the tone measured on the waterfall, slots
+ * not decoded), qso (the sequencer off while tuning and on a mode change). The apps it runs are clients
+ * (radio_client_t, registered by main). AGENTS.md, Source layout. */
 #include "qso.h"
 #include "rx.h"
 #include "si4732.h"
@@ -168,8 +166,7 @@ static volatile bool tune_req, tune_on;
 static volatile uint32_t tune_left_ms;
 /* radio_halt() counts here; a tune or CW request keeps the count it was made at and is not keyed if a halt came
  * after it (a halt between the request and the key would otherwise be lost: the key clears radio_abort). */
-static volatile uint32_t halt_epoch, tune_epoch, cw_epoch;
-static volatile bool cw_req;
+static volatile uint32_t halt_epoch, tune_epoch;
 
 void radio_tune(bool on)
 {
@@ -181,7 +178,15 @@ void radio_tune(bool on)
     }
 }
 
-bool radio_tx_pending(void) { return tune_req || cw_req; }
+static const radio_client_t *clients[RM_FM + 1];
+
+void radio_client_set(radio_mode_t m, const radio_client_t *c) { clients[m] = c; }
+
+bool radio_tx_pending(void)
+{
+    const radio_client_t *c = clients[mode_want];
+    return tune_req || (c && c->pending && c->pending());
+}
 
 int32_t radio_tune_left_ms(void) { return tune_on ? (int32_t)tune_left_ms : -1; }
 
@@ -281,7 +286,6 @@ void radio_halt(void)
 {
     halt_epoch++;
     tune_req = false;
-    cw_req = false;
     radio_abort = true;
 }
 
@@ -351,7 +355,6 @@ int radio_hfrx_err(void) { return (int)hf_err; }
 static void idle_enter(void)
 {
     rx_pause(true);
-    fm_leave();
     if (bkrx_active()) {
         bkrx_stop(); /* path si-am */
     }
@@ -446,48 +449,12 @@ static void hf_apply(void)
     }
 }
 
-/* ---- CW: text (keys 1-4, console) or the paddle on the HF receiver's frequency in CW mode, at cfg.power ---- */
-#define CW_RISE_US 5000u /* raised-cosine edges */
-#define CW_HANG_MIN_MS 800u /* the paddle: the transmission ends this long (or 10 dits) after the last element */
-static char cw_buf[64];
-static const char *cw_err;
+/* ---- the CW receiver's calibration (`cw cal`, Side 1 long in the CW app); CW keying: src/apps/cw/cwtx.c ---- */
 static volatile bool cwcal_req;
 /* the CW receiver's error measured by radio_cw_calibrate near cw_fix_at (Hz, added to its tuning) */
 static int32_t cw_fix_hz;
 static uint32_t cw_fix_at;
 #define CW_FIX_SPAN_HZ 10000u /* the correction holds this far from where it was measured (the Si4732's kHz grid) */
-
-static int cw_wpm_now(void) { return cfg.cw_wpm ? cfg.cw_wpm : 20; }
-static int cw_weight_now(void) { return cfg.cw_weight ? cfg.cw_weight : 50; }
-
-bool radio_cw_send(const char *text)
-{
-    if (cw_req || mode_want != RM_HF) {
-        return false;
-    }
-    snprintf(cw_buf, sizeof cw_buf, "%s", text);
-    cw_epoch = halt_epoch;
-    cw_req = true;
-    return true;
-}
-
-void radio_cw_speed(int wpm, int weight)
-{
-    if (wpm > 0) {
-        cfg.cw_wpm = (uint8_t)(wpm < CW_WPM_MIN ? CW_WPM_MIN : wpm > CW_WPM_MAX ? CW_WPM_MAX : wpm);
-    }
-    if (weight > 0) {
-        cfg.cw_weight = (uint8_t)(weight < CW_WEIGHT_MIN ? CW_WEIGHT_MIN : weight > CW_WEIGHT_MAX ? CW_WEIGHT_MAX : weight);
-    }
-}
-
-void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err)
-{
-    *wpm = cw_wpm_now();
-    *weight = cw_weight_now();
-    *busy = cw_req;
-    *err = cw_err;
-}
 
 void radio_cw_calibrate(void) { cwcal_req = true; }
 
@@ -499,175 +466,17 @@ bool radio_cw_fix(int32_t *hz)
     return ok;
 }
 
-/* the paddle's contacts (PC10 dit, PC11 dah, to ground) while the console lends them */
-static unsigned paddle_read(void)
-{
-    if (!console_pins_lent()) {
-        return 0;
-    }
-    return (pin_read(PIN_UART_TX) ? 0u : CWP_DIT) | (pin_read(PIN_UART_RX) ? 0u : CWP_DAH);
-}
+hfrx_t radio_hf_now(void) { return hf_now; }
 
-/* sidetone (cfg.sidetone): DAC1 into the speaker, the Si4732 silent meanwhile */
-static int8_t st_level(void)
+void radio_hf_retune(void)
 {
-    static const int8_t lv[ST_TYPES] = {8, 0, 6, 10};
-    return lv[cfg.sidetone < ST_TYPES ? cfg.sidetone : 0];
-}
-
-static void st_begin(void)
-{
-    if (st_level()) {
-        si_volume(0);
-        dac1_tone_setup((uint32_t)cw_pitch_hz(), st_level());
-        vTaskDelay(pdMS_TO_TICKS(30)); /* as stock: the DAC first, then the amplifier */
-        radio_speaker(true);
-    }
-}
-
-static void st_end(void)
-{
-    if (st_level()) {
-        radio_speaker(false);
-        vTaskDelay(pdMS_TO_TICKS(30));
-        dac1_tone_off();
-        si_volume(SI_VOLUME);
-    }
-}
-
-typedef struct {
-    TickType_t wake;
-    uint8_t drive;
-    bool stop;
-} cw_key_t;
-
-/* one key-down or key-up period: the edge (CW_RISE_US) is inside it, so the length is kept */
-static void cw_put(void *ctx, bool on, uint32_t ms)
-{
-    cw_key_t *k = ctx;
-    if (k->stop) {
-        return;
-    }
-    if (radio_abort || !txleak_keyed()) {
-        k->stop = true;
-        return;
-    }
-    txleak_pa_level(on ? k->drive : 0u, CW_RISE_US);
-    dac1_tone_gate(on);
-    k->wake += pdMS_TO_TICKS(ms);
-    TickType_t now = xTaskGetTickCount();
-    if ((int32_t)(k->wake - now) > 0) {
-        vTaskDelay(k->wake - now);
-    }
-}
-
-/* The CW transmitter on hf_now.hz, keyed with the PA at 0 (key up): checks, relay, state. Returns the frequency, or 0
- * (cw_err says why). */
-static uint32_t cw_key_begin(const char *what)
-{
-    uint32_t f = (hf_now.hz + 5u) / 10u * 10u; /* the BK4829 tunes in 10 Hz steps */
-    cw_err = NULL;
-    if (hf_now.mode != HFRX_CW) {
-        cw_err = "CW: the receiver is not in CW";
-        radio_set_state(RS_RX, cw_err);
-        return 0;
-    }
-    char text[sizeof radio_rs.tx_text];
-    snprintf(text, sizeof text, "CW %.32s", what);
-    int tone = cw_pitch_hz() - hf_now.rit; /* our key in the audio; off it (RIT far up): no blanking */
-    radio_tx_t t = {"CW", f - 100u, f + 100u, f, PATH_HF, tone > 0 ? tone : 0, text};
-    uint8_t drive;
-    cw_err = radio_tx_open(&t, &drive);
-    if (cw_err) {
-        return 0;
-    }
-    txleak_err_t e = txleak_start_pa(f, 0, cw_tot_ms(), 0, 0); /* keyed, the PA at 0: key up */
-    if (e != TXLEAK_OK) {
-        cw_err = txleak_strerror(e);
-        txleak_stop();
-        path_set(PATH_SI_AM);
-        radio_tx_close(0, cw_err);
-        return 0;
-    }
-    st_begin();
-    return f;
-}
-
-static void cw_key_end(bool stopped)
-{
-    txleak_pa_level(0, CW_RISE_US);
-    dac1_tone_gate(false);
-    bool timed_out = !txleak_keyed(); /* the guard ended the key: the TOT (Settings > CW) */
-    uint32_t held = timed_out ? cw_tot_ms() : txleak_keyed_ms();
-    txleak_stop();
-    st_end();
-    if (stopped) {
-        cw_err = "CW: stopped";
-    } else if (timed_out) {
-        cw_err = "CW: TOT";
-    }
-    radio_abort = false;
-    path_set(PATH_SI_AM);
-    hf_now.mode = 0xFFu; /* tune again (a full tune after our TX) */
+    hf_now.mode = 0xFFu; /* a full tune (after our TX) */
     hf_new = true;
-    radio_tx_close(held, cw_err);
-    if (cfg.uart_log) {
-        console_printf("K cw %lu ms %s\r\n", (unsigned long)held, cw_err ? cw_err : "sent");
-    }
 }
 
-static void cw_send(void)
-{
-    radio_abort = false; /* a halt from here on stops the elements (cw_put) */
-    if (cw_epoch != halt_epoch) {
-        cw_err = "CW: stopped";
-        radio_set_state(RS_RX, cw_err);
-        return;
-    }
-    uint32_t f = cw_key_begin(cw_buf);
-    if (!f) {
-        return;
-    }
-    cw_key_t k = {xTaskGetTickCount(), power_drive(cfg.power, f), false};
-    cw_text(cw_buf, cw_wpm_now(), cw_weight_now(), cw_put, &k);
-    cw_key_end(k.stop);
-}
+uint32_t radio_halts(void) { return halt_epoch; }
 
-/* The paddle (cfg.cw_keyer): one transmission from the first contact until it has been quiet for the hang time. */
-static void cw_paddle(void)
-{
-    radio_abort = false;
-    uint32_t f = cw_key_begin("paddle");
-    if (!f) {
-        while (paddle_read()) {
-            vTaskDelay(pdMS_TO_TICKS(10)); /* refused: once per touch, not a retry every ms */
-        }
-        return;
-    }
-    uint8_t drive = power_drive(cfg.power, f);
-    cwp_t k;
-    cwp_init(&k, cfg.cw_keyer, cw_wpm_now(), cw_weight_now());
-    uint32_t hang = 10u * 1200u / (uint32_t)cw_wpm_now();
-    hang = hang < CW_HANG_MIN_MS ? CW_HANG_MIN_MS : hang;
-    uint32_t quiet = 0;
-    bool was = false;
-    TickType_t t = xTaskGetTickCount();
-    while (!radio_abort && txleak_keyed()) {
-        unsigned p = paddle_read();
-        bool on = cwp_tick(&k, p);
-        if (on != was) {
-            txleak_pa_level(on ? drive : 0u, CW_RISE_US); /* 5 ms: the ticks after it catch up */
-            dac1_tone_gate(on);
-            was = on;
-        }
-        quiet = cwp_idle(&k) && !p ? quiet + 1u : 0u;
-        if (quiet >= hang) {
-            break;
-        }
-        vTaskDelayUntil(&t, 1);
-    }
-    cw_key_end(radio_abort);
-}
+void radio_si_mute(bool mute) { si_volume(mute ? 0u : SI_VOLUME); }
 
 /* Coarse calibration of the CW receiver against our own transmitter: a calibration key (PA at a low drive, short)
  * CAL_OFFSET_HZ above where the receiver's zero-beat should be, heard by the Si4732 through the full 3 kHz filter;
@@ -969,7 +778,8 @@ static void pilot_step(int32_t slot, uint32_t pos)
         return;
     }
     bool tx_here;
-    if (ftxradio_sending(slot, &tx_here) && tx_here) {
+    const radio_client_t *c = clients[RM_FTX];
+    if (c && c->sending && c->sending(slot, &tx_here) && tx_here) {
         return;
     }
     uint32_t dial = band_dial(cfg.band);
@@ -1260,25 +1070,33 @@ static void radio_task(void *arg)
         if (radio_rs.state == RS_ERROR || radio_rs.state == RS_INIT) {
             continue;
         }
+        const radio_client_t *cl = clients[mode_on];
         radio_speaker(spk_ready && radio_rs.state == RS_RX && !tune_on && mode_on != RM_IDLE &&
-                      (mode_on != RM_FM || fm_audio()));
+                      (!cl || !cl->audio || cl->audio()));
         if (bk_test) {
             continue; /* (test) receiving on a BK4829: nothing else until it is stopped */
         }
         radio_mode_t mw = mode_want;
         if (mw != mode_on) {
+            if (cl && cl->leave) {
+                cl->leave();
+            }
             idle_enter(); /* the old one stops */
             mode_on = mw;
             if (mw == RM_FTX) {
                 ftx_enter();
             } else if (mw == RM_HF) {
                 hf_enter();
-            } else if (mw == RM_FM) {
-                fm_enter();
+            }
+            cl = clients[mode_on];
+            if (cl && cl->enter) {
+                cl->enter();
             }
         }
         if (mode_on == RM_FM) {
-            fm_poll(); /* the FM app: nothing else (no FT8, calibration, tuning carrier) */
+            if (cl && cl->poll) {
+                cl->poll(0, 0); /* the FM app: nothing else (no FT8, calibration, tuning carrier) */
+            }
             tune_req = false;
             cal_req = false;
             continue;
@@ -1293,14 +1111,11 @@ static void radio_task(void *arg)
             if (hf_new) {
                 hf_apply();
             }
-            if (cw_req) {
-                cw_send();
-                cw_req = false;
-            } else if (cwcal_req) {
+            if (cwcal_req) {
                 cwcal_req = false;
                 cw_calibrate();
-            } else if (hf_now.mode == HFRX_CW && paddle_read()) {
-                cw_paddle();
+            } else if (cl && cl->poll) {
+                cl->poll(0, 0); /* the CW keyer: text, the paddle */
             }
             if ((TickType_t)(xTaskGetTickCount() - rsq_tick) >= pdMS_TO_TICKS(250)) {
                 rsq_tick = xTaskGetTickCount();
@@ -1363,7 +1178,7 @@ static void radio_task(void *arg)
             cal_req = false;
             continue;
         }
-        if (ftxradio_poll(slot, pos)) {
+        if (cl && cl->poll && cl->poll(slot, pos)) {
             continue; /* the FT8 app transmitted */
         }
         /* calibration. Asked for, or after a band change: now, unless we transmit (then at the start of a slot
@@ -1387,8 +1202,8 @@ static void radio_task(void *arg)
         bool due = every && radio_cal_here(cfg.band) && !cal_band_wait &&
                    (uint32_t)(tk - cal_tick[cfg.band]) > pdMS_TO_TICKS(every * 60u * 1000u);
         if (cal_req || due) {
-            bool tx_here;
-            bool sending = ftxradio_sending(slot, &tx_here);
+            bool tx_here = false;
+            bool sending = cl && cl->sending && cl->sending(slot, &tx_here);
             bool start = pos > 200u && pos < 1500u;
             if ((cal_req && !sending) || (start && !tx_here)) {
                 cal_req = false;

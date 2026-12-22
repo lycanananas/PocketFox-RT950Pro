@@ -8,6 +8,8 @@
  * selected VFO on RX + shift with its sub-tone, the radio's microphone (txleak_start_fm). */
 #ifndef FMRADIO_H
 #define FMRADIO_H
+#include "radio_app.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -16,6 +18,8 @@ void fm_enter(void);
 void fm_leave(void);
 void fm_poll(void);
 bool fm_audio(void); /* something is heard: the speaker on */
+
+extern const radio_client_t fm_client; /* RM_FM, run by the radio task */
 
 /* any task */
 void fm_changed(void);     /* cfg.fm changed: tuned again at the next pass */

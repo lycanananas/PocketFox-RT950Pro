@@ -15,6 +15,7 @@
 #include "iflash.h"
 #include "qlog.h"
 #include "qso.h"
+#include "cwtx.h"
 #include "radio.h"
 #include "bk4829.h"
 #include "bkrx.h"
@@ -578,7 +579,7 @@ static void cmd_set(const args_t *a)
                 cmd_err("cwwpm 5-40");
                 return;
             }
-            radio_cw_speed(w, 0);
+            cwtx_speed(w, 0);
         } else if (!strcmp(k, "cwkeyer")) {
             int c = cmd_choice(v, CWK_TYPES, "off b a straight");
             if (c < 0) {
@@ -654,7 +655,7 @@ static void cmd_get(const args_t *a)
     int wpm, weight;
     bool busy;
     const char *e;
-    radio_cw_get(&wpm, &weight, &busy, &e);
+    cwtx_get(&wpm, &weight, &busy, &e);
     OUT("cwwpm=%d\r\ncwkeyer=%u\r\nsidetone=%u\r\n", wpm, cfg.cw_keyer, cfg.sidetone);
     OUT("cwtot=%u\r\nfmtot=%u\r\n", tx_tot_s[tx_tot_index(cfg.cw_tot, 1)], tx_tot_s[tx_tot_index(cfg.fm_tot, 3)]);
     OUT("modeband=%u,%u,%u\r\n", cfg.mode_band[0], cfg.mode_band[1], cfg.mode_band[2]);

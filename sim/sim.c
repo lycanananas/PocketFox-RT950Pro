@@ -88,7 +88,7 @@ int cwrx_wpm(void) { return cwrx_sim[0] ? 22 : 0; }
 static int32_t cw_fix_sim;
 void radio_cw_calibrate(void) {}
 bool radio_cw_fix(int32_t *hz) { *hz = cw_fix_sim; return cw_fix_sim != 0; }
-void radio_cw_speed(int wpm, int weight) { (void)wpm; (void)weight; }
+void cwtx_speed(int wpm, int weight) { (void)wpm; (void)weight; }
 void radio_halt(void) {}
 static fm_stat_t fm_sim = {.dbm = {-93, -127}, .open = {true, false}, .ant = {true, true}, .heard = 0};
 void fm_changed(void) {}
@@ -198,8 +198,8 @@ void radio_hfrx_set(const hfrx_t *h) { hf_sim = *h; }
 hfrx_t radio_hfrx_get(void) { return hf_sim; }
 void radio_cw_rx_changed(void) {}
 int radio_hfrx_err(void) { return 0; }
-bool radio_cw_send(const char *t) { (void)t; return true; }
-void radio_cw_get(int *wpm, int *weight, bool *busy, const char **err)
+bool cwtx_send(const char *t) { (void)t; return true; }
+void cwtx_get(int *wpm, int *weight, bool *busy, const char **err)
 {
     *wpm = 20;
     *weight = 50;

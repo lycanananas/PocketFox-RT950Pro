@@ -4,6 +4,8 @@
 #ifndef FTXRADIO_H
 #define FTXRADIO_H
 
+#include "radio_app.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -12,6 +14,8 @@
 bool ftxradio_poll(int32_t slot, uint32_t pos);
 /* A QSO is sending (TX on); *here: in this slot. Calibration keeps out of our slots. */
 bool ftxradio_sending(int32_t slot, bool *here);
+
+extern const radio_client_t ftxradio_client; /* RM_FTX: ftxradio_poll, ftxradio_sending */
 /* When the next transmission in a slot of `parity` can start, in ms from now (0: in the current slot, late if need
  * be); for the TX bar's countdown. */
 uint32_t ftxradio_tx_wait_ms(int parity);

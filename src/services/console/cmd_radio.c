@@ -10,6 +10,7 @@
 #include "bk4829.h"
 #include "bkrx.h"
 #include "hfrx.h"
+#include "cwtx.h"
 #include "radio.h"
 #include "cwrx.h"
 #include "cwdec.h"
@@ -415,14 +416,14 @@ static void cmd_cw(const args_t *a)
             size_t n = strlen(t);
             snprintf(t + n, sizeof t - n, "%s%s", i > 2 ? " " : "", a->argv[i]);
         }
-        if (!radio_cw_send(t)) {
+        if (!cwtx_send(t)) {
             cmd_err(radio_hfrx_on() ? "cw: still sending" : "cw: run the CW app (app cw)");
             return;
         }
     } else if (a->argc > 2 && !strcmp(a->argv[1], "wpm")) {
-        radio_cw_speed(atoi(a->argv[2]), 0);
+        cwtx_speed(atoi(a->argv[2]), 0);
     } else if (a->argc > 2 && !strcmp(a->argv[1], "weight")) {
-        radio_cw_speed(0, atoi(a->argv[2]));
+        cwtx_speed(0, atoi(a->argv[2]));
     } else if (a->argc > 2 && !strcmp(a->argv[1], "rit")) {
         hfrx_t h = radio_hfrx_get();
         if (h.mode != HFRX_CW) {
@@ -487,7 +488,7 @@ static void cmd_cw(const args_t *a)
     int wpm, weight;
     bool busy;
     const char *e;
-    radio_cw_get(&wpm, &weight, &busy, &e);
+    cwtx_get(&wpm, &weight, &busy, &e);
     hfrx_t h = radio_hfrx_get();
     int32_t fix;
     bool fixed = radio_cw_fix(&fix);
