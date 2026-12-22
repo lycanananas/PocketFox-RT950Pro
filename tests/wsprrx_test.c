@@ -7,7 +7,7 @@
  * Checks: no false decode; every signal down to -26 dB decoded with its frequency (+-2 Hz), DT (+-0.4 s) and SNR
  * (+-3 dB); the weak period's decodes (-27 to -29 dB) are counted.
  *
- * run.sh: deps src/apps/wspr/wsprcode.c src/apps/ftx/rx.c src/apps/ftx/ftxdec.c src/apps/ftx/ftxdec_ldpc.c src/apps/ftx/dedrift.c src/apps/ftx/tables.c tests/host/rtos.c FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/ldpc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c FT8LIB/ft8/encode.c
+ * run.sh: deps src/apps/wspr/wsprcode.c src/apps/ftx/rx.c src/apps/ftx/ftxdecode.c src/apps/ftx/ftxdec.c src/apps/ftx/ftxdec_ldpc.c src/apps/ftx/dedrift.c src/apps/ftx/tables.c tests/host/rtos.c FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/ldpc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c FT8LIB/ft8/encode.c
  */
 #include "wsprrx.h"
 #include "wsprcode.h"

@@ -57,6 +57,7 @@ set(APP_SRC
   src/drivers/lcd.c
   src/drivers/font8x16.c
   src/apps/ftx/rx.c
+  src/apps/ftx/ftxdecode.c
   src/radio/radio.c
   src/apps/ftx/qso.c
   src/apps/ftx/ftx_cmd.c
@@ -163,7 +164,8 @@ set_source_files_properties(${APP_SRC} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra
 set_source_files_properties(${AT32_SRC} ${RTOS_SRC} ${FT8_SRC} ${FTXDEC_SRC} PROPERTIES COMPILE_OPTIONS "-w")
 # The decoder's hot loops (sync search, LDPC, OSD): speed over size.
 set_source_files_properties(${FTXDEC_SRC} PROPERTIES COMPILE_OPTIONS "-w;-O2")
-set_source_files_properties(src/apps/ftx/ftxdec_ldpc.c src/apps/ftx/dedrift.c src/apps/ftx/rx.c src/drivers/dsp.c
+set_source_files_properties(src/apps/ftx/ftxdec_ldpc.c src/apps/ftx/dedrift.c src/apps/ftx/rx.c
+  src/apps/ftx/ftxdecode.c src/drivers/dsp.c
   PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wdouble-promotion;-Wno-unused-parameter;-O2")
 
 target_link_options(${PROJECT_NAME}.elf PRIVATE

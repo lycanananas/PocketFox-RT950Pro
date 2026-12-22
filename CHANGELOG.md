@@ -99,6 +99,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   turns the BK4829's FSK modem off (only FM did).
 - The radio runs the apps that transmit (FT8 / FT4, the CW keyer, FM) as clients registered at start, not by name;
   the CW keyer and its timing moved from the radio to the CW app (`apps/cw/cwtx.c`, `cwkey.c`).
+- The receiver's audio service (`rx.c`) and the FT8 / FT4 decoder (`ftxdecode.c`: the decode task, call hashes, the
+  messages) are separate files.
 - `info`: the GPS line ends with `rx_err N`, the UART overruns seen (a byte lost drops its sentence).
 - The battery shows in volts on the top line by default (Settings, General, Battery: percent still there).
 - HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes

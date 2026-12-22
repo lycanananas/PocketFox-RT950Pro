@@ -57,7 +57,7 @@
 - Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune
   signal (`rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`); the radio task runs
   the apps that transmit as clients (`radio_client_t` in `radio_app.h`: FT8 / FT4 `ftxradio`, the CW keyer `cwtx`, FM
-  `fmradio`), registered by `main.c`, never by name; `rx.c` (in `apps/ftx/`) is the audio service every receiver uses (`radio/agc.c`
+  `fmradio`), registered by `main.c`, never by name; `rx.c` (in `apps/ftx/`, its decoder in `ftxdecode.c`, what both share in `rx_int.h`) is the audio service every receiver uses (`radio/agc.c`
   reads `rx_stats`, the CW and WSPR apps include `rx.h`); `core/app.h` includes `hfrx.h` and `core/app.c`
   `txleak.h` and `fmtone.h` (settings of those apps); `apps/fm/fm_cmd.c` includes `ui.h`; the CW console commands
   live in `console/cmd_radio.c`; `drivers/gps.c` reads and writes the settings (`app.h`: GPS mode, locator, clock)

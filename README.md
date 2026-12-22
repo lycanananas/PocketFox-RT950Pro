@@ -235,7 +235,7 @@ after each.
 
 | Path | Contents |
 |---|---|
-| `src/apps/ftx/rx.c` | audio stream, waterfall, slot timing, decode task |
+| `src/apps/ftx/rx.c`, `src/apps/ftx/ftxdecode.c` | audio stream, waterfall, slot timing (the audio service); the FT8 / FT4 decode task and messages |
 | `src/apps/ftx/ftxdec.c` | candidate search and demodulation (modified ft8_lib `decode.c`, MIT) |
 | `src/radio/radio.c`, `src/radio/radio_app.h` | radio task: band, receiver, calibration, tune signal, the TX gate; what it offers an app (the apps it runs are its clients) |
 | `src/apps/ftx/ftxradio.c` | the FT8 / FT4 app's transmitter in the radio task: slot timing, late start, swap |
