@@ -2506,6 +2506,8 @@ def main():
             r = {"test": n}
             if not needs <= have:
                 r["result"], r["why"] = "SKIP", "needs " + ", ".join(sorted(needs - have))
+            elif a.dry and n in hilfake.DRY_SKIP:
+                r["result"], r["why"] = "SKIP", "--dry: " + hilfake.DRY_SKIP[n]
             else:
                 run_one(c, n, f, r)
             results.append(r)

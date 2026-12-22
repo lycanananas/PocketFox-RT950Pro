@@ -26,7 +26,18 @@ def _err(msg):
 
 TILES = {"1": "FT8", "2": "FT4", "3": "WSPR", "4": "CW", "5": "FM", "6": "HF_receiver", "7": "Log", "8": "Settings",
          "9": "About"}
-MODE_APPS = {"FT8": "rx", "FT4": "rx", "WSPR": "wspr", "CW": "hf", "HF_receiver": "hf"}
+MODE_APPS = {"FT8": "rx", "FT4": "rx", "WSPR": "wspr", "CW": "hf", "HF_receiver": "hf", "FM": "fm"}
+# tests the fake does not model: --dry lists them as SKIP with the reason
+DRY_SKIP = {
+    **{n: "FM: VFOs, memories and the FM signal not in the fake" for n in (
+        "fm_keys", "fm_mem", "rx_fm_10m", "rx_fm_2m", "rx_fm_70cm", "tx_fm_10m", "tx_fm_shift_10m", "tx_fm_2m",
+        "tx_fm_70cm")},
+    "quick_menu": "the apps' settings menus not in the fake",
+    "tx_tot": "FM's TOT (fm ptt) not in the fake",
+    "tx_power": "power levels: the fake's RF has one level",
+    "rx_cw_decode_10m": "the CW decoder's text not in the fake",
+    "memtool_cycle": "flashing: radio only",
+}
 OTHER = {"Log": "log", "Settings": "menu", "About": "about"}
 CUSTOM_BAND = {"custom2": 13, "custom3": 14, "custom4": 15}  # Custom 1 is 12 (src/core/app.h BAND_QRG)
 BANDS = {"17m": (0, 18100000), "15m": (1, 21074000), "12m": (2, 24915000), "10m": (3, 28074000)}
@@ -41,7 +52,8 @@ class FakeConsole:
                     "custom4": "0", "autoseq": "1", "calauto": "1", "timeauto": "1", "light": "1", "uart": "1",
                     "pick": "0", "autocq": "0", "tot": "6", "bat": "1", "signal": "0", "gps": "1",
                     "cqslot": "1", "agc": "0", "rx": "0", "drift": "0", "region": "1", "log": "5", "clock": "unset",
-                    "cwpitch": "600", "cwfilter": "500"}
+                    "cwpitch": "600", "cwfilter": "500", "cwwpm": "20", "cwkeyer": "0", "sidetone": "0",
+                    "cwtot": "60", "fmtot": "180", "modeband": "3,3,3"}
         self.saved = dict(self.cfg)
         self.screen, self.app, self.ask = "home", "FT8", None
         self.dial = 28074000
@@ -49,6 +61,8 @@ class FakeConsole:
         self.cw_busy = False
         self.qso = {"active": 0, "tx": 0, "step": 6, "done": 0}
         self.hf = {"hz": 28074000, "mode": "usb", "rit": 0}
+        self.cw_fix = None  # `cw cal`'s correction (Hz)
+        self.kept = {}  # each app's own band / tuning (_run)
         self.heard = None  # the HackRF's carrier (Hz)
         self.played = []
         self.last_slot = 100
@@ -77,7 +91,8 @@ class FakeConsole:
     def c_info(self, a):
         s = time.time() - self.boot + 1000
         return [f"fw {self.cfg['fw']}", f"utc 12:00:00 set s {s:.3f} slot 1 pos 0",
-                f"band {self.cfg['band']} 10m {self.dial} path hf relay_sw 0", "radio rx last_err - si_corr 0",
+                f"band {self.cfg['band']} 10m {self.dial} path {'si-am' if self.app == '-' else 'hf'} relay_sw 0",
+                "radio rx last_err - si_corr 0",
                 f"ui screen {self.screen} app {self.app} ask {self.ask or '-'} region {self.cfg['region']} "
                 f"menu {'ft8' if self.screen == 'menu' else '-'}"]
 
@@ -136,10 +151,18 @@ class FakeConsole:
     def _run(self, app):
         if app != self.app:
             self.c_halt(None)  # the firmware's ui_run_app: qso_halt on every switch
+            # each app keeps its own: FT8 / FT4 / WSPR their band, the HF receiver and CW their tuning
+            self.kept[self.app] = (self.cfg["band"], self.dial) if self.app in ("FT8", "FT4", "WSPR") else \
+                dict(self.hf) if self.app in ("CW", "HF_receiver") else None
+            k = self.kept.get(app)
+            if k and app in ("FT8", "FT4", "WSPR"):
+                self.cfg["band"], self.dial = k
+            elif k:
+                self.hf = dict(k)
             self.app = app
 
     def c_app(self, a):
-        names = {"ft8": "FT8", "ft4": "FT4", "wspr": "WSPR", "cw": "CW", "hf": "HF_receiver", "log": "Log",
+        names = {"ft8": "FT8", "ft4": "FT4", "wspr": "WSPR", "cw": "CW", "hf": "HF_receiver", "fm": "FM", "log": "Log",
                  "settings": "Settings", "about": "About", "home": "home"}
         if len(a) > 1:
             if a[1] not in names:
@@ -165,7 +188,7 @@ class FakeConsole:
         if len(a) > 1:
             self.hf = {"hz": int(a[1]), "mode": a[2] if len(a) > 2 else self.hf["mode"], "rit": self.hf["rit"]}
         on = self.heard is not None and abs(self.heard - self.hf["hz"]) < 5000
-        return [f"hf {self.hf['hz']} {self.hf['mode']} rssi {40 if on else 2} snr 0"]
+        return [f"hf on {self.hf['hz']} {self.hf['mode'].upper()} step 100 band 10m rssi {40 if on else 2} snr 0 err 0"]
 
     def c_tone(self, a):
         if self.heard is None:
@@ -200,8 +223,14 @@ class FakeConsole:
             busy, self.cw_busy = self.cw_busy, False  # done by the next look
             if not busy and self.keyed == "cw":
                 self.keyed = None
+            fix = "none 0" if self.cw_fix is None else f"{self.cw_fix:+d} {self.hf['hz']}"
             return [f"cw wpm 20 weight 50 {'sending' if busy else 'idle'} last ok pitch {self.cfg['cwpitch']} "
-                    f"filter {self.cfg['cwfilter']} rit {self.hf['rit']}"]
+                    f"filter {self.cfg['cwfilter']} rit {self.hf['rit']} fix {fix} keyer Off sidetone Medium",
+                    "cwrx wpm 0 chars 0 text "]
+        elif a[1] == "cal":
+            if not 18000000 <= self.hf["hz"] <= 30000000:
+                _err("ERR Calibration: CW 18-30 MHz only")
+            self.cw_fix = 12
         elif len(a) > 2 and a[1] == "rit":
             if self.hf["mode"] != "cw":
                 _err("ERR cw: run the CW app (app cw)")
@@ -336,6 +365,7 @@ class FakeConsole:
     def c_reboot(self, a):
         self.cfg = dict(self.saved)
         self.boot = time.time()
+        self.screen, self.app, self.ask = "home", "-", None  # after a start nothing runs (the apps' state kept)
 
     # -- the console's other side --
     def listen(self, seconds, stop=None):
@@ -345,6 +375,9 @@ class FakeConsole:
             self.keyed = None
             return ["K tune 30000 ms"]
         t = stop.split(" ", 1)[1] if stop else time.strftime("%H:%M:%S", time.gmtime(int(time.time())))
+        if self.app not in ("FT8", "FT4", "WSPR"):  # nothing decodes
+            self.played = []
+            return []
         if stop and stop.startswith("WS "):
             out = [f"W {t} {m['db']} 0.5 {1500} 0 {m['msg']}" for m in self.played]
             out.append(f"WS {t} dec {len(out)} cand 20 ms 4000")
