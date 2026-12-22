@@ -26,7 +26,7 @@ def _err(msg):
 
 TILES = {"1": "FT8", "2": "FT4", "3": "WSPR", "4": "CW", "5": "FM", "6": "HF_receiver", "7": "Log", "8": "Settings",
          "9": "About"}
-MODE_APPS = {"FT8": "rx", "FT4": "rx", "WSPR": "wspr", "CW": "hf", "HF_receiver": "hf", "FM": "fm"}
+MODE_APPS = {"FT8": "rx", "FT4": "rx", "CW": "hf", "HF_receiver": "hf", "FM": "fm"}  # WSPR off (2026-12-22)
 # tests the fake does not model: --dry lists them as SKIP with the reason
 DRY_SKIP = {
     **{n: "FM: VFOs, memories and the FM signal not in the fake" for n in (
@@ -162,7 +162,7 @@ class FakeConsole:
             self.app = app
 
     def c_app(self, a):
-        names = {"ft8": "FT8", "ft4": "FT4", "wspr": "WSPR", "cw": "CW", "hf": "HF_receiver", "fm": "FM", "log": "Log",
+        names = {"ft8": "FT8", "ft4": "FT4", "cw": "CW", "hf": "HF_receiver", "fm": "FM", "log": "Log",
                  "settings": "Settings", "about": "About", "home": "home"}
         if len(a) > 1:
             if a[1] not in names:

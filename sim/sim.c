@@ -573,9 +573,6 @@ int main(int argc, char **argv)
     key(K_HASH);
     cwrx_sim = "";
     hf_sim.rit = 0;
-    ui_run_app(APP_WSPR);
-    go(SC_WSPR);
-    shot("wspr");
     hfrx_t keep = hf_sim;
     ui_run_app(APP_FT8);
     hf_sim = keep;

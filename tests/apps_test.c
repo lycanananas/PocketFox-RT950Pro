@@ -40,10 +40,11 @@ int main(void)
     }
     /* the running one: back to it */
     CHECK(apps_open(APP_FT8) == APPS_OPEN);
-    /* every app is built now */
+    /* every app is built now, but WSPR (off for now, 2026-12-22: its tile says "Coming later") */
     for (int i = 0; i < APP_COUNT; i++) {
-        CHECK(app_info[i].ready);
+        CHECK(app_info[i].ready == (i != APP_WSPR));
     }
+    CHECK(apps_open(APP_WSPR) == APPS_NOT_READY && apps_running() == APP_FT8);
     CHECK(apps_open(APP_FM) == APPS_ASK && apps_running() == APP_FT8);
     CHECK(apps_open(APP_FT4) == APPS_ASK && apps_running() == APP_FT8); /* FT4: another mode */
     CHECK(apps_open(-1) == APPS_NOT_READY && apps_open(APP_COUNT) == APPS_NOT_READY);

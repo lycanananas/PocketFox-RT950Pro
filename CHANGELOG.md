@@ -83,6 +83,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- WSPR is off for now: its Home tile is grey ("Coming later") and `app wspr` is refused; the code stays.
 - Console `app ft8|ft4|wspr` and `band` reply once the band is taken (the radio takes it when free, after a
   calibration key): `info band` right after is the app's, not the one before. `tune on` waits out the 2 s after a
   calibration key instead of being refused, and replies once keyed.

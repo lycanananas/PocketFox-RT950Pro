@@ -443,7 +443,8 @@ def quick_menu(c, r):
 
 
 # Home tiles: key, the app's console name, the screen it opens, whether it is a mode app (switching asks)
-HOME = [("1", "FT8", "rx", True), ("2", "FT4", "rx", True), ("3", "WSPR", "wspr", True), ("4", "CW", "hf", True),
+HOME = [("1", "FT8", "rx", True), ("2", "FT4", "rx", True), ("3", "WSPR", "home", False),  # WSPR off: stays Home
+        ("4", "CW", "hf", True),
         ("5", "FM", "fm", True), ("6", "HF_receiver", "hf", True), ("7", "Log", "log", False),
         ("8", "Settings", "menu", False), ("9", "About", "about", False)]
 
@@ -468,7 +469,7 @@ def ui_screens(c, r):
             if first[:3] != ("home", running, app):
                 bad[app] = f"no question: {first[:3]}"
             c.cmd("key ok")
-            time.sleep(1.5)  # leaving WSPR waits for its decode
+            time.sleep(1.5)
         got = ui()
         c.cmd("key back")
         time.sleep(0.6)
@@ -491,13 +492,13 @@ def ui_screens(c, r):
 
 @test("radio")
 def app_switch(c, r):
-    """FT8 -> FT4 -> WSPR -> HF receiver -> CW -> FM -> FT8 -> Home from the console (`app`): each app runs and its
+    """FT8 -> FT4 -> HF receiver -> CW -> FM -> FT8 -> Home from the console (`app`): each app runs and its
     screen opens, as Home + OK; FT8 decodes again within 40 s afterwards (the receive path
-    comes back from every app)."""
+    comes back from every app). WSPR is off (2026-12-22): `app wspr` refused, the app that runs unchanged."""
     wait_rx(c)
     steps = []
     for name, want_app, want_screen, want_extra in (
-            ("ft4", "FT4", "rx", "slot 7500 ms"), ("wspr", "WSPR", "wspr", ""), ("hf", "HF_receiver", "hf", ""),
+            ("ft4", "FT4", "rx", "slot 7500 ms"), ("hf", "HF_receiver", "hf", ""),
             ("cw", "CW", "hf", ""), ("fm", "FM", "fm", ""), ("ft8", "FT8", "rx", "slot 15000 ms"), ("home", "FT8", "home", "")):
         out = " ".join(c.cmd(f"app {name}", timeout=35))
         steps.append({"app": name, "out": out, "info": [info(c, "app"), info(c, "screen")]})
@@ -505,7 +506,12 @@ def app_switch(c, r):
         assert steps[-1]["info"] == [want_app, want_screen], f"app {name}: info {steps[-1]['info']}"
         time.sleep(1.0)
     r["steps"] = steps
-    assert "wspr" in " ".join(c.cmd("wspr")), "no WSPR state (`wspr`)"
+    try:
+        out = c.cmd("app wspr")
+        raise AssertionError(f"app wspr accepted: {out}")
+    except ConsoleError as e:
+        assert "not in this version" in str(e), f"app wspr: {e}"
+    assert info(c, "app") == "FT8", f"app wspr changed the app: {info(c, 'app')}"
     r["ft8_back_s"] = ft8_decodes_again(c, rx_last_slot(c))
     assert r["ft8_back_s"] is not None, "FT8 did not decode again within 40 s"
 
@@ -607,8 +613,8 @@ def _tx_lock_rf(c, meas):
 @test("radio", "hackrf", "tx")
 def tx_stop(c, r):
     """Every way of stopping TX stops the RF (the HackRF listens 0.25 s, > 10 dB over its floor = RF):
-    a CW message stopped by leaving the app (`app ft8`) and by `halt` right after `cw send` (before the key); a
-    tuning carrier asked for while WSPR runs is refused; an FT8 CQ stopped by switching to FT4 mid-transmission."""
+    a CW message stopped by leaving the app (`app ft8`) and by `halt` right after `cw send` (before the key); an FT8
+    CQ stopped by switching to FT4 mid-transmission."""
     meas = {}
     f = 28050000
     with changed(c, power="2", calauto="0", timeauto="0", txhz="1500", cqslot="1st"):
@@ -632,11 +638,6 @@ def tx_stop(c, r):
         time.sleep(0.5)
         meas["cw halted before the key"] = rf_above_floor(f)
         r["cw"] = c.cmd("cw")
-        c.cmd("app wspr", timeout=35)
-        out = c.cmd("tune on")
-        meas["tune in WSPR"] = rf_above_floor(28124600 + 1444)
-        r["tune_in_wspr"] = out
-        c.cmd("halt")
         c.cmd("app ft8", timeout=35)
         wait_rx(c)
         time.sleep(2.5)  # a calibration key (if one ran) leaves a 2 s gap
@@ -1622,6 +1623,8 @@ def wspr_rx(c, r, band):
     with WSJT-X's wsprd: 6/6) from the HackRF. PASS: at least 9 of 12 decoded, no false decode, SNR within 4 dB,
     every period decoded within 8 s; FT8 back afterwards."""
     r["fw"] = fw_of(c)
+    r["skip"] = "WSPR is off (2026-12-22)"
+    return
     dial = DIALS["wspr"][band]
     periods = []
     with in_app(c, "wspr", band):
@@ -2264,17 +2267,16 @@ def si_grid(c, r):
 # ---- the matrix (tests/hil/MATRIX.md): what runs in quick and full, and the report's tables ----
 # A cell: (suite, tests[, why none]) with suite "Q" (quick and full) or "F" (full only); "-": nothing applies; no
 # tests: the report says "no test yet".
-RX_COLS = ("FT8", "FT4", "WSPR", "CW", "SSB / AM", "FM")
-TX_COLS = ("FT8", "FT4", "CW", "FM", "Tune")  # WSPR receives only (transmit removed 2026-12-21)
+RX_COLS = ("FT8", "FT4", "CW", "SSB / AM", "FM")  # WSPR: the app is off (2026-12-22), its tests skip
+TX_COLS = ("FT8", "FT4", "CW", "FM", "Tune")
 NEED_CW_BK = "the firmware: CW on the BK4829 (2 m / 70 cm)"
 RX_ROWS = [
-    ("40 m (RX only, Si4732)", [("F", ["rx_ft8_40m"]), ("F", ["rx_ft4_40m"]), ("F", ["rx_wspr_40m"]),
-                                ("F", ["rx_cw_40m"]), ("F", ["rx_hf_40m"]), "-"]),
-    ("10 m (Si4732)", [("Q", ["rx_ft8_10m"]), ("F", ["rx_ft4_10m"]), ("F", ["rx_wspr_10m"]),
+    ("40 m (RX only, Si4732)", [("F", ["rx_ft8_40m"]), ("F", ["rx_ft4_40m"]), ("F", ["rx_cw_40m"]), ("F", ["rx_hf_40m"]), "-"]),
+    ("10 m (Si4732)", [("Q", ["rx_ft8_10m"]), ("F", ["rx_ft4_10m"]),
                        ("Q", ["rx_cw_10m", "rx_cw_decode_10m"]), ("F", ["rx_hf_10m"]), ("Q", ["rx_fm_10m"])]),
-    ("2 m (BK4829)", [("Q", ["rx_ft8_2m"]), ("F", ["rx_ft4_2m"]), ("F", ["rx_wspr_2m"]), ("Q", [], NEED_CW_BK), "-",
+    ("2 m (BK4829)", [("Q", ["rx_ft8_2m"]), ("F", ["rx_ft4_2m"]), ("Q", [], NEED_CW_BK), "-",
                       ("Q", ["rx_fm_2m"])]),
-    ("70 cm (BK4829)", [("F", ["rx_ft8_70cm"]), ("F", ["rx_ft4_70cm"]), ("F", ["rx_wspr_70cm"]),
+    ("70 cm (BK4829)", [("F", ["rx_ft8_70cm"]), ("F", ["rx_ft4_70cm"]),
                         ("F", [], NEED_CW_BK), "-", ("F", ["rx_fm_70cm"])]),
 ]
 TX_ROWS = [
@@ -2285,7 +2287,9 @@ TX_ROWS = [
     ("70 cm", [("F", ["tx_ft8_70cm"]), ("F", ["tx_ft4_70cm"]), ("F", [], NEED_CW_BK),
                ("F", ["tx_fm_70cm"]), ("F", ["tx_tune_70cm"])]),
 ]
-RX_MORE = [("First slot after our TX (10 m)", ("F", [])), ("Strong next to weak (10 m)", ("F", []))]
+RX_MORE = [("First slot after our TX (10 m)", ("F", [])), ("Strong next to weak (10 m)", ("F", [])),
+           ("WSPR, 40 m / 10 m / 2 m / 70 cm (the app is off: skipped)",
+            ("F", ["rx_wspr_40m", "rx_wspr_10m", "rx_wspr_2m", "rx_wspr_70cm"]))]
 TX_SAFETY = [("TX lock", ("Q", ["tx_lock_rf"])), ("Band lock", ("Q", ["band_lock"])), ("TX stop", ("Q", ["tx_stop"])),
              ("TOT", ("F", ["tx_tot"])), ("Power", ("F", ["tx_power"])), ("QSO", ("F", ["tx_qso_10m"]))]
 SYSTEM = [("Version", ("Q", ["version"])), ("MCU temperature", ("Q", ["temp_sensor"])), ("Keys", ("Q", ["keys_idle"])),
@@ -2392,7 +2396,9 @@ def run_one(c, n, f, r):
         prep(c)
         before = settings(c)
         f(c, r)
-        r["result"] = "PASS"
+        r["result"] = "SKIP" if r.get("skip") else "PASS"
+        if r.get("skip"):
+            r["why"] = r["skip"]
     except NotImplementedError as e:
         r["result"], r["why"] = "TODO", str(e)
     except AssertionError as e:

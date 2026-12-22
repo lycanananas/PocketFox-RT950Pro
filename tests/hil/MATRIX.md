@@ -14,19 +14,18 @@ VFO B); on 2 m and 70 cm the BK4829. Transmit is always the BK4829 and the PA.
 
 ## RX: the HackRF transmits, the radio receives
 
-| Band | FT8 | FT4 | WSPR | CW | SSB / AM | FM |
-|---|---|---|---|---|---|---|
-| 40 m (RX only, Si4732) | F | F | F | F | F (USB, LSB, AM) | - |
-| 10 m (Si4732) | Q | F | F | Q | F (USB, LSB, AM) | Q * |
-| 2 m (BK4829) | Q | F | F | new | - | Q |
-| 70 cm (BK4829) | F | F  | F | new | - | F |
+| Band | FT8 | FT4 | CW | SSB / AM | FM |
+|---|---|---|---|---|---|
+| 40 m (RX only, Si4732) | F | F | F | F (USB, LSB, AM) | - |
+| 10 m (Si4732) | Q | F | Q | F (USB, LSB, AM) | Q * |
+| 2 m (BK4829) | Q | F | new | - | Q |
+| 70 cm (BK4829) | F | F | new | - | F |
 
 \* FM on 10 m: the BK4829, VFO B.
 
 | Mode | What a cell checks |
 |---|---|
 | FT8 / FT4 | Slots of 8-10 stations at +12 / 0 / -12 dB (FT4 -8): decodes not below the baseline, decode time within budget. Quick 4 slots, full 8. |
-| WSPR | 2 periods of 6 stations, -12 to -26 dB: decodes against the baseline. |
 | CW | A carrier on the frequency shown heard at the pitch (400 / 600 / 800 Hz), RIT +-200 Hz moves it; the decoder reads a keyed text. |
 | SSB / AM | HF receiver app: the tone where it should be (+-250 Hz), the AM carrier; ABC sets the band's mode; the step lands on its grid. |
 | FM | Squelch opens on a signal and closes without, per VFO; CTCSS 88.5 opens, 100.0 does not; DCS 023N opens. |
@@ -48,7 +47,7 @@ back afterwards.
 | 2 m | Q | F | new | Q (CTCSS + DCS) | Q  |
 | 70 cm | F | F  | new | F | F  |
 
-WSPR receives only (its transmitter was removed on 2026-12-21): no TX column.
+WSPR is off (2026-12-22: grey tile, not in the matrix); its four receive tests stay and report SKIP.
 
 | Mode | What a cell checks |
 |---|---|
@@ -87,10 +86,10 @@ WSPR receives only (its transmitter was removed on 2026-12-21): no TX column.
 
 `report.md` starts with the same tables, a result in every cell, then the details of each test:
 
-| Band | FT8 | FT4 | WSPR | CW | SSB / AM | FM |
-|---|---|---|---|---|---|---|
-| 10 m (Si4732) | PASS 40/40 | not run (full) | not run (full) | PASS | not run (full) | FAIL squelch B |
-| 2 m (BK4829) | PASS 20/20 | not run (full) | not run (full) | no test yet | - | PASS |
+| Band | FT8 | FT4 | CW | SSB / AM | FM |
+|---|---|---|---|---|---|
+| 10 m (Si4732) | PASS 40/40 | not run (full) | PASS | not run (full) | FAIL squelch B |
+| 2 m (BK4829) | PASS 20/20 | not run (full) | no test yet | - | PASS |
 
 A cell: **PASS** or **FAIL** with the number that decided it (decodes / baseline, an error in Hz, what failed),
 **not run (full)** in a quick run, **no test yet** where the matrix asks for a test that does not exist, **-** where
