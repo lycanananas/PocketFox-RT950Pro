@@ -162,7 +162,7 @@ static void cmd_app(const args_t *a)
             /* the radio takes the app's band when it is free (after a calibration key): `info band` right after
              * the reply is the app's */
             int m = now == APP_FT4 ? BAND_FT4 : now == APP_WSPR ? BAND_WSPR : BAND_FT8;
-            for (int i = 0; i < 200 && cfg.band != cfg.mode_band[m]; i++) {
+            for (int w = 0; w < 200 && cfg.band != cfg.mode_band[m]; w++) {
                 vTaskDelay(pdMS_TO_TICKS(100));
             }
         }
