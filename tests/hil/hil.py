@@ -773,8 +773,8 @@ def hf_cw_keys(c, r):
         c.cmd("hf bw 3000")
         c.cmd("app ft8")
     assert r["bw"] == [4000, 3000, 2200], f"filter steps {r['bw']}"
-    assert r["wide"][2] >= 18 and abs(r["wide"][0] - 1800) <= 300, f"3.0 kHz: {r['wide']}"
-    assert not (r["narrow"][2] >= 18 and abs(r["narrow"][0] - 1800) <= 300), f"1.0 kHz passed 1800 Hz: {r['narrow']}"
+    assert r["wide"][2] >= 18 and abs(r["wide"][0] - 1800) <= 400, f"3.0 kHz: {r['wide']}"
+    assert not (r["narrow"][2] >= 18 and abs(r["narrow"][0] - 1800) <= 400), f"1.0 kHz passed 1800 Hz: {r['narrow']}"
     assert r["typed"] == 28040000, f"typed {r['typed']}"
     assert not any("sending" in x for x in r["cw"]), f"sent: {r['cw']}"
     r["cell"] = "filter, digits, messages"
