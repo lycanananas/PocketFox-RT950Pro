@@ -23,6 +23,22 @@ int ne_len(const numentry_t *n) { return (int)strlen(n->d); }
 
 uint32_t ne_value(const numentry_t *n) { return (uint32_t)strtoul(n->d, NULL, 10); }
 
+bool ne_dot(const numentry_t *n) { return strchr(n->d, '.') != NULL; }
+
+uint32_t ne_scaled(const numentry_t *n, int frac)
+{
+    uint32_t v = ne_value(n);
+    const char *p = strchr(n->d, '.');
+    for (int k = 0; k < frac; k++) {
+        char c = p && p[1 + k] ? p[1 + k] : '0';
+        if (p && !p[1 + k]) {
+            p = NULL; /* past the digits typed: zeros */
+        }
+        v = v * 10u + (uint32_t)(c - '0');
+    }
+    return v;
+}
+
 ne_result_t ne_key(numentry_t *n, int key, int max)
 {
     bool digit = key >= K_0 && key <= K_9;
@@ -33,11 +49,18 @@ ne_result_t ne_key(numentry_t *n, int key, int max)
         ne_open(n, max);
     }
     int len = ne_len(n);
+    const char *dot = strchr(n->d, '.');
     if (digit) {
-        if (len < n->max && (len || key != K_0)) {
+        bool room = dot ? (int)(n->d + len - dot - 1) < n->frac : len < n->max;
+        if (room && (len || key != K_0)) {
             n->d[len] = (char)('0' + (key - K_0));
             n->d[len + 1] = 0;
         }
+        return NE_TYPED;
+    }
+    if (key == K_HASH && len && !dot && n->frac) {
+        n->d[len] = '.';
+        n->d[len + 1] = 0;
         return NE_TYPED;
     }
     if (!len || key == K_BACK) {

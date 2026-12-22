@@ -111,7 +111,7 @@ this computer. To install or update the firmware, go to <a href="install.html">I
       </div>
       <h3>Radio</h3>
       <div class="fields">
-        <label for="s-rx">Chip preference</label><span><select id="s-rx"><option value="0">Si4732 (SSB)</option><option value="1">BK4829 (DSB)</option></select> the chip that receives, 18-30 MHz (below: the Si4732)</span>
+        <label for="s-rx">Chip pref.</label><span><select id="s-rx"><option value="0">Si4732 (SSB)</option><option value="1">BK4829 (DSB)</option></select> the chip that receives, 18-30 MHz (below: the Si4732)</span>
         <span class="hint">Si4732: more sensitive, but its clock drifts after each of our transmissions and the slot after it decodes less. BK4829: about 2-3 dB more noise (both sidebands), steady after TX; no calibration needed.</span>
         <label for="s-drift">Drift fix</label><span><select id="s-drift"><option value="0">Costas</option><option value="1">line</option><option value="2">piecewise</option><option value="3">off</option></select> the receiver's drift in each slot, taken out before decoding</span>
         <span class="hint">Costas: measured from the sync patterns of all stations in the slot. Line, piecewise: older methods, for tests.</span>

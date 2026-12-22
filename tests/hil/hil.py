@@ -725,7 +725,8 @@ def rx_hf_40m(c, r):
 @test("radio", "hackrf")
 def hf_cw_keys(c, r):
     """HF receiver: UP / DOWN step the filter (USB 3.0 -> 4.0 -> 2.2 kHz), `hf` shows it; with 1.0 kHz a HackRF carrier
-    1800 Hz up is cut, with 3.0 kHz heard. CW app: digits type a frequency straight away (28040 OK); side key 2 opens
+    1800 Hz up is cut, with 3.0 kHz heard. CW app: digits type a frequency straight away, # the point (28040.5 OK);
+    side key 2 opens
     the messages, 5 there clears the decoded text and closes, nothing is sent."""
     def heard(f):
         h = RF.carrier(f, amp=8, vga=0)
@@ -756,7 +757,7 @@ def hf_cw_keys(c, r):
         r["wide"] = heard(28_101_800)
         c.cmd("app cw")
         time.sleep(2.0)
-        for k in "28040":
+        for k in ("2", "8", "0", "4", "0", "hash", "5"):  # # is the point: 28040.5 kHz
             c.cmd(f"key {k}")
         c.cmd("key ok")
         time.sleep(0.5)
@@ -775,7 +776,7 @@ def hf_cw_keys(c, r):
     assert r["bw"] == [4000, 3000, 2200], f"filter steps {r['bw']}"
     assert r["wide"][2] >= 18 and abs(r["wide"][0] - 1800) <= 400, f"3.0 kHz: {r['wide']}"
     assert not (r["narrow"][2] >= 18 and abs(r["narrow"][0] - 1800) <= 400), f"1.0 kHz passed 1800 Hz: {r['narrow']}"
-    assert r["typed"] == 28040000, f"typed {r['typed']}"
+    assert r["typed"] == 28040500, f"typed {r['typed']}"
     assert not any("sending" in x for x in r["cw"]), f"sent: {r['cw']}"
     r["cell"] = "filter, digits, messages"
 

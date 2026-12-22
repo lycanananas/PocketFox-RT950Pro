@@ -97,6 +97,6 @@ nothing applies. A test that could not finish (console, HackRF) shows **ERROR** 
 
 ## Open questions
 
-- Settings > Advanced > Chip preference = BK4829 (HF receive on the BK4829, experimental): no receive test covers
+- Settings > Advanced > Chip pref. = BK4829 (HF receive on the BK4829, experimental): no receive test covers
   it here. Keep it untested or remove it?
 - FT4 and the tune signal on 70 cm / 2 m: features to write before their cells can pass.

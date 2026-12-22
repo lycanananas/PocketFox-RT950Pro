@@ -12,7 +12,8 @@ static int8_t fm_store = -1;         /* storing the selected VFO: the slot chose
 static bool fm_naming;
 static char fm_name[FMMEM_NAME + 1];
 static tedit_t fm_te UI_RAM2;
-static numentry_t fm_ne; /* MHz typed (numentry.h): 10 m 2 digits before the point, 2 m / 70 cm 3 */
+static numentry_t fm_ne = {.frac = 5}; /* MHz typed (numentry.h): digits only (10 m 2 before the point, 2 m /
+                                        * 70 cm 3), or with the point (#), to 10 Hz */
 #define FM_DIGITS 7
 
 static fm_vfo_cfg_t *fm_sel(void) { return &cfg.fm.vfo[cfg.fm.active & 1]; }
@@ -135,7 +136,7 @@ void ui_fm_item_change(int i, int d)
 
 static const chip_t ch_fm1[] = {{"PTT", "Talk"}, {"knob", "Tune"}, {"ABC", "A/B"}};
 static const chip_t ch_fm2[] = {{"OK", "Setup"}, {"V/M", "Memory"}, {"BACK", "Home"}};
-static const chip_t ch_fm_entry1[] = {{"0-9", "MHz"}, {"OK", "Go there"}};
+static const chip_t ch_fm_entry1[] = {{"0-9", "MHz"}, {"#", "Point"}, {"OK", "Go"}};
 static const chip_t ch_fm_entry2[] = {{"*", "Delete"}, {"BACK", "Cancel"}};
 static const chip_t ch_fm_store1[] = {{"knob", "Memory"}, {"OK", "Name"}, {"0", "Delete"}};
 static const chip_t ch_fm_del1[] = {{"OK", "Delete it"}};
@@ -287,6 +288,9 @@ void ui_fm_screen(void)
 /* the digits typed as MHz: 10 m two digits before the point (2...), 2 m / 70 cm three */
 static uint32_t fm_entry_hz(void)
 {
+    if (ne_dot(&fm_ne)) {
+        return ne_scaled(&fm_ne, 5) * 10u;
+    }
     int mhz_digits = fm_ne.d[0] == '2' ? 2 : 3;
     uint32_t hz = 0;
     for (int k = 0; k < mhz_digits + 5; k++) {
@@ -352,7 +356,8 @@ void ui_fm_key(const key_ev_t *e)
         return;
     }
     ne_result_t ne = ne_key(&fm_ne, e->key, FM_DIGITS);
-    bool full = ne == NE_TYPED && e->key <= K_9 && ne_len(&fm_ne) >= (fm_ne.d[0] == '2' ? 6 : 7); /* to 100 Hz */
+    bool full = ne == NE_TYPED && e->key <= K_9 && !ne_dot(&fm_ne) &&
+                ne_len(&fm_ne) >= (fm_ne.d[0] == '2' ? 6 : 7); /* to 100 Hz; with the point: OK */
     if (ne == NE_DONE || full) {
         const char *why = fmvfo_set_hz(v, fm_entry_hz());
         ne_close(&fm_ne);
@@ -407,7 +412,6 @@ void ui_fm_key(const key_ev_t *e)
     }
 }
 
-/* CW messages (keys 1-4), the callsign put in */
 
 void ui_fm_reset(void)
 {
@@ -422,7 +426,7 @@ bool ui_fm_typing(void) { return fm_store >= 0 || fm_del_ask || fm_ne.on; }
 /* ---- what ui.c does for FM (ui_app_t) ---- */
 static const help_t help_fm[] = {
     {"PTT", "talk"},           {"knob", "tune / memory"},       {"LT RT", "VFO on / mute / off"},
-    {"ABC", "VFO A / B"},      {"1-9", "MHz, then kHz"},        {"0", "VFO B: 10m / 70cm"},
+    {"ABC", "VFO A / B"},      {"1-9 #", "MHz, # the point"},        {"0", "VFO B: 10m / 70cm"},
     {"V/M", "memory / VFO"},   {"*", "store; memory: delete"}, {"OK", "FM settings"},
 };
 

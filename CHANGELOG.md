@@ -92,6 +92,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- Home: every tile has an icon over its name (FT8, FT4 and WSPR a small waterfall, CW its elements, FM a swinging
+  carrier, the HF receiver "HF RX"); a running app's frequency is centred on its strip.
+- A frequency typed in the HF receiver, CW and FM takes a point with # (7074.5 kHz, 145.5 MHz).
+- Settings > Advanced: "Chip pref." (the long name pushed its value off the column).
 - CW: side key 2 opens the messages (CQ, your call, TU 5NN, TU 73 SK, clear the decoded text), each shown in full;
   OK or 1-5 sends. The digits type a frequency straight away (before: 1-4 sent, 5 cleared, 0 started typing).
 - Tuning steps and band stepping are one implementation (`radio/tuning.c`) for the HF receiver, CW and FM. FM's

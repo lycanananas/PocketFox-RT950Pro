@@ -583,7 +583,7 @@ static const char *const menu_names[MI_COUNT] = {
     "About",
     "TX freq", "CQ type", "Pick caller", "After QSO", "Idle stop", "Auto reply", "Calibration", "Signal",
     "Backlight", "Battery", "Console log", "Tune signal", "GPS", "CQ slot", "RX gain",
-    "Chip preference", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
+    "Chip pref.", "Drift fix", "Region", "Custom 1", "Custom 2", "Custom 3", "Custom 4",
     "CW", "Pitch", "Filter", "Speed", "Weight", "Paddle", "Sidetone",
     "FM", "Squelch", "Shift", "Sub-tone TX", "Sub-tone RX", "Width", "Step", "Mic gain", "TOT", "TOT"};
 /* One line under the title for the selected item: what it does (30 columns). */
@@ -2160,9 +2160,68 @@ static const chip_t ch_home2[] = {{"1-9", "Open that tile"}};
 static const chip_t ch_ask[] = {{"OK", "Switch"}, {"BACK", "Stay"}};
 
 /* Settings: three sliders; Log: a page of lines; About: an "i" in a frame. 40 x 30 at (x, y). */
+/* a small waterfall (FT8, FT4, WSPR): three stations, each a trace of tone steps going down; lv the step pattern
+ * (levels 0..top), hop the pixels per level, tw the trace's width */
+static void icon_wf(uint16_t x, uint16_t y, const uint8_t *lv, int n, int top, int hop, int tw, bool grey)
+{
+    static const uint16_t col[3] = {C_YELLOW, C_LGREEN, C_CY};
+    static const uint8_t x0[3] = {3, 15, 28};
+    lcd_fill(x, (uint16_t)(y + 2), 40, 28, grey ? C_DARK : RGB(0, 20, 110));
+    int rh = 26 / n;
+    for (int s = 0; s < 3; s++) {
+        int span = top * hop + tw, base = x0[s] + (s == 2 && x0[s] + span > 40 ? 40 - span - x0[s] : 0);
+        for (int k = 0; k < n; k++) {
+            int lvl = lv[(k + s * 3) % n];
+            lcd_fill((uint16_t)(x + base + lvl * hop), (uint16_t)(y + 3 + k * rh), (uint16_t)tw, (uint16_t)(rh - 1),
+                     grey ? C_GRAY : col[s]);
+        }
+    }
+}
+
 static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
 {
-    if (app == APP_LOG) {
+    bool grey = fg == C_GRAY; /* an app not in this version */
+    if (app == APP_FT8) {
+        static const uint8_t lv[] = {3, 1, 4, 0, 6, 5, 2}; /* a Costas array: FT8's sync tones */
+        icon_wf(x, y, lv, 7, 6, 1, 3, grey);
+    } else if (app == APP_FT4) {
+        static const uint8_t lv[] = {0, 1, 3, 2, 1, 3};
+        icon_wf(x, y, lv, 6, 3, 2, 4, grey);
+    } else if (app == APP_WSPR) {
+        static const uint8_t lv[] = {3, 1, 0, 2, 0, 1, 3, 2, 0};
+        icon_wf(x, y, lv, 9, 3, 1, 1, grey);
+    } else if (app == APP_CW) { /* "-.-." (C), the key's elements */
+        static const uint8_t el[] = {12, 4, 12, 4};
+        int cx = x + 1;
+        for (int i = 0; i < 4; i++) {
+            lcd_fill((uint16_t)cx, (uint16_t)(y + 12), el[i], 8, fg);
+            cx += el[i] + 3;
+        }
+    } else if (app == APP_FM) { /* a carrier whose frequency swings */
+        int py = y + 15;
+        float ph = 0.0f;
+        for (int i = 0; i < 40; i++) {
+            ph += 0.42f + 0.26f * sinf((float)i * 0.16f);
+            int ny = y + 15 - (int)lroundf(11.0f * sinf(ph));
+            int lo = ny < py ? ny : py, hi = ny < py ? py : ny;
+            lcd_fill((uint16_t)(x + i), (uint16_t)lo, 1, (uint16_t)(hi - lo + 2), fg);
+            py = ny;
+        }
+    } else if (app == APP_HFRX) { /* a receiver: speaker, dial and needle, antenna */
+        lcd_fill(x, (uint16_t)(y + 6), 40, 24, fg);
+        lcd_fill((uint16_t)(x + 2), (uint16_t)(y + 8), 36, 20, bg);
+        lcd_fill((uint16_t)(x + 30), y, 2, 6, fg);
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                lcd_fill((uint16_t)(x + 5 + c * 4), (uint16_t)(y + 12 + r * 4), 2, 2, fg);
+            }
+        }
+        lcd_fill((uint16_t)(x + 19), (uint16_t)(y + 17), 16, 1, fg);
+        for (int t = 0; t < 4; t++) {
+            lcd_fill((uint16_t)(x + 19 + t * 5), (uint16_t)(y + 14), 1, 3, fg);
+        }
+        lcd_fill((uint16_t)(x + 28), (uint16_t)(y + 11), 2, 13, C_LRED);
+    } else if (app == APP_LOG) {
         lcd_fill((uint16_t)(x + 8), y, 24, 30, fg);
         lcd_fill((uint16_t)(x + 10), (uint16_t)(y + 2), 20, 26, bg);
         for (int i = 0; i < 4; i++) {
@@ -2208,30 +2267,17 @@ static void home_tile(int cell)
     lcd_fill((uint16_t)(x + 2), (uint16_t)(y + 2), (uint16_t)(w - 4), (uint16_t)(h - 4), bg);
     uint16_t fg = ai->ready ? C_WHITE : C_GRAY;
     uint16_t cx = (uint16_t)(x + w / 2u);
-    if (ai->mode) {
-        /* big letters; "HF receiver": a big "HF" over a small "receiver" */
-        const char *sp = strchr(ai->label, ' ');
-        if (sp) {
-            char l1[8];
-            snprintf(l1, sizeof l1, "%.*s", (int)(sp - ai->label), ai->label);
-            lcd_text((uint16_t)(cx - strlen(l1) * CW), (uint16_t)(y + 6), l1, fg, bg, 2);
-            lcd_text((uint16_t)(cx - strlen(sp + 1) * CW / 2u), (uint16_t)(y + 38), sp + 1, fg, bg, 1);
-        } else {
-            /* 4 letters reach the corner's digit: a little lower */
-            uint16_t ly = (uint16_t)(y + (strlen(ai->label) > 3u ? 20 : 12));
-            lcd_text((uint16_t)(cx - strlen(ai->label) * CW), ly, ai->label, fg, bg, 2);
-        }
-    } else {
-        home_icon((uint16_t)(cx - 20), (uint16_t)(y + 10), a, fg, bg);
-        lcd_text((uint16_t)(cx - strlen(ai->label) * CW / 2u), (uint16_t)(y + 46), ai->label, fg, bg, 1);
-    }
+    /* an icon over its name, the same place in every tile (the running app's strip under them) */
+    const char *name = a == APP_HFRX ? "HF RX" : ai->label;
+    home_icon((uint16_t)(cx - 20), (uint16_t)(y + 6), a, fg, bg);
+    lcd_text((uint16_t)(cx - strlen(name) * CW / 2u), (uint16_t)(y + 39), name, fg, bg, 1);
     /* the key that opens it (1-9), small in the top left corner */
     char k[2] = {(char)('1' + cell), 0};
     lcd_text((uint16_t)(x + 3), (uint16_t)(y + 3), k, C_CY, bg, 1);
     if (a == apps_running()) {
         /* running: a green strip with what it does (FT8: the dial) */
-        char t[14], f[14];
-        snprintf(t, sizeof t, "%6s", freq_mhz(run_hz(), 3, f, sizeof f));
+        char t[14];
+        freq_mhz(run_hz(), 3, t, sizeof t); /* not padded: centred */
         bool tx = radio_status().state == RS_TX;
         lcd_fill((uint16_t)(x + 2), (uint16_t)(y + h - 20), (uint16_t)(w - 4), 18, tx ? C_TXDARK : RGB(0, 110, 0));
         lcd_text((uint16_t)(cx - strlen(t) * CW / 2u), (uint16_t)(y + h - 19), t, C_WHITE,
@@ -2706,7 +2752,7 @@ static void on_key(const key_ev_t *e)
         edit_key(e);
         return;
     }
-    if (e->key == K_HASH) {
+    if (e->key == K_HASH && (scr == SC_HELP || !typing())) { /* typing: the screen's (a frequency's point) */
         if (scr == SC_HELP) {
             go(help_from);
         } else if (scr != SC_ABOUT && !typing()) {

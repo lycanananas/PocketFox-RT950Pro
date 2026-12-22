@@ -4,12 +4,12 @@
 #include "ui_int.h"
 
 /* ---- HF receiver (src/radio/hfrx.h): the Si4732 alone, AM / USB / LSB; FT8 stops while it runs ---- */
-static numentry_t hf_ne; /* kHz typed (numentry.h) */
+static numentry_t hf_ne = {.frac = 2}; /* kHz typed (numentry.h), to 10 Hz after the point */
 #define HF_DIGITS 5
 #define CW_DIGITS 6 /* 144050, 432050 */
 static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"UD", "Filter"}};
 static const chip_t ch_hf2[] = {{"OK", "Mode"}, {"ABC", "Band"}, {"0-9", "kHz"}}; /* BACK Home, # help: everywhere */
-static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"*", "Delete"}};
+static const chip_t ch_hf_entry1[] = {{"OK", "Go"}, {"#", "Point"}, {"*", "Delete"}};
 static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}, {"BACK", "Cancel"}};
 static const chip_t ch_cw_entry2[] = {{"0-9", "kHz, ham band"}, {"BACK", "Cancel"}};
 static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"UD", "RIT"}, {"*", "Zero"}};
@@ -189,18 +189,18 @@ void ui_hfrx_screen(void)
         title_row(" HF receiver");
     }
     /* the frequency, big (rows 2-3) */
-    static char drawn_f[16];
-    char f[16];
+    static char drawn_f[24];
+    char f[24];
     if (hf_ne.on) {
-        snprintf(f, sizeof f, "%6s_", hf_ne.d);
+        snprintf(f, sizeof f, "%6s_", hf_ne.d); /* up to "144050.25_" */
     } else {
         hfrx_format_khz(h.hz, f, sizeof f);
     }
     if (all || strcmp(f, drawn_f) || !rc[2].valid) {
-        char p[16];
+        char p[24];
         snprintf(p, sizeof p, "%9s", f);
         big_text(2, 4, p, hf_ne.on ? C_YELLOW : C_WHITE);
-        lcd_text(4 + 9 * 2 * CW + 4, 3 * CH, "kHz", C_GRAY, C_BLACK, 1);
+        lcd_text((uint16_t)(4 + strlen(p) * 2 * CW + 4), 3 * CH, "kHz", C_GRAY, C_BLACK, 1);
         snprintf(drawn_f, sizeof drawn_f, "%s", f);
     }
     int b = hfrx_band_of(h.hz);
@@ -328,12 +328,12 @@ void ui_hfrx_key(const key_ev_t *e)
     }
     ne_result_t ne = ne_key(&hf_ne, e->key, cwapp ? CW_DIGITS : HF_DIGITS);
     if (ne == NE_DONE) {
-        uint32_t khz = ne_value(&hf_ne);
+        uint32_t hz = ne_scaled(&hf_ne, 2) * 10u; /* kHz, 2 decimals */
         ne_close(&hf_ne);
-        if (khz * 1000u < HFRX_MIN_HZ || khz * 1000u > HFRX_MAX(cwapp)) {
+        if (hz < HFRX_MIN_HZ || hz > HFRX_MAX(cwapp)) {
             toast("150-30000 kHz");
         } else {
-            h.hz = khz * 1000u;
+            h.hz = hz;
             if (!radio_hfrx_set(&h)) {
                 toast("CW: amateur bands only");
             }
@@ -449,12 +449,12 @@ void ui_cw_item_change(int i, int d)
 static const help_t help_hf[] = {
     {"knob", "tune"},             {"LT RT", "step"},           {"UP DN", "filter wider / narrower"},
     {"OK", "AM / USB / LSB"},
-    {"ABC *", "band up / down"},  {"0-9", "kHz, OK: go there"}, {"BACK", "Home"},
+    {"ABC *", "band up / down"},  {"0-9 #", "kHz, # point, OK go"}, {"BACK", "Home"},
 };
 static const help_t help_cw[] = {
     {"knob", "tune"},           {"LT RT", "step"},           {"UP DN", "RIT"},
     {"*", "zero on a signal"},  {"OK", "CW settings"},       {"Side 2", "messages, clear text"},
-    {"0-9", "kHz, OK: go there"}, {"ABC", "next ham band"},
+    {"0-9 #", "kHz, # point, OK go"}, {"ABC", "next ham band"},
 };
 
 static uint32_t hf_hz(void) { return radio_hfrx_get().hz; }
@@ -507,5 +507,5 @@ static bool cw_side(const key_ev_t *e)
 const ui_app_t ui_hfrx = {.screen = SC_HFRX, .name = "HF receiver", .help = HELP(help_hf), .menu = ML_MAIN,
                           .log_mode = QLOG_SSB, .hz = hf_hz, .title = hf_title, .idle = hf_idle, .side = hf_side};
 const ui_app_t ui_cw = {.screen = SC_HFRX, .name = "CW", .help = HELP(help_cw), .menu = ML_CW, .log_mode = QLOG_CW,
-                        .side_help = "cal. (hold) / messages",
+                        .side_help = "cal. hold / messages",
                         .hz = hf_hz, .title = hf_title, .idle = cw_idle, .side = cw_side};

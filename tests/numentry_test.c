@@ -46,6 +46,32 @@ int main(void)
         ne_key(&n, keys[k], 6);
     }
     CHECK(ne_value(&n) == 144050u);
+    /* the point (#): only where the screen allows decimals, once, after a digit; digits after it up to frac */
+    numentry_t p = {.frac = 2};
+    CHECK(ne_key(&p, K_HASH, 5) == NE_NOT_MINE && !p.on);
+    for (int k = 0; k < 5; k++) {
+        ne_key(&p, (int[]){K_1, K_4, K_0, K_7, K_4}[k], 5);
+    }
+    ne_key(&p, K_HASH, 5);
+    ne_key(&p, K_HASH, 5);
+    ne_key(&p, K_2, 5);
+    ne_key(&p, K_5, 5);
+    ne_key(&p, K_9, 5); /* past frac: not taken */
+    CHECK(!strcmp(p.d, "14074.25") && ne_dot(&p) && ne_value(&p) == 14074u && ne_scaled(&p, 2) == 1407425u);
+    ne_key(&p, K_STAR, 5);
+    CHECK(!strcmp(p.d, "14074.2") && ne_scaled(&p, 2) == 1407420u && ne_scaled(&p, 0) == 14074u);
+    ne_key(&p, K_STAR, 5);
+    ne_key(&p, K_STAR, 5);
+    CHECK(!strcmp(p.d, "14074") && !ne_dot(&p) && ne_scaled(&p, 2) == 1407400u);
+    numentry_t q = {0};
+    ne_key(&q, K_1, 5);
+    CHECK(ne_key(&q, K_HASH, 5) == NE_TYPED && !strcmp(q.d, "1")); /* no point here */
+    numentry_t f = {.frac = 5};
+    for (int k = 0; k < 6; k++) {
+        ne_key(&f, (int[]){K_1, K_4, K_5, K_HASH, K_2, K_5}[k], 7);
+    }
+    CHECK(ne_scaled(&f, 5) * 10u == 145250000u);
+
     printf("numentry: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;
 }

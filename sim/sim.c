@@ -542,6 +542,7 @@ int main(int argc, char **argv)
     key(K_BACK);
     fm_sim.tx = true;
     fm_sim.tx_ms = 4000;
+    fm_sim.tx_hz = 145500000u;
     fm_sim.heard = -1;
     fm_sim.open[0] = false;
     shot("fm-tx");
