@@ -33,7 +33,7 @@ if(RELEASE)
   endif()
   set(v "${BASE}")
 endif()
-set(text "/* Generated at build time by cmake/version.cmake. */\n#define FW_VERSION_BASE \"${BASE}\"\n#define FW_VERSION \"${v}\"\n"
+string(CONCAT text "/* Generated at build time by cmake/version.cmake. */\n#define FW_VERSION_BASE \"${BASE}\"\n#define FW_VERSION \"${v}\"\n"
          "#define FW_COMMIT \"${commit}\"\n#define FW_DIRTY ${dirty}\n#define FW_BRANCH \"${branch}\"\n#define FW_DATE \"${date}\"\n")
 if(EXISTS ${OUT})
   file(READ ${OUT} old)
