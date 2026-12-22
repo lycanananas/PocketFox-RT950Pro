@@ -1340,6 +1340,11 @@ static void radio_task(void *arg)
             }
         }
         if (tune_req) {
+            uint32_t left = txleak_pause_left_ms();
+            if (left > 0u && left <= TXLEAK_PAUSE_MS) {
+                /* the 2 s after a calibration key: waited out (still pending: the console waits), not a refusal */
+                vTaskDelay(pdMS_TO_TICKS(left + 10u));
+            }
             tune_req = false;
             tune();
             continue;

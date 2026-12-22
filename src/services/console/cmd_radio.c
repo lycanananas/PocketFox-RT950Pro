@@ -71,7 +71,10 @@ static void cmd_band(const args_t *a)
             return;
         }
         radio_set_band(b);
-        vTaskDelay(pdMS_TO_TICKS(100));
+        /* taken when the radio is free (a calibration key or a transmission ends first): the reply shows it */
+        for (int i = 0; i < 200 && cfg.band != b; i++) {
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
     }
     OUT("band %u %s %lu tx %s%s\r\n", cfg.band, band_name(cfg.band), (unsigned long)band_dial(cfg.band),
         band_tx_ok(cfg.band) ? "ok" : "no (receive-only band)", band_dial(cfg.band) < QRG_TESTED_HZ ? " untested" : "");
@@ -91,6 +94,10 @@ static void cmd_tune(const args_t *a)
         return;
     }
     vTaskDelay(pdMS_TO_TICKS(300));
+    /* asked for: keyed when the radio is free (a calibration's last 2 s off are waited out), up to 10 s */
+    for (int i = 0; i < 100 && radio_tx_pending() && radio_tune_left_ms() < 0; i++) {
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
     int32_t left = radio_tune_left_ms();
     if (left >= 0) {
         OUT("tune on, %ld ms left\r\n", (long)left);

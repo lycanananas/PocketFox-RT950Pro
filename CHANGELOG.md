@@ -78,6 +78,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- Console `app ft8|ft4|wspr` and `band` reply once the band is taken (the radio takes it when free, after a
+  calibration key): `info band` right after is the app's, not the one before. `tune on` waits out the 2 s after a
+  calibration key instead of being refused, and replies once keyed.
 - Console: the cable's bytes are received by DMA. With an interrupt per byte the UART overran now and then (about
   one line in 300) and a command was lost without a reply (HIL saw `app ft4` after CW time out). `info` has a new
   line `console lines N rx_err N`: the lines taken and the overruns seen.

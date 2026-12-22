@@ -157,6 +157,15 @@ static void cmd_app(const args_t *a)
             return;
         }
         vTaskDelay(pdMS_TO_TICKS(100)); /* the receiver takes the mode at its next chunk (40 ms) */
+        int now = apps_running();
+        if (now == APP_FT8 || now == APP_FT4 || now == APP_WSPR) {
+            /* the radio takes the app's band when it is free (after a calibration key): `info band` right after
+             * the reply is the app's */
+            int m = now == APP_FT4 ? BAND_FT4 : now == APP_WSPR ? BAND_WSPR : BAND_FT8;
+            for (int i = 0; i < 200 && cfg.band != cfg.mode_band[m]; i++) {
+                vTaskDelay(pdMS_TO_TICKS(100));
+            }
+        }
     }
     char app[16];
     word_of(app, sizeof app, ui_app_name());

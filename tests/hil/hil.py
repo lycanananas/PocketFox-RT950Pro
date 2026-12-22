@@ -767,6 +767,7 @@ def cw_rx(c, r, f):
         finally:
             c.cmd("app ft8")
         time.sleep(2.0)
+        wait_rx(c, 40)  # opening FT8 calibrates: the receiver is the calibration's until then
         dial = int(next(re.match(r"band \S+ \S+ (\d+)", x).group(1) for x in c.cmd("info") if x.startswith("band ")))
         r["ft8_1800"] = list(heard(1800, at=dial))
     r["tones"], r["filters"] = tones, filt
@@ -1362,8 +1363,9 @@ def tx_tune(c, r, band):
     no RF after)."""
     dial = DIALS["ft8"][band]
     f = dial + 1440
-    with in_app(c, "ft8", band), changed(c, power="2", uart="1"):
+    with in_app(c, "ft8", band), changed(c, power="2", uart="1", calauto="0"):  # no calibration key after the stop
         time.sleep(2.5)  # a calibration key leaves a 2 s gap
+        wait_rx(c, 40)
         r["temp_key"] = field(c.cmd("temp"), "temp")
         out = c.cmd("tune on")
         assert any("tune on" in x for x in out), f"tune refused: {out}"
@@ -1453,6 +1455,7 @@ def tx_power(c, r):
                 for pw in ("0", "1", "2"):
                     c.cmd(f"set power {pw}")
                     time.sleep(2.5)
+                    wait_rx(c, 40)  # a calibration (3 keys, 2 s off after each) ends first
                     c.cmd("tune on")
                     time.sleep(1.0)
                     pk, fl, off, clip = RF.tone(f, lna=8, vga=8)
@@ -1492,6 +1495,7 @@ def in_app(c, mode, band):
     b0 = info(c, "band")
     c.cmd(f"band {band}")
     time.sleep(1.0)
+    wait_rx(c, 40)  # a band without a correction is calibrated first
     try:
         yield
     finally:
@@ -1870,7 +1874,7 @@ def tx_qso_10m(c, r):
 
 # ---- restarts and flashing ----
 # settings the test changes (key, test value): numbers as `get` prints them
-PERSIST = [("txhz", "1234"), ("tot", "7"), ("pick", "2"), ("drift", "1"), ("autocq", "1"), ("cqslot", "2"),
+PERSIST = [("txhz", "1234"), ("tot", "10"), ("pick", "2"), ("drift", "1"), ("autocq", "1"), ("cqslot", "2"),
            ("region", "2"), ("signal", "1")]
 
 
