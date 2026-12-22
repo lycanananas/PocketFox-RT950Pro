@@ -9,6 +9,7 @@
 #include "capture.h"
 #include "clock.h"
 #include "console.h"
+#include "iflash.h"
 #include "keys.h"
 #include "mem.h"
 #include "memsetup.h"
@@ -70,6 +71,7 @@ int main(void)
     battery_init();
     power_table_load();
     settings_load();
+    iflash_init();
     qlog_init();
     qso_init();
     rx_start();

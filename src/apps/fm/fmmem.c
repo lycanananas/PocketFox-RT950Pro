@@ -3,7 +3,7 @@
 #include "fmmem.h"
 #include "dsp.h"
 #include "fmtone.h"
-#include "qlog.h" /* flash_write_begin / end: one flash writer at a time */
+#include "iflash.h"
 
 #include "at32f403a_407.h"
 
@@ -90,19 +90,7 @@ bool fmmem_put(int band, int i, const fm_mem_t *m)
         flash_write_end();
         return true;
     }
-    const uint32_t *w = (const uint32_t *)(const void *)&buf;
-    bool ok = true;
-    flash_unlock();
-    if (flash_sector_erase(FMMEM_ADDR) != FLASH_OPERATE_DONE) {
-        ok = false;
-    }
-    for (uint32_t k = 0; ok && k < sizeof buf / 4u; k++) {
-        if (flash_word_program(FMMEM_ADDR + 4u * k, w[k]) != FLASH_OPERATE_DONE) {
-            ok = false;
-        }
-    }
-    flash_lock();
-    ok = ok && !memcmp(page(), &buf, sizeof buf);
+    bool ok = iflash_page_write(FMMEM_ADDR, &buf, sizeof buf);
     flash_write_end();
     return ok;
 }

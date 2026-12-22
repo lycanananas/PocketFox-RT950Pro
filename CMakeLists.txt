@@ -49,6 +49,7 @@ set(APP_SRC
   src/platform/eopb0.c
   src/platform/mem.c
   src/platform/memsetup.c
+  src/platform/iflash.c
   src/drivers/si4732.c
   src/drivers/capture.c
   src/drivers/dsp.c

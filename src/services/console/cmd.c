@@ -12,6 +12,7 @@
 #include "console.h"
 #include "dsp.h"
 #include "keys.h"
+#include "iflash.h"
 #include "qlog.h"
 #include "qso.h"
 #include "radio.h"

@@ -5,7 +5,7 @@
  * out-of-range values mended, the apps' last state kept, and a save of unchanged settings not erasing the page. The
  * Custom frequencies 1-4: names, the order the band steps through, a Custom one that is not set never chosen.
  *
- * run.sh: deps src/core/civil.c src/drivers/dsp.c src/apps/fm/fmtone.c src/radio/bandplan.c src/radio/hfrx.c src/services/qlog/qlog.c tests/host/flash.c tests/host/rtos.c
+ * run.sh: deps src/core/civil.c src/drivers/dsp.c src/apps/fm/fmtone.c src/radio/bandplan.c src/radio/hfrx.c src/services/qlog/qlog.c src/platform/iflash.c tests/host/flash.c tests/host/rtos.c
  */
 #include "app.h"
 #include "bandplan.h"

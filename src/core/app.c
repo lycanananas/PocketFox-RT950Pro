@@ -3,7 +3,7 @@
 #include "spiflash.h"
 #include "app.h"
 #include "dsp.h"
-#include "qlog.h"
+#include "iflash.h"
 #include "txleak.h"
 #include "bandplan.h"
 #include "fmtone.h"
@@ -351,20 +351,8 @@ bool settings_save(void)
         flash_write_end();
         return true;
     }
-    const uint32_t *w = (const uint32_t *)(const void *)&cfg_snap;
     _Static_assert(sizeof(settings_t) % 4u == 0, "settings: whole words");
-    bool ok = true;
-    flash_unlock();
-    if (flash_sector_erase(SETTINGS_ADDR) != FLASH_OPERATE_DONE) {
-        ok = false;
-    }
-    for (uint32_t i = 0; ok && i < sizeof cfg_snap / 4u; i++) {
-        if (flash_word_program(SETTINGS_ADDR + 4u * i, w[i]) != FLASH_OPERATE_DONE) {
-            ok = false;
-        }
-    }
-    flash_lock();
-    ok = ok && memcmp((const void *)SETTINGS_ADDR, &cfg_snap, sizeof cfg_snap) == 0;
+    bool ok = iflash_page_write(SETTINGS_ADDR, &cfg_snap, sizeof cfg_snap);
     flash_write_end();
     return ok;
 }

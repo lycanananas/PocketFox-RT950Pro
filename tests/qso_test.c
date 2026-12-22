@@ -8,7 +8,7 @@
  * non-standard call (hash forms); the TX timeout; a transmission refused or too late; the log ring wrapping round
  * its 15 sectors, a deleted record, and the log found again after a restart.
  *
- * run.sh: deps src/services/qlog/qlog.c src/apps/ftx/ftxmsg.c src/drivers/dsp.c tests/host/rtos.c tests/host/flash.c FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c
+ * run.sh: deps src/services/qlog/qlog.c src/platform/iflash.c src/apps/ftx/ftxmsg.c src/drivers/dsp.c tests/host/rtos.c tests/host/flash.c FT8LIB/ft8/constants.c FT8LIB/ft8/crc.c FT8LIB/ft8/message.c FT8LIB/ft8/text.c
  */
 #include "qso.h"
 #include "app.h"
