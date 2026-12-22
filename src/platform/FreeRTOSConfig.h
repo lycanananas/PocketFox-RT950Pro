@@ -14,7 +14,9 @@ extern unsigned int system_core_clock;
 #define configTICK_RATE_HZ                      ((TickType_t)1000)
 #define configMAX_PRIORITIES                    5
 #define configMINIMAL_STACK_SIZE                ((uint16_t)160)
+#ifndef configTOTAL_HEAP_SIZE /* the memory tool sets its own (CMakeLists.txt): heap_4, its tasks' stacks in it */
 #define configTOTAL_HEAP_SIZE                   ((size_t)(2 * 1024)) /* in the low 96 KB (the memory error screen needs only the console mutex); RAM2's rest joins */
+#endif
 #define configMAX_TASK_NAME_LEN                 12
 #define configUSE_16_BIT_TICKS                  0
 #define configIDLE_SHOULD_YIELD                 1

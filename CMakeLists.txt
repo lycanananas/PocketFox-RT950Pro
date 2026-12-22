@@ -216,7 +216,9 @@ target_include_directories(pocketfox_memtool.elf PRIVATE
   ${FREERTOS_DIR}/include
   ${FREERTOS_DIR}/portable/GCC/ARM_CM4F
 )
-target_compile_definitions(pocketfox_memtool.elf PRIVATE AT32F403AVGT7 USE_STDPERIPH_DRIVER HEXT_VALUE=8000000)
+# heap_4 holds the tasks' stacks (PocketFox's 2 KB is only the low part of its heap_5)
+target_compile_definitions(pocketfox_memtool.elf PRIVATE AT32F403AVGT7 USE_STDPERIPH_DRIVER HEXT_VALUE=8000000
+  "configTOTAL_HEAP_SIZE=((size_t)(12 * 1024))")
 target_link_options(pocketfox_memtool.elf PRIVATE
   -T${CMAKE_CURRENT_LIST_DIR}/ld/rt950_app.ld
   -Wl,-Map=pocketfox_memtool.map
