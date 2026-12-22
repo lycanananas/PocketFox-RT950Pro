@@ -6,6 +6,9 @@
  *
  * The radio, decoder, QSO sequencer and clock are stand-ins below; the drawing code is the firmware's own. */
 #include "../src/ui/ui.c"
+#include "../src/ui/ui_wspr.c"
+#include "../src/ui/ui_fm.c"
+#include "../src/ui/ui_hfrx.c"
 #include "../src/ui/textedit.c"
 #include "../src/services/qlog/qlogfmt.c"
 #include "../src/radio/bandplan.c"
@@ -507,7 +510,7 @@ int main(int argc, char **argv)
     cfg.fm.vfo[0] = (fm_vfo_cfg_t){145500000u, 0, 0, 0, FMV_ACTIVE, 5, 3, 0};  /* squelch 3 */
     cfg.fm.vfo[1] = (fm_vfo_cfg_t){439100000u, -7600000, FM_DCS | 023, 9, FMV_ACTIVE, 5, 1, 0}; /* squelch 1, DCS 023N in */
     ui_run_app(APP_FM);
-    fm_mem[1] = 4;
+    ui_fm_mem_set(1, 5); /* memory 5 */
     go(SC_FM);
     shot("fm");
     cfg.fm.active = 1; /* B selected: its memory's name big */

@@ -102,7 +102,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - The receiver's audio service (`rx.c`) and the FT8 / FT4 decoder (`ftxdecode.c`: the decode task, call hashes, the
   messages) are separate files.
 - Each mode app starts, stops and keeps its state through its own operations (`app_ops_t`, `apps/<name>/<name>app.c`,
-  the HF receiver's in `apps/hfrx/`); the UI no longer starts the apps by name.
+  the HF receiver's in `apps/hfrx/`); the UI no longer starts the apps by name. The WSPR, FM and HF receiver / CW
+  screens are files of their own (`ui/ui_wspr.c`, `ui_fm.c`, `ui_hfrx.c`).
 - `info`: the GPS line ends with `rx_err N`, the UART overruns seen (a byte lost drops its sentence).
 - The battery shows in volts on the top line by default (Settings, General, Battery: percent still there).
 - HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes

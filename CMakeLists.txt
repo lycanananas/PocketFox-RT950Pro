@@ -63,6 +63,9 @@ set(APP_SRC
   src/apps/ftx/ftx_cmd.c
   src/drivers/keys.c
   src/ui/ui.c
+  src/ui/ui_wspr.c
+  src/ui/ui_fm.c
+  src/ui/ui_hfrx.c
   src/ui/textedit.c
   src/ui/logo.c
   src/services/qlog/qlog.c

@@ -1,0 +1,127 @@
+/* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+ * SPDX-License-Identifier: GPL-3.0-only */
+/* What the GUI's files share: ui.c (the frame, the FT8 / FT4 screens, menus, Home, the keys' dispatch) and each
+ * app's screen (ui_wspr.c, ui_fm.c, ui_hfrx.c). Not for anything outside src/ui/. */
+#ifndef UI_INT_H
+#define UI_INT_H
+#include "apps.h"
+#include "appops.h"
+#include "battery.h"
+#include "ui.h"
+#include "gps.h"
+#include "app.h"
+#include "keys.h"
+#include "console.h"
+#include "cwdec.h"
+#include "cwrx.h"
+#include "fmradio.h"
+#include "fmtone.h"
+#include "fmmem.h"
+#include "bandplan.h"
+#include "lcd.h"
+#include "logo.h"
+#include "textedit.h"
+#include "qlog.h"
+#include "qso.h"
+#include "cwtx.h"
+#include "radio.h"
+#include "ftxradio.h"
+#include "rx.h"
+#include "wsprrx.h"
+
+#include "FreeRTOS.h"
+#include "task.h"
+
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define COLS 30
+#define ROWS 20
+#define CW   8
+#define CH   16
+
+#define C_HEAD   RGB(16, 40, 96)
+#define C_SEL    RGB(50, 50, 90)
+#define C_DGRAY  RGB(25, 25, 25)
+#define C_CHIP   RGB(200, 200, 200)
+#define C_ORANGE RGB(255, 140, 0)
+#define C_LGREEN RGB(0, 220, 0)
+#define C_LRED   RGB(255, 60, 60)
+#define C_TXDARK RGB(170, 20, 20)
+#define C_RXBAR  RGB(0, 90, 160)
+#define C_DECWIN RGB(70, 40, 0)
+#define C_CY     RGB(0, 210, 230)
+
+typedef enum { SC_RX = 0, SC_WF, SC_QSO, SC_DETAIL, SC_MENU, SC_STATUS, SC_HELP, SC_ABOUT, SC_CLOCK, SC_LOG, SC_LOGD,
+               SC_HOME, SC_HFRX, SC_WSPR, SC_FM } screen_t;
+
+#define UI_RAM2 __attribute__((section(".ram2")))
+
+typedef struct {
+    const char *key, *label;
+} chip_t;
+
+/* The row cache: a text row is drawn only when it changes */
+typedef struct {
+    char t[COLS + 1];
+    uint16_t fg, bg;
+    uint8_t seg0, segn; /* a part in its own colour: columns seg0..seg0+segn-1 */
+    uint16_t segfg;
+    bool chip; /* the part is a key name, drawn as a key chip */
+    bool valid;
+} ui_row_t;
+extern ui_row_t rc[ROWS];
+extern screen_t scr, scr_drawn;
+extern const uint16_t pal[16]; /* the waterfall's colours */
+extern char toast_text[COLS + 1];
+extern int band_save; /* save the settings once the radio has taken this band */
+
+/* The menu's items (ui.c) */
+typedef enum {
+    MI_CALL, MI_GRID, MI_BAND, MI_QRG, MI_POWER, MI_FT8, MI_DISP, MI_ADV, MI_CLOCK, MI_ABOUT,
+    MI_TXHZ, MI_CQ, MI_PICK, MI_AUTOCQ, MI_TOT, MI_AUTOSEQ, MI_CAL, MI_SIG, MI_LIGHT, MI_BATT, MI_UART,
+    MI_TUNE, MI_GPS, MI_CQSLOT, MI_AGC, MI_RX, MI_DRIFT, MI_REGION, MI_CUST1, MI_CUST2, MI_CUST3, MI_CUST4,
+    MI_CW, MI_CWPITCH, MI_CWFILT, MI_CWWPM, MI_CWWEIGHT, MI_CWKEYER, MI_CWSIDE,
+    MI_FM, MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP, MI_FMMIC, MI_CWTOT, MI_FMTOT, MI_COUNT
+} menu_item_t;
+
+/* ui.c's drawing and screen helpers */
+#define CHIPS(a, b) chips2(a, (int)(sizeof a / sizeof a[0]), b, (int)(sizeof b / sizeof b[0]))
+void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, int segn, uint16_t segfg);
+void row(int r, const char *s, uint16_t fg, uint16_t bg);
+void row_gfx(int r);
+void rowf(int r, uint16_t fg, uint16_t bg, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
+void sig_text(char *b, size_t n, uint8_t dbuv);
+uint16_t sig_colour(uint8_t dbuv);
+void waterfall(uint16_t y0, int lines, int lh, int agg, int cursor, bool force, int lo, int nch);
+void axis(int r, int rec_ch, int tx_ch);
+void chip_row(int r, const chip_t *c, int n);
+void chips2(const chip_t *a, int na, const chip_t *b, int nb);
+void step_text(uint32_t hz, char *b, size_t n);
+void toast(const char *t);
+bool toast_on(void);
+bool tedit_key(tedit_t *t, const key_ev_t *e);
+void go(screen_t s);
+void quick_menu(int pos);
+void ui_state_changed(void); /* an app's state changed: settings saved a little later */
+
+/* Each app's screen: drawn by draw(), its keys from on_key(); reset: typing ends (go()); typing: digits or a name
+ * being typed (# and OK long belong to it). */
+void ui_wspr_screen(void);
+void ui_wspr_key(const key_ev_t *e);
+void ui_fm_screen(void);
+void ui_fm_key(const key_ev_t *e);
+void ui_fm_reset(void);
+bool ui_fm_typing(void);
+void ui_fm_item_value(int i, char *b, size_t n); /* the FM settings in the menu */
+void ui_fm_item_change(int i, int d);
+void ui_hfrx_screen(void); /* the HF receiver's and the CW app's */
+void ui_hfrx_key(const key_ev_t *e);
+void ui_hfrx_reset(void);
+bool ui_hfrx_typing(void);
+bool ui_hf_app(void); /* the HF receiver or CW runs (the radio's HF receiver mode) */
+
+#endif

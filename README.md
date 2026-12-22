@@ -229,7 +229,7 @@ after each.
 | `src/services/` | system services: the QSO log (`qlog/`), the cable console (`console/`) |
 | `src/apps/ftx/` | the FT8 / FT4 app: waterfall and decoder, encoder and tones, QSO sequencing |
 | `src/apps/wspr/`, `src/apps/cw/`, `src/apps/fm/`, `src/apps/hfrx/` | the WSPR receiver, the CW app (keyer and decoder), the FM app (tones, memories), the HF receiver app; each app's start / stop in `<name>app.c` |
-| `src/ui/` | the GUI |
+| `src/ui/` | the GUI: `ui.c` the frame, FT8 / FT4, menus and Home; each app's screen in `ui_<app>.c` (`ui_int.h`) |
 | `src/core/` | `main.c`, settings, bands, clock, the apps' list (`apps.c`, `appops.c`) |
 | `src/memtool/` | the memory tool (a separate image) |
 
