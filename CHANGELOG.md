@@ -6,7 +6,10 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
-## 1.0.0-rc1 (unreleased)
+## 1.0.0-rc1 (2026-12-22)
+
+Tested on the radio (hardware-in-the-loop, every TX at High into a HackRF):
+[HIL reports](https://github.com/lycanananas/PocketFox-RT950Pro/tree/main/tests/hil/reports/1.0.0-rc1).
 
 ### Fixed
 - CW (and FT8, FT4, the tuning carrier, FM) on a band where the radio may not transmit said "CW: not in an amateur

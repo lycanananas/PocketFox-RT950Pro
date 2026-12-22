@@ -9,6 +9,6 @@ SPDX-FileCopyrightText = "2026 Adrian Grzeca SQ5FOX (Lycanananas)"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 [[annotations]]
-path = ["tests/hil/baseline.json", "tests/web/package.json"]
+path = ["tests/hil/baseline.json", "tests/web/package.json", "tests/hil/reports/**/*-*.md"]
 SPDX-FileCopyrightText = "2026 Adrian Grzeca SQ5FOX (Lycanananas)"
 SPDX-License-Identifier = "GPL-3.0-only"

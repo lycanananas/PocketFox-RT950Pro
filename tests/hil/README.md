@@ -44,3 +44,5 @@ logged before and after each test. The runner warns when the radio does not run 
 the radio. Tests that need a recording end as TODO there.
 
 Results: `<work>/results/<date>/<time>/report.md`, `results.json`, `console.log` (every console line).
+The reports of the runs behind each release are published in `tests/hil/reports/<version>/` (report.md only; the
+console log stays local).
