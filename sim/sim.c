@@ -204,7 +204,11 @@ bool radio_hfrx_on(void) { return mode_sim == RM_HF; }
 bool radio_band_pending(void) { return false; }
 bool radio_busy(void) { return false; }
 const char *key_name(key_id_t k) { (void)k; return "?"; }
-void radio_hfrx_set(const hfrx_t *h) { hf_sim = *h; }
+bool radio_hfrx_set(const hfrx_t *h)
+{
+    hf_sim = *h;
+    return true;
+}
 hfrx_t radio_hfrx_get(void) { return hf_sim; }
 void radio_cw_rx_changed(void) {}
 int radio_hfrx_err(void) { return 0; }

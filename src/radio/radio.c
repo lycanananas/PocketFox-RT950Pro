@@ -320,9 +320,12 @@ radio_mode_t radio_mode_get(void) { return mode_want; }
 
 bool radio_hfrx_on(void) { return mode_want == RM_HF; }
 
-void radio_hfrx_set(const hfrx_t *s)
+bool radio_hfrx_set(const hfrx_t *s)
 {
     hfrx_t c = *s;
+    if (c.mode == HFRX_CW && bandplan_hf_find(c.hz, (region_t)settings_region()) < 0) {
+        return false; /* the CW app transmits: amateur bands only, whoever asks (screen, console, start) */
+    }
     if (c.rit > HFRX_RIT_MAX || c.rit < -HFRX_RIT_MAX) {
         c.rit = c.rit > 0 ? HFRX_RIT_MAX : -HFRX_RIT_MAX;
     }
@@ -330,6 +333,7 @@ void radio_hfrx_set(const hfrx_t *s)
     hf_set = c;
     hf_new = true;
     taskEXIT_CRITICAL();
+    return true;
 }
 
 void radio_cw_rx_changed(void)

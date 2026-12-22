@@ -373,10 +373,6 @@ static void cmd_hf(const args_t *a)
             cmd_err("hf <150000-30000000 Hz> [am|usb|lsb|cw] [step Hz]");
             return;
         }
-        if (cwapp && bandplan_hf_find((uint32_t)hz, (region_t)settings_region()) < 0) {
-            cmd_err("hf: CW in the amateur bands only");
-            return;
-        }
         for (int m = 0; a->argc > 2 && m < HFRX_MODES; m++) {
             if (!strcasecmp(a->argv[2], hfrx_mode_name(m))) {
                 if ((m == HFRX_CW) != cwapp) {
@@ -396,7 +392,10 @@ static void cmd_hf(const args_t *a)
                 }
             }
         }
-        radio_hfrx_set(&s);
+        if (!radio_hfrx_set(&s)) {
+            cmd_err("hf: CW in the amateur bands only");
+            return;
+        }
         vTaskDelay(pdMS_TO_TICKS(50));
     }
     radio_status_t rs = radio_status();

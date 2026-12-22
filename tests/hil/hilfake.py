@@ -175,7 +175,7 @@ class FakeConsole:
                 self._run(t)
                 self.screen = MODE_APPS[t]
                 if t == "CW" and self.hf["mode"] != "cw":
-                    self.hf.update(mode="cw", hz=28050000, rit=0)
+                    self.hf.update(mode="cw", hz=28030000, rit=0)
             else:
                 self.screen = OTHER[t]
         slot = {"FT8": " slot 15000 ms", "FT4": " slot 7500 ms"}.get(self.app, "")

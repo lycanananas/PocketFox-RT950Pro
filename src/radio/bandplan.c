@@ -69,6 +69,15 @@ uint32_t bandplan_cw_start(int b, region_t r)
     return b >= 0 && b <= HB_HF_LAST ? bandplan_clamp(cw_start[b], b, r) : 0u;
 }
 
+uint32_t bandplan_cw_tune(uint32_t now, uint32_t want, int d, region_t r)
+{
+    int b = bandplan_hf_find(now, r);
+    if (b >= 0) {
+        return bandplan_clamp(want ? want : now, b, r);
+    }
+    return bandplan_cw_start(d ? bandplan_hf_next(now, d, r) : HB_10M, r);
+}
+
 int bandplan_hf_find(uint32_t hz, region_t r)
 {
     int b = bandplan_find(hz, r);

@@ -294,11 +294,11 @@ void ui_hfrx_key(const key_ev_t *e)
             unsigned long khz = strtoul(hf_entry, NULL, 10);
             if (khz * 1000u < HFRX_MIN_HZ || khz * 1000u > HFRX_MAX_HZ) {
                 toast("150-30000 kHz");
-            } else if (cwapp && bandplan_hf_find((uint32_t)khz * 1000u, reg) < 0) {
-                toast("CW: amateur bands only");
             } else {
                 h.hz = (uint32_t)khz * 1000u;
-                radio_hfrx_set(&h);
+                if (!radio_hfrx_set(&h)) {
+                    toast("CW: amateur bands only");
+                }
             }
             hf_entry[0] = 0;
         } else if (e->key == K_STAR) {
@@ -311,10 +311,7 @@ void ui_hfrx_key(const key_ev_t *e)
     bool cw = cwapp;
     int d = e->key == K_KNOB ? e->value : !cw && e->key == K_UP ? 1 : !cw && e->key == K_DOWN ? -1 : 0;
     if (d && cw) {
-        /* CW: inside the amateur band (held at its edges); from outside one, to the next band's CW segment */
-        int hb = bandplan_hf_find(h.hz, reg);
-        h.hz = hb >= 0 ? bandplan_clamp(hfrx_tune(&h, d), hb, reg)
-                       : bandplan_cw_start(bandplan_hf_next(h.hz, d, reg), reg);
+        h.hz = bandplan_cw_tune(h.hz, hfrx_tune(&h, d), d, reg);
     } else if (d) {
         h.hz = hfrx_tune(&h, d);
     } else if (cw && e->key == K_ABC) {

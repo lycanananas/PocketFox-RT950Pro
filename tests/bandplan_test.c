@@ -89,6 +89,13 @@ int main(void)
     /* held at the edges */
     CHECK(bandplan_clamp(6990000u, HB_40M, REGION_1) == 7000000u && bandplan_clamp(7250000u, HB_40M, REGION_1) == 7200000u);
     CHECK(bandplan_clamp(7250000u, HB_40M, REGION_2) == 7250000u);
+    /* the CW app's rule: held inside its band, the whole band; from outside, a band's CW segment (10 m with no direction) */
+    CHECK(bandplan_cw_tune(28500000u, 29800000u, 1, REGION_1) == 29700000u);
+    CHECK(bandplan_cw_tune(28050000u, 28300000u, 1, REGION_1) == 28300000u);
+    CHECK(bandplan_cw_tune(28050000u, 0, 0, REGION_1) == 28050000u);
+    CHECK(bandplan_cw_tune(0, 0, 0, REGION_1) == 28030000u && bandplan_cw_tune(27185000u, 0, 0, REGION_1) == 28030000u);
+    CHECK(bandplan_cw_tune(7250000u, 7251000u, 1, REGION_1) == bandplan_cw_start(HB_30M, REGION_1));
+    CHECK(bandplan_cw_tune(7250000u, 7249000u, -1, REGION_1) == 7020000u);
     printf("bandplan: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

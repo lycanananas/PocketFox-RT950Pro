@@ -48,6 +48,10 @@ int bandplan_hf_find(uint32_t hz, region_t r);
 int bandplan_hf_next(uint32_t hz, int d, region_t r);
 /* hz held inside band b of the region (its edges). */
 uint32_t bandplan_clamp(uint32_t hz, int b, region_t r);
+/* The CW app's one rule: where it may be. `want` (0: none) from `now` in direction d: inside the band `now` is in
+ * (held at its edges); else the CW segment of the next band in direction d (d 0: 10 m). The whole band, not only its
+ * CW segment, as the TX gate allows (the maintainer, 2026-12-22). */
+uint32_t bandplan_cw_tune(uint32_t now, uint32_t want, int d, region_t r);
 
 /* Common FT8 / FT4 dial frequencies (USB). Users add their own in the settings later. */
 typedef enum { DIG_FT8 = 0, DIG_FT4, DIG_MODES } dig_mode_t;

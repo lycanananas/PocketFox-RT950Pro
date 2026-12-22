@@ -83,6 +83,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- CW: one rule for where the CW app may be, kept by the radio for the screen, the console and the start alike:
+  inside an amateur band (the whole band, held at its edges); outside one, a band's CW segment. The CW app starts on
+  28.030 MHz the first time (10 m's CW segment; was 28.050).
 - WSPR is off for now: its Home tile is grey ("Coming later") and `app wspr` is refused; the code stays.
 - Console `app ft8|ft4|wspr` and `band` reply once the band is taken (the radio takes it when free, after a
   calibration key): `info band` right after is the app's, not the one before. `tune on` waits out the 2 s after a

@@ -15,11 +15,10 @@ void hfrxapp_start(bool cw)
         h = hfrx_default();
         if (cw) {
             hfrx_set_mode(&h, HFRX_CW);
-            h.hz = 28050000u; /* 10 m: where we may transmit */
         }
     }
-    if (cw && bandplan_hf_find(h.hz, (region_t)settings_region()) < 0) {
-        h.hz = bandplan_cw_start(HB_10M, (region_t)settings_region()); /* CW: amateur bands only */
+    if (cw) { /* first time, or left outside the bands (region changed): 10 m's CW segment */
+        h.hz = bandplan_cw_tune(h.hz, 0, 0, (region_t)settings_region());
     }
     radio_hfrx_set(&h);
     radio_mode(RM_HF);
