@@ -471,9 +471,9 @@ static void hf_idle(int r)
 {
     radio_status_t rs = radio_status();
     if (rs.err && radio_hfrx_err()) {
-        rowf(r, C_LRED, C_DGRAY, " %s", rs.err);
+        rowf(r, C_LRED, C_DGRAY, "%s", rs.err);
     } else {
-        row(r, " Receive only", C_GRAY, C_DGRAY);
+        row(r, "Receive only", C_GRAY, C_DGRAY);
     }
 }
 
@@ -481,9 +481,9 @@ static void cw_idle(int r)
 {
     radio_status_t rs = radio_status();
     if (rs.err) {
-        rowf(r, C_LRED, C_DGRAY, " %s", rs.err);
+        rowf(r, C_LRED, C_DGRAY, "%s", rs.err);
     } else {
-        row(r, " Side 2: send a message", C_GRAY, C_DGRAY);
+        row(r, "Side 2: send a message", C_GRAY, C_DGRAY);
     }
 }
 

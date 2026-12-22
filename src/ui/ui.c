@@ -367,7 +367,7 @@ static void txbar(void)
         return;
     }
     if (tune_left >= 0) {
-        snprintf(b, sizeof b, " TUNE %lds  any key stops", (long)((tune_left + 999) / 1000));
+        snprintf(b, sizeof b, "TUNE %lds  any key stops", (long)((tune_left + 999) / 1000));
         row(r, b, C_WHITE, C_RED);
     } else if (rs.state == RS_TX) {
         /* the message ends 13.1 s (FT4 5.5 s) into the slot */
@@ -376,14 +376,14 @@ static void txbar(void)
         snprintf(cnt, sizeof cnt, " %ds", (int)(left < 0 ? 0 : left > 99 ? 99 : left));
         /* a long message (compound calls) gives way to the countdown */
         if (hint) {
-            snprintf(b, sizeof b, " PTT  stops TX ;%s left", cnt);
-            row_key(r, b, C_WHITE, C_RED, 1, 3);
+            snprintf(b, sizeof b, "PTT  stops TX ;%s left", cnt);
+            row_key(r, b, C_WHITE, C_RED, 0, 3);
         } else {
-            snprintf(b, sizeof b, " TX %.*s%s", COLS - 4 - (int)strlen(cnt), rs.tx_text, cnt);
+            snprintf(b, sizeof b, "TX %.*s%s", COLS - 3 - (int)strlen(cnt), rs.tx_text, cnt);
             row(r, b, C_WHITE, C_RED);
         }
     } else if (rs.state == RS_CAL) {
-        row(r, " Calibrating frequency", C_BLACK, C_CY);
+        row(r, "Calibrating frequency", C_BLACK, C_CY);
     } else if (q.active && q.tx_enabled) {
         uint32_t w = ftxradio_tx_wait_ms(q.parity);
         char when[12];
@@ -393,19 +393,19 @@ static void txbar(void)
             snprintf(when, sizeof when, "in %lus", (unsigned long)((w + 999u) / 1000u));
         }
         if (hint) {
-            snprintf(b, sizeof b, " PTT  stops TX ; TX %s", when);
+            snprintf(b, sizeof b, "PTT  stops TX ; TX %s", when);
         } else if (q.cq) {
-            snprintf(b, sizeof b, " CQ %s, %u Hz", when, q.hz);
+            snprintf(b, sizeof b, "CQ %s, %u Hz", when, q.hz);
         } else {
-            snprintf(b, sizeof b, " %s msg %u %s", q.dx, q.step, when);
+            snprintf(b, sizeof b, "%s msg %u %s", q.dx, q.step, when);
         }
         if (hint) {
-            row_key(r, b, C_BLACK, C_YELLOW, 1, 3);
+            row_key(r, b, C_BLACK, C_YELLOW, 0, 3);
         } else {
             row(r, b, C_BLACK, C_YELLOW);
         }
     } else if (!ua) {
-        row(r, " Nothing runs: open an app", C_GRAY, C_DGRAY);
+        row(r, "Nothing runs: open an app", C_GRAY, C_DGRAY);
     } else {
         ua->idle(r);
     }
@@ -2178,6 +2178,27 @@ static void icon_wf(uint16_t x, uint16_t y, const uint8_t *lv, int n, int top, i
     }
 }
 
+/* a 1 pixel line (Bresenham) */
+static void icon_line(int x0, int y0, int x1, int y1, uint16_t c)
+{
+    int dx = abs(x1 - x0), dy = -abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy;
+    for (;;) {
+        lcd_fill((uint16_t)x0, (uint16_t)y0, 1, 1, c);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        int e2 = 2 * e;
+        if (e2 >= dy) {
+            e += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            e += dx;
+            y0 += sy;
+        }
+    }
+}
+
 static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
 {
     bool grey = fg == C_GRAY; /* an app not in this version */
@@ -2190,37 +2211,52 @@ static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
     } else if (app == APP_WSPR) {
         static const uint8_t lv[] = {3, 1, 0, 2, 0, 1, 3, 2, 0};
         icon_wf(x, y, lv, 9, 3, 1, 1, grey);
-    } else if (app == APP_CW) { /* "-.-." (C), the key's elements */
-        static const uint8_t el[] = {12, 4, 12, 4};
-        int cx = x + 1;
-        for (int i = 0; i < 4; i++) {
-            lcd_fill((uint16_t)cx, (uint16_t)(y + 12), el[i], 8, fg);
-            cx += el[i] + 3;
-        }
-    } else if (app == APP_FM) { /* a carrier whose frequency swings */
-        int py = y + 15;
-        float ph = 0.0f;
-        for (int i = 0; i < 40; i++) {
-            ph += 0.42f + 0.26f * sinf((float)i * 0.16f);
-            int ny = y + 15 - (int)lroundf(11.0f * sinf(ph));
-            int lo = ny < py ? ny : py, hi = ny < py ? py : ny;
-            lcd_fill((uint16_t)(x + i), (uint16_t)lo, 1, (uint16_t)(hi - lo + 2), fg);
-            py = ny;
-        }
-    } else if (app == APP_HFRX) { /* a receiver: speaker, dial and needle, antenna */
-        lcd_fill(x, (uint16_t)(y + 6), 40, 24, fg);
-        lcd_fill((uint16_t)(x + 2), (uint16_t)(y + 8), 36, 20, bg);
-        lcd_fill((uint16_t)(x + 30), y, 2, 6, fg);
-        for (int r = 0; r < 3; r++) {
-            for (int c = 0; c < 3; c++) {
-                lcd_fill((uint16_t)(x + 5 + c * 4), (uint16_t)(y + 12 + r * 4), 2, 2, fg);
+    } else if (app == APP_CW) { /* CQ: "-.-." over "--.-" */
+        static const uint8_t el[2][4] = {{9, 3, 9, 3}, {9, 9, 3, 9}};
+        for (int r = 0; r < 2; r++) {
+            int w = -2;
+            for (int i = 0; i < 4; i++) {
+                w += el[r][i] + 2;
+            }
+            int cx = x + (40 - w) / 2;
+            for (int i = 0; i < 4; i++) {
+                lcd_fill((uint16_t)cx, (uint16_t)(y + 7 + r * 11), el[r][i], 6, fg);
+                cx += el[r][i] + 2;
             }
         }
-        lcd_fill((uint16_t)(x + 19), (uint16_t)(y + 17), 16, 1, fg);
-        for (int t = 0; t < 4; t++) {
-            lcd_fill((uint16_t)(x + 19 + t * 5), (uint16_t)(y + 14), 1, 3, fg);
+    } else if (app == APP_FM) { /* a handheld: antenna, body, display, speaker, PTT */
+        lcd_fill((uint16_t)(x + 14), y, 3, 9, fg);
+        lcd_fill((uint16_t)(x + 12), (uint16_t)(y + 8), 17, 22, fg);
+        lcd_fill((uint16_t)(x + 14), (uint16_t)(y + 10), 13, 18, bg);
+        lcd_fill((uint16_t)(x + 15), (uint16_t)(y + 11), 11, 5, C_CY);
+        for (int k = 0; k < 4; k++) {
+            lcd_fill((uint16_t)(x + 16), (uint16_t)(y + 18 + k * 2 + (k > 1)), 9, 1, fg);
         }
-        lcd_fill((uint16_t)(x + 28), (uint16_t)(y + 11), 2, 13, C_LRED);
+        lcd_fill((uint16_t)(x + 10), (uint16_t)(y + 12), 2, 6, fg);
+        lcd_fill((uint16_t)(x + 25), (uint16_t)(y + 5), 2, 3, fg); /* the knob */
+    } else if (app == APP_HFRX) { /* a receiver under a hexbeam: spreaders, the wire round, the mast */
+        int cx = x + 20, cy = y + 5;
+        static const int8_t hx[6][2] = {{19, 0}, {10, 5}, {-10, 5}, {-19, 0}, {-10, -5}, {10, -5}};
+        for (int k = 0; k < 6; k++) {
+            icon_line(cx + hx[k][0], cy + hx[k][1], cx + hx[(k + 1) % 6][0], cy + hx[(k + 1) % 6][1],
+                      fg == C_GRAY ? C_GRAY : C_CY);
+        }
+        for (int k = 0; k < 6; k++) {
+            icon_line(cx, cy - 3, cx + hx[k][0], cy + hx[k][1], fg); /* the spreaders from the hub, a little up */
+        }
+        lcd_fill((uint16_t)(cx - 1), (uint16_t)(cy - 3), 2, 13, fg);
+        lcd_fill((uint16_t)(x + 2), (uint16_t)(y + 15), 36, 15, fg);
+        lcd_fill((uint16_t)(x + 4), (uint16_t)(y + 17), 32, 11, bg);
+        for (int r = 0; r < 2; r++) {
+            for (int c = 0; c < 3; c++) {
+                lcd_fill((uint16_t)(x + 7 + c * 4), (uint16_t)(y + 19 + r * 4), 2, 2, fg);
+            }
+        }
+        lcd_fill((uint16_t)(x + 20), (uint16_t)(y + 23), 13, 1, fg);
+        for (int t = 0; t < 4; t++) {
+            lcd_fill((uint16_t)(x + 20 + t * 4), (uint16_t)(y + 20), 1, 3, fg);
+        }
+        lcd_fill((uint16_t)(x + 27), (uint16_t)(y + 18), 2, 9, C_LRED);
     } else if (app == APP_LOG) {
         lcd_fill((uint16_t)(x + 8), y, 24, 30, fg);
         lcd_fill((uint16_t)(x + 10), (uint16_t)(y + 2), 20, 26, bg);
@@ -2598,11 +2634,11 @@ static void ftx_idle(int r)
     radio_status_t rs = radio_status();
     qso_t q = qso_get();
     if (q.active && !q.done) {
-        rowf(r, C_GRAY, C_DGRAY, " TX off (%s, msg %u)", q.cq ? "CQ" : q.dx, q.step);
+        rowf(r, C_GRAY, C_DGRAY, "TX off (%s, msg %u)", q.cq ? "CQ" : q.dx, q.step);
     } else if (rs.err) {
-        rowf(r, C_LRED, C_DGRAY, " %s", rs.err);
+        rowf(r, C_LRED, C_DGRAY, "%s", rs.err);
     } else {
-        row(r, " TX off", C_GRAY, C_DGRAY);
+        row(r, "TX off", C_GRAY, C_DGRAY);
     }
 }
 

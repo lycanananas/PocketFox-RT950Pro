@@ -92,8 +92,10 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
-- Home: every tile has an icon over its name (FT8, FT4 and WSPR a small waterfall, CW its elements, FM a swinging
-  carrier, the HF receiver "HF RX"); a running app's frequency is centred on its strip.
+- Home: every tile has an icon over its name (FT8, FT4 and WSPR a small waterfall, CW "CQ" in its elements, FM a
+  handheld, the HF receiver "HF RX" a receiver under a hexbeam); a running app's frequency is centred on its strip.
+- The TX status line starts at the left edge (no space before its text).
+- FM: with VFO B selected the chips show "0 10m/70cm", its two bands.
 - A frequency typed in the HF receiver, CW and FM takes a point with # (7074.5 kHz, 145.5 MHz).
 - Settings > Advanced: "Chip pref." (the long name pushed its value off the column).
 - CW: side key 2 opens the messages (CQ, your call, TU 5NN, TU 73 SK, clear the decoded text), each shown in full;

@@ -136,6 +136,7 @@ void ui_fm_item_change(int i, int d)
 
 static const chip_t ch_fm1[] = {{"PTT", "Talk"}, {"knob", "Tune"}, {"ABC", "A/B"}};
 static const chip_t ch_fm2[] = {{"OK", "Setup"}, {"V/M", "Memory"}, {"BACK", "Home"}};
+static const chip_t ch_fm2b[] = {{"OK", "Setup"}, {"V/M", "Mem"}, {"0", "10m/70cm"}}; /* VFO B: its two bands */
 static const chip_t ch_fm_entry1[] = {{"0-9", "MHz"}, {"#", "Point"}, {"OK", "Go"}};
 static const chip_t ch_fm_entry2[] = {{"*", "Delete"}, {"BACK", "Cancel"}};
 static const chip_t ch_fm_store1[] = {{"knob", "Memory"}, {"OK", "Name"}, {"0", "Delete"}};
@@ -280,6 +281,8 @@ void ui_fm_screen(void)
         CHIPS(ch_fm_store1, ch_fm_store2);
     } else if (fm_ne.on) {
         CHIPS(ch_fm_entry1, ch_fm_entry2);
+    } else if (cfg.fm.active & 1) {
+        CHIPS(ch_fm1, ch_fm2b);
     } else {
         CHIPS(ch_fm1, ch_fm2);
     }
@@ -444,10 +447,10 @@ static bool fm_txbar(int r)
     fm_stat_t f = fm_stat();
     if (f.tx) {
         char fq[14];
-        rowf(r, C_WHITE, C_RED, " TX %s  %lus  release PTT", freq_mhz(f.tx_hz, 4, fq, sizeof fq),
+        rowf(r, C_WHITE, C_RED, "TX %s  %lus  release PTT", freq_mhz(f.tx_hz, 4, fq, sizeof fq),
              (unsigned long)(f.tx_ms / 1000u));
     } else {
-        rowf(r, C_GRAY, C_DGRAY, " PTT talks on VFO %c", 'A' + (cfg.fm.active & 1));
+        rowf(r, C_GRAY, C_DGRAY, "PTT talks on VFO %c", 'A' + (cfg.fm.active & 1));
     }
     return true;
 }

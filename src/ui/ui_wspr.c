@@ -129,7 +129,7 @@ static void wspr_title(char *t, size_t n)
     snprintf(t, n, "WSPR %6s", freq_mhz(band_dial(cfg.band), 3, f, sizeof f)); /* the frequency says the band */
 }
 
-static void wspr_idle(int r) { row(r, " Receive only  A/B/C band", C_GRAY, C_DGRAY); }
+static void wspr_idle(int r) { row(r, "Receive only  A/B/C band", C_GRAY, C_DGRAY); }
 
 const ui_app_t ui_wspr = {.screen = SC_WSPR, .name = "WSPR", .help = HELP(help_wspr), .menu = ML_MAIN,
                           .log_mode = QLOG_FT8, .hz = wspr_hz, .title = wspr_title, .idle = wspr_idle};
