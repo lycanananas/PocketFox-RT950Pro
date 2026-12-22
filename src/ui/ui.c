@@ -2234,29 +2234,17 @@ static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
         }
         lcd_fill((uint16_t)(x + 10), (uint16_t)(y + 12), 2, 6, fg);
         lcd_fill((uint16_t)(x + 25), (uint16_t)(y + 5), 2, 3, fg); /* the knob */
-    } else if (app == APP_HFRX) { /* a receiver under a hexbeam: spreaders, the wire round, the mast */
-        int cx = x + 20, cy = y + 5;
-        static const int8_t hx[6][2] = {{19, 0}, {10, 5}, {-10, 5}, {-19, 0}, {-10, -5}, {10, -5}};
+    } else if (app == APP_HFRX) { /* a hexbeam seen from above: six spreaders, two bands of wire round them */
+        static const int8_t hx[6][2] = {{16, 0}, {8, 14}, {-8, 14}, {-16, 0}, {-8, -14}, {8, -14}};
+        int cx = x + 20, cy = y + 15;
+        uint16_t wire = grey ? C_GRAY : C_CY;
         for (int k = 0; k < 6; k++) {
-            icon_line(cx + hx[k][0], cy + hx[k][1], cx + hx[(k + 1) % 6][0], cy + hx[(k + 1) % 6][1],
-                      fg == C_GRAY ? C_GRAY : C_CY);
+            int n = (k + 1) % 6;
+            icon_line(cx, cy, cx + hx[k][0], cy + hx[k][1], fg);
+            icon_line(cx + hx[k][0], cy + hx[k][1], cx + hx[n][0], cy + hx[n][1], wire);
+            icon_line(cx + hx[k][0] * 5 / 8, cy + hx[k][1] * 5 / 8, cx + hx[n][0] * 5 / 8, cy + hx[n][1] * 5 / 8, wire);
         }
-        for (int k = 0; k < 6; k++) {
-            icon_line(cx, cy - 3, cx + hx[k][0], cy + hx[k][1], fg); /* the spreaders from the hub, a little up */
-        }
-        lcd_fill((uint16_t)(cx - 1), (uint16_t)(cy - 3), 2, 13, fg);
-        lcd_fill((uint16_t)(x + 2), (uint16_t)(y + 15), 36, 15, fg);
-        lcd_fill((uint16_t)(x + 4), (uint16_t)(y + 17), 32, 11, bg);
-        for (int r = 0; r < 2; r++) {
-            for (int c = 0; c < 3; c++) {
-                lcd_fill((uint16_t)(x + 7 + c * 4), (uint16_t)(y + 19 + r * 4), 2, 2, fg);
-            }
-        }
-        lcd_fill((uint16_t)(x + 20), (uint16_t)(y + 23), 13, 1, fg);
-        for (int t = 0; t < 4; t++) {
-            lcd_fill((uint16_t)(x + 20 + t * 4), (uint16_t)(y + 20), 1, 3, fg);
-        }
-        lcd_fill((uint16_t)(x + 27), (uint16_t)(y + 18), 2, 9, C_LRED);
+        lcd_fill((uint16_t)(cx - 1), (uint16_t)(cy - 1), 3, 3, fg); /* the hub */
     } else if (app == APP_LOG) {
         lcd_fill((uint16_t)(x + 8), y, 24, 30, fg);
         lcd_fill((uint16_t)(x + 10), (uint16_t)(y + 2), 20, 26, bg);

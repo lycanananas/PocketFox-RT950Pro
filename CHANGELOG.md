@@ -93,7 +93,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 
 ### Changed
 - Home: every tile has an icon over its name (FT8, FT4 and WSPR a small waterfall, CW "CQ" in its elements, FM a
-  handheld, the HF receiver "HF RX" a receiver under a hexbeam); a running app's frequency is centred on its strip.
+  handheld, the HF receiver "HF RX" a hexbeam seen from above); a running app's frequency is centred on its strip.
 - The TX status line starts at the left edge (no space before its text).
 - FM: with VFO B selected the chips show "0 10m/70cm", its two bands.
 - A frequency typed in the HF receiver, CW and FM takes a point with # (7074.5 kHz, 145.5 MHz).
