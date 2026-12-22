@@ -37,6 +37,7 @@ static const uint16_t stage_power[] = {0xC3F2u, 0xC3FAu, 0xC1FEu}; /* B0, B1, B1
 static volatile bool armed;
 static volatile bool pa_mode;
 static uint8_t pa_now; /* DAC2 now: the key's ramp, txleak_pa_level */
+static bool key_vu;    /* keyed on 2 m / 70 cm: key-up also turns the chip's own PA gains off (txleak_pa_level) */
 static uint16_t pa_ldo = LDO_TX;
 static uint8_t ramp_lo = 0x30; /* below the PA's turn-on (about 0x38 on this radio): the ramp starts here */
 static uint8_t ramp_ms = 100; /* covers the 103 ms phase glide: no smear at the start (measured 2026-12-09) */
@@ -241,6 +242,7 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
     if (!pause_over()) {
         return TXLEAK_EPAUSE;
     }
+    key_vu = vu;
 
     key_prep(chip, hz, pa ? pa_ldo : LDO_RX);
     if (pa) {
@@ -267,6 +269,17 @@ bool txleak_pa_level(uint8_t drive, uint32_t rise_us)
     if (!pa_mode || key_chip < 0 || stopping || drive > TXPA_DRIVE_MAX) {
         return false;
     }
+    if (key_vu && drive > 0 && pa_now == 0) { /* key down on 2 m / 70 cm: the chip's PA gains on again first */
+        int chip = key_chip;
+        taskENTER_CRITICAL();
+        armed = !stopping && chip >= 0;
+        taskEXIT_CRITICAL();
+        bool on = armed && bk_write(chip, REG_PA, PA_BIAS) && bk_read(chip, REG_PA) == PA_BIAS;
+        armed = false;
+        if (!on) {
+            return false;
+        }
+    }
     uint8_t from = pa_now, top = drive > from ? drive : from;
     uint32_t lo = ramp_lo < top ? ramp_lo : 0;
     uint32_t a = from > lo ? from : lo, b = drive > lo ? drive : lo; /* below the floor nothing goes out */
@@ -288,6 +301,11 @@ bool txleak_pa_level(uint8_t drive, uint32_t rise_us)
         pa_now = drive;
     }
     taskEXIT_CRITICAL();
+    if (ok && key_vu && drive == 0) {
+        /* key up on 2 m / 70 cm: the unbiased PA still lets the chip's carrier through (about -34 dBc), so the chip's
+         * own PA gains go off too (REG_36 0: allowed unarmed, it never keys) */
+        bk_write(key_chip, REG_PA, 0);
+    }
     return ok;
 }
 
