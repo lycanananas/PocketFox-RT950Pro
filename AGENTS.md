@@ -52,6 +52,8 @@
   lines and has the system commands; an app's commands are its own group, `apps/<name>/<name>_cmd.c`, the radio's in
   `console/cmd_radio.c`, all listed in `cmd.c`'s `groups`; the console reaches into every layer, as a debug tool
   may). The console switches apps only through the UI task (`ui_open_app`), as Home does.
+- A setting that is a choice from a list goes in `core/setdesc.c`'s table (values in the menu's order, console
+  names, default); the load check, `set` and the menu read it from there, never a range of their own.
 - What a mode app does when it starts, stops and keeps its state is the app's own `app_ops_t` (`core/appops.h`,
   `apps/<name>/<name>app.c`); the UI switches apps through it (`ui_run_app`), never by the app's name. An app's
   screen and keys are `src/ui/ui_<app>.c` (what they share with `ui.c`: `ui_int.h`; listed as cold code in the

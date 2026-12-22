@@ -15,6 +15,7 @@
 #include "iflash.h"
 #include "qlog.h"
 #include "qso.h"
+#include "setdesc.h"
 #include "cwtx.h"
 #include "radio.h"
 #include "bk4829.h"
@@ -42,6 +43,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <stddef.h>
 #include <string.h>
 #include <strings.h>
 
@@ -393,7 +395,19 @@ static void cmd_set(const args_t *a)
 {
     const char *k = cmd_arg(a, 1), *v = cmd_arg(a, 2);
     if (a->argc >= 3) {
-        if (!strcmp(k, "call")) {
+        const setdesc_t *d = setdesc_find(k);
+        if (d) {
+            /* a choice (setdesc.c): its names, or a stored value */
+            if (!setdesc_parse(d, v)) {
+                char u[96];
+                setdesc_usage(d, u, sizeof u);
+                cmd_err(u);
+                return;
+            }
+            if (d->off == offsetof(settings_t, cq_slot) && cfg.cq_slot) {
+                qso_set_parity(cfg.cq_slot - 1); /* a CQ being called moves now */
+            }
+        } else if (!strcmp(k, "call")) {
             /* as the menu takes it: up to CALL_MAX letters, digits and /, upper case; "-": none */
             char c[sizeof cfg.call] = "";
             bool ok = strlen(v) <= CALL_MAX;
@@ -414,13 +428,6 @@ static void cmd_set(const args_t *a)
                 return;
             }
             strcpy(cfg.grid, g);
-        } else if (!strcmp(k, "power")) {
-            int c = cmd_choice(v, PWR_LEVELS, "low|Low medium|Medium high|High");
-            if (c < 0) {
-                cmd_err("power 0-2 (low|medium|high)");
-                return;
-            }
-            cfg.power = (uint8_t)c;
         } else if (!strcmp(k, "txhz")) {
             int hz = atoi(v);
             if (hz != 0 && (hz < 200 || hz > 2400)) {
@@ -431,71 +438,6 @@ static void cmd_set(const args_t *a)
             if (hz) {
                 qso_set_hz((uint16_t)hz);
             }
-        } else if (!strcmp(k, "cq")) {
-            int c = cmd_choice(v, CQ_TYPES, "");
-            if (c < 0) {
-                cmd_err("cq 0-3 (CQ, CQ DX, CQ POTA, CQ TEST)");
-                return;
-            }
-            cfg.cq_type = (uint8_t)c;
-        } else if (!strcmp(k, "autoseq")) {
-            int c = cmd_choice(v, 2, "off on");
-            if (c < 0) {
-                cmd_err("autoseq 0|1 (off|on)");
-                return;
-            }
-            cfg.auto_seq = (uint8_t)(c);
-        } else if (!strcmp(k, "calauto")) {
-            /* off, start (start-up and band change only), or that and every 15/30/60 min; 0-4 as stored */
-            int c = !strcmp(v, "15") ? CAL_15 : !strcmp(v, "30") ? CAL_30 : !strcmp(v, "60") ? CAL_60
-                                                                           : cmd_choice(v, CAL_TYPES, "off on start");
-            if (c < 0) {
-                cmd_err("calauto off|start|15|30|60 (stored: 0 off, 1 30, 2 start, 3 15, 4 60)");
-                return;
-            }
-            cfg.cal_auto = (uint8_t)(c);
-        } else if (!strcmp(k, "timeauto")) {
-            int c = cmd_choice(v, 2, "off on");
-            if (c < 0) {
-                cmd_err("timeauto 0|1 (off|on)");
-                return;
-            }
-            cfg.time_auto = (uint8_t)(c);
-        } else if (!strcmp(k, "light")) {
-            int c = cmd_choice(v, 2, "off on");
-            if (c < 0) {
-                cmd_err("light 0|1 (off|on)");
-                return;
-            }
-            cfg.backlight = (uint8_t)(c);
-        } else if (!strcmp(k, "signal")) {
-            int c = cmd_choice(v, 2, "dbm|dBm s|S");
-            if (c < 0) {
-                cmd_err("signal dbm|s");
-                return;
-            }
-            cfg.sig_s = (uint8_t)c;
-        } else if (!strcmp(k, "gps")) {
-            int m = cmd_choice(v, GPS_MODES, "off time locator|time+locator");
-            if (m < 0) {
-                cmd_err("gps off|time|locator");
-                return;
-            }
-            cfg.gps = (uint8_t)m;
-        } else if (!strcmp(k, "bat")) {
-            int c = cmd_choice(v, 2, "percent volts|voltage");
-            if (c < 0) {
-                cmd_err("bat percent|volts");
-                return;
-            }
-            cfg.bat_volts = (uint8_t)c;
-        } else if (!strcmp(k, "uart")) {
-            int c = cmd_choice(v, 2, "off on");
-            if (c < 0) {
-                cmd_err("uart 0|1 (off|on)");
-                return;
-            }
-            cfg.uart_log = (uint8_t)(c);
         } else if (!strcmp(k, "freq") || !strncmp(k, "custom", 6)) {
             /* freq = custom1 (kept from before Custom 2-4) */
             int i = k[0] == 'f' ? 0 : atoi(k + 6) - 1;
@@ -505,58 +447,6 @@ static void cmd_set(const args_t *a)
                 cmd_err("custom1-4 1800-30000 (kHz; TX 18000 up); custom2-4 0: not set (not the one in use); freq = custom1");
                 return;
             }
-        } else if (!strcmp(k, "pick")) {
-            int c = cmd_choice(v, PICK_TYPES, "best farthest strongest first");
-            if (c < 0) {
-                cmd_err("pick 0-3 (best|farthest|strongest|first)");
-                return;
-            }
-            cfg.cq_pick = (uint8_t)c;
-        } else if (!strcmp(k, "autocq")) {
-            int c = cmd_choice(v, 2, "off on");
-            if (c < 0) {
-                cmd_err("autocq 0|1 (off|on)");
-                return;
-            }
-            cfg.auto_cq = (uint8_t)(c);
-        } else if (!strcmp(k, "cqslot")) {
-            int c = cmd_choice(v, 3, "next 1st 2nd");
-            if (c < 0) {
-                cmd_err("cqslot 0|1|2 (next|1st|2nd)");
-                return;
-            }
-            cfg.cq_slot = (uint8_t)c;
-            if (c) {
-                qso_set_parity(c - 1);
-            }
-        } else if (!strcmp(k, "agc")) {
-            int c = cmd_choice(v, AGC_TYPES, "chip slot");
-            if (c < 0) {
-                cmd_err("agc 0|1 (chip|slot)");
-                return;
-            }
-            cfg.agc = (uint8_t)c; /* the radio task applies it within 10 ms */
-        } else if (!strcmp(k, "drift")) {
-            int c = cmd_choice(v, DRIFT_TYPES, "costas line piecewise off");
-            if (c < 0) {
-                cmd_err("drift 0-3 (costas|line|piecewise|off)");
-                return;
-            }
-            cfg.drift = (uint8_t)c; /* from the next slot's decode */
-        } else if (!strcmp(k, "rx")) {
-            int c = cmd_choice(v, RX_CHIPS, "si bk");
-            if (c < 0) {
-                cmd_err("rx 0|1 (si|bk)");
-                return;
-            }
-            cfg.rx = (uint8_t)c; /* the radio task retunes within 10 ms */
-        } else if (!strcmp(k, "region")) {
-            int c = (v[0] >= '1' && v[0] <= '3' && !v[1]) ? v[0] - '1' : -1; /* 1-3, not cmd_choice()'s 0-based */
-            if (c < 0) {
-                cmd_err("region 1|2|3 (IARU region: band edges for TX)");
-                return;
-            }
-            cfg.region = (uint8_t)c;
         } else if (!strcmp(k, "cwpitch")) {
             int hz = atoi(v);
             if (hz < CW_PITCH_MIN || hz > CW_PITCH_MAX || hz % 10) {
@@ -580,43 +470,6 @@ static void cmd_set(const args_t *a)
                 return;
             }
             cwtx_speed(w, 0);
-        } else if (!strcmp(k, "cwkeyer")) {
-            int c = cmd_choice(v, CWK_TYPES, "off b a straight");
-            if (c < 0) {
-                cmd_err("cwkeyer off|b|a|straight (the paddle: the console stops while the CW app runs)");
-                return;
-            }
-            cfg.cw_keyer = (uint8_t)c;
-        } else if (!strcmp(k, "sidetone")) {
-            int c = cmd_choice(v, ST_TYPES, "mid off low high");
-            if (c < 0) {
-                cmd_err("sidetone mid|off|low|high");
-                return;
-            }
-            cfg.sidetone = (uint8_t)c;
-        } else if (!strcmp(k, "cwtot") || !strcmp(k, "fmtot")) {
-            int s = atoi(v), x = -1;
-            for (int j = 0; j < TX_TOTS; j++) {
-                if (tx_tot_s[j] == s) {
-                    x = j;
-                }
-            }
-            if (x < 0) {
-                cmd_err("cwtot / fmtot 30|60|120|180|300|600 (seconds: one transmission at most)");
-                return;
-            }
-            *(k[0] == 'c' ? &cfg.cw_tot : &cfg.fm_tot) = (uint8_t)(x + 1);
-        } else if (!strcmp(k, "tot")) {
-            static const uint8_t mins[] = {IDLE_STOP_MIN}; /* as the menu offers */
-            int m = atoi(v), j = 0;
-            while (j < (int)sizeof mins && mins[j] != m) {
-                j++;
-            }
-            if (j == (int)sizeof mins) {
-                cmd_err("tot 0|2|4|6|10|15|30 (minutes; 0 off)");
-                return;
-            }
-            cfg.tot_min = (uint8_t)m;
         } else {
             cmd_err("set <call|grid|power|txhz|cq|autoseq|calauto|timeauto|light|bat|signal|uart|freq|custom1-4|pick|autocq|tot|gps|cqslot|agc|rx|drift|region|cwpitch|cwfilter|cwwpm|cwkeyer|cwtot|fmtot|sidetone> <value>");
             return;

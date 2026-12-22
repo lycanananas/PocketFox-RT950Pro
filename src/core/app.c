@@ -4,6 +4,7 @@
 #include "app.h"
 #include "dsp.h"
 #include "iflash.h"
+#include "setdesc.h"
 #include "txleak.h"
 #include "bandplan.h"
 #include "fmtone.h"
@@ -205,20 +206,9 @@ void settings_defaults(void)
     cfg.magic = SETTINGS_MAGIC;
     strcpy(cfg.grid, "JO90");
     cfg.band = 3;
-    cfg.power = PWR_LOW;
+    setdesc_defaults(); /* the choices (setdesc.c: power low, battery in volts, the paddle on in the CW app ...) */
     cfg.tx_hz = 0;
-    cfg.cq_type = CQ_PLAIN;
-    cfg.auto_seq = 1;
-    cfg.cal_auto = CAL_30;
-    cfg.time_auto = 1;
-    cfg.backlight = 1;
-    cfg.bat_volts = 1; /* the battery in volts on the top line */
-    cfg.uart_log = 1;
-    cfg.cq_pick = PICK_AUTO;
-    cfg.auto_cq = 0;
-    cfg.tot_min = 6;
     cfg.qrg_hz = 27265000u; /* 11 m FT8 */
-    cfg.cw_keyer = CWK_IAMBIC_B; /* the paddle on in the CW app (the console's pins only there) */
     for (int m = 0; m < 3; m++) {
         cfg.mode_band[m] = cfg.band;
     }
@@ -230,7 +220,7 @@ _Static_assert(sizeof(settings_t) <= 2048u, "settings: one flash page");
 
 static bool settings_sane(const settings_t *s)
 {
-    return s->band < NBAND_SEL && s->power < PWR_LEVELS && s->cq_type < CQ_TYPES;
+    return s->band < NBAND_SEL;
 }
 
 static bool custom_ok(uint32_t hz) { return hz >= QRG_MIN_HZ && hz <= QRG_MAX_HZ; }
@@ -255,27 +245,12 @@ static void hfrx_mend(hfrx_t *h, bool cw)
 bool settings_load(void)
 {
     const settings_t *f = (const settings_t *)SETTINGS_ADDR;
-    if (!(f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f) && settings_sane(f) && f->cq_pick < PICK_TYPES &&
-          custom_ok(f->qrg_hz))) {
+    if (!(f->magic == SETTINGS_MAGIC && f->crc == settings_crc(f) && settings_sane(f) && custom_ok(f->qrg_hz))) {
         settings_defaults();
         return false;
     }
     memcpy(&cfg, f, sizeof cfg);
-    if (cfg.agc >= AGC_TYPES) {
-        cfg.agc = AGC_CHIP;
-    }
-    if (cfg.cq_slot > 2u) {
-        cfg.cq_slot = 0;
-    }
-    if (cfg.rx >= RX_CHIPS) {
-        cfg.rx = RX_SI4732;
-    }
-    if (cfg.drift >= DRIFT_TYPES) {
-        cfg.drift = DRIFT_COSTAS;
-    }
-    if (cfg.region >= REGIONS) {
-        cfg.region = REGION_1;
-    }
+    setdesc_mend(); /* every choice setting (setdesc.c): an unknown value its default */
     if (cfg.cw_filter >= CWF_TYPES) {
         cfg.cw_filter = CWF_500;
     }
@@ -297,18 +272,6 @@ bool settings_load(void)
     }
     hfrx_mend(&cfg.hf_rx, false);
     hfrx_mend(&cfg.hf_cw, true);
-    if (cfg.cw_keyer >= CWK_TYPES) {
-        cfg.cw_keyer = CWK_OFF;
-    }
-    if (cfg.cw_tot > TX_TOTS) {
-        cfg.cw_tot = 0;
-    }
-    if (cfg.fm_tot > TX_TOTS) {
-        cfg.fm_tot = 0;
-    }
-    if (cfg.sidetone >= ST_TYPES) {
-        cfg.sidetone = ST_MID;
-    }
     if (cfg.cw_wpm && (cfg.cw_wpm < 5u || cfg.cw_wpm > 40u)) {
         cfg.cw_wpm = 0;
     }

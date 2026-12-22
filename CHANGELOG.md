@@ -104,6 +104,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Each mode app starts, stops and keeps its state through its own operations (`app_ops_t`, `apps/<name>/<name>app.c`,
   the HF receiver's in `apps/hfrx/`); the UI no longer starts the apps by name. The WSPR, FM and HF receiver / CW
   screens are files of their own (`ui/ui_wspr.c`, `ui_fm.c`, `ui_hfrx.c`).
+- The settings that are a choice from a list (power, CQ, calibration, Idle stop, GPS, CW keyer, TX timeouts and the
+  rest: 22) are described once (`core/setdesc.c`): the check at start, the console's `set` and the menu use the same
+  values, names and defaults. A value the menu does not offer is refused by `set` too (`tot` only 0, 2, 4, 6, 10,
+  15, 30); a setting read at start with a value not on its list gets its default (before: only some were checked,
+  and a bad power, CQ or caller pick reset every setting). `set power` and the others take the names or the stored
+  value as before; `set cq` also takes plain, dx, pota, test; `set tot` also off.
 - `info`: the GPS line ends with `rx_err N`, the UART overruns seen (a byte lost drops its sentence).
 - The battery shows in volts on the top line by default (Settings, General, Battery: percent still there).
 - HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes

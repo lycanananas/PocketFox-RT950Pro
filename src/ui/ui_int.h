@@ -27,6 +27,7 @@
 #include "radio.h"
 #include "ftxradio.h"
 #include "rx.h"
+#include "setdesc.h"
 #include "wsprrx.h"
 
 #include "FreeRTOS.h"

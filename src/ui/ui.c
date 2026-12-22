@@ -873,14 +873,44 @@ static void cw_change(bool pitch, int d)
     radio_cw_rx_changed();
 }
 
+/* The menu items that are a choice from a list (setdesc.c: the same values as the console's `set`) */
+static const struct {
+    uint8_t item;
+    const char *key;
+} menu_choices[] = {
+    {MI_POWER, "power"},  {MI_CQ, "cq"},     {MI_CQSLOT, "cqslot"},     {MI_PICK, "pick"},    {MI_AUTOCQ, "autocq"},
+    {MI_TOT, "tot"},      {MI_AUTOSEQ, "autoseq"}, {MI_CAL, "calauto"}, {MI_AGC, "agc"},      {MI_RX, "rx"},
+    {MI_DRIFT, "drift"},  {MI_REGION, "region"},   {MI_CWKEYER, "cwkeyer"}, {MI_CWTOT, "cwtot"}, {MI_FMTOT, "fmtot"},
+    {MI_CWSIDE, "sidetone"}, {MI_SIG, "signal"},   {MI_GPS, "gps"},     {MI_LIGHT, "light"},  {MI_BATT, "bat"},
+    {MI_UART, "uart"},
+};
+
+static const setdesc_t *menu_choice(int i)
+{
+    for (int j = 0; j < (int)(sizeof menu_choices / sizeof menu_choices[0]); j++) {
+        if (menu_choices[j].item == i) {
+            return setdesc_find(menu_choices[j].key);
+        }
+    }
+    return NULL;
+}
+
 static void menu_change(int i, int d)
 {
+    const setdesc_t *sd = menu_choice(i);
+    if (sd) {
+        setdesc_step(sd, d);
+        if (i == MI_CQSLOT && cfg.cq_slot) {
+            qso_set_parity(cfg.cq_slot - 1); /* a CQ being called moves now */
+        } else if (i == MI_LIGHT) {
+            lcd_backlight(cfg.backlight);
+        }
+        menu_dirty = true;
+        return;
+    }
     switch (i) {
     case MI_BAND:
         menu_band = band_step(shown_band(), d);
-        break;
-    case MI_POWER:
-        cfg.power = (uint8_t)((cfg.power + PWR_LEVELS + d) % PWR_LEVELS);
         break;
     case MI_TXHZ: {
         int hz = cfg.tx_hz ? cfg.tx_hz : 0;
@@ -897,60 +927,6 @@ static void menu_change(int i, int d)
         }
         break;
     }
-    case MI_CQ:
-        cfg.cq_type = (uint8_t)((cfg.cq_type + CQ_TYPES + d) % CQ_TYPES);
-        break;
-    case MI_CQSLOT:
-        cfg.cq_slot = (uint8_t)((cfg.cq_slot + 3 + d) % 3);
-        if (cfg.cq_slot) {
-            qso_set_parity(cfg.cq_slot - 1); /* a CQ being called moves now */
-        }
-        break;
-    case MI_PICK:
-        cfg.cq_pick = (uint8_t)((cfg.cq_pick + PICK_TYPES + d) % PICK_TYPES);
-        break;
-    case MI_AUTOCQ:
-        cfg.auto_cq ^= 1u;
-        break;
-    case MI_TOT: {
-        static const uint8_t tot[] = {IDLE_STOP_MIN};
-        int k = 0;
-        for (int j = 0; j < (int)sizeof tot; j++) {
-            if (tot[j] == cfg.tot_min) {
-                k = j;
-            }
-        }
-        k = (k + (int)sizeof tot + d) % (int)sizeof tot;
-        cfg.tot_min = tot[k];
-        break;
-    }
-    case MI_AUTOSEQ:
-        cfg.auto_seq ^= 1u;
-        break;
-    case MI_CAL: {
-        static const uint8_t cal[] = {CAL_OFF, CAL_START, CAL_15, CAL_30, CAL_60}; /* menu order */
-        int k = 0;
-        for (int j = 0; j < (int)sizeof cal; j++) {
-            if (cal[j] == cfg.cal_auto) {
-                k = j;
-            }
-        }
-        k = (k + (int)sizeof cal + d) % (int)sizeof cal;
-        cfg.cal_auto = cal[k];
-        break;
-    }
-    case MI_AGC:
-        cfg.agc = (uint8_t)((cfg.agc + AGC_TYPES + d) % AGC_TYPES);
-        break;
-    case MI_RX:
-        cfg.rx = (uint8_t)((cfg.rx + RX_CHIPS + d) % RX_CHIPS); /* the radio task retunes within 10 ms */
-        break;
-    case MI_DRIFT:
-        cfg.drift = (uint8_t)((cfg.drift + DRIFT_TYPES + d) % DRIFT_TYPES); /* from the next slot's decode */
-        break;
-    case MI_REGION:
-        cfg.region = (uint8_t)((settings_region() + REGIONS + d) % REGIONS); /* the next TX checks it */
-        break;
     case MI_CWPITCH:
     case MI_CWFILT:
         cw_change(i == MI_CWPITCH, d);
@@ -968,9 +944,6 @@ static void menu_change(int i, int d)
         }
         break;
     }
-    case MI_CWKEYER:
-        cfg.cw_keyer = (uint8_t)((cfg.cw_keyer % CWK_TYPES + CWK_TYPES + d) % CWK_TYPES);
-        break;
     case MI_FMSQL:
     case MI_FMSHIFT:
     case MI_FMTTX:
@@ -979,40 +952,6 @@ static void menu_change(int i, int d)
     case MI_FMSTEP:
     case MI_FMMIC:
         ui_fm_item_change(i, d);
-        break;
-    case MI_CWTOT:
-    case MI_FMTOT: {
-        uint8_t *v = i == MI_CWTOT ? &cfg.cw_tot : &cfg.fm_tot;
-        int k = tx_tot_index(*v, i == MI_CWTOT ? 1 : 3);
-        *v = (uint8_t)((k + TX_TOTS + d) % TX_TOTS + 1);
-        break;
-    }
-    case MI_CWSIDE: {
-        static const uint8_t st[] = {ST_OFF, ST_LOW, ST_MID, ST_HIGH}; /* menu order */
-        int k = 0;
-        for (int j = 0; j < (int)sizeof st; j++) {
-            if (st[j] == cfg.sidetone) {
-                k = j;
-            }
-        }
-        cfg.sidetone = st[(k + (int)sizeof st + d) % (int)sizeof st];
-        break;
-    }
-    case MI_SIG:
-        cfg.sig_s ^= 1u;
-        break;
-    case MI_GPS:
-        cfg.gps = (uint8_t)((cfg.gps % GPS_MODES + GPS_MODES + d) % GPS_MODES);
-        break;
-    case MI_LIGHT:
-        cfg.backlight ^= 1u;
-        lcd_backlight(cfg.backlight);
-        break;
-    case MI_BATT:
-        cfg.bat_volts ^= 1u;
-        break;
-    case MI_UART:
-        cfg.uart_log ^= 1u;
         break;
     default:
         return;

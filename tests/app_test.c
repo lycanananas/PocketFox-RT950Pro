@@ -5,7 +5,7 @@
  * out-of-range values mended, the apps' last state kept, and a save of unchanged settings not erasing the page. The
  * Custom frequencies 1-4: names, the order the band steps through, a Custom one that is not set never chosen.
  *
- * run.sh: deps src/core/civil.c src/drivers/dsp.c src/apps/fm/fmtone.c src/radio/bandplan.c src/radio/hfrx.c src/services/qlog/qlog.c src/platform/iflash.c tests/host/flash.c tests/host/rtos.c
+ * run.sh: deps src/core/civil.c src/drivers/dsp.c src/apps/fm/fmtone.c src/radio/bandplan.c src/radio/hfrx.c src/services/qlog/qlog.c src/platform/iflash.c src/core/setdesc.c tests/host/flash.c tests/host/rtos.c
  */
 #include "app.h"
 #include "bandplan.h"
@@ -66,7 +66,7 @@ static settings_t sample(void)
     s.uart_log = 0;
     s.cq_pick = PICK_STRONG;
     s.auto_cq = 1;
-    s.tot_min = 9;
+    s.tot_min = 10;
     s.bat_volts = 1;
     s.sig_s = 1;
     s.qrg_hz = 28100000u;
@@ -91,6 +91,8 @@ static settings_t sample(void)
     s.cw_wpm = 25;
     s.cw_weight = 55;
     s.cw_keyer = CWK_IAMBIC_A;
+    s.cw_tot = 3;
+    s.fm_tot = 5;
     return s;
 }
 
@@ -167,7 +169,7 @@ int main(void)
     h.cw_keyer = 9;
     put_page(&h, 0x4654380Au, offsetof(settings_t, crc));
     CHECK(settings_load() && cfg.hf_rx.hz == 0 && cfg.hf_cw.hz == 0 && cfg.mode_band[1] == s.band &&
-              cfg.fm.vfo[0].hz == 0 && cfg.fm.vfo[1].hz == 0 && cfg.cw_keyer == CWK_OFF,
+              cfg.fm.vfo[0].hz == 0 && cfg.fm.vfo[1].hz == 0 && cfg.cw_keyer == CWK_IAMBIC_B,
           "last state not mended: hf %lu cw %lu band %u fm %lu keyer %u", (unsigned long)cfg.hf_rx.hz,
           (unsigned long)cfg.hf_cw.hz, cfg.mode_band[1], (unsigned long)cfg.fm.vfo[0].hz, cfg.cw_keyer);
     h = s;
