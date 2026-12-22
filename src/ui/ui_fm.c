@@ -4,26 +4,14 @@
 #include "ui_int.h"
 
 /* ---- FM ---- */
-static int8_t fm_mem[2] = {-1, -1}; /* memory shown on the VFO, -1: VFO mode */
-/* the memory V/M left for VFO mode, and its band: * stores back to it (load, V/M, change tones or shift, store back);
- * a new frequency forgets it */
-static int8_t fm_last[2] = {-1, -1}, fm_last_b[2] = {-1, -1};
+/* the VFOs' memories and rules: apps/fm/fmvfo.c */
 static bool fm_del_ask; /* * in memory mode: delete the memory shown? (OK yes, BACK no) */
-
-int ui_fm_mem(int v) { return v == 0 || v == 1 ? fm_mem[v] + 1 : 0; }
-void ui_fm_mem_set(int v, int m)
-{
-    if ((v == 0 || v == 1) && m >= 0 && m <= FMMEM_PER_BAND) {
-        fm_mem[v] = (int8_t)(m - 1);
-    }
-}
 static int8_t fm_store = -1;         /* storing the selected VFO: the slot chosen, -1 not storing */
 /* Then its name, typed like every text field (textedit.h). fm_naming: the name being typed (false: still choosing
  * the memory). */
 static bool fm_naming;
 static char fm_name[FMMEM_NAME + 1];
 static tedit_t fm_te UI_RAM2;
-static const char fm_name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/.";
 static char fm_entry[8];             /* digits typed */
 
 static fm_vfo_cfg_t *fm_sel(void) { return &cfg.fm.vfo[cfg.fm.active & 1]; }
@@ -58,15 +46,6 @@ static int32_t fm_shift_step(const fm_vfo_cfg_t *c, int d)
         }
     }
     return l[((k + d) % n + n) % n];
-}
-
-static void fm_set_hz(fm_vfo_cfg_t *c, uint32_t hz)
-{
-    int v = cfg.fm.active & 1;
-    fm_mem[v] = -1;
-    fm_last[v] = -1; /* a new frequency: a new channel, * stores it in a free memory */
-    c->hz = hz;
-    c->shift_hz = fm_shift_dflt(hz, settings_region()); /* the band plan's repeater offset (Settings > FM > Shift) */
 }
 
 /* a sub-tone on the FM screen: "88.5 Hz" (CTCSS), "DCS 023N", nothing when none */
@@ -123,7 +102,7 @@ void ui_fm_item_value(int i, char *b, size_t n)
         step_text(fm_steps[c->step % FM_STEPS], b, n);
         break;
     case MI_FMMIC:
-        snprintf(b, n, "%u", cfg.fm.mic ? cfg.fm.mic : 8u);
+        snprintf(b, n, "%u", fmvfo_mic());
         break;
     }
 }
@@ -151,7 +130,7 @@ void ui_fm_item_change(int i, int d)
         c->step = (uint8_t)((c->step + FM_STEPS + d) % FM_STEPS);
         break;
     case MI_FMMIC: {
-        int g = (cfg.fm.mic ? cfg.fm.mic : 8) + d;
+        int g = (int)fmvfo_mic() + d;
         cfg.fm.mic = (uint8_t)(g < 1 ? 9 : g > 9 ? 1 : g);
         break;
     }
@@ -178,10 +157,11 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     static const char *const stn[FMV_STATES] = {"", "Mute", "Off"};
     char m[8] = "VFO", name[FMMEM_NAME + 1] = "", fq[16]; /* VFO mode, or the memory (M01-M16) */
     fm_hz_text(c->hz, fq, sizeof fq);
-    if (fm_mem[v] >= 0) {
+    int mi = fmvfo_mem(v);
+    if (mi >= 0) {
         fm_mem_t mm;
-        snprintf(m, sizeof m, "M%02d", fm_mem[v] + 1);
-        if (fmmem_get(b, fm_mem[v], &mm) && mm.name[0]) {
+        snprintf(m, sizeof m, "M%02u", (unsigned)(mi + 1) % 100u);
+        if (fmmem_get(b, mi, &mm) && mm.name[0]) {
             snprintf(name, sizeof name, "%.*s", FMMEM_NAME, mm.name);
         }
     }
@@ -271,7 +251,7 @@ void ui_fm_screen(void)
         row(1, toast_text, C_CY, C_DARK);
     } else {
         rowf(1, C_YELLOW, C_DARK, " FM  TX power %s  Mic %u", power_names[cfg.power % PWR_LEVELS],
-             cfg.fm.mic ? cfg.fm.mic : 8u);
+             fmvfo_mic());
     }
     fm_vfo_rows(0, 2, &s, all);
     fm_vfo_rows(1, 9, &s, all);
@@ -283,10 +263,10 @@ void ui_fm_screen(void)
         int v = cfg.fm.active & 1;
         fm_mem_t m;
         char nm[FMMEM_NAME + 1] = "";
-        if (fm_mem[v] >= 0 && fmmem_get(fm_band_of(fm_sel()->hz), fm_mem[v], &m)) {
+        if (fmvfo_mem(v) >= 0 && fmmem_get(fm_band_of(fm_sel()->hz), fmvfo_mem(v), &m)) {
             snprintf(nm, sizeof nm, "%.*s", FMMEM_NAME, m.name);
         }
-        rowf(sr, C_BLACK, C_ORANGE, " Delete M%02d %s?", fm_mem[v] + 1, nm);
+        rowf(sr, C_BLACK, C_ORANGE, " Delete M%02d %s?", fmvfo_mem(v) + 1, nm);
     } else if (fm_store >= 0) {
         int b = fm_band_of(fm_sel()->hz);
         fm_mem_t m;
@@ -332,38 +312,14 @@ static uint32_t fm_entry_hz(void)
     return hz * 10u; /* 5 decimals: 10 Hz */
 }
 
-static void fm_load_mem(int v, int i)
-{
-    fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
-    fm_mem_t m;
-    if (fmmem_get(fm_band_of(c->hz), i, &m)) {
-        c->hz = m.hz;
-        c->shift_hz = m.shift_hz;
-        c->tone_rx = m.tone_rx;
-        c->tone_tx = m.tone_tx;
-        c->wide = m.wide;
-        c->step = m.step % FM_STEPS;
-        fm_mem[v] = (int8_t)i;
-    }
-}
-
 void ui_fm_key(const key_ev_t *e)
 {
     int v = cfg.fm.active & 1;
-    fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
-    int b = fm_band_of(c->hz);
     size_t n = strlen(fm_entry);
     if (fm_del_ask) {
         if (e->key == K_MENU) {
-            if (radio_busy()) {
-                toast("Not while transmitting");
-            } else if (fm_mem[v] >= 0 && fmmem_put(b, fm_mem[v], NULL)) {
-                toast("Deleted");
-                fm_last[v] = -1;
-                fm_mem[v] = -1; /* the VFO stays on that frequency */
-            } else {
-                toast("Memory write failed");
-            }
+            const char *why = fmvfo_mem(v) >= 0 ? fmvfo_delete(v, fmvfo_mem(v)) : "Memory write failed";
+            toast(why ? why : "Deleted");
             fm_del_ask = false;
         } else if (e->key == K_BACK) {
             fm_del_ask = false;
@@ -374,20 +330,8 @@ void ui_fm_key(const key_ev_t *e)
         if (tedit_key(&fm_te, e)) {
             /* typed */
         } else if (e->key == K_MENU) {
-            fm_mem_t m = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}};
-            size_t k = strlen(fm_name);
-            while (k && fm_name[k - 1] == ' ') {
-                fm_name[--k] = 0; /* no trailing spaces */
-            }
-            memcpy(m.name, fm_name, k);
-            if (radio_busy()) {
-                toast("Not while transmitting");
-            } else if (fmmem_put(b, fm_store, &m)) {
-                toast("Stored");
-                fm_mem[v] = fm_store;
-            } else {
-                toast("Memory write failed");
-            }
+            const char *why = fmvfo_store(v, fm_store, fm_name);
+            toast(why ? why : "Stored");
             fm_store = -1;
             fm_naming = false;
         } else if (e->key == K_BACK) {
@@ -400,25 +344,12 @@ void ui_fm_key(const key_ev_t *e)
             int d = e->key == K_KNOB ? e->value : e->key == K_UP ? -1 : 1;
             fm_store = (int8_t)(((fm_store + d) % FMMEM_PER_BAND + FMMEM_PER_BAND) % FMMEM_PER_BAND);
         } else if (e->key == K_MENU) {
-            /* the name: the memory's own when it is stored back to where it came from, else empty */
-            fm_mem_t old;
-            fm_name[0] = 0;
-            if ((fm_store == fm_mem[v] || fm_store == fm_last[v]) && fmmem_get(b, fm_store, &old)) {
-                snprintf(fm_name, sizeof fm_name, "%.*s", FMMEM_NAME, old.name);
-            }
-            tedit_start(&fm_te, fm_name, FMMEM_NAME, fm_name_chars, FMMEM_NAME);
+            fmvfo_name_of(v, fm_store, fm_name); /* its own name when stored back to where it came from */
+            tedit_start(&fm_te, fm_name, FMMEM_NAME, FMVFO_NAME_CHARS, FMMEM_NAME);
             fm_naming = true;
         } else if (e->key == K_0) {
-            if (radio_busy()) {
-                toast("Not while transmitting");
-            } else if (fmmem_put(b, fm_store, NULL)) {
-                toast("Deleted");
-                if (fm_mem[v] == fm_store) {
-                    fm_mem[v] = -1;
-                }
-            } else {
-                toast("Memory write failed");
-            }
+            const char *why = fmvfo_delete(v, fm_store);
+            toast(why ? why : "Deleted");
             fm_store = -1;
         } else if (e->key == K_BACK) {
             fm_store = -1;
@@ -427,12 +358,10 @@ void ui_fm_key(const key_ev_t *e)
     }
     int want = fm_entry[0] == '2' ? 6 : 7; /* MHz digits + 4: complete at 100 Hz */
     if (n == 0 && e->key == K_0) {         /* no frequency starts with 0: VFO B's band */
-        if (v == 0) {
+        int nb = fmvfo_band_swap(v);
+        if (nb < 0) {
             toast("VFO A: 2m only");
         } else {
-            int nb = b == FMB_10M ? FMB_70CM : FMB_10M;
-            fm_set_hz(c, fm_bands[nb].dflt);
-            c->step = fm_bands[nb].step;
             char t[COLS + 1];
             snprintf(t, sizeof t, "VFO B %s", fm_bands[nb].name);
             toast(t);
@@ -450,12 +379,10 @@ void ui_fm_key(const key_ev_t *e)
     }
     if (n) {
         if (e->key == K_MENU || e->key <= K_9) {
-            uint32_t hz = fm_entry_hz();
-            int nb = fm_band_of(hz);
-            if (nb < 0 || (v == 0) != (nb == FMB_2M)) {
-                toast(v == 0 ? "VFO A: 136-174 MHz" : "VFO B: 400-480 or 28-29.7 MHz");
+            const char *why = fmvfo_set_hz(v, fm_entry_hz());
+            if (why) {
+                toast(why);
             } else {
-                fm_set_hz(c, hz);
                 fm_touch();
             }
             fm_entry[0] = 0;
@@ -468,20 +395,10 @@ void ui_fm_key(const key_ev_t *e)
     }
     int d = e->key == K_KNOB ? e->value : e->key == K_UP ? 1 : e->key == K_DOWN ? -1 : 0;
     if (d) {
-        if (fm_mem[v] >= 0) {
-            int i = fmmem_next(b, fm_mem[v], d > 0 ? 1 : -1);
-            if (i >= 0) {
-                fm_load_mem(v, i);
-            }
-        } else {
-            uint32_t st = fm_steps[c->step % FM_STEPS];
-            int64_t hz = ((int64_t)c->hz / st + d) * st;
-            const fm_band_info_t *bi = &fm_bands[b < 0 ? (v ? FMB_70CM : FMB_2M) : b];
-            hz = hz < bi->lo ? bi->hi / st * st : hz > bi->hi ? (bi->lo + st - 1u) / st * st : hz; /* wraps */
-            fm_set_hz(c, (uint32_t)hz);
-        }
+        fmvfo_tune(v, d);
         fm_touch();
     } else if (e->key == K_LEFT || e->key == K_RIGHT) {
+        fm_vfo_cfg_t *c = &cfg.fm.vfo[v];
         int st = (c->state + (e->key == K_RIGHT ? 1 : FMV_STATES - 1)) % FMV_STATES;
         if (st == FMV_OFF && cfg.fm.vfo[v ^ 1].state == FMV_OFF) {
             st = (st + (e->key == K_RIGHT ? 1 : FMV_STATES - 1)) % FMV_STATES; /* one VFO stays on */
@@ -499,30 +416,18 @@ void ui_fm_key(const key_ev_t *e)
         }
         fm_touch();
     } else if (e->key == K_VM) {
-        if (fm_mem[v] >= 0) {
-            fm_last[v] = fm_mem[v];
-            fm_last_b[v] = (int8_t)b;
-            fm_mem[v] = -1;
+        if (fmvfo_mem(v) >= 0) {
+            fmvfo_to_vfo(v);
             toast("VFO");
+        } else if (!fmvfo_first(v)) {
+            toast("No memories here: * stores");
         } else {
-            int i = fmmem_next(b, FMMEM_PER_BAND - 1, 1);
-            if (i < 0) {
-                toast("No memories here: * stores");
-            } else {
-                fm_load_mem(v, i);
-                fm_touch();
-            }
+            fm_touch();
         }
-    } else if (e->key == K_STAR && fm_mem[v] >= 0) {
+    } else if (e->key == K_STAR && fmvfo_mem(v) >= 0) {
         fm_del_ask = true; /* memory mode: * deletes the memory shown (asks) */
     } else if (e->key == K_STAR) {
-        int i = 0;
-        fm_mem_t m;
-        while (i < FMMEM_PER_BAND - 1 && fmmem_get(b, i, &m)) {
-            i++; /* the first free one */
-        }
-        /* the memory last loaded, to store it back; else the first free one */
-        fm_store = (int8_t)(fm_last[v] >= 0 && fm_last_b[v] == b ? fm_last[v] : i);
+        fm_store = (int8_t)fmvfo_store_slot(v); /* the memory last loaded, to store it back; else the first free one */
     } else if (e->key == K_MENU) {
         quick_menu(0);
     } else if (e->key == K_BACK) {

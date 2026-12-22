@@ -83,6 +83,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- FM: the VFO and memory rules are in one place (`apps/fm/fmvfo.c`), used by the screen and the console alike.
+  The console's `fm a|b <hz>` now also forgets the memory left with V/M (so * no longer offers to overwrite it), and
+  `fm mem store` cleans the name as the screen does (upper case, A-Z 0-9 - / . and space, no trailing spaces).
 - Which BK4829 and which RF path a frequency uses (2 m on the VHF chip, HF and 70 cm on the other) is decided in one
   place for receive and transmit, FM included (`rf_chip` / `rf_path`); the 64 MHz split is defined once.
 - CW: one rule for where the CW app may be, kept by the radio for the screen, the console and the start alike:

@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "fmradio.h"
+#include "fmvfo.h"
 #include "fmtone.h"
 #include "app.h"
 #include "bk4829.h"
@@ -66,11 +67,7 @@ fm_stat_t fm_stat(void)
 
 static int vfo_band(int v) { return fm_band_of(cfg.fm.vfo[v].hz); }
 
-static bool vfo_ok(int v)
-{
-    int b = vfo_band(v);
-    return v == 0 ? b == FMB_2M : b == FMB_70CM || b == FMB_10M;
-}
+static bool vfo_ok(int v) { return fmvfo_hz_ok(v, cfg.fm.vfo[v].hz); }
 
 void fm_vfo_default(int v)
 {
@@ -194,7 +191,7 @@ void fm_leave(void)
 
 static uint8_t mic_word(void)
 {
-    int g = cfg.fm.mic ? cfg.fm.mic : 8;
+    int g = (int)fmvfo_mic();
     g = g < 1 ? 1 : g > 9 ? 9 : g;
     return (uint8_t)(0x3F - (9 - g) * 5);
 }

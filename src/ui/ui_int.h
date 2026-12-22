@@ -17,6 +17,7 @@
 #include "fmradio.h"
 #include "fmtone.h"
 #include "fmmem.h"
+#include "fmvfo.h"
 #include "bandplan.h"
 #include "lcd.h"
 #include "logo.h"

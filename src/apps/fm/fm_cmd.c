@@ -9,7 +9,7 @@
 #include "fmradio.h"
 #include "fmtone.h"
 #include "radio.h"
-#include "ui.h"
+#include "fmvfo.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -23,7 +23,7 @@ static void show(void)
 {
     fm_stat_t s = fm_stat();
     OUT("fm %s active %c squelch %u mic %u heard %c tx %s %lu Hz %lu ms%s%s\r\n", apps_running() == APP_FM ? "on" : "off",
-        'a' + (cfg.fm.active & 1), cfg.fm.vfo[cfg.fm.active & 1].squelch, cfg.fm.mic ? cfg.fm.mic : 8u, s.heard < 0 ? '-' : 'a' + s.heard,
+        'a' + (cfg.fm.active & 1), cfg.fm.vfo[cfg.fm.active & 1].squelch, fmvfo_mic(), s.heard < 0 ? '-' : 'a' + s.heard,
         s.tx ? "on" : "off", (unsigned long)s.tx_hz, (unsigned long)s.tx_ms, s.err ? " err " : "", s.err ? s.err : "");
     static const char *const stn[FMV_STATES] = {"active", "mute", "off"};
     for (int v = 0; v < 2; v++) {
@@ -32,7 +32,7 @@ static void show(void)
         OUT("fm %c %lu shift %ld txtone %s rxtone %s %s power %u step %lu squelch %u %s mem %d dbm %d noise %u open %u ant %u\r\n",
             'a' + v, (unsigned long)c->hz, (long)c->shift_hz, fm_tone_name(c->tone_tx, t1, sizeof t1),
             fm_tone_name(c->tone_rx, t2, sizeof t2), c->wide ? "wide" : "narrow", cfg.power,
-            (unsigned long)fm_steps[c->step % FM_STEPS], c->squelch, stn[c->state % FMV_STATES], ui_fm_mem(v), s.dbm[v], s.noise[v], s.open[v],
+            (unsigned long)fm_steps[c->step % FM_STEPS], c->squelch, stn[c->state % FMV_STATES], fmvfo_mem(v) + 1, s.dbm[v], s.noise[v], s.open[v],
             s.ant[v]);
     }
 }
@@ -60,15 +60,11 @@ static void cmd_fm(const args_t *a)
         cfg.fm.active = (uint8_t)v;
         if (!*k) {
         } else if (k[0] >= '0' && k[0] <= '9') {
-            uint32_t hz = (uint32_t)strtoul(k, NULL, 10) / 10u * 10u;
-            int b = fm_band_of(hz);
-            if (b < 0 || (v == 0) != (b == FMB_2M)) {
-                cmd_err("fm: a 136-174 MHz, b 400-480 or 28-29.7 MHz");
+            const char *why = fmvfo_set_hz(v, (uint32_t)strtoul(k, NULL, 10));
+            if (why) {
+                cmd_err(why);
                 return;
             }
-            c->hz = hz;
-            c->shift_hz = fm_shift_dflt(hz, settings_region());
-            ui_fm_mem_set(v, 0); /* VFO mode: the screen shows the frequency, not a memory's name */
         } else if (!strcmp(k, "active") || !strcmp(k, "mute") || !strcmp(k, "off")) {
             c->state = (uint8_t)(k[0] == 'a' ? FMV_ACTIVE : k[0] == 'm' ? FMV_MUTE : FMV_OFF);
         } else if (!strcmp(k, "shift")) {
@@ -121,8 +117,7 @@ static void cmd_fm(const args_t *a)
         }
     } else if (!strcmp(w, "mem")) {
         const char *k = cmd_arg(a, 2);
-        int i = atoi(cmd_arg(a, 3)) - 1, b = fm_band_of(cfg.fm.vfo[cfg.fm.active & 1].hz);
-        fm_vfo_cfg_t *c = &cfg.fm.vfo[cfg.fm.active & 1];
+        int sel = cfg.fm.active & 1, i = atoi(cmd_arg(a, 3)) - 1, b = fm_band_of(cfg.fm.vfo[sel].hz);
         fm_mem_t m;
         if (!*k || !strcmp(k, "list")) {
             for (int j = 0; j < FMMEM_PER_BAND; j++) {
@@ -136,31 +131,17 @@ static void cmd_fm(const args_t *a)
         } else if (i < 0 || i >= FMMEM_PER_BAND) {
             cmd_err("fm mem store|load|del <1-16>");
             return;
-        } else if ((!strcmp(k, "store") || !strcmp(k, "del")) && radio_busy()) {
-            cmd_err("fm mem: not while transmitting");
-            return;
         } else if (!strcmp(k, "store") || !strcmp(k, "del")) {
-            fm_mem_t n = {c->hz, c->shift_hz, c->tone_rx, c->tone_tx, c->wide, 0, c->step, 0, {0}};
-            strncpy(n.name, cmd_arg(a, 4), sizeof n.name);
-            if (!fmmem_put(b, i, k[0] == 's' ? &n : NULL)) {
-                cmd_err("fm mem: flash write failed");
+            const char *why = k[0] == 's' ? fmvfo_store(sel, i, cmd_arg(a, 4)) : fmvfo_delete(sel, i);
+            if (why) {
+                cmd_err(why);
                 return;
             }
-            if (k[0] == 'd' && ui_fm_mem(cfg.fm.active & 1) == i + 1) {
-                ui_fm_mem_set(cfg.fm.active & 1, 0);
-            }
         } else if (!strcmp(k, "load")) {
-            if (!fmmem_get(b, i, &m)) {
+            if (!fmvfo_load(sel, i)) {
                 cmd_err("fm mem: empty");
                 return;
             }
-            c->hz = m.hz;
-            c->shift_hz = m.shift_hz;
-            c->tone_rx = m.tone_rx;
-            c->tone_tx = m.tone_tx;
-            c->wide = m.wide;
-            c->step = m.step % FM_STEPS;
-            ui_fm_mem_set(cfg.fm.active & 1, i + 1);
             fm_changed();
         } else {
             cmd_err("fm mem list|store|load|del <1-16> [name]");

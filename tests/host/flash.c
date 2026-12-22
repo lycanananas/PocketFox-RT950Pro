@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 /* The MCU's flash on the PC, mapped at 0x08000000 so the firmware reads it through its own pointers. Programming
  * only clears bits, as on the chip (a write over written bits is an error there); writes outside the pages the
- * firmware may use (AGENTS.md: settings, QSO log, RAM counter) or while locked stop the test. */
+ * firmware may use (AGENTS.md: settings, QSO log, FM memories, RAM counter) or while locked stop the test. */
 #include "at32f403a_407.h"
 #include "flash.h"
 #include <stdio.h>
@@ -34,6 +34,7 @@ static void allowed(uint32_t a, uint32_t n)
 {
     int ok = (a >= 0x080F8000u && a + n <= 0x080FF800u) /* QSO log */
              || (a >= 0x080FF800u && a + n <= 0x08100000u) /* settings */
+             || (a >= 0x080F7800u && a + n <= 0x080F8000u) /* FM memories */
              || (a >= 0x080EF800u && a + n <= 0x080F0000u); /* RAM counter */
     if (!ok || !unlocked) {
         printf("FAIL flash write at 0x%08X (%u bytes)%s\n", a, n, unlocked ? ": not a page the firmware may use" : " while locked");

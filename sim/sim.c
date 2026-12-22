@@ -19,6 +19,7 @@
 #include "../src/apps/wspr/wsprapp.c"
 #include "../src/apps/cw/cwapp.c"
 #include "../src/apps/fm/fmapp.c"
+#include "../src/apps/fm/fmvfo.c"
 #include "../src/apps/hfrx/hfrxapp.c"
 #include "../src/radio/hfrx.c"
 #include "../src/apps/fm/fmtone.c"
@@ -110,7 +111,7 @@ fm_stat_t fm_stat(void) { return fm_sim; }
 bool fmmem_get(int band, int i, fm_mem_t *m)
 {
     if (band == FMB_70CM && i == 4) {
-        *m = (fm_mem_t){439100000u, -7600000, 0, 9, 0, 0, 5, 0, "RPT1"};
+        *m = (fm_mem_t){439100000u, -7600000, FM_DCS | 023, 9, 0, 0, 5, 0, "RPT1"};
         return true;
     }
     return false;
@@ -515,7 +516,7 @@ int main(int argc, char **argv)
     cfg.fm.vfo[0] = (fm_vfo_cfg_t){145500000u, 0, 0, 0, FMV_ACTIVE, 5, 3, 0};  /* squelch 3 */
     cfg.fm.vfo[1] = (fm_vfo_cfg_t){439100000u, -7600000, FM_DCS | 023, 9, FMV_ACTIVE, 5, 1, 0}; /* squelch 1, DCS 023N in */
     ui_run_app(APP_FM);
-    ui_fm_mem_set(1, 5); /* memory 5 */
+    fmvfo_load(1, 4); /* memory 5 (sim: fmmem_get stub) */
     go(SC_FM);
     shot("fm");
     cfg.fm.active = 1; /* B selected: its memory's name big */

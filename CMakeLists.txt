@@ -103,6 +103,7 @@ set(APP_SRC
   src/apps/fm/fmtone.c
   src/apps/fm/fmmem.c
   src/apps/fm/fmradio.c
+  src/apps/fm/fmvfo.c
   src/apps/fm/fm_cmd.c
 )
 # ft8_lib's decode.c, modified to read rx.c's 6-bit ring waterfall (MIT, notice kept in the file)
