@@ -67,24 +67,19 @@ band stays dark blue.</p>
 up to about 200 Hz off your transmit frequency. Hold side key 1: the radio sends three short, very weak keys (as the
 FT8 calibration does, 18-30 MHz), measures where it hears them and corrects the receiver. The correction holds
 within 10 kHz of that frequency (the line under the frequency shows <i>Cal +35</i>); calibrate again further away.</p>
-<p><b>Paddle.</b> A paddle connects to the programming cable's two data lines (PC10 dit, PC11 dah, each closing to
-ground, ideally through 470 Ω-1 kΩ). With Paddle set to a keyer, the cable console is off while the CW app runs
+<p><b>Paddle.</b> A paddle connects to the programming cable's two data lines (how to make the cable:
+<a href="manual-paddle.html">Paddle cable</a>). With Paddle set to a keyer, the cable console is off while the CW app runs
 (leaving the app brings it back); unplug the PC side of the cable, as data from the PC would key the radio. A
 transmission lasts from the first element until the paddle has been quiet for 10 dits (at least 0.8 s). The
 sidetone comes from the radio's own speaker (its volume knob); the receiver is silent while you send.</p>
 <p>The radio sends CW inside the 17, 15, 12 and 10 m, 2 m and 70 cm amateur bands of your region (the whole band,
-not only its CW segment), at the <b>TX power</b> setting; on the other bands the CW app only receives.
-From the console: <code>cw send &lt;text&gt;</code> (prosigns as
-<code>&lt;AR&gt;</code>, <code>&lt;SK&gt;</code>), <code>cw rit &lt;Hz&gt;</code>, <code>cw cal</code>,
-<code>cw clear</code>, <code>cw</code> (state and decoded text), <code>set cwpitch &lt;Hz&gt;</code>, <code>set
-cwfilter 500|1000|1200|2200|3000</code>, <code>set cwwpm</code>, <code>set cwkeyer off|b|a|straight</code>,
-<code>set sidetone off|low|mid|high</code>.</p>
+not only its CW segment), at the <b>TX power</b> setting; on the other bands the CW app only receives.</p>
 <nav class="mpager" id="mpager"></nav>
 </article>
 </div></main>
 
 <footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>, <a href="developer.html">developer</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 <script src="js/manual.js"></script>

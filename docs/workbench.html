@@ -15,7 +15,7 @@
   <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html" aria-current="page">Workbench</a><a href="manual.html">Manual</a></nav>
 </div></header>
 
-<main><div class="wrap">
+<main><div class="wrap wide">
 <h1>Workbench</h1>
 <p class="lead muted">The Workbench is for a radio that runs PocketFox: change every setting, edit the FM memories,
 download and edit the QSO log, and use the console. Connect the programming cable and press <b>Connect</b>; the
@@ -101,14 +101,13 @@ radio's clock is set from this computer. To install or update the firmware, go t
           <tr><td>Frequency</td><td><input type="number" id="fa-hz" step="0.0001"> MHz</td><td><input type="number" id="fb-hz" step="0.0001"> MHz</td></tr>
           <tr><td>Squelch</td><td><input type="number" id="fa-squelch" min="0" max="9"></td><td><input type="number" id="fb-squelch" min="0" max="9"></td></tr>
           <tr><td>Shift</td><td><input type="number" id="fa-shift" step="0.0125"> MHz</td><td><input type="number" id="fb-shift" step="0.0125"> MHz</td></tr>
-          <tr><td>Sub-tone TX</td><td><input type="text" id="fa-txtone" list="tones"></td><td><input type="text" id="fb-txtone" list="tones"></td></tr>
-          <tr><td>Sub-tone RX</td><td><input type="text" id="fa-rxtone" list="tones"></td><td><input type="text" id="fb-rxtone" list="tones"></td></tr>
-          <tr><td>Width</td><td><select id="fa-wide"><option value="narrow">Narrow 12.5k</option><option value="wide">Wide 25k</option></select></td>
-            <td><select id="fb-wide"><option value="narrow">Narrow 12.5k</option><option value="wide">Wide 25k</option></select></td></tr>
+          <tr><td>Sub-tone TX</td><td><span class="tone" id="fa-txtone"></span></td><td><span class="tone" id="fb-txtone"></span></td></tr>
+          <tr><td>Sub-tone RX</td><td><span class="tone" id="fa-rxtone"></span></td><td><span class="tone" id="fb-rxtone"></span></td></tr>
+          <tr><td>Width</td><td><select id="fa-wide"><option value="narrow">12.5k</option><option value="wide">25k</option></select></td>
+            <td><select id="fb-wide"><option value="narrow">12.5k</option><option value="wide">25k</option></select></td></tr>
           <tr><td>Step</td><td><select id="fa-step" class="steps"></select></td><td><select id="fb-step" class="steps"></select></td></tr>
         </table>
-        <p class="small muted">Sub-tones: <code>Off</code>, a CTCSS tone in Hz (<code>88.5</code>) or a DCS code
-        (<code>D023N</code>, <code>D023I</code> inverted). Shift: the repeater offset, negative below; 0 is simplex.
+        <p class="small muted">Sub-tone: its kind (Off, CTCSS, DCS or DCS inverted), then the tone or the code. Shift: the repeater offset, negative below; 0 is simplex.
         A new frequency takes the band plan's usual shift, so set the shift after it.</p>
       </div>
     </details>
@@ -128,7 +127,6 @@ radio's clock is set from this computer. To install or update the firmware, go t
       <div class="fields" id="g-adv"></div>
     </details>
   </form>
-  <datalist id="tones"></datalist>
   <div class="row">
     <button class="btn" id="save" disabled>Save to radio</button>
     <button class="btn secondary" id="reload" disabled>Read again</button>
@@ -161,7 +159,7 @@ radio's clock is set from this computer. To install or update the firmware, go t
   </div>
   <p class="small muted">The ADIF file imports into most logbook programs. QSOs made before the clock was set have no
   date: they keep their order number and the comment "time unknown". <b>Edit</b> changes a QSO (call, locator, mode,
-  frequency, reports, date and time, UTC): the radio stores it again under the next number. <b>Delete</b> asks
+  frequency, reports, date and time in UTC, your call and locator): the radio stores it again under the next number. <b>Delete</b> asks
   first.</p>
   <div class="small" id="logmsg"></div>
   <div id="logtable" class="scroll"></div>
@@ -179,7 +177,7 @@ radio's clock is set from this computer. To install or update the firmware, go t
 </div></main>
 
 <footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>, <a href="developer.html">developer</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 

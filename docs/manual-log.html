@@ -31,7 +31,7 @@ bearing, date, start and end time, frequency, reports, your call), and there <kb
 the newer or older one, and <kbd>*</kbd> deletes that one QSO. On the list, <kbd>*</kbd> deletes the whole log.
 Both ask first: <kbd>OK</kbd> deletes, <kbd>BACK</kbd> keeps. Deleted QSOs cannot be brought back, so download
 them first if you need them. In the <a href="manual-workbench.html#workbench">Workbench</a>: <b>QSO log</b>, <b>Show log</b>, then <b>Edit</b> or
-<b>Delete</b> next to the QSO, or <b>Add a QSO</b> (with its own date and time). From the console: <code>log del &lt;number&gt;</code>.</p>
+<b>Delete</b> next to the QSO, or <b>Add a QSO</b> (with its own date and time).</p>
 <p><b>Adding a QSO by hand</b> (one made in CW, SSB, FM or AM, or on another radio): <kbd>0</kbd> on the list
 opens <i>Add a QSO</i> (your callsign must be set first). <kbd>UP</kbd>/<kbd>DOWN</kbd> choose a line, <kbd>OK</kbd> types it
 (<a href="manual-basics.html#typing">Typing text</a>), <kbd>OK</kbd> again ends it. <b>Mode</b> changes with <kbd>LEFT</kbd>/<kbd>RIGHT</kbd>:
@@ -39,8 +39,7 @@ FT8, FT4, CW, SSB, FM, AM, RTTY, PSK31, JT65, SSTV. Your call and locator show u
 from Settings). The form starts from the app last used (its mode and frequency, kHz), the reports
 usual for the mode (599 in CW, RTTY and PSK31, 59 in phone and SSTV; FT8, FT4 and JT65 in dB, e.g. -12) and the time now, UTC (unknown if the
 clock has no date). <b>Save the QSO</b>, <kbd>OK</kbd>: it goes into the log like any other, marked <i>entered by
-hand</i>; <kbd>BACK</kbd> cancels. From the console: <code>log add &lt;call&gt; &lt;mode&gt; &lt;kHz&gt; [sent]
-[received] [locator]</code>, e.g. <code>log add G4ABC cw 7020 579 559 IO91</code> (now, UTC). The date is checked (leap years), the frequency is
+hand</i>; <kbd>BACK</kbd> cancels. The date is checked (leap years), the frequency is
 100 kHz to 3 GHz and the locator must be one.</p>
 <div class="shots">
   <figure><img src="img/screens/log.png" alt="QSO log list"><figcaption>The list, newest first.</figcaption></figure>
@@ -59,7 +58,7 @@ hand</i>; <kbd>BACK</kbd> cancels. From the console: <code>log add &lt;call&gt; 
 </div></main>
 
 <footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>, <a href="developer.html">developer</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 <script src="js/manual.js"></script>

@@ -619,7 +619,7 @@ static void cmd_log_add(const args_t *a)
     cmd_ok();
 }
 
-/* log edit <no.> <field> <value> ...: call, loc, mode, khz, sent, rcvd, time <YYYYMMDD> <HHMM[SS]> | time - (unknown).
+/* log edit <no.> <field> <value> ...: call, loc, mode, khz, sent, rcvd, mycall, myloc, time <YYYYMMDD> <HHMM[SS]> | time - (unknown).
  * The fields in the order given (a new mode first, then its reports). The edited QSO is written again with the next
  * number and the old one deleted: the log is a ring in write order (qlog.c), a number never goes back. */
 static void cmd_log_edit(const args_t *a)
@@ -631,7 +631,7 @@ static void cmd_log_edit(const args_t *a)
         found = r.seq == seq;
     }
     if (!found) {
-        cmd_err("log edit <no.> call|loc|mode|khz|sent|rcvd <value> | time <YYYYMMDD> <HHMM> | time -");
+        cmd_err("log edit <no.> call|loc|mode|khz|sent|rcvd|mycall|myloc <value> | time <YYYYMMDD> <HHMM> | time -");
         return;
     }
     for (int k = 3; k < a->argc; k += 2) {
@@ -645,6 +645,17 @@ static void cmd_log_edit(const args_t *a)
                 *p = (char)toupper((unsigned char)*p);
                 ok = ok && (isalnum((unsigned char)*p) || *p == '/');
             }
+        } else if (!strcmp(f, "mycall")) {
+            ok = v[0] && strlen(v) < sizeof r.my_call;
+            snprintf(r.my_call, sizeof r.my_call, "%s", v);
+            for (char *p = r.my_call; *p; p++) {
+                *p = (char)toupper((unsigned char)*p);
+                ok = ok && (isalnum((unsigned char)*p) || *p == '/');
+            }
+        } else if (!strcmp(f, "myloc")) { /* kept to 4 characters, as the radio logs it */
+            char g[sizeof r.grid] = "";
+            ok = !strcmp(v, "-") || (strlen(v) < sizeof g && (strcpy(g, v), locator_norm(g)));
+            memcpy(r.my_grid, g, sizeof r.my_grid);
         } else if (!strcmp(f, "loc")) {
             char g[sizeof r.grid] = "";
             ok = !strcmp(v, "-") || (strlen(v) < sizeof g && (strcpy(g, v), locator_norm(g)));
@@ -780,8 +791,9 @@ static void cmd_log(const args_t *a)
         snprintf(mg, sizeof mg, "%.4s", r.my_grid);
         snprintf(no, sizeof no, "%lu", (unsigned long)r.seq);
         if (!adif) {
-            OUT("Q %lu %s %s %-10s %-4s %s %s %s %s\r\n", (unsigned long)r.seq, d, tk ? h : "------", r.call,
-                r.grid[0] ? r.grid : "-", rs[0] ? rs : "--", rr[0] ? rr : "--", fq, qlog_mode_name(r.mode));
+            OUT("Q %lu %s %s %-10s %-4s %s %s %s %s %s %s\r\n", (unsigned long)r.seq, d, tk ? h : "------", r.call,
+                r.grid[0] ? r.grid : "-", rs[0] ? rs : "--", rr[0] ? rr : "--", fq, qlog_mode_name(r.mode),
+                r.my_call[0] ? r.my_call : "-", mg[0] ? mg : "-");
             continue;
         }
         ADIF("CALL", r.call);

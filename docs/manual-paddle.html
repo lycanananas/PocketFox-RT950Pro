@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paddle cable - PocketFox manual</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="img/logo.png" alt=""><span class="name">PocketFox</span>
+  <nav><a href="index.html">Home</a><a href="install.html">Install</a><a href="workbench.html">Workbench</a><a href="manual.html" aria-current="page">Manual</a></nav>
+</div></header>
+
+<main><div class="wrap manual">
+<nav class="mnav" id="mnav" aria-label="Manual"></nav>
+<article>
+<h1>Paddle cable</h1>
+
+<p>The radio has no key socket. A CW paddle (or a straight key) connects to the side connector through a
+programming cable: its two data lines become dit and dah. This page shows how to make one.</p>
+
+<h2 id="need">What you need</h2>
+<ul>
+  <li>A programming cable for the radio (the USB one you install with). Use a second one for this: it gets cut.</li>
+  <li>Two resistors, 470 Ω to 1 kΩ (1 kΩ is fine).</li>
+  <li>Two 10 nF ceramic capacitors (optional, against RF on the cable).</li>
+  <li>A 3.5 mm stereo socket (jack) for the paddle, or the paddle's own lead.</li>
+  <li>A multimeter and a soldering iron.</li>
+</ul>
+
+<h2 id="schematic">Schematic</h2>
+<figure class="schematic">
+<svg viewBox="0 0 760 330" role="img" aria-label="Schematic: the radio's TX line through 1 kilo-ohm to the jack's tip (dit), the RX line through 1 kilo-ohm to the ring (dah), ground to the sleeve; 10 nF from each line to ground">
+  <style>
+    .w { stroke: #d9dde3; stroke-width: 2; fill: none; }
+    .b { stroke: #f39a2b; stroke-width: 2; fill: #1d2127; }
+    .t { fill: #d9dde3; font: 15px sans-serif; }
+    .s { fill: #9aa3ad; font: 13px sans-serif; }
+    .d { fill: #d9dde3; }
+  </style>
+  <!-- radio side -->
+  <rect class="b" x="20" y="40" width="170" height="230" rx="8"/>
+  <text class="t" x="35" y="68">Radio side</text>
+  <text class="s" x="35" y="88">(cable's radio plug)</text>
+  <text class="t" x="35" y="125">TX  (PC10)</text>
+  <text class="t" x="35" y="185">RX  (PC11)</text>
+  <text class="t" x="35" y="245">GND</text>
+  <!-- lines -->
+  <path class="w" d="M190 120 H260"/>
+  <path class="w" d="M190 180 H260"/>
+  <path class="w" d="M190 240 H560"/>
+  <!-- resistors -->
+  <rect class="b" x="260" y="108" width="70" height="24"/>
+  <rect class="b" x="260" y="168" width="70" height="24"/>
+  <text class="s" x="268" y="100">R1 1 kΩ</text>
+  <text class="s" x="268" y="212">R2 1 kΩ</text>
+  <path class="w" d="M330 120 H560"/>
+  <path class="w" d="M330 180 H560"/>
+  <!-- capacitors to ground -->
+  <circle class="d" cx="400" cy="120" r="4"/>
+  <circle class="d" cx="470" cy="180" r="4"/>
+  <path class="w" d="M400 120 V145 M385 145 H415 M385 153 H415 M400 153 V240"/>
+  <path class="w" d="M470 180 V205 M455 205 H485 M455 213 H485 M470 213 V240"/>
+  <circle class="d" cx="400" cy="240" r="4"/>
+  <circle class="d" cx="470" cy="240" r="4"/>
+  <text class="s" x="345" y="153">C1</text>
+  <text class="s" x="490" y="212">C2 10 nF</text>
+  <text class="s" x="418" y="153">10 nF</text>
+  <!-- jack -->
+  <rect class="b" x="560" y="40" width="180" height="230" rx="8"/>
+  <text class="t" x="575" y="68">3.5 mm jack</text>
+  <text class="s" x="575" y="88">(the paddle)</text>
+  <text class="t" x="575" y="125">Tip: dit</text>
+  <text class="t" x="575" y="185">Ring: dah</text>
+  <text class="t" x="575" y="245">Sleeve: common</text>
+  <text class="s" x="20" y="305">Straight key: tip and sleeve only. Each contact closes its line to ground.</text>
+</svg>
+</figure>
+
+<h2 id="build">Building it</h2>
+<ol>
+  <li>Cut the cable near its USB end. Inside are three wires: ground, the radio's TX and the radio's RX. The
+    colours are not the same on every cable.</li>
+  <li>Find ground: with the multimeter, the wire that connects to the outer metal sleeve of the radio's plug.</li>
+  <li>Solder a resistor into each of the other two wires, then the capacitors from each wire (on the paddle side of
+    the resistor) to ground.</li>
+  <li>Connect the jack: TX to the tip (dit), RX to the ring (dah), ground to the sleeve. If dit and dah come out
+    the other way round, swap the two wires.</li>
+  <li>Insulate everything (heat-shrink) so nothing touches the other wires.</li>
+</ol>
+<div class="note warn"><b>Do not leave the resistors out.</b> The TX line is the radio processor's output while the
+console runs (at start-up, and outside the CW app). Closing it to ground without a resistor shorts that output.
+With 1 kΩ the current stays a few mA.</div>
+
+<h2 id="use">Using it</h2>
+<ul>
+  <li>Settings, CW, <b>Paddle</b>: Iambic B (the default), Iambic A or Straight. See <a href="manual-cw.html">CW</a>.</li>
+  <li>While the CW app runs with a keyer on, these two lines belong to the paddle: the console is off and the
+    Workbench cannot connect. Leave the CW app and the console comes back.</li>
+  <li>Never connect a computer and the paddle at the same time: data from the computer would key the radio.</li>
+  <li>Keep the cable short and away from the antenna. If the radio keys by itself while transmitting, RF is getting
+    into the cable: fit the capacitors, a ferrite clip, or route the cable away from the antenna.</li>
+</ul>
+<nav class="mpager" id="mpager"></nav>
+</article>
+</div></main>
+
+<footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>, <a href="developer.html">developer</a>.
+  <span id="site-version"></span></div></footer>
+<script src="js/site.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

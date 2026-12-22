@@ -77,7 +77,12 @@ screen.</p>
 <ul>
   <li>You need an amateur radio licence to transmit. The radio transmits only inside the amateur bands of your
     region: on HF 17, 15, 12 and 10 m, and 2 m and 70 cm.</li>
-  <li>12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and measurements.</li>
+  <li>On HF, 12 m and 10 m work best. 17 m and 15 m may work noticeably worse and still need more testing and
+    measurements (see the <a href="#faq">FAQ</a>).</li>
+  <li>On 2 m and 70 cm the radio's BK4829 chip receives FT8, FT4 and CW in DSB (both sidebands, no sideband
+    filter): a station as far below the dial frequency is heard on top of one above it, and the noise of both sides
+    adds up, about 3 dB worse than a real SSB receiver. In return it needs no calibration there, and FM is a normal
+    FM receiver.</li>
   <li>The radio has no clock that runs while it is off. Turn on <b>Settings, General, GPS</b> once and it sets the clock by itself
     outdoors after every power-on; otherwise connect the Workbench after each power-on. FT8 needs the clock within a
     second.</li>
@@ -110,7 +115,7 @@ it; the weakest ones still lose a little more there (85 % against 95 %).</p>
 <h3>Which bands and modes?</h3>
 <p>FT8 and FT4 on 17, 15, 12 and 10 m and on 2 m and 70 cm (receive only from 160 m to 20 m); CW on the same bands
 (receive from 160 m); FM on 10 m, 2 m and 70 cm; the HF receiver (AM, USB, LSB) from 150 kHz to 30 MHz, receive
-only. On HF the Si4732 receives FT8, FT4 and CW and the BK4829 transmits; on 2 m and 70 cm the BK4829 chips do both.</p>
+only. On HF the Si4732 receives FT8, FT4 and CW and the BK4829 transmits; on 2 m and 70 cm the BK4829 chips do both, receiving in DSB (see Good to know).</p>
 <h3>Why does the signal level read so high?</h3>
 <p>The level on the screen is the receiver chip's own reading and it is not calibrated. On the test radio it shows about &minus;45 dBm (S9+25) on plain band noise, where a
 calibrated receiver would show S3 or less. It is useful to compare (antenna or none, band to band), not as a real
@@ -140,7 +145,8 @@ receives it, and the firmware measures the offset and corrects both the RX and t
 first thing at boot, 10 s after a band change and every 30 minutes (Settings, Advanced, Calibration: off, start, 15, 30 or 60 min; side key 1
 held: now), at the frequency in use, because the error depends on the
 frequency. Repeated measurements agree within ±0.2 Hz. It works anywhere from 18 to 30 MHz, also where the radio
-does not transmit FT8. The result is on the Status screen. Nothing is written to the radio's factory data.</p>
+does not transmit FT8; below 18 MHz the radio uses a default correction, and 2 m and 70 cm need none (the BK4829 receives and
+transmits there). The result is on the Status screen. Nothing is written to the radio's factory data.</p>
 <h3>Does it use the radio's GPS?</h3>
 <p>Yes, if you turn it on: Settings, General, <i>GPS</i>, <i>time</i> or <i>time+locator</i> (off by default: the module draws current, and
 indoors it often finds no satellites). With a fix it sets the clock (date and time) with no computer, and with
@@ -148,7 +154,7 @@ indoors it often finds no satellites). With a fix it sets the clock (date and ti
 pulse-per-second line to the processor, so the clock it sets is within a few tenths of a second; Follow signals
 does the rest. For the same reason it does not help the frequency calibration.</p>
 <h3>What may come later?</h3>
-<p>Ideas, not promises: WSPR (its tile is there, grey) and RTTY.</p>
+<p>Ideas, not promises: WSPR and RTTY.</p>
 <h3>Can I go back to the original firmware?</h3>
 <p>Yes. The radio's bootloader and factory calibration are never changed. PocketFox runs only with 224 KB of RAM and
 selects it in the radio's processor at its first start; the original firmware was made for 96 KB. So first press
@@ -157,7 +163,7 @@ selects it in the radio's processor at its first start; the original firmware wa
 </div></main>
 
 <footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>, <a href="developer.html">developer</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 </body>

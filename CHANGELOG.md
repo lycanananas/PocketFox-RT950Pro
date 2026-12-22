@@ -85,14 +85,19 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - Workbench: every setting, in the radio's own groups (FT8 / FT4, CW, FM with both VFOs, the HF receiver's filters,
   General, Advanced); only what changed is sent, and a value the radio refuses is shown with its reason. A new **FM
   memories** tab: the 16 memories of 2 m, 70 cm or 10 m as a table to edit, save and delete, and a CSV download /
-  upload of all three bands. The **QSO log** tab edits a QSO (call, locator, mode, frequency, reports, date and
-  time) and adds one with its own date and time. Page test `tests/web/workbench_test.js` (jsdom, against the radio).
-- Console for it: `log edit <no.> call|loc|mode|khz|sent|rcvd <value> ... | time <YYYYMMDD> <HHMM>` (the QSO is
-  stored again under the next number), `fm mem list|put|del <band> ...` (any band, not only the selected VFO's),
+  upload of all three bands; a sub-tone is picked as its kind (Off, CTCSS, DCS, DCS inverted) and then the tone,
+  width and step read 12.5k / 25k. The **QSO log** tab edits a QSO (call, locator, mode, frequency, reports, date
+  and time, your call and locator) and adds one with its own date and time; on older firmware **Add a QSO** is
+  hidden. Page test `tests/web/workbench_test.js` (jsdom, against the radio).
+- Console for it: `log edit <no.> call|loc|mode|khz|sent|rcvd|mycall|myloc <value> ... | time <YYYYMMDD> <HHMM>`
+  (the QSO is stored again under the next number), `log` lines end with your call and locator, `fm mem list|put|del <band> ...` (any band, not only the selected VFO's),
   `fm a|b step <Hz>`, `set hfssb|hfam <Hz>`, `set cwweight`, and `get` has `cwweight`, `hfssb`, `hfam`, `fmactive`,
   `fmmic`. HIL test `workbench_cmds`; `fm_mem` covers the band commands.
-- Manual: a page per topic (start and the apps, installing, keys, FT8 / FT4, CW, FM, HF receiver, log, settings,
-  Workbench and console, safety) with a side menu; links to the old one-page anchors still arrive.
+- Manual: a page per topic (start and the apps, installing, keys, FT8 / FT4, CW, paddle cable, FM, HF receiver, log,
+  settings, Workbench, safety) with a side menu; links to the old one-page anchors still arrive. A new page,
+  **Paddle cable**, shows how to make a CW paddle cable from a programming cable, with a schematic. The console's
+  commands moved out of the manual to a **Developer** page (every command, every `set` name and its values).
+- Site: **Good to know** says what 2 m and 70 cm DSB reception means; the FAQ was gone through.
 - HF receiver: the filter, UP / DOWN wider / narrower (USB and LSB 0.5-4.0 kHz, AM 1.0-6.0 kHz), each mode its own,
   shown under the frequency and kept over a restart; console `hf bw <Hz>`. UP / DOWN no longer tune (the knob does).
 - CW on 2 m and 70 cm: ABC steps 160 m ... 10 m, then 2 m (144.050) and 70 cm (432.050). They receive on the band's

@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workbench and console - PocketFox manual</title>
+<title>Workbench - PocketFox manual</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -18,7 +18,7 @@
 <main><div class="wrap manual">
 <nav class="mnav" id="mnav" aria-label="Manual"></nav>
 <article>
-<h1>Workbench and console</h1>
+<h1>Workbench</h1>
 
 <h2 id="workbench">Workbench</h2>
 <p>The <a href="workbench.html">Workbench</a> page talks to a radio that runs PocketFox over the programming cable,
@@ -34,50 +34,21 @@ port; with the box ticked it sets the radio's clock from the computer. Its tabs:
   <tr><td>FM memories</td><td>The 16 memories of a band (2 m, 70 cm, 10 m) as a table: frequency, shift, sub-tones,
     width, step and name. <b>Save</b> writes a row, <b>Delete</b> deletes it, an empty row with a frequency is a new
     memory. <b>Download CSV</b> saves all three bands to a file; <b>Upload CSV</b> writes such a file back (handy to
-    set up repeaters on the computer). A VFO showing a memory that changed shows the new one.</td></tr>
+    set up repeaters on the computer). A sub-tone is chosen as its kind (Off, CTCSS, DCS, DCS inverted) and then the tone. A VFO showing a memory that changed shows the new one.</td></tr>
   <tr><td>QSO log</td><td><b>Show log</b> lists the QSOs. <b>Edit</b> changes one (call, locator, mode, frequency,
-    reports, date and time in UTC; the radio stores it again under the next number), <b>Delete</b> deletes it (asks
+    reports, date and time in UTC, your call and locator; the radio stores it again under the next number), <b>Delete</b> deletes it (asks
     first), <b>Add a QSO</b> adds one with its own date and time. <b>Download ADIF</b> saves the log for a logbook
     program; <b>Erase log</b> deletes all of it.</td></tr>
-  <tr><td>Console</td><td>The radio's text console (below).</td></tr>
+  <tr><td>Console</td><td>The radio's text console, for testing and development: see <a href="developer.html">Developer</a>. Not needed to use the radio.</td></tr>
 </table>
 <p>Editing the FM memories and the log, and the settings of CW, FM and the HF receiver, need PocketFox 1.0.0-rc1
 or newer on the radio; with an older version the Workbench shows what that version has.</p>
-<h2 id="console">Cable console</h2>
-<p>The programming cable carries a text console (115200 baud, 8N1). The Workbench's <b>Console</b> tab uses it;
-any serial terminal works too (see the <a href="https://github.com/lycanananas/PocketFox-RT950Pro/blob/main/tools/README.md#5-settings-and-the-console">command-line tools</a>). Type
-<code>help</code> for the list. The useful ones:</p>
-<table>
-  <tr><th>Command</th><th>Does</th></tr>
-  <tr><td><code>info</code></td><td>Firmware, clock, band, state</td></tr>
-  <tr><td><code>app</code>, <code>app ft8|ft4|cw|fm|hf|log|settings|about|home</code></td><td>The app running; open
-    one as on Home (a mode app starts, the one before stops)</td></tr>
-  <tr><td><code>hf 7100000 lsb</code>, <code>hf bw 2200</code></td><td>Tune the HF receiver; its filter</td></tr>
-  <tr><td><code>time &lt;ms since 1970&gt;</code></td><td>Set the clock (UTC)</td></tr>
-  <tr><td><code>get</code> / <code>set &lt;name&gt; &lt;value&gt;</code> / <code>save</code></td><td>Settings</td></tr>
-  <tr><td><code>band 10m</code>, <code>band custom 27265</code></td><td>Change band</td></tr>
-  <tr><td><code>msgs</code></td><td>The last messages</td></tr>
-  <tr><td><code>qso cq</code>, <code>qso reply &lt;no.&gt;</code>, <code>halt</code></td><td>QSO control, TX off</td></tr>
-  <tr><td><code>log</code>, <code>log adif</code>, <code>log del &lt;no.&gt;</code></td><td>QSO log; delete one QSO by its number</td></tr>
-  <tr><td><code>log add G4ABC cw 7020 579 559 IO91</code>, <code>log edit &lt;no.&gt; call|loc|mode|khz|sent|rcvd &lt;value&gt; ...</code>, <code>log edit &lt;no.&gt; time 20261222 1530</code></td><td>Add a QSO; change one (it gets the next number)</td></tr>
-  <tr><td><code>fm</code>, <code>fm a 145500000</code>, <code>fm b step 12500</code>, <code>fm mem list 70cm</code>, <code>fm mem put 70cm 3 439100000 -7600000 88.5 Off narrow 12500 RPT</code>, <code>fm mem del 70cm 3</code></td><td>FM: state, a VFO, the memories of any band</td></tr>
-  <tr><td><code>set hfssb 2200</code>, <code>set hfam 6000</code>, <code>set cwweight 50</code>, <code>set cwwpm 20</code></td><td>HF receiver filters (SSB, AM), CW keyer</td></tr>
-  <tr><td><code>cal now</code></td><td>Calibrate</td></tr>
-  <tr><td><code>agc</code>, <code>set agc chip|slot</code></td><td>Receiver gain: its state; the chip's AGC or per slot</td></tr>
-  <tr><td><code>set drift costas|line|piecewise|off</code></td><td>Drift fix: how the slot's drift is measured</td></tr>
-  <tr><td><code>set rx si|bk</code></td><td>Chip pref.: the Si4732 (SSB) or the BK4829 (DSB)</td></tr>
-  <tr><td><code>set cwpitch 400..800</code>, <code>set cwfilter 500|1000|1200|2200|3000</code></td><td>CW: the
-    pitch (Hz) and the receive filter (Hz)</td></tr>
-  <tr><td><code>set gps off|time|locator</code></td><td>GPS; <code>info</code> shows its state</td></tr>
-  <tr><td><code>tune on</code>, <code>tune off</code></td><td>Tune signal (steady carrier)</td></tr>
-  <tr><td><code>sfread &lt;addr&gt; &lt;len&gt;</code></td><td>Read the SPI flash (used by the factory data backup)</td></tr>
-</table>
 <nav class="mpager" id="mpager"></nav>
 </article>
 </div></main>
 
 <footer><div class="wrap">PocketFox-RT950Pro by Adrian Grzeca, <b>SQ5FOX</b> (Lycanananas), vibed with Claude.
-  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>.
+  GPL-3.0, <a href="https://github.com/lycanananas/PocketFox-RT950Pro">source code</a>, <a href="developer.html">developer</a>.
   <span id="site-version"></span></div></footer>
 <script src="js/site.js"></script>
 <script src="js/manual.js"></script>

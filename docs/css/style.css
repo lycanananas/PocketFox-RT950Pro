@@ -138,7 +138,7 @@ td code { white-space: nowrap; }
 .opt input[type="radio"] { margin: 4px 0 0; accent-color: var(--accent); }
 .opt small { display: block; color: var(--muted); font-size: 14px; }
 .opt input[type="file"] { margin-top: 8px; font-size: 13px; max-width: 100%; }
-.fields { display: grid; grid-template-columns: 200px 1fr; gap: 10px 16px; align-items: center; }
+.fields { display: grid; grid-template-columns: 200px minmax(0, 700px); gap: 10px 16px; align-items: center; }
 .fields > label { font-weight: 600; }
 .fields .hint { grid-column: 2; color: var(--muted); font-size: 14px; margin-top: -6px; }
 details.advanced { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -164,6 +164,24 @@ table.edit td, table.vfo td { vertical-align: middle; }
 table.edit input, table.edit select, table.vfo input, table.vfo select { min-width: 0; width: 100%; }
 table.vfo input[type="number"] { width: calc(100% - 3.5em); }
 table.edit input[type="number"] { min-width: 7em; }
+.wrap.wide { max-width: 1240px; }
+table.edit th { white-space: nowrap; hyphens: none; }
+table.edit td { padding: 6px 5px; }
+.tone { display: inline-flex; gap: 4px; }
+table .tone select.tk { width: 6em; }
+table .tone select.tv { width: 5.8em; }
+table.mem .m-hz { width: 7.5em; min-width: 7.5em; }
+table.mem .m-shift { width: 6.2em; min-width: 6.2em; }
+table.mem .m-width, table.mem .m-step { width: 5.2em; }
+table.mem .m-name { width: 6.5em; }
+table.log td { white-space: nowrap; }
+table.log td:last-child .btn { display: block; width: 100%; margin: 2px 0; }
+table.vfo { max-width: 900px; }
+table.log .q-call, table.log .q-my { width: 6.6em; }
+table.log .q-grid { width: 4.6em; }
+table.log .q-myg { width: 4em; }
+table.log .q-sent, table.log .q-got { width: 3.3em; }
+table.log .q-mhz { width: 7.8em; min-width: 7.8em; }
 #logtable input[type="text"] { min-width: 4em; }
 #logtable input[type="date"], #logtable input[type="time"] { font: inherit; background: var(--card2); color: var(--ink);
   border: 1px solid #3a4049; border-radius: 6px; padding: 4px; }

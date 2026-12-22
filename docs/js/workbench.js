@@ -144,17 +144,55 @@ function buildSettings() {
       box.append(lab, ctl, hint);
     }
   }
-  const tones = [67.0, 69.3, 71.9, 74.4, 77.0, 79.7, 82.5, 85.4, 88.5, 91.5, 94.8, 97.4, 100.0, 103.5, 107.2, 110.9,
-    114.8, 118.8, 123.0, 127.3, 131.8, 136.5, 141.3, 146.2, 151.4, 156.7, 159.8, 162.2, 165.5, 167.9, 171.3, 173.8,
-    177.3, 179.9, 183.5, 186.2, 189.9, 192.8, 196.6, 199.5, 203.5, 206.5, 210.7, 218.1, 225.7, 229.1, 233.6, 241.8,
-    250.3, 254.1];
-  $('tones').innerHTML = '<option value="Off">' + tones.map((t) => `<option value="${t.toFixed(1)}">`).join('');
   for (const s of document.querySelectorAll('select.steps')) {
     for (const hz of STEPS) s.add(new Option(stepText(hz), String(hz)));
   }
 }
 const STEPS = [1000, 2500, 5000, 6250, 10000, 12500, 20000, 25000];
-const stepText = (hz) => (hz / 1000) + ' kHz';
+const stepText = (hz) => (hz / 1000) + 'k';
+
+// ---- sub-tones: a kind (Off, CTCSS, DCS, DCS inverted) and its tone; the radio writes "Off", "88.5", "D023N",
+// "D023I" (src/apps/fm/fmtone.c, the same lists) ----
+const CTCSS = [67.0, 69.3, 71.9, 74.4, 77.0, 79.7, 82.5, 85.4, 88.5, 91.5, 94.8, 97.4, 100.0, 103.5, 107.2, 110.9,
+  114.8, 118.8, 123.0, 127.3, 131.8, 136.5, 141.3, 146.2, 151.4, 156.7, 159.8, 162.2, 165.5, 167.9, 171.3, 173.8,
+  177.3, 179.9, 183.5, 186.2, 189.9, 192.8, 196.6, 199.5, 203.5, 206.5, 210.7, 218.1, 225.7, 229.1, 233.6, 241.8,
+  250.3, 254.1].map((t) => t.toFixed(1));
+const DCS = ('023 025 026 031 032 036 043 047 051 053 054 065 071 072 073 074 114 115 116 122 125 131 132 134 143 ' +
+  '145 152 155 156 162 165 172 174 205 212 223 225 226 243 244 245 246 251 252 255 261 263 265 266 271 274 306 ' +
+  '311 315 325 331 332 343 346 351 356 364 365 371 411 412 413 423 431 432 445 446 452 454 455 462 464 465 466 ' +
+  '503 506 516 523 526 532 546 565 606 612 624 627 631 632 654 662 664 703 712 723 731 732 734 743 754').split(' ');
+const TONE_KINDS = [['off', 'Off'], ['ctcss', 'CTCSS'], ['dcsn', 'DCS'], ['dcsi', 'DCS inv.']];
+
+function toneSplit(t) {
+  const m = /^D(\d{3})([NI]?)$/i.exec(t || '');
+  if (m) return [m[2].toUpperCase() === 'I' ? 'dcsi' : 'dcsn', m[1]];
+  return CTCSS.includes(Number(t).toFixed(1)) ? ['ctcss', Number(t).toFixed(1)] : ['off', ''];
+}
+function toneOptions(kind, v) {
+  if (kind === 'off') return '';
+  const list = kind === 'ctcss' ? CTCSS : DCS;
+  return list.map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${kind === 'ctcss' ? x + ' Hz' : x}</option>`).join('');
+}
+// the two selects of a sub-tone, in a <span class="tone ...">
+function toneHtml(cls, t, id) {
+  const [kind, v] = toneSplit(t);
+  return `<span class="tone ${cls}"${id ? ` id="${id}"` : ''}><select class="tk" aria-label="Kind">` +
+    TONE_KINDS.map(([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${l}</option>`).join('') +
+    `</select><select class="tv" aria-label="Tone"${kind === 'off' ? ' hidden' : ''}>${toneOptions(kind, v)}</select></span>`;
+}
+function toneGet(el) {
+  const k = el.querySelector('.tk').value;
+  const v = el.querySelector('.tv').value;
+  return k === 'off' ? 'Off' : k === 'ctcss' ? v : `D${v}${k === 'dcsi' ? 'I' : 'N'}`;
+}
+function toneSet(el, t) { el.outerHTML = toneHtml(el.className.replace(/^tone ?/, ''), t, el.id); }
+for (const el of document.querySelectorAll('span.tone[id]')) toneSet(el, 'Off');
+document.addEventListener('change', (e) => {
+  if (!e.target.matches('.tone .tk')) return;
+  const tv = e.target.parentNode.querySelector('.tv');
+  tv.innerHTML = toneOptions(e.target.value, e.target.value === 'ctcss' ? '88.5' : '023');
+  tv.hidden = e.target.value === 'off';
+});
 
 const valueOf = (it) => (it.input.type === 'checkbox' ? (it.input.checked ? '1' : '0') : String(it.input.value));
 
@@ -173,6 +211,7 @@ function fillSettings(s) {
   for (const id of ['d-cw', 'd-fm', 'd-hf']) {
     $(id).hidden = ![...$(id).querySelectorAll('.fields > label')].some((l) => !l.hidden);
   }
+  $('addqso').hidden = !newConsole(); // `log add`: 1.0.0-rc1 and later
   $('s-call').value = s.call || '';
   $('s-grid').value = s.grid || '';
   // the band by name: 1.0.0-rc1 on says it (bandname); before, by number: 17-10 m 0-3, then (0.9.1 on, with GPS)
@@ -228,6 +267,8 @@ function fmParse(lines) {
 
 const fmShown = (v, f, x) => (f === 'hz' ? (x / 1e6).toFixed(4) : f === 'shift' ? (x / 1e6).toFixed(4) : String(x));
 const fmInput = (v, f) => $(`f${v}-${f}`);
+const fmGet = (v, f) => (f.endsWith('tone') ? toneGet(fmInput(v, f)) : fmInput(v, f).value.trim());
+const fmSet = (v, f, x) => (f.endsWith('tone') ? toneSet(fmInput(v, f), x) : (fmInput(v, f).value = x));
 
 async function readFm() {
   $('fmvfo').hidden = true;
@@ -239,8 +280,8 @@ async function readFm() {
     fmLoaded = {};
     for (const v of ['a', 'b']) {
       for (const f of FMF) {
-        fmInput(v, f).value = fmShown(v, f, p[v][f]);
-        fmLoaded[v + f] = fmInput(v, f).value;
+        fmSet(v, f, fmShown(v, f, p[v][f]));
+        fmLoaded[v + f] = fmGet(v, f);
       }
     }
     $('fmvfo').hidden = false;
@@ -255,7 +296,7 @@ function fmCommands() {
   if (!fmLoaded) return cmds;
   for (const v of ['a', 'b']) {
     for (const f of FMF) {
-      const x = fmInput(v, f).value.trim();
+      const x = fmGet(v, f);
       if (x === fmLoaded[v + f]) continue;
       if (f === 'hz') cmds.push(`fm ${v} ${Math.round(Number(x) * 1e6)}`);
       else if (f === 'shift') cmds.push(`fm ${v} shift ${Math.round(Number(x) * 1e6)}`);
@@ -361,9 +402,8 @@ function memRow(i, m) {
   return `<tr data-i="${i}"><td>${i + 1}</td>` +
     `<td><input type="number" step="0.0001" class="m-hz" value="${m ? (v.hz / 1e6).toFixed(4) : ''}"></td>` +
     `<td><input type="number" step="0.0125" class="m-shift" value="${(v.shift / 1e6).toFixed(4)}"></td>` +
-    `<td><input type="text" list="tones" class="m-tx" value="${esc(v.tx)}"></td>` +
-    `<td><input type="text" list="tones" class="m-rx" value="${esc(v.rx)}"></td>` +
-    `<td><select class="m-width"><option value="narrow">Narrow</option><option value="wide"${v.width === 'wide' ? ' selected' : ''}>Wide</option></select></td>` +
+    `<td>${toneHtml('m-tx', v.tx)}</td><td>${toneHtml('m-rx', v.rx)}</td>` +
+    `<td><select class="m-width"><option value="narrow">12.5k</option><option value="wide"${v.width === 'wide' ? ' selected' : ''}>25k</option></select></td>` +
     `<td><select class="m-step">${steps}</select></td>` +
     `<td><input type="text" maxlength="8" class="m-name" value="${esc(v.name)}"></td>` +
     `<td class="nowrap"><button class="btn small" data-act="save">Save</button> ` +
@@ -371,7 +411,7 @@ function memRow(i, m) {
 }
 
 function memShow() {
-  $('mtable').innerHTML = '<table class="edit"><tr><th>No.</th><th>Frequency, MHz</th><th>Shift, MHz</th><th>Sub-tone TX</th>' +
+  $('mtable').innerHTML = '<table class="edit mem"><tr><th>No.</th><th>Frequency, MHz</th><th>Shift, MHz</th><th>Sub-tone TX</th>' +
     '<th>Sub-tone RX</th><th>Width</th><th>Step</th><th>Name</th><th></th></tr>' +
     mem.map((m, i) => memRow(i, m)).join('') + '</table>';
 }
@@ -413,8 +453,8 @@ $('mtable').onclick = async (ev) => {
       await radio.command(`fm mem del ${band} ${i + 1}`, 10000);
     } else {
       if (!q('.m-hz')) return alert('Give the memory a frequency.');
-      await memPut(band, i + 1, { mhz: Number(q('.m-hz')), shiftMhz: Number(q('.m-shift') || 0), tx: q('.m-tx'),
-        rx: q('.m-rx'), width: q('.m-width'), step: q('.m-step'), name: memName(q('.m-name')) });
+      await memPut(band, i + 1, { mhz: Number(q('.m-hz')), shiftMhz: Number(q('.m-shift') || 0), tx: toneGet(tr.querySelector('.m-tx')),
+        rx: toneGet(tr.querySelector('.m-rx')), width: q('.m-width'), step: q('.m-step'), name: memName(q('.m-name')) });
     }
     mem = await memRead(band);
     memShow();
@@ -463,27 +503,34 @@ $('mupl').onchange = async () => {
 };
 $('mupl-l').onclick = (e) => { if ($('mupl').disabled) e.preventDefault(); };
 
-// ---- QSO log ("Q <no> <YYYYMMDD|unknown> <HHMMSS|------> <call> <loc|-> <sent|--> <rcvd|--> <MHz> <mode>") ----
+// ---- QSO log ("Q <no> <YYYYMMDD|unknown> <HHMMSS|------> <call> <loc|-> <sent|--> <rcvd|--> <MHz> <mode>
+// <my call|-> <my loc|->"; the mode from 1.0.0-rc1, my call and locator later in 1.0.0-rc1) ----
 const MODES = ['FT8', 'FT4', 'CW', 'SSB', 'FM', 'AM', 'RTTY', 'PSK31', 'JT65', 'SSTV'];
 let qsos = [];
 
 function logParse(lines) {
   return lines.filter((l) => l.startsWith('Q ')).map((r) => {
-    const [, no, d, t, call, grid, sent, got, f, mode] = r.split(/\s+/); // mode: 1.0.0-rc1 and later
+    const [, no, d, t, call, grid, sent, got, f, mode, my, myg] = r.split(/\s+/);
     return { no, date: d === 'unknown' ? '' : `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`,
       time: /^\d{6}$/.test(t) ? `${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}` : '', call, grid: grid === '-' ? '' : grid,
-      sent: sent === '--' ? '' : sent, got: got === '--' ? '' : got, mhz: f || '', mode: mode || 'FT8' };
+      sent: sent === '--' ? '' : sent, got: got === '--' ? '' : got, mhz: f || '', mode: mode || 'FT8',
+      my: my === '-' ? '' : my || '', myg: myg === '-' ? '' : myg || '', hasMy: my !== undefined };
   });
 }
+
+const myCols = () => (qsos.length ? qsos.some((q) => q.hasMy) : newConsole());
+const logHead = () => '<table class="edit log"><tr><th>No.</th><th>Date</th><th>Time UTC</th><th>Call</th><th>Locator</th>' +
+  '<th>Sent</th><th>Rcvd</th><th>MHz</th><th>Mode</th>' + (myCols() ? '<th>My call</th><th>My loc.</th>' : '') + '<th></th></tr>';
 
 function logShow() {
   if (!qsos.length) { $('logtable').innerHTML = '<p>The log is empty.</p>'; return; }
   const edit = newConsole();
-  let h = '<table><tr><th>No.</th><th>Date</th><th>Time UTC</th><th>Call</th><th>Locator</th><th>Sent</th><th>Rcvd</th><th>MHz</th><th>Mode</th><th></th></tr>';
+  let h = logHead();
   for (const q of qsos) {
     h += `<tr data-no="${esc(q.no)}"><td>${esc(q.no)}</td><td>${q.date || 'unknown'}</td><td>${q.time.slice(0, 5)}</td>` +
       `<td><b>${esc(q.call)}</b></td><td>${esc(q.grid)}</td><td>${esc(q.sent)}</td><td>${esc(q.got)}</td>` +
-      `<td>${esc(q.mhz)}</td><td>${esc(q.mode)}</td><td class="nowrap">` +
+      `<td>${esc(q.mhz)}</td><td>${esc(q.mode)}</td>` +
+      (myCols() ? `<td>${esc(q.my)}</td><td>${esc(q.myg)}</td>` : '') + '<td class="nowrap">' +
       (edit ? '<button class="btn small secondary" data-act="edit">Edit</button> ' : '') +
       '<button class="btn danger small" data-act="del">Delete</button></td></tr>';
   }
@@ -498,7 +545,8 @@ async function logRead() {
 // the form row for a QSO: an edit (q) or a new one (null)
 function qsoForm(q) {
   const now = new Date().toISOString();
-  const v = q || { call: '', grid: '', mode: 'FT8', mhz: '', sent: '', got: '', date: now.slice(0, 10), time: now.slice(11, 19) };
+  const v = q || { call: '', grid: '', mode: 'FT8', mhz: '', sent: '', got: '', date: now.slice(0, 10), time: now.slice(11, 19),
+    my: st.call || '', myg: (st.grid || '').slice(0, 4) };
   const modes = MODES.map((m) => `<option${m === v.mode ? ' selected' : ''}>${m}</option>`).join('');
   return `<td>${q ? esc(q.no) : 'new'}</td>` +
     `<td><input type="date" class="q-date" value="${v.date}"></td><td><input type="time" step="1" class="q-time" value="${v.time}"></td>` +
@@ -508,6 +556,8 @@ function qsoForm(q) {
     `<td><input type="text" class="q-got" maxlength="3" value="${esc(v.got)}"></td>` +
     `<td><input type="number" step="0.000001" class="q-mhz" value="${esc(v.mhz)}"></td>` +
     `<td><select class="q-mode">${modes}</select></td>` +
+    (myCols() ? `<td><input type="text" class="q-my" maxlength="11" value="${esc(v.my)}"></td>` +
+      `<td><input type="text" class="q-myg" maxlength="4" value="${esc(v.myg)}"></td>` : '') +
     `<td class="nowrap"><button class="btn small" data-act="${q ? 'store' : 'add'}">Save</button> ` +
     '<button class="btn small secondary" data-act="cancel">Cancel</button></td>';
 }
@@ -523,6 +573,10 @@ function qsoEdits(tr, q) {
   if (g('.q-mhz') !== q.mhz && Number(g('.q-mhz')) !== Number(q.mhz)) ed.push('khz ' + (Number(g('.q-mhz')) * 1000).toFixed(3));
   if (g('.q-sent') !== q.sent || mode !== q.mode) ed.push('sent ' + (g('.q-sent') || '-'));
   if (g('.q-got') !== q.got || mode !== q.mode) ed.push('rcvd ' + (g('.q-got') || '-'));
+  if (tr.querySelector('.q-my')) {
+    if (g('.q-my').toUpperCase() !== q.my && g('.q-my')) ed.push('mycall ' + g('.q-my').toUpperCase());
+    if (g('.q-myg').toUpperCase() !== q.myg) ed.push('myloc ' + (g('.q-myg') || '-'));
+  }
   const date = g('.q-date');
   const time = g('.q-time').length === 5 ? g('.q-time') + ':00' : g('.q-time');
   if (date !== q.date || time !== q.time) {
@@ -557,7 +611,13 @@ $('logtable').onclick = async (ev) => {
       const no = ((out.find((l) => l.startsWith('log added')) || '').match(/no\. (\d+)/) || [])[1];
       const date = g('.q-date');
       const time = g('.q-time').length === 5 ? g('.q-time') + ':00' : g('.q-time');
-      if (no && date && time) await radio.command(`log edit ${no} time ${date.replace(/-/g, '')} ${time.replace(/:/g, '')}`, 10000);
+      // the date and time, and my call and locator when not the radio's own: an edit of the new QSO
+      const ed = date && time ? [`time ${date.replace(/-/g, '')} ${time.replace(/:/g, '')}`] : [];
+      if (tr.querySelector('.q-my')) {
+        if (g('.q-my') && g('.q-my').toUpperCase() !== (st.call || '')) ed.push('mycall ' + g('.q-my').toUpperCase());
+        if (g('.q-myg').toUpperCase() !== (st.grid || '').slice(0, 4)) ed.push('myloc ' + (g('.q-myg') || '-'));
+      }
+      if (no && ed.length) await radio.command(`log edit ${no} ${ed.join(' ')}`, 10000);
       $('logmsg').textContent = 'QSO added.';
     }
     await logRead();
@@ -573,7 +633,7 @@ $('readlog').onclick = async () => {
 $('addqso').onclick = async () => {
   try {
     if (!qsos.length) await logRead();
-    if (!$('logtable').querySelector('table')) $('logtable').innerHTML = '<table><tr><th>No.</th><th>Date</th><th>Time UTC</th><th>Call</th><th>Locator</th><th>Sent</th><th>Rcvd</th><th>MHz</th><th>Mode</th><th></th></tr></table>';
+    if (!$('logtable').querySelector('table')) $('logtable').innerHTML = logHead() + '</table>';
     const tr = document.createElement('tr');
     tr.innerHTML = qsoForm(null);
     $('logtable').querySelector('tr').after(tr);

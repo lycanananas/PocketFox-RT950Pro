@@ -402,7 +402,8 @@ def workbench_cmds(c, r):
 
         no = field(c.cmd("log add DL1ABC ft8 28074 -10 -12 JO62", timeout=10), "no.")
         added.append(no)
-        out = c.cmd(f"log edit {no} call oz1abc mode cw sent 579 rcvd 559 khz 28040 loc JO65 time 20261222 1530",
+        out = c.cmd(f"log edit {no} call oz1abc mode cw sent 579 rcvd 559 khz 28040 loc JO65 time 20261222 1530 "
+                    "mycall sp5test/p myloc ko02md",
                     timeout=10)
         new = field(out, "now no.") or (out[-1].split()[-1] if out else "")
         added.append(new)
@@ -410,6 +411,7 @@ def workbench_cmds(c, r):
         r["edited"] = next((x for x in rows if x.split()[1] == new), "")
         r["old_gone"] = not any(x.split()[1] == no for x in rows)
         r["bad_edit"] = [refused(c, f"log edit {new} sent 5x9"), refused(c, f"log edit {new} time 20261322 1530"),
+                         refused(c, f"log edit {new} myloc ZZ99"),
                          refused(c, "log edit 999999 call G4ABC")]
     finally:
         for k in ("hfssb", "hfam", "cwweight"):
@@ -424,7 +426,8 @@ def workbench_cmds(c, r):
     assert all(r["bad"]), f"a wrong value taken: {r['bad']}"
     assert r["step"] == "12500", r["step"]
     w = r["edited"].split()
-    assert w[2:] == ["20261222", "153000", "OZ1ABC", "JO65", "579", "559", "28.040000", "CW"], r["edited"]
+    assert w[2:] == ["20261222", "153000", "OZ1ABC", "JO65", "579", "559", "28.040000", "CW", "SP5TEST/P",
+                     "KO02"], r["edited"]
     assert r["old_gone"], "the old QSO is still in the log"
     assert all(r["bad_edit"]), f"a wrong edit taken: {r['bad_edit']}"
     r["cell"] = "get all, set hf/cw, fm step, log edit"

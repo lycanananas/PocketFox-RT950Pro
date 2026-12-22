@@ -10,18 +10,19 @@ const MANUAL = [
   ['manual-basics.html', 'Screens and keys'],
   ['manual-ft8.html', 'FT8 and FT4'],
   ['manual-cw.html', 'CW'],
+  ['manual-paddle.html', 'Paddle cable'],
   ['manual-fm.html', 'FM'],
   ['manual-hfrx.html', 'HF receiver'],
   ['manual-log.html', 'QSO log'],
   ['manual-settings.html', 'Settings'],
-  ['manual-workbench.html', 'Workbench and console'],
+  ['manual-workbench.html', 'Workbench'],
   ['manual-help.html', 'Safety and troubleshooting'],
 ];
 const MOVED = { need: 'manual', first: 'manual', install: 'manual-install', screens: 'manual-basics',
   typing: 'manual-basics', signal: 'manual-basics', qso: 'manual-ft8', freq: 'manual-ft8', ft4: 'manual-ft8',
   menu: 'manual-settings', clock: 'manual-settings', cal: 'manual-settings', tune: 'manual-settings',
   log: 'manual-log', hfrx: 'manual-hfrx', cw: 'manual-cw', fm: 'manual-fm', safety: 'manual-help',
-  trouble: 'manual-help', console: 'manual-workbench' };
+  trouble: 'manual-help', console: 'developer' };
 
 (function () {
   const here = location.pathname.split('/').pop() || 'manual.html';
