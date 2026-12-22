@@ -1345,7 +1345,7 @@ def fm_mem(c, r):
     assert any(x.startswith("m 16 433450000") and "HILTEST" in x for x in r["list"]), r["list"]
     assert st["hz"] == 433450000 and st["txtone"] == "88.5", st
     assert not any(x.startswith("m 16 ") for x in r["after"]), r["after"]
-    assert r["put"] == ["m 16 29620000 shift -100000 txtone 67.0 rxtone off narrow step 10000 HIL 10"], r["put"]
+    assert r["put"] == ["m 16 29620000 shift -100000 txtone 67.0 rxtone Off narrow step 10000 HIL 10"], r["put"]
     assert all(r["bad"]), f"put outside the band / bad step taken: {r['bad']}"
     assert not r["put_after"], r["put_after"]
     r["cell"] = "store, list, load, del; put / list / del any band"
