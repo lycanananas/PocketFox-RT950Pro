@@ -80,6 +80,7 @@ set(APP_SRC
   src/apps/cw/cwkey.c
   src/apps/cw/cwtx.c
   src/radio/hfrx.c
+  src/radio/tuning.c
   src/radio/sivfo.c
   src/core/apps.c
   src/core/setdesc.c

@@ -24,6 +24,7 @@
 #include "../src/apps/fm/fmvfo.c"
 #include "../src/apps/hfrx/hfrxapp.c"
 #include "../src/radio/hfrx.c"
+#include "../src/radio/tuning.c"
 #include "../src/apps/fm/fmtone.c"
 #include "../src/core/civil.c"
 

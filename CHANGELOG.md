@@ -84,6 +84,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- Tuning steps and band stepping are one implementation (`radio/tuning.c`) for the HF receiver, CW and FM. FM's
+  knob now lands on the step grid first when the frequency is off it, as the HF receiver does.
 - Typing a frequency on the keypad works the same on the HF receiver, CW and FM screens (one implementation). A
   Custom frequency typed in the menu outside 1800-30000 kHz is refused, as the console refuses it (it was moved to
   the nearest edge).

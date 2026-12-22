@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 /* Amateur band plan by IARU region and the transmit lock (bandplan.h). */
 #include "bandplan.h"
+#include "tuning.h"
 #include <stddef.h>
 
 const char *const region_names[REGIONS] = {"Region 1", "Region 2", "Region 3"};
@@ -84,30 +85,17 @@ int bandplan_hf_find(uint32_t hz, region_t r)
     return b <= HB_HF_LAST ? b : -1;
 }
 
+static void ham_edges(int i, uint32_t *lo, uint32_t *hi, const void *ctx)
+{
+    region_t r = *(const region_t *)ctx;
+    *lo = ham_bands[i].lo[r];
+    *hi = ham_bands[i].hi[r];
+}
+
 int bandplan_hf_next(uint32_t hz, int d, region_t r)
 {
-    const int n = HB_HF_LAST + 1;
-    int b = bandplan_hf_find(hz, r);
-    if (b >= 0) {
-        return (b + (d > 0 ? 1 : n - 1)) % n;
-    }
-    if ((unsigned)r >= REGIONS) {
-        r = REGION_1;
-    }
-    if (d > 0) {
-        for (int i = 0; i < n; i++) {
-            if (ham_bands[i].lo[r] > hz) {
-                return i;
-            }
-        }
-        return 0;
-    }
-    for (int i = n - 1; i >= 0; i--) {
-        if (ham_bands[i].hi[r] < hz) {
-            return i;
-        }
-    }
-    return n - 1;
+    r = (unsigned)r < REGIONS ? r : REGION_1;
+    return band_next(HB_HF_LAST + 1, bandplan_hf_find(hz, r), hz, d, ham_edges, &r);
 }
 
 bool bandplan_cb(uint32_t lo, uint32_t hi) { return lo <= CB_HI_HZ && hi >= CB_LO_HZ; }

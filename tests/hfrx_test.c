@@ -1,6 +1,9 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* Host test of src/radio/hfrx.c (tests/run.sh): the HF receiver's bands, steps and tuning. */
+/* Host test of src/radio/hfrx.c (tests/run.sh): the HF receiver's bands, steps and tuning.
+ *
+ * run.sh: deps src/radio/tuning.c
+ */
 #include "hfrx.h"
 #include <stdio.h>
 #include <string.h>

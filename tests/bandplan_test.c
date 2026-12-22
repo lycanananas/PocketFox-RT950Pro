@@ -1,6 +1,9 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
-/* Host test of src/radio/bandplan.c (tests/run.sh). */
+/* Host test of src/radio/bandplan.c (tests/run.sh).
+ *
+ * run.sh: deps src/radio/tuning.c
+ */
 #include "bandplan.h"
 #include <stdio.h>
 #include <string.h>

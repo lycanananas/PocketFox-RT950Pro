@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "hfrx.h"
+#include "tuning.h"
 
 #include <stdio.h>
 
@@ -56,29 +57,7 @@ uint32_t hfrx_step_hz(const hfrx_t *s)
 
 hfrx_t hfrx_default(void) { return (hfrx_t){7100000u, HFRX_LSB, STEP_SSB, 0}; }
 
-uint32_t hfrx_tune(const hfrx_t *s, int d)
-{
-    uint32_t st = hfrx_step_hz(s);
-    int64_t f = s->hz;
-    int64_t r = f % st;
-    if (r && d) {
-        f -= r; /* off the grid: the first step lands on it */
-        if (d > 0) {
-            f += st;
-            d--;
-        } else {
-            d++;
-        }
-    }
-    f += (int64_t)d * st;
-    if (f < HFRX_MIN_HZ) {
-        f = HFRX_MIN_HZ;
-    }
-    if (f > HFRX_MAX_HZ) {
-        f = HFRX_MAX_HZ;
-    }
-    return (uint32_t)f;
-}
+uint32_t hfrx_tune(const hfrx_t *s, int d) { return step_tune(s->hz, hfrx_step_hz(s), d, HFRX_MIN_HZ, HFRX_MAX_HZ, false); }
 
 int hfrx_band_of(uint32_t hz)
 {
@@ -97,28 +76,14 @@ int hfrx_band_of(uint32_t hz)
     return -1;
 }
 
-int hfrx_band_next(uint32_t hz, int d)
+static void hfrx_edges(int i, uint32_t *lo, uint32_t *hi, const void *ctx)
 {
-    int b = hfrx_band_of(hz);
-    if (b >= 0) {
-        return (b + (d > 0 ? 1 : -1) + hfrx_nbands) % hfrx_nbands;
-    }
-    /* between bands: the next one above (or below) */
-    if (d > 0) {
-        for (int i = 0; i < hfrx_nbands; i++) {
-            if (hfrx_bands[i].lo_khz * 1000u > hz) {
-                return i;
-            }
-        }
-        return 0;
-    }
-    for (int i = hfrx_nbands - 1; i >= 0; i--) {
-        if (hfrx_bands[i].hi_khz * 1000u < hz) {
-            return i;
-        }
-    }
-    return hfrx_nbands - 1;
+    (void)ctx;
+    *lo = hfrx_bands[i].lo_khz * 1000u;
+    *hi = hfrx_bands[i].hi_khz * 1000u;
 }
+
+int hfrx_band_next(uint32_t hz, int d) { return band_next(hfrx_nbands, hfrx_band_of(hz), hz, d, hfrx_edges, NULL); }
 
 void hfrx_goto_band(hfrx_t *s, int b)
 {

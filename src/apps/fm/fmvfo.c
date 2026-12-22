@@ -6,6 +6,7 @@
 #include "fmradio.h"
 #include "fmtone.h"
 #include "radio.h"
+#include "tuning.h"
 
 #include <ctype.h>
 #include <string.h>
@@ -55,11 +56,8 @@ void fmvfo_tune(int v, int d)
         return;
     }
     fm_vfo_cfg_t *c = vfo(v);
-    uint32_t st = fm_steps[c->step % FM_STEPS];
-    int64_t hz = ((int64_t)c->hz / st + d) * st;
     const fm_band_info_t *bi = &fm_bands[b < 0 ? (v ? FMB_70CM : FMB_2M) : b];
-    hz = hz < bi->lo ? bi->hi / st * st : hz > bi->hi ? (bi->lo + st - 1u) / st * st : hz; /* round the band */
-    set_hz(v, (uint32_t)hz);
+    set_hz(v, step_tune(c->hz, fm_steps[c->step % FM_STEPS], d, bi->lo, bi->hi, true)); /* round the band */
 }
 
 int fmvfo_band_swap(int v)

@@ -5,7 +5,7 @@
  * back to the memory left, the name cleaned (upper case, allowed characters, no trailing spaces), nothing written
  * while transmitting, the knob round the band and through the memories.
  *
- * run.sh: deps src/apps/fm/fmmem.c src/apps/fm/fmtone.c src/platform/iflash.c src/drivers/dsp.c tests/host/flash.c tests/host/rtos.c
+ * run.sh: deps src/apps/fm/fmmem.c src/apps/fm/fmtone.c src/platform/iflash.c src/drivers/dsp.c tests/host/flash.c tests/host/rtos.c src/radio/tuning.c
  */
 #include "app.h"
 #include "flash.h"
