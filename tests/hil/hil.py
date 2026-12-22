@@ -727,10 +727,12 @@ def rx_hf_10m(c, r):
 
 
 def cw_rx(c, r, f):
-    """CW app receiving a weak HackRF carrier: heard at the pitch (400 / 600 / 800 Hz) when on the frequency shown,
-    RIT +-200 Hz moves it by -+200 Hz (+-120 Hz: the Si4732's kHz grid); each filter passes the pitch, and the
-    narrow ones (500 Hz, 1.0 and 1.2 kHz) do not pass a carrier 1.2 kHz up (an 1800 Hz tone). Back on FT8 the
-    receiver has its full width again (an 1800 Hz tone heard with the 500 Hz CW filter set)."""
+    """CW app receiving a weak HackRF carrier, after the user's calibration (`cw cal`, Side 1 long: the automatic one
+    is FT8's and leaves the Si4732 up to about 250 Hz off on 10 m; 18-30 MHz only, below that RIT): heard at the
+    pitch (400 / 600 / 800 Hz) when on the frequency shown, RIT +-200 Hz moves it by -+200 Hz (+-120 Hz: the
+    Si4732's kHz grid); each filter passes the pitch, and the narrow ones (500 Hz, 1.0 and 1.2 kHz) do not pass a
+    carrier 1.2 kHz up (an 1800 Hz tone). Back on FT8 the receiver has its full width again (an 1800 Hz tone heard
+    with the 500 Hz CW filter set)."""
     def heard(off_hz, lo=200, hi=3000, at=f):
         h = RF.carrier(at + off_hz, amp=8, vga=0)  # weak: the 6-bit waterfall does not saturate
         try:
@@ -747,7 +749,12 @@ def cw_rx(c, r, f):
             time.sleep(2.0)
             assert info(c, "app") == "CW", c.cmd("info")
             c.cmd(f"hf {f} cw")
+            c.cmd("cw rit 0")
             time.sleep(1.0)
+            if f >= 18_000_000:  # the BK4829 keys the calibration carrier from 18 MHz up; below, RIT only
+                c.cmd("cw cal", timeout=15)
+                r["cal"] = c.cmd("cw")
+                time.sleep(1.0)
             for pitch, rit in ((600, 0), (400, 0), (800, 0), (600, 200), (600, -200)):
                 c.cmd(f"set cwpitch {pitch}")
                 c.cmd(f"cw rit {rit}")
