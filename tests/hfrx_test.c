@@ -92,6 +92,19 @@ int main(void)
     hfrx_format_khz(198000, t, sizeof t);
     CHECK(!strcmp(t, "198.00"));
 
+    /* a saved state: kept if it makes sense, else zeroed (the app's default) */
+    hfrx_t m = {14205000u, HFRX_USB, 99, 300};
+    hfrx_mend(&m, false);
+    CHECK(m.hz == 14205000u && m.step == 0 && m.rit == 0); /* step out of range, no RIT outside CW */
+    m = (hfrx_t){28023000u, HFRX_CW, 1, -150};
+    hfrx_mend(&m, true);
+    CHECK(m.hz == 28023000u && m.step == 1 && m.rit == -150);
+    hfrx_mend(&m, false); /* CW is the CW app's */
+    CHECK(m.hz == 0);
+    m = (hfrx_t){40000000u, HFRX_CW, 0, 0};
+    hfrx_mend(&m, true);
+    CHECK(m.hz == 0);
+
     printf("hfrx: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

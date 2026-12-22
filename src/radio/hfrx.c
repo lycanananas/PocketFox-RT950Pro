@@ -4,6 +4,7 @@
 #include "tuning.h"
 
 #include <stdio.h>
+#include <string.h>
 
 /* In order of frequency. Broadcast bands (AM) and the amateur bands (SSB: LSB below 10 MHz, USB above; IARU
  * region 1 edges, receive only: the receiver does not depend on the region). */
@@ -56,6 +57,23 @@ uint32_t hfrx_step_hz(const hfrx_t *s)
 }
 
 hfrx_t hfrx_default(void) { return (hfrx_t){7100000u, HFRX_LSB, STEP_SSB, 0}; }
+
+/* A saved HF receiver (cw false) or CW state: kept if it makes sense, else 0 (the app's default) */
+void hfrx_mend(hfrx_t *h, bool cw)
+{
+    int n = 0;
+    if (h->hz < HFRX_MIN_HZ || h->hz > HFRX_MAX_HZ || h->mode >= HFRX_MODES || (h->mode == HFRX_CW) != cw) {
+        memset(h, 0, sizeof *h);
+        return;
+    }
+    hfrx_steps(h->mode, &n);
+    if (h->step >= n) {
+        h->step = 0;
+    }
+    if (h->rit > HFRX_RIT_MAX || h->rit < -HFRX_RIT_MAX || !cw) {
+        h->rit = 0;
+    }
+}
 
 uint32_t hfrx_tune(const hfrx_t *s, int d) { return step_tune(s->hz, hfrx_step_hz(s), d, HFRX_MIN_HZ, HFRX_MAX_HZ, false); }
 

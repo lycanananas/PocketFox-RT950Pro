@@ -197,6 +197,39 @@ int cw_pitch_hz(void)
     return p >= CW_PITCH_MIN && p <= CW_PITCH_MAX ? p : CW_PITCH_DEFAULT;
 }
 
+/* the CW app's saved settings and state */
+static void cw_mend(void)
+{
+    hfrx_mend(&cfg.hf_cw, true);
+    if (cfg.cw_filter >= CWF_TYPES) {
+        cfg.cw_filter = CWF_500;
+    }
+    if (cfg.cw_pitch10 && (cfg.cw_pitch10 < CW_PITCH_MIN / 10 || cfg.cw_pitch10 > CW_PITCH_MAX / 10)) {
+        cfg.cw_pitch10 = 0;
+    }
+    if (cfg.cw_wpm && (cfg.cw_wpm < 5u || cfg.cw_wpm > 40u)) {
+        cfg.cw_wpm = 0;
+    }
+    if (cfg.cw_weight && (cfg.cw_weight < 30u || cfg.cw_weight > 70u)) {
+        cfg.cw_weight = 0;
+    }
+}
+
+/* the FM app's VFOs (0: its first frequency when it starts) */
+static void fm_mend(void)
+{
+    for (int v = 0; v < 2; v++) {
+        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].step >= FM_STEPS || cfg.fm.vfo[v].squelch > 9u ||
+            !fm_tone_valid(cfg.fm.vfo[v].tone_rx) || !fm_tone_valid(cfg.fm.vfo[v].tone_tx)) {
+            memset(&cfg.fm.vfo[v], 0, sizeof cfg.fm.vfo[v]);
+        }
+    }
+    cfg.fm.active &= 1u;
+    if (cfg.fm.mic > 9u) {
+        cfg.fm.mic = 0;
+    }
+}
+
 /* ---- settings page: the last 2 KB sector of the MCU flash (bank 2), outside the program (linker limit) ---- */
 #define SETTINGS_ADDR  0x080FF800u
 #define SETTINGS_MAGIC    0x4654380Au /* "FT8" v10 (older layouts are not read: development) */
@@ -226,23 +259,6 @@ static bool settings_sane(const settings_t *s)
 
 static bool custom_ok(uint32_t hz) { return hz >= QRG_MIN_HZ && hz <= QRG_MAX_HZ; }
 
-/* a saved HF receiver / CW state: kept if it makes sense, else 0 (the app's default) */
-static void hfrx_mend(hfrx_t *h, bool cw)
-{
-    int n = 0;
-    if (h->hz < HFRX_MIN_HZ || h->hz > HFRX_MAX_HZ || h->mode >= HFRX_MODES || (h->mode == HFRX_CW) != cw) {
-        memset(h, 0, sizeof *h);
-        return;
-    }
-    hfrx_steps(h->mode, &n);
-    if (h->step >= n) {
-        h->step = 0;
-    }
-    if (h->rit > HFRX_RIT_MAX || h->rit < -HFRX_RIT_MAX || !cw) {
-        h->rit = 0;
-    }
-}
-
 bool settings_load(void)
 {
     const settings_t *f = (const settings_t *)SETTINGS_ADDR;
@@ -252,12 +268,6 @@ bool settings_load(void)
     }
     memcpy(&cfg, f, sizeof cfg);
     setdesc_mend(); /* every choice setting (setdesc.c): an unknown value its default */
-    if (cfg.cw_filter >= CWF_TYPES) {
-        cfg.cw_filter = CWF_500;
-    }
-    if (cfg.cw_pitch10 && (cfg.cw_pitch10 < CW_PITCH_MIN / 10 || cfg.cw_pitch10 > CW_PITCH_MAX / 10)) {
-        cfg.cw_pitch10 = 0;
-    }
     for (int i = 0; i < NCUSTOM - 1; i++) {
         if (cfg.custom_hz[i] && !custom_ok(cfg.custom_hz[i])) {
             cfg.custom_hz[i] = 0;
@@ -271,25 +281,11 @@ bool settings_load(void)
             cfg.mode_band[m] = cfg.band;
         }
     }
-    hfrx_mend(&cfg.hf_rx, false);
-    hfrx_mend(&cfg.hf_cw, true);
-    if (cfg.cw_wpm && (cfg.cw_wpm < 5u || cfg.cw_wpm > 40u)) {
-        cfg.cw_wpm = 0;
-    }
-    if (cfg.cw_weight && (cfg.cw_weight < 30u || cfg.cw_weight > 70u)) {
-        cfg.cw_weight = 0;
-    }
     cfg.spare_wspr = 0;
-    for (int v = 0; v < 2; v++) {
-        if (cfg.fm.vfo[v].state >= FMV_STATES || cfg.fm.vfo[v].step >= FM_STEPS || cfg.fm.vfo[v].squelch > 9u ||
-            !fm_tone_valid(cfg.fm.vfo[v].tone_rx) || !fm_tone_valid(cfg.fm.vfo[v].tone_tx)) {
-            memset(&cfg.fm.vfo[v], 0, sizeof cfg.fm.vfo[v]); /* the FM app's default */
-        }
-    }
-    cfg.fm.active &= 1u;
-    if (cfg.fm.mic > 9u) {
-        cfg.fm.mic = 0;
-    }
+    /* each app's own state: what makes no sense goes back to 0, the app's default when it starts */
+    hfrx_mend(&cfg.hf_rx, false);
+    cw_mend();
+    fm_mend();
     cfg.call[sizeof cfg.call - 1] = 0;
     cfg.grid[sizeof cfg.grid - 1] = 0;
     if (!locator_norm(cfg.grid)) {

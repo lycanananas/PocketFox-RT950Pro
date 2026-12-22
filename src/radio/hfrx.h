@@ -42,6 +42,7 @@ const uint32_t *hfrx_steps(int mode, int *n);
 uint32_t hfrx_step_hz(const hfrx_t *s);
 /* the default state: 40 m LSB, 7.100 MHz */
 hfrx_t hfrx_default(void);
+void hfrx_mend(hfrx_t *h, bool cw); /* a saved state: kept if it makes sense, else zeroed (the default) */
 /* d steps up (d < 0 down) from s->hz: first onto the step's grid, then on it; held in HFRX_MIN_HZ..HFRX_MAX_HZ */
 uint32_t hfrx_tune(const hfrx_t *s, int d);
 /* the band hz is in, or -1 */
