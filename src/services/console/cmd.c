@@ -596,6 +596,13 @@ static void cmd_log_add(const args_t *a)
     qlog_hand(&r, (uint8_t)m, (uint32_t)(khz * 1000.0 + 0.5), utc_date_known() ? (uint32_t)(utc_ms() / 1000u) : 0u,
               cfg.call, cfg.grid);
     snprintf(r.call, sizeof r.call, "%s", call);
+    for (char *p = r.call; *p; p++) { /* as the Log form takes it: upper case, letters, digits and / */
+        *p = (char)toupper((unsigned char)*p);
+        if (!isalnum((unsigned char)*p) && *p != '/') {
+            cmd_err("log add: the call has letters, digits and / only");
+            return;
+        }
+    }
     for (int i = 0; i < 2; i++) {
         const char *v = cmd_arg(a, 5 + i);
         if (v[0] && !qlog_set_report(&r, i == 1, strcmp(v, "-") ? v : "")) {

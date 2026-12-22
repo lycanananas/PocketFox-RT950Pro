@@ -154,6 +154,20 @@ input[type="text"], input[type="number"], select {
   min-width: 200px;
 }
 
+/* Workbench: the settings groups (as the radio's menu), tables with inputs */
+details.group { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.group > summary { cursor: pointer; font-weight: 600; color: var(--accent); margin-bottom: 10px; }
+details.group h3 { color: var(--muted); font-size: 15px; text-transform: uppercase; letter-spacing: 0.05em; }
+.scroll { overflow-x: auto; }
+.nowrap { white-space: nowrap; }
+table.edit td, table.vfo td { vertical-align: middle; }
+table.edit input, table.edit select, table.vfo input, table.vfo select { min-width: 0; width: 100%; }
+table.vfo input[type="number"] { width: calc(100% - 3.5em); }
+table.edit input[type="number"] { min-width: 7em; }
+#logtable input[type="text"] { min-width: 4em; }
+#logtable input[type="date"], #logtable input[type="time"] { font: inherit; background: var(--card2); color: var(--ink);
+  border: 1px solid #3a4049; border-radius: 6px; padding: 4px; }
+
 .progress { height: 10px; background: var(--card2); border-radius: 5px; overflow: hidden; margin: 10px 0; }
 .progress > div { height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
 

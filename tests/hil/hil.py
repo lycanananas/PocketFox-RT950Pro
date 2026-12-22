@@ -323,7 +323,7 @@ def keys_idle(c, r):
 
 @test("radio")
 def log_add(c, r):
-    """QSOs entered by hand. Console: `log add G4ABC cw 7020 579 559 IO91` is listed with its reports and mode, and
+    """QSOs entered by hand. Console: `log add g4abc cw 7020 579 559 IO91` is listed (the call upper case) with its reports and mode, and
     its ADIF has MODE CW, RST 579 / 559 and "entered by hand". On the radio: Log, 0 opens the form, the call typed
     as on a phone (4 / RIGHT / 4444 / RIGHT / 2 / RIGHT / 22 / RIGHT / 222 = G4ABC), UP to Save, OK: logged.
     Both test QSOs are deleted afterwards; the log ends as it was."""
@@ -334,7 +334,7 @@ def log_add(c, r):
     n0, _ = log()
     added = []
     try:
-        out = c.cmd("log add G4ABC cw 7020 579 559 IO91", timeout=10)
+        out = c.cmd("log add g4abc cw 7020 579 559 IO91", timeout=10)
         no = field(out, "no.")
         added.append(no)
         n1, rows = log()
