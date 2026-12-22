@@ -27,6 +27,12 @@ rc=$(printf '%s\n' "$list" | awk -F '\t' -v t="$st_time" '$2 == "rc" && $3 > t {
 
 rm -rf "$out"
 cp -r docs "$out"
+# scripts and styles with the commit in their address: Pages lets browsers keep them 10 minutes, and a new page with
+# an old script (the Install page choosing the stable release, 2026-12-22) must not happen after an update
+stamp=$(git rev-parse --short HEAD)
+for h in "$out"/*.html; do
+    sed -E -i "s#(src|href)=\"((js|css)/[A-Za-z0-9_.-]+\.(js|css))\"#\1=\"\2?v=$stamp\"#g" "$h"
+done
 mkdir -p "$out/fw"
 git fetch -q --tags
 
