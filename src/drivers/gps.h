@@ -18,6 +18,7 @@ typedef struct {
     char grid[7];     /* 6-character locator of the last fix, "" none */
     uint32_t sets;    /* times the clock was set from GPS */
     int32_t last_ms;  /* the last correction it made (GPS minus the clock), ms */
+    uint32_t overruns; /* UART overruns since the start (a byte lost, the sentence dropped) */
 } gps_status_t;
 
 void gps_poll(void); /* often (every 100 ms or so): power by cfg.gps, the clock and the locator */

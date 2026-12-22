@@ -91,6 +91,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   line `console lines N rx_err N`: the lines taken and the overruns seen.
 - Settings, FM memories and the QSO log are written to the MCU's flash by one module (`platform/iflash.c`: erase,
   write, read back, one lock) instead of three copies of the same code.
+- `info`: the GPS line ends with `rx_err N`, the UART overruns seen (a byte lost drops its sentence).
 - The battery shows in volts on the top line by default (Settings, General, Battery: percent still there).
 - HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes
   am|usb|lsb in the HF receiver and cw in the CW app, where it also keeps to the amateur bands as the screen does.

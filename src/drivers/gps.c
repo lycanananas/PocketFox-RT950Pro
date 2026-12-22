@@ -40,6 +40,7 @@ static volatile struct {
     uint32_t heard;   /* tick of the last good sentence */
     uint32_t fixed;   /* tick of the last fix */
     uint8_t sats;
+    uint32_t overruns; /* bytes lost: the interrupt was held off a whole byte (about 1 ms) */
 } g;
 
 static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
@@ -151,6 +152,7 @@ void USART3_IRQHandler(void)
     if (usart_flag_get(USART3, USART_ROERR_FLAG) == SET) {
         (void)usart_data_receive(USART3);
         len = 0;
+        g.overruns++;
     }
     while (usart_flag_get(USART3, USART_RDBF_FLAG) == SET) {
         char c = (char)usart_data_receive(USART3);
@@ -284,6 +286,7 @@ gps_status_t gps_status(void)
     s.heard = powered && fresh(g.heard, now);
     s.fix = powered && fresh(g.fixed, now);
     s.sats = g.sats;
+    s.overruns = g.overruns;
     int32_t lat = g.lat, lon = g.lon;
     bool any = g.seq != 0;
     taskEXIT_CRITICAL();

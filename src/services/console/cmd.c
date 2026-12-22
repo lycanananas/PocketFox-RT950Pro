@@ -205,9 +205,9 @@ static void cmd_info(const args_t *a)
         OUT("ssb patch none (install with the patch)\r\n");
     }
     gps_status_t gs = gps_status();
-    OUT("gps %s%s sats %u locator %s clock set %lu times, last %+ld ms (clock from %s)\r\n",
+    OUT("gps %s%s sats %u locator %s clock set %lu times, last %+ld ms (clock from %s) rx_err %lu\r\n",
         gs.on ? (gs.fix ? "fix" : gs.heard ? "searching" : "no data") : "off", "", gs.sats, gs.grid[0] ? gs.grid : "-",
-        (unsigned long)gs.sets, (long)gs.last_ms, utc_source_name());
+        (unsigned long)gs.sets, (long)gs.last_ms, utc_source_name(), (unsigned long)gs.overruns);
     OUT("radio %s last_err %s si_corr %ld\r\n", state_name(rs.state), rs.err ? rs.err : "-", (long)si_corr_ppb());
     char app[16], ask[16];
     word_of(app, sizeof app, ui_app_name());
