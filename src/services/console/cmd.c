@@ -16,6 +16,7 @@
 #include "qlog.h"
 #include "qso.h"
 #include "setdesc.h"
+#include "freq.h"
 #include "cwtx.h"
 #include "radio.h"
 #include "bk4829.h"
@@ -637,7 +638,7 @@ static void cmd_log(const args_t *a)
         qlog_report(&r, false, rs);
         qlog_report(&r, true, rr);
         uint32_t f = r.dial + r.tx_hz;
-        snprintf(fq, sizeof fq, "%lu.%06lu", (unsigned long)(f / 1000000u), (unsigned long)(f % 1000000u));
+        freq_mhz(f, 6, fq, sizeof fq);
         snprintf(mg, sizeof mg, "%.4s", r.my_grid);
         snprintf(no, sizeof no, "%lu", (unsigned long)r.seq);
         if (!adif) {

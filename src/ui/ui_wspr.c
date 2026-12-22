@@ -115,8 +115,8 @@ void ui_wspr_key(const key_ev_t *e)
         radio_set_band(b);
         band_save = b;
         char t[COLS + 1];
-        snprintf(t, sizeof t, "%s %lu.%04lu", band_name(b), (unsigned long)(band_dial(b) / 1000000u),
-                 (unsigned long)(band_dial(b) / 100u % 10000u));
+        char f[14];
+        snprintf(t, sizeof t, "%s %s", band_name(b), freq_mhz(band_dial(b), 4, f, sizeof f));
         toast(t);
     }
 }

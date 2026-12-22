@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "fmradio.h"
 #include "fmvfo.h"
+#include "freq.h"
 #include "fmtone.h"
 #include "app.h"
 #include "bk4829.h"
@@ -221,8 +222,8 @@ static void key(void)
         /* only the transmitting chip's path, the other chip asleep (as stock); the whole channel in the band */
         uint32_t half = c->wide ? 8000u : 6000u;
         char text[20];
-        snprintf(text, sizeof text, "FM %lu.%04lu", (unsigned long)(hz / 1000000u),
-                 (unsigned long)(hz / 100u % 10000u));
+        char fq[14];
+        snprintf(text, sizeof text, "FM %s", freq_mhz(hz, 4, fq, sizeof fq));
         radio_tx_t g = {"TX", hz - half, hz + half, hz,
                         rf_chip_path(chip, hz), -1, text};
         bk_off(chip ^ 1);

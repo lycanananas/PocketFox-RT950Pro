@@ -15,6 +15,7 @@
 #include "../src/core/apps.c"
 #include "../src/core/appops.c"
 #include "../src/core/setdesc.c"
+#include "../src/core/freq.c"
 #include "../src/apps/ftx/ftxapp.c"
 #include "../src/apps/wspr/wsprapp.c"
 #include "../src/apps/cw/cwapp.c"

@@ -82,6 +82,7 @@ set(APP_SRC
   src/radio/sivfo.c
   src/core/apps.c
   src/core/setdesc.c
+  src/core/freq.c
   src/core/appops.c
   src/apps/ftx/ftxapp.c
   src/apps/wspr/wsprapp.c

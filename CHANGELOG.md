@@ -9,6 +9,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 ## 0.9.6 (unreleased)
 
 ### Fixed
+- Home: the FM tile showed the FT8 frequency while FM ran; it shows the selected VFO's frequency.
 - A calibration key keyed the PA and was followed by no pause, so FT8, CW or the tuning carrier could key right
   after it. Every calibration key (at most 2 s) is now followed by 2 s off again, as the safety rules say.
 - On 2 m / 70 cm, a frequency the radio's power table has no value for keyed FT8, FT4, WSPR or the tuning carrier
@@ -83,6 +84,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- Frequencies are written as text by one function (`core/freq.c`) on every screen, in FM and in the console.
 - FM: the VFO and memory rules are in one place (`apps/fm/fmvfo.c`), used by the screen and the console alike.
   The console's `fm a|b <hz>` now also forgets the memory left with V/M (so * no longer offers to overwrite it), and
   `fm mem store` cleans the name as the screen does (upper case, A-Z 0-9 - / . and space, no trailing spaces).

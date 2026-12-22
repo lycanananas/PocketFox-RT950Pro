@@ -22,14 +22,8 @@ static void fm_touch(void)
     ui_state_changed();
 }
 
-static void fm_hz_text(uint32_t hz, char *b, size_t n)
-{
-    if (hz % 1000u) {
-        snprintf(b, n, "%lu.%05lu", (unsigned long)(hz / 1000000u), (unsigned long)(hz / 10u % 100000u));
-    } else {
-        snprintf(b, n, "%lu.%03lu", (unsigned long)(hz / 1000000u), (unsigned long)(hz / 1000u % 1000u));
-    }
-}
+/* the FM screen's big frequency: kHz, or 10 Hz when off the kHz (12.5 / 6.25 kHz channels) */
+static void fm_hz_text(uint32_t hz, char *b, size_t n) { freq_mhz(hz, hz % 1000u ? 5 : 3, b, n); }
 
 /* the usual offsets of the VFO's band, in the order Shift steps through */
 static int32_t fm_shift_step(const fm_vfo_cfg_t *c, int d)

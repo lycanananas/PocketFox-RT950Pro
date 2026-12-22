@@ -109,18 +109,18 @@ static void header(void)
         snprintf(t, sizeof t, "Home"); /* nothing runs */
     } else if (apps_running() == APP_FM) {
         uint32_t hz = cfg.fm.vfo[cfg.fm.active & 1].hz;
-        snprintf(t, sizeof t, "FM %c %lu.%04lu", 'A' + (cfg.fm.active & 1), (unsigned long)(hz / 1000000u),
-                 (unsigned long)(hz / 100u % 10000u));
+        char f[14];
+        snprintf(t, sizeof t, "FM %c %s", 'A' + (cfg.fm.active & 1), freq_mhz(hz, 4, f, sizeof f));
     } else {
         /* the mode that runs, so FT4 (the same receive screen as FT8) is told apart; 13 columns: "FT4 C1 28.180",
          * "WSPR 28.124" (the frequency says the band) */
         const char *m = apps_running() == APP_FT4 ? "FT4" : apps_running() == APP_WSPR ? "WSPR" : "FT8";
+        char f[14];
+        freq_mhz(dial, 3, f, sizeof f);
         if (band_custom(cfg.band) && strlen(m) == 3u) {
-            snprintf(t, sizeof t, "%s C%d %2lu.%03lu", m, cfg.band - BAND_QRG + 1, (unsigned long)(dial / 1000000u),
-                     (unsigned long)(dial / 1000u % 1000u));
+            snprintf(t, sizeof t, "%s C%d %6s", m, cfg.band - BAND_QRG + 1, f);
         } else {
-            snprintf(t, sizeof t, "%s %2lu.%03lu", m, (unsigned long)(dial / 1000000u),
-                     (unsigned long)(dial / 1000u % 1000u));
+            snprintf(t, sizeof t, "%s %6s", m, f);
         }
     }
     /* one text row, then the TX tag and the clock over it in their colours: drawn as segments */
@@ -350,8 +350,9 @@ static void txbar(void)
     if (apps_running() == APP_FM) {
         fm_stat_t f = fm_stat();
         if (f.tx) {
-            snprintf(b, sizeof b, " TX %lu.%04lu  %lus  release PTT", (unsigned long)(f.tx_hz / 1000000u),
-                     (unsigned long)(f.tx_hz / 100u % 10000u), (unsigned long)(f.tx_ms / 1000u));
+            char fq[14];
+            snprintf(b, sizeof b, " TX %s  %lus  release PTT", freq_mhz(f.tx_hz, 4, fq, sizeof fq),
+                     (unsigned long)(f.tx_ms / 1000u));
             row(r, b, C_WHITE, C_RED);
         } else {
             snprintf(b, sizeof b, " PTT talks on VFO %c", 'A' + (cfg.fm.active & 1));
@@ -705,8 +706,8 @@ static void menu_value(int i, char *b, size_t n)
 {
     switch (i) {
     case MI_BAND:
-        snprintf(b, n, "%s %lu.%03lu", band_name(shown_band()), (unsigned long)(shown_dial() / 1000000u),
-                 (unsigned long)(shown_dial() / 1000u % 1000u));
+        char f[14];
+        snprintf(b, n, "%s %s", band_name(shown_band()), freq_mhz(shown_dial(), 3, f, sizeof f));
         break;
     case MI_CUST1:
     case MI_CUST2:
@@ -1273,7 +1274,8 @@ static void screen_detail(void)
     rowf(8, C_WHITE, C_BLACK, " time off %+.1f s", (double)m->dt10 / 10.0);
     rowf(9, C_WHITE, C_BLACK, " audio    %u Hz", m->hz);
     uint32_t rf = band_dial(cfg.band) + m->hz;
-    rowf(10, C_WHITE, C_BLACK, " freq     %lu.%06lu", (unsigned long)(rf / 1000000u), (unsigned long)(rf % 1000000u));
+    char f[14];
+    rowf(10, C_WHITE, C_BLACK, " freq     %s", freq_mhz(rf, 6, f, sizeof f));
     rowf(11, C_WHITE, C_BLACK, " call     %s", call);
     int km, az;
     if (strlen(grid) == 4 && grid_dist(cfg.grid, grid, &km, &az)) {
@@ -1675,8 +1677,8 @@ static void screen_logd(void)
         row(5, " Date     unknown", C_GRAY, C_BLACK);
         row(6, " Time     (clock was not set)", C_GRAY, C_BLACK);
     }
-    rowf(7, C_WHITE, C_BLACK, " Band     %s  %lu.%03lu MHz", band_of(q.dial), (unsigned long)(q.dial / 1000000u),
-         (unsigned long)(q.dial / 1000u % 1000u));
+    char f[14];
+    rowf(7, C_WHITE, C_BLACK, " Band     %s  %s MHz", band_of(q.dial), freq_mhz(q.dial, 3, f, sizeof f));
     if (qlog_digital(q.mode) && !(q.flags & QLOG_F_HAND)) {
         rowf(8, C_WHITE, C_BLACK, " TX freq  %u Hz", q.tx_hz);
     } else {
@@ -2003,8 +2005,8 @@ static void screen_status(void)
                  (unsigned long)(dial / 1000000u), (unsigned long)(dial / 1000u % 1000u), bandcal[b].hz,
                  (unsigned long)(s / 3600u), (unsigned long)(s / 60u % 60u));
         } else {
-            rowf(3 + k, C_GRAY, C_BLACK, " %-8s %2lu.%03lu   --", band_name(b), (unsigned long)(dial / 1000000u),
-                 (unsigned long)(dial / 1000u % 1000u));
+            char f[14];
+            rowf(3 + k, C_GRAY, C_BLACK, " %-8s %6s   --", band_name(b), freq_mhz(dial, 3, f, sizeof f));
         }
     }
     rx_stat_t s = rx_stats();
@@ -2264,7 +2266,13 @@ static void home_icon(uint16_t x, uint16_t y, int app, uint16_t fg, uint16_t bg)
 }
 
 /* the running app's frequency (its tile's green strip) */
-static uint32_t run_hz(void) { return ui_hf_app() ? radio_hfrx_get().hz : band_dial(cfg.band); }
+/* the frequency of the app that runs, for its Home tile */
+static uint32_t run_hz(void)
+{
+    return ui_hf_app() ? radio_hfrx_get().hz
+           : apps_running() == APP_FM ? cfg.fm.vfo[cfg.fm.active & 1].hz
+                                       : band_dial(cfg.band);
+}
 
 static void home_tile(int cell)
 {
@@ -2307,9 +2315,8 @@ static void home_tile(int cell)
     lcd_text((uint16_t)(x + 3), (uint16_t)(y + 3), k, C_CY, bg, 1);
     if (a == apps_running()) {
         /* running: a green strip with what it does (FT8: the dial) */
-        char t[12];
-        uint32_t dial = run_hz();
-        snprintf(t, sizeof t, "%2lu.%03lu", (unsigned long)(dial / 1000000u), (unsigned long)(dial / 1000u % 1000u));
+        char t[14], f[14];
+        snprintf(t, sizeof t, "%6s", freq_mhz(run_hz(), 3, f, sizeof f));
         bool tx = radio_status().state == RS_TX;
         lcd_fill((uint16_t)(x + 2), (uint16_t)(y + h - 20), (uint16_t)(w - 4), 18, tx ? C_TXDARK : RGB(0, 110, 0));
         lcd_text((uint16_t)(cx - strlen(t) * CW / 2u), (uint16_t)(y + h - 19), t, C_WHITE,
@@ -2803,8 +2810,8 @@ static void on_key(const key_ev_t *e)
             radio_set_band(b);
             char t[COLS + 1];
             uint32_t dial = band_dial(b);
-            snprintf(t, sizeof t, "Band %s %lu.%03lu MHz", band_name(b), (unsigned long)(dial / 1000000u),
-                     (unsigned long)(dial / 1000u % 1000u));
+            char f[14];
+            snprintf(t, sizeof t, "Band %s %s MHz", band_name(b), freq_mhz(dial, 3, f, sizeof f));
             toast(t);
         } else if (e->key == K_BACK) {
             if (sel >= 0) {
