@@ -44,6 +44,9 @@ int main(void)
     CHECK(fmvfo_set_hz(0, 145500000u) == NULL && cfg.fm.vfo[0].hz == 145500000u, "A 2 m");
     CHECK(fmvfo_set_hz(0, 433500000u) != NULL && cfg.fm.vfo[0].hz == 145500000u, "A 70 cm refused, unchanged");
     CHECK(fmvfo_set_hz(1, 145500000u) != NULL, "B 2 m refused");
+    CHECK(!strcmp(fmvfo_set_hz(1, 145500000u), "2m on VFO A: ABC switches"), "B 2 m: says VFO A");
+    CHECK(!strcmp(fmvfo_set_hz(0, 433500000u), "70cm on VFO B: ABC switches"), "A 70 cm: says VFO B");
+    CHECK(!strcmp(fmvfo_set_hz(1, 300000000u), "VFO B: 400-480 / 28-29.7 MHz"), "B outside: the range");
     CHECK(fmvfo_set_hz(1, 29600000u) == NULL && fmvfo_hz_ok(1, 433500000u), "B 10 m, 70 cm");
     CHECK(fmvfo_set_hz(1, 439100005u) == NULL && cfg.fm.vfo[1].hz == 439100000u, "10 Hz grid");
 

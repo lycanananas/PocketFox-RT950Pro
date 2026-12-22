@@ -1179,7 +1179,8 @@ def fm_mem_list(c):
 def fm_keys(c, r):
     """FM by its keys (`key`, as pressed): digits type 145.5125 MHz; * OK, a name typed as on a phone (HIL, a letter
     deleted with *) and OK store it in the first free memory (the VFO then shows it); V/M goes to VFO mode and back to
-    a memory, DOWN walks the memories; * on ours (memory mode) asks, OK deletes it; A/B selects VFO B, 0 switches it 70 cm / 10 m and back. Needs a free 2 m memory (the radio's own are
+    a memory, DOWN walks the memories; * on ours (memory mode) asks, OK deletes it; A/B selects VFO B, 0 switches it 70 cm / 10 m and back, 2 m typed on
+    B is refused. Needs a free 2 m memory (the radio's own are
     left alone)."""
     def st():
         return fm_status(c)
@@ -1233,6 +1234,8 @@ def fm_keys(c, r):
         b1 = st()["b"]["hz"]
         key("0")
         b2 = st()["b"]["hz"]
+        key(*"1455000")  # 2 m on VFO B: refused ("2m on VFO A: ABC switches"), B keeps its frequency
+        steps["b_2m_refused"] = st()["b"]["hz"] == b2
         key("abc")
         steps["vfo_b"] = (b0["active"], b0["b"]["hz"], b1, b2)
     r["steps"] = steps
@@ -1244,7 +1247,8 @@ def fm_keys(c, r):
     act, h0, h1, h2 = steps["vfo_b"]
     band = lambda hz: "10m" if hz < 30_000_000 else "70cm"  # noqa: E731
     assert act == "b" and band(h1) != band(h0) and band(h2) == band(h0), f"VFO B / 0: {steps['vfo_b']}"
-    r["cell"] = "type, store, V/M, delete, B band"
+    assert steps["b_2m_refused"], f"2 m typed on VFO B was taken: {steps}"
+    r["cell"] = "type, store, V/M, delete, B band, B refuses 2 m"
 
 
 @test("radio")
