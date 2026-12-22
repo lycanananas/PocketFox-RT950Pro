@@ -135,6 +135,13 @@ VFO with the antenna and about &minus;108 dBm on the other. It hears strong loca
 line says <i>weak</i>. Switching A/B with B on 10 m moves the relay. The relay may switch at most 60 times a
 minute to spare it; past that the screen says <i>Relay busy</i> for a moment.</p>
 <p>The same wiring is why VFO A is always 2 m, and why 2 m with 10 m cannot both be at full sensitivity.</p>
+<h3>Why do the waterfalls show only a few kHz, not the whole band?</h3>
+<p>Because they are <b>audio waterfalls</b>. The RT-950 Pro is not an SDR. Its receiver chips (the Si4732 on HF,
+the BK4829 on 2 m and 70 cm) demodulate in hardware and give the processor only audio, about 3 kHz of it, never
+the radio signal itself. The FT8, FT4 and CW waterfalls show that audio: the stations inside the receiver's
+passband (FT8 and FT4: 200-3000 Hz above the dial frequency; CW: as wide as the filter), like the waterfall of an
+FT8 program on a PC. A band scope of the whole band would need the radio to sweep its receiver, which would stop
+it from receiving, so PocketFox does not do it.</p>
 <h3>Why is there no APRS (or pager, aircraft or weather decoders)?</h3>
 <p>PocketFox is made for one job: <b>making contacts from a handheld in the field</b>, POTA and SOTA, with weak
 signal modes. FT8, FT4 and CW on 12 m and 10 m get a few watts and a short antenna across a continent, and that is
