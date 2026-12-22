@@ -238,6 +238,8 @@ static void fm_mend(void)
 #define SETTINGS_ADDR  0x080FF800u
 #define SETTINGS_MAGIC    0x4654380Bu /* "FT8" v11 (older layouts are not read: development) */
 
+int settings_layout(void) { return (int)(SETTINGS_MAGIC & 0xFFu); }
+
 void settings_defaults(void)
 {
     memset(&cfg, 0, sizeof cfg);

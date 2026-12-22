@@ -181,6 +181,7 @@ extern settings_t cfg;
 unsigned light_pct(void); /* the display backlight, percent (cfg.backlight) */
 /* cfg.start_app: what power-on opens */
 typedef enum { START_HOME = 0, START_LAST, START_FT8, START_FT4, START_CW, START_FM, START_HFRX, START_TYPES } start_app_t;
+int settings_layout(void); /* the settings page's layout version (a new one starts from the defaults) */
 void settings_defaults(void);
 bool settings_load(void);  /* false: none or bad, defaults set */
 bool settings_save(void);  /* erases and writes the settings page */

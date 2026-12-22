@@ -186,6 +186,33 @@ static void cmd_app(const args_t *a)
 
 static uint32_t con_lines; /* lines the console took (info): a lost line shows here */
 
+#ifndef FW_COMMIT /* a version.h without the build's details (host builds) */
+#define FW_COMMIT "-"
+#define FW_DIRTY  0
+#define FW_BRANCH "-"
+#define FW_DATE   "-"
+#endif
+
+/* ver: what this build is and what its console offers, key=value (for scripts, agents and the Workbench) */
+static void cmd_ver(const args_t *a)
+{
+    (void)a;
+    OUT("name=%s\r\nversion=%s\r\nbase=%s\r\ncommit=%s\r\ndirty=%d\r\nbranch=%s\r\ndate=%s\r\n", FW_NAME,
+        FW_VERSION, FW_VERSION_BASE, FW_COMMIT, FW_DIRTY, FW_BRANCH, FW_DATE);
+    OUT("settings=v%d\r\nram=%s\r\n", settings_layout(), mem_big() ? "224k" : "96k");
+    /* what the console takes beyond the oldest releases: a client checks a word here, not a version number */
+    OUT("caps=get set ver bandname log-add log-edit fm-mem-band custom1-clear light-pct sidetone-0-5 "
+        "keyer-ultimatic-bug cwswap start-app fm-vfo-menu\r\n");
+    OUT("apps=");
+    for (int i = 0; i < APP_COUNT; i++) {
+        if (app_info[i].mode) {
+            OUT("%s%s%s", i ? " " : "", app_info[i].label, app_info[i].ready ? "" : "(off)");
+        }
+    }
+    OUT("\r\n");
+    cmd_ok();
+}
+
 static void cmd_info(const args_t *a)
 {
     (void)a;
@@ -892,6 +919,7 @@ static void cmd_reboot(const args_t *a)
 static const cmd_t cmds[] = {
     {"help", cmd_help, "this list"},
     {"info", cmd_info, "firmware, clock, band, radio state"},
+    {"ver", cmd_ver, "the build: version, commit, branch, date, settings layout, console capabilities, apps"},
     {"app", cmd_app, "[ft8|ft4|wspr|cw|hf|log|settings|about|home]  open an app (as Home + OK); the one running"},
     {"stat", cmd_stat, "receiver, TX, memory, task stacks"},
     {"temp", cmd_temp, "MCU temperature: mV, about C, change since the first reading"},

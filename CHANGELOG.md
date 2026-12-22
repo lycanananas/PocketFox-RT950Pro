@@ -84,6 +84,8 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   pause can still be misread.
 
 ### Added
+- Console `ver`: the build (version, commit, branch, commit date), the settings layout, what the console takes
+  (`caps`, one word each) and the apps.
 - Settings, General, **Start app**: the app opened at power-on (Home, the last app used, FT8, FT4, CW, FM, HF
   receiver); console `set start`.
 - CW keyer: **Ultimatic** (both paddles held: the one pressed last repeats) and **Bug** (automatic dits, the dah
