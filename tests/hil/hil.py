@@ -145,7 +145,8 @@ def settings(c):
 
 
 def set_value(c, k, v):
-    c.cmd(f"band {v}" if k == "band" else f"set {k} {v}")
+    # a band waits for the radio to be free (a calibration after an app start: up to ~15 s)
+    c.cmd(f"band {v}" if k == "band" else f"set {k} {v}", timeout=35 if k == "band" else 3.0)
     if k == "band":
         time.sleep(1.0)
 
@@ -638,8 +639,8 @@ def custom_freqs(c, r):
     g = band_wait(c, "13")
     r["after_switch"] = {"band": g["band"], "custom2": g["custom2"]}
     assert g["band"] == "13", g["band"]  # Custom 2 is band 13
-    for cmd, what in (("set custom2 0", "the Custom in use was cleared"), ("set custom1 0", "Custom 1 cleared"),
-                      ("band custom3", "switched to a Custom not set")):
+    for cmd, what in (("set custom2 0", "the Custom in use was cleared"),
+                      ("band custom3", "switched to a Custom not set")):  # Custom 1 may be cleared (new_settings)
         try:
             c.cmd(cmd)
             raise AssertionError(what)
@@ -2318,7 +2319,7 @@ def app_state(c, r):
         c.cmd("app cw", timeout=35)
         c.cmd("hf 28023000 cw")
         c.cmd("app ft4", timeout=35)
-        c.cmd("band 12m")
+        c.cmd("band 12m", timeout=35)  # taken after FT4's start calibration
         time.sleep(7)  # saved 5 s after the last change
         got = {}
         for how in ("switch", "restart"):
