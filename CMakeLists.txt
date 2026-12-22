@@ -66,6 +66,7 @@ set(APP_SRC
   src/ui/ui_wspr.c
   src/ui/ui_fm.c
   src/ui/ui_hfrx.c
+  src/ui/numentry.c
   src/ui/textedit.c
   src/ui/logo.c
   src/services/qlog/qlog.c

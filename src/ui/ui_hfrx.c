@@ -4,7 +4,8 @@
 #include "ui_int.h"
 
 /* ---- HF receiver (src/radio/hfrx.h): the Si4732 alone, AM / USB / LSB; FT8 stops while it runs ---- */
-static char hf_entry[6]; /* kHz typed, "" when not typing */
+static numentry_t hf_ne; /* kHz typed (numentry.h) */
+#define HF_DIGITS 5
 static const chip_t ch_hf1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"OK", "Mode"}};
 static const chip_t ch_hf2[] = {{"ABC", "Band"}, {"0-9", "kHz"}, {"BACK", "Home"}}; /* # (help) as everywhere */
 static const chip_t ch_hf_entry1[] = {{"OK", "Go there"}, {"*", "Delete"}};
@@ -141,8 +142,8 @@ void ui_hfrx_screen(void)
     /* the frequency, big (rows 2-3) */
     static char drawn_f[16];
     char f[16];
-    if (hf_entry[0]) {
-        snprintf(f, sizeof f, "%5s_", hf_entry);
+    if (hf_ne.on) {
+        snprintf(f, sizeof f, "%5s_", hf_ne.d);
     } else {
         hfrx_format_khz(h.hz, f, sizeof f);
     }
@@ -152,7 +153,7 @@ void ui_hfrx_screen(void)
         lcd_fill(0, 2 * CH, LCD_W, 2 * CH, C_BLACK);
         char p[16];
         snprintf(p, sizeof p, "%9s", f);
-        lcd_text(4, 2 * CH, p, hf_entry[0] ? C_YELLOW : C_WHITE, C_BLACK, 2);
+        lcd_text(4, 2 * CH, p, hf_ne.on ? C_YELLOW : C_WHITE, C_BLACK, 2);
         lcd_text(4 + 9 * 2 * CW + 4, 3 * CH, "kHz", C_GRAY, C_BLACK, 1);
         snprintf(drawn_f, sizeof drawn_f, "%s", f);
         rc[2].valid = rc[3].valid = true;
@@ -246,7 +247,7 @@ void ui_hfrx_screen(void)
             }
         }
     }
-    if (hf_entry[0]) {
+    if (hf_ne.on) {
         CHIPS(ch_hf_entry1, ch_hf_entry2);
     } else if (cw) {
         CHIPS(ch_cw1, ch_cw2);
@@ -258,56 +259,37 @@ void ui_hfrx_screen(void)
 void ui_hfrx_key(const key_ev_t *e)
 {
     hfrx_t h = radio_hfrx_get();
-    size_t n = strlen(hf_entry);
-    if (apps_running() == APP_CW && !n && e->key >= K_1 && e->key <= K_4) {
+    bool cwapp = apps_running() == APP_CW;
+    if (cwapp && !hf_ne.on && e->key >= K_1 && e->key <= K_4) {
         cw_message(e->key - K_1);
         return;
     }
-    if (apps_running() == APP_CW && !n && e->key == K_5) {
+    if (cwapp && !hf_ne.on && e->key == K_5) {
         cwrx_clear();
         toast("Decoded text cleared");
         return;
     }
-    if (apps_running() == APP_CW && !n && e->key == K_0) {
-        hf_entry[0] = ' '; /* typing starts: the first digit replaces it */
-        hf_entry[1] = 0;
+    if (cwapp && !hf_ne.on && e->key == K_0) {
+        ne_open(&hf_ne, HF_DIGITS); /* CW: 1-5 are its keys, 0 starts typing */
         return;
     }
-    if (n == 1 && hf_entry[0] == ' ') { /* CW: 0 pressed, no digit yet */
-        hf_entry[0] = 0;
-        n = 0;
-        if (e->key > K_9 || e->key == K_0) {
-            return; /* anything but a digit 1-9 ends it */
+    ne_result_t ne = ne_key(&hf_ne, e->key, HF_DIGITS);
+    if (ne == NE_DONE) {
+        uint32_t khz = ne_value(&hf_ne);
+        ne_close(&hf_ne);
+        if (khz * 1000u < HFRX_MIN_HZ || khz * 1000u > HFRX_MAX_HZ) {
+            toast("150-30000 kHz");
+        } else {
+            h.hz = khz * 1000u;
+            if (!radio_hfrx_set(&h)) {
+                toast("CW: amateur bands only");
+            }
         }
     }
-    if (e->key <= K_9) { /* K_0 is 0 */
-        if (n < sizeof hf_entry - 1 && (n || e->key != K_0)) {
-            hf_entry[n] = (char)('0' + (e->key - K_0));
-            hf_entry[n + 1] = 0;
-        }
+    if (ne != NE_NOT_MINE) {
         return;
     }
     region_t reg = (region_t)settings_region();
-    bool cwapp = apps_running() == APP_CW;
-    if (n) {
-        if (e->key == K_MENU) {
-            unsigned long khz = strtoul(hf_entry, NULL, 10);
-            if (khz * 1000u < HFRX_MIN_HZ || khz * 1000u > HFRX_MAX_HZ) {
-                toast("150-30000 kHz");
-            } else {
-                h.hz = (uint32_t)khz * 1000u;
-                if (!radio_hfrx_set(&h)) {
-                    toast("CW: amateur bands only");
-                }
-            }
-            hf_entry[0] = 0;
-        } else if (e->key == K_STAR) {
-            hf_entry[n - 1] = 0; /* delete the last digit, as in every text field */
-        } else if (e->key == K_BACK) {
-            hf_entry[0] = 0;
-        }
-        return;
-    }
     bool cw = cwapp;
     int d = e->key == K_KNOB ? e->value : !cw && e->key == K_UP ? 1 : !cw && e->key == K_DOWN ? -1 : 0;
     if (d && cw) {
@@ -347,5 +329,5 @@ void ui_hfrx_key(const key_ev_t *e)
     radio_hfrx_set(&h);
 }
 
-void ui_hfrx_reset(void) { hf_entry[0] = 0; }
-bool ui_hfrx_typing(void) { return hf_entry[0] != 0; }
+void ui_hfrx_reset(void) { ne_close(&hf_ne); }
+bool ui_hfrx_typing(void) { return hf_ne.on; }

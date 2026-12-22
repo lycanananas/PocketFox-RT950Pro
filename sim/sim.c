@@ -9,6 +9,7 @@
 #include "../src/ui/ui_wspr.c"
 #include "../src/ui/ui_fm.c"
 #include "../src/ui/ui_hfrx.c"
+#include "../src/ui/numentry.c"
 #include "../src/ui/textedit.c"
 #include "../src/services/qlog/qlogfmt.c"
 #include "../src/radio/bandplan.c"

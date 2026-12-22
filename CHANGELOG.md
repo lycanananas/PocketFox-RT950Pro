@@ -84,6 +84,9 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   and SUBMODE, comment "entered by hand") and the Workbench list show the mode. HIL test `log_add`.
 
 ### Changed
+- Typing a frequency on the keypad works the same on the HF receiver, CW and FM screens (one implementation). A
+  Custom frequency typed in the menu outside 1800-30000 kHz is refused, as the console refuses it (it was moved to
+  the nearest edge).
 - Frequencies are written as text by one function (`core/freq.c`) on every screen, in FM and in the console.
 - FM: the VFO and memory rules are in one place (`apps/fm/fmvfo.c`), used by the screen and the console alike.
   The console's `fm a|b <hz>` now also forgets the memory left with V/M (so * no longer offers to overwrite it), and

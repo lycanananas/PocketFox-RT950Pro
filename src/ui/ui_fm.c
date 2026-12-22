@@ -12,7 +12,8 @@ static int8_t fm_store = -1;         /* storing the selected VFO: the slot chose
 static bool fm_naming;
 static char fm_name[FMMEM_NAME + 1];
 static tedit_t fm_te UI_RAM2;
-static char fm_entry[8];             /* digits typed */
+static numentry_t fm_ne; /* MHz typed (numentry.h): 10 m 2 digits before the point, 2 m / 70 cm 3 */
+#define FM_DIGITS 7
 
 static fm_vfo_cfg_t *fm_sel(void) { return &cfg.fm.vfo[cfg.fm.active & 1]; }
 
@@ -166,12 +167,12 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
          tx ? "TX" : s->heard == v ? "RX" : stn[c->state % FMV_STATES]);
     /* big (rows r0+1, r0+2): a memory's name, or the receive frequency */
     char f[24];
-    if (is_sel && fm_entry[0]) {
-        snprintf(f, sizeof f, "%s_", fm_entry);
+    if (is_sel && fm_ne.on) {
+        snprintf(f, sizeof f, "%s_", fm_ne.d);
     } else {
         snprintf(f, sizeof f, "%s", name[0] ? name : fq);
     }
-    uint16_t fg = tx ? C_LRED : c->state == FMV_OFF || !is_sel ? C_GRAY : fm_entry[0] ? C_YELLOW : C_WHITE;
+    uint16_t fg = tx ? C_LRED : c->state == FMV_OFF || !is_sel ? C_GRAY : fm_ne.on ? C_YELLOW : C_WHITE;
     char key[40];
     snprintf(key, sizeof key, "%s%x", f, fg);
     if (all || strcmp(key, drawn[v]) || !rc[r0 + 1].valid) {
@@ -287,7 +288,7 @@ void ui_fm_screen(void)
         CHIPS(ch_fm_name1, ch_fm_name2);
     } else if (fm_store >= 0) {
         CHIPS(ch_fm_store1, ch_fm_store2);
-    } else if (fm_entry[0]) {
+    } else if (fm_ne.on) {
         CHIPS(ch_fm_entry1, ch_fm_entry2);
     } else {
         CHIPS(ch_fm1, ch_fm2);
@@ -297,10 +298,10 @@ void ui_fm_screen(void)
 /* the digits typed as MHz: 10 m two digits before the point (2...), 2 m / 70 cm three */
 static uint32_t fm_entry_hz(void)
 {
-    int mhz_digits = fm_entry[0] == '2' ? 2 : 3;
+    int mhz_digits = fm_ne.d[0] == '2' ? 2 : 3;
     uint32_t hz = 0;
     for (int k = 0; k < mhz_digits + 5; k++) {
-        char ch = k < (int)strlen(fm_entry) ? fm_entry[k] : '0';
+        char ch = k < ne_len(&fm_ne) ? fm_ne.d[k] : '0';
         hz = hz * 10u + (uint32_t)(ch - '0');
     }
     return hz * 10u; /* 5 decimals: 10 Hz */
@@ -309,7 +310,6 @@ static uint32_t fm_entry_hz(void)
 void ui_fm_key(const key_ev_t *e)
 {
     int v = cfg.fm.active & 1;
-    size_t n = strlen(fm_entry);
     if (fm_del_ask) {
         if (e->key == K_MENU) {
             const char *why = fmvfo_mem(v) >= 0 ? fmvfo_delete(v, fmvfo_mem(v)) : "Memory write failed";
@@ -350,8 +350,7 @@ void ui_fm_key(const key_ev_t *e)
         }
         return;
     }
-    int want = fm_entry[0] == '2' ? 6 : 7; /* MHz digits + 4: complete at 100 Hz */
-    if (n == 0 && e->key == K_0) {         /* no frequency starts with 0: VFO B's band */
+    if (!fm_ne.on && e->key == K_0) { /* no frequency starts with 0: VFO B's band */
         int nb = fmvfo_band_swap(v);
         if (nb < 0) {
             toast("VFO A: 2m only");
@@ -363,28 +362,18 @@ void ui_fm_key(const key_ev_t *e)
         }
         return;
     }
-    if (e->key <= K_9) { /* K_0 is 0 */
-        fm_entry[n] = (char)('0' + (e->key - K_0));
-        fm_entry[++n] = 0;
-        want = fm_entry[0] == '2' ? 6 : 7;
-        if ((int)n < want) {
-            return;
+    ne_result_t ne = ne_key(&fm_ne, e->key, FM_DIGITS);
+    bool full = ne == NE_TYPED && e->key <= K_9 && ne_len(&fm_ne) >= (fm_ne.d[0] == '2' ? 6 : 7); /* to 100 Hz */
+    if (ne == NE_DONE || full) {
+        const char *why = fmvfo_set_hz(v, fm_entry_hz());
+        ne_close(&fm_ne);
+        if (why) {
+            toast(why);
+        } else {
+            fm_touch();
         }
     }
-    if (n) {
-        if (e->key == K_MENU || e->key <= K_9) {
-            const char *why = fmvfo_set_hz(v, fm_entry_hz());
-            if (why) {
-                toast(why);
-            } else {
-                fm_touch();
-            }
-            fm_entry[0] = 0;
-        } else if (e->key == K_STAR) {
-            fm_entry[n - 1] = 0; /* delete the last digit, as in every text field */
-        } else if (e->key == K_BACK) {
-            fm_entry[0] = 0;
-        }
+    if (ne != NE_NOT_MINE) {
         return;
     }
     int d = e->key == K_KNOB ? e->value : e->key == K_UP ? 1 : e->key == K_DOWN ? -1 : 0;
@@ -436,7 +425,7 @@ void ui_fm_reset(void)
     fm_store = -1;
     fm_naming = false;
     fm_del_ask = false;
-    fm_entry[0] = 0;
+    ne_close(&fm_ne);
 }
 
-bool ui_fm_typing(void) { return fm_store >= 0 || fm_del_ask || fm_entry[0]; }
+bool ui_fm_typing(void) { return fm_store >= 0 || fm_del_ask || fm_ne.on; }

@@ -1048,14 +1048,9 @@ static void edit_key(const key_ev_t *e)
                 if (shown_band() == BAND_QRG + c || !radio_set_custom(c, 0, false)) {
                     toast("In use: choose another first");
                 }
+            } else if (!radio_set_custom(c, (uint32_t)khz * 1000u, false)) {
+                toast("1800-30000 kHz"); /* as the console's `set custom`: refused, not moved to the edge */
             } else {
-                if (khz < QRG_MIN_HZ / 1000u) {
-                    khz = QRG_MIN_HZ / 1000u;
-                }
-                if (khz > QRG_MAX_HZ / 1000u) {
-                    khz = QRG_MAX_HZ / 1000u;
-                }
-                radio_set_custom(c, (uint32_t)khz * 1000u, false);
                 menu_band = BAND_QRG + c; /* the frequency just typed: the one chosen, from leaving the menu */
             }
         }

@@ -19,6 +19,7 @@
 #include "fmmem.h"
 #include "fmvfo.h"
 #include "freq.h"
+#include "numentry.h"
 #include "bandplan.h"
 #include "lcd.h"
 #include "logo.h"
