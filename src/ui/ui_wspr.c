@@ -121,3 +121,19 @@ void ui_wspr_key(const key_ev_t *e)
     }
 }
 
+
+/* ---- what ui.c does for WSPR (ui_app_t) ---- */
+static const help_t help_wspr[] = {{"ABC *", "band up / down"}, {"BACK", "Home"}};
+
+static uint32_t wspr_hz(void) { return band_dial(cfg.band); }
+
+static void wspr_title(char *t, size_t n)
+{
+    char f[14];
+    snprintf(t, n, "WSPR %6s", freq_mhz(band_dial(cfg.band), 3, f, sizeof f)); /* the frequency says the band */
+}
+
+static void wspr_idle(int r) { row(r, " Receive only  A/B/C band", C_GRAY, C_DGRAY); }
+
+const ui_app_t ui_wspr = {.screen = SC_WSPR, .name = "WSPR", .help = HELP(help_wspr), .menu = ML_MAIN,
+                          .log_mode = QLOG_FT8, .hz = wspr_hz, .title = wspr_title, .idle = wspr_idle};

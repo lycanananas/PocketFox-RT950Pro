@@ -429,3 +429,60 @@ void ui_fm_reset(void)
 }
 
 bool ui_fm_typing(void) { return fm_store >= 0 || fm_del_ask || fm_ne.on; }
+
+/* ---- what ui.c does for FM (ui_app_t) ---- */
+static const help_t help_fm[] = {
+    {"PTT", "talk"},           {"knob", "tune / memory"},       {"LT RT", "VFO on / mute / off"},
+    {"ABC", "VFO A / B"},      {"1-9", "MHz, then kHz"},        {"0", "VFO B: 10m / 70cm"},
+    {"V/M", "memory / VFO"},   {"*", "store; memory: delete"}, {"OK", "FM settings"},
+};
+
+static uint32_t fm_hz(void) { return fm_sel()->hz; }
+
+static void fm_title(char *t, size_t n)
+{
+    char f[14];
+    snprintf(t, n, "FM %c %s", 'A' + (cfg.fm.active & 1), freq_mhz(fm_sel()->hz, 4, f, sizeof f)); /* 13 columns */
+}
+
+/* row 17 is FM's own: talking, or which VFO PTT talks on */
+static bool fm_txbar(int r)
+{
+    fm_stat_t f = fm_stat();
+    if (f.tx) {
+        char fq[14];
+        rowf(r, C_WHITE, C_RED, " TX %s  %lus  release PTT", freq_mhz(f.tx_hz, 4, fq, sizeof fq),
+             (unsigned long)(f.tx_ms / 1000u));
+    } else {
+        rowf(r, C_GRAY, C_DGRAY, " PTT talks on VFO %c", 'A' + (cfg.fm.active & 1));
+    }
+    return true;
+}
+
+/* PTT talks on the selected VFO (from any screen), side key 1 held opens the squelch (monitor), side key 2 sets the
+ * squelch (Settings > FM, on Squelch) */
+static bool fm_side(const key_ev_t *e)
+{
+    if (e->key == K_SIDE2) {
+        if (e->kind == KE_PRESS && scr != SC_MENU) {
+            quick_menu(0); /* on Squelch */
+        }
+        return true;
+    }
+    if (e->key != K_PTT && e->key != K_SIDE1) {
+        return false;
+    }
+    if (e->kind == KE_PRESS || e->kind == KE_RELEASE) {
+        bool down = e->kind == KE_PRESS;
+        if (e->key == K_PTT) {
+            fm_ptt_key(down);
+        } else {
+            fm_monitor(down);
+        }
+    }
+    return true;
+}
+
+const ui_app_t ui_fm = {.screen = SC_FM, .name = "FM", .help = HELP(help_fm), .menu = ML_FM, .log_mode = QLOG_FM,
+                        .side_help = "monitor / squelch", .hz = fm_hz, .title = fm_title, .txbar = fm_txbar,
+                        .side = fm_side};

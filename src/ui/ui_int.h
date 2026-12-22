@@ -92,6 +92,34 @@ typedef enum {
     MI_FM, MI_FMSQL, MI_FMSHIFT, MI_FMTTX, MI_FMTRX, MI_FMWIDE, MI_FMSTEP, MI_FMMIC, MI_CWTOT, MI_FMTOT, MI_COUNT
 } menu_item_t;
 
+/* The menu's levels (ui.c) */
+typedef enum { ML_MAIN = 0, ML_CUSTOM, ML_FT8, ML_CW, ML_GEN, ML_ADV, ML_FM, ML_COUNT } menu_level_t;
+
+/* A line of the help screen */
+typedef struct {
+    const char *key, *what;
+} help_t;
+#define HELP(a) a, (uint8_t)(sizeof a / sizeof a[0])
+
+/* What ui.c draws and does for a mode app without naming it: one per app (ui_ftx in ui.c, ui_wspr.c, ui_fm.c,
+ * ui_hfrx.c), found by ui_app(app_id). */
+typedef struct {
+    screen_t screen;                  /* its screen: Home opens it */
+    const char *name;                 /* the help's title */
+    const help_t *help;               /* its screen's keys */
+    uint8_t nhelp;
+    uint8_t menu;                     /* menu_level_t of its settings (OK long); ML_MAIN: all of them */
+    uint8_t log_mode;                 /* QLOG_*: a QSO added by hand starts with it */
+    const char *side_help;            /* "Side1/2" in the help; NULL: the common text */
+    uint32_t (*hz)(void);             /* its frequency (Home tile, a QSO added by hand) */
+    void (*title)(char *t, size_t n); /* the header's text */
+    bool (*txbar)(int r);             /* row 17 drawn by the app before the common TX states; false: not drawn */
+    void (*idle)(int r);              /* row 17 when nothing goes out */
+    bool (*side)(const key_ev_t *e);  /* side keys and PTT before the common ones; true: handled */
+} ui_app_t;
+const ui_app_t *ui_app(int id); /* app_id_t; NULL: a tool, or none */
+extern const ui_app_t ui_ft8, ui_ft4, ui_wspr, ui_hfrx, ui_cw, ui_fm;
+
 /* ui.c's drawing and screen helpers */
 #define CHIPS(a, b) chips2(a, (int)(sizeof a / sizeof a[0]), b, (int)(sizeof b / sizeof b[0]))
 void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, int segn, uint16_t segfg);
@@ -122,10 +150,11 @@ void ui_fm_reset(void);
 bool ui_fm_typing(void);
 void ui_fm_item_value(int i, char *b, size_t n); /* the FM settings in the menu */
 void ui_fm_item_change(int i, int d);
+void ui_cw_item_value(int i, char *b, size_t n); /* the CW settings in the menu */
+void ui_cw_item_change(int i, int d);
 void ui_hfrx_screen(void); /* the HF receiver's and the CW app's */
 void ui_hfrx_key(const key_ev_t *e);
 void ui_hfrx_reset(void);
 bool ui_hfrx_typing(void);
-bool ui_hf_app(void); /* the HF receiver or CW runs (the radio's HF receiver mode) */
 
 #endif

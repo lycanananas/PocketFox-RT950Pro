@@ -13,8 +13,6 @@ static const chip_t ch_hf_entry2[] = {{"0-9", "kHz, 150-30000"}, {"BACK", "Cance
 static const chip_t ch_cw1[] = {{"knob", "Tune"}, {"LR", "Step"}, {"UD", "RIT"}, {"*", "Zero"}};
 static const chip_t ch_cw2[] = {{"OK", "Setup"}, {"#", "Help"}, {"BACK", "Home"}};
 
-bool ui_hf_app(void) { return apps_running() == APP_HFRX || apps_running() == APP_CW; }
-
 static void cw_message(int n)
 {
     static const char *const fmt[4] = {"CQ CQ DE %s %s K", "%s", "TU 5NN", "TU 73 <SK>"};
@@ -331,3 +329,113 @@ void ui_hfrx_key(const key_ev_t *e)
 
 void ui_hfrx_reset(void) { ne_close(&hf_ne); }
 bool ui_hfrx_typing(void) { return hf_ne.on; }
+
+/* ---- the CW settings in the menu ---- */
+/* CW pitch (50 Hz steps, 400-800) or filter (cycles); the CW receiver retunes at once. */
+static void cw_rx_change(bool pitch, int d)
+{
+    if (pitch) {
+        int p = cw_pitch_hz() + d * 50;
+        p = p < CW_PITCH_MIN ? CW_PITCH_MIN : p > CW_PITCH_MAX ? CW_PITCH_MAX : p;
+        cfg.cw_pitch10 = (uint8_t)(p / 10);
+    } else {
+        cfg.cw_filter = (uint8_t)(((cfg.cw_filter < CWF_TYPES ? cfg.cw_filter : 0) + CWF_TYPES + d) % CWF_TYPES);
+    }
+    radio_cw_rx_changed();
+}
+
+void ui_cw_item_value(int i, char *b, size_t n)
+{
+    int wpm, weight;
+    bool busy;
+    const char *e;
+    switch (i) {
+    case MI_CWPITCH:
+        snprintf(b, n, "%d Hz", cw_pitch_hz());
+        break;
+    case MI_CWFILT:
+        snprintf(b, n, "%s", cw_filter_names[cfg.cw_filter < CWF_TYPES ? cfg.cw_filter : 0]);
+        break;
+    default: /* MI_CWWPM, MI_CWWEIGHT */
+        cwtx_get(&wpm, &weight, &busy, &e);
+        snprintf(b, n, i == MI_CWWPM ? "%d WPM" : "%d %%", i == MI_CWWPM ? wpm : weight);
+        break;
+    }
+}
+
+void ui_cw_item_change(int i, int d)
+{
+    int wpm, weight;
+    bool busy;
+    const char *e;
+    if (i == MI_CWPITCH || i == MI_CWFILT) {
+        cw_rx_change(i == MI_CWPITCH, d);
+        return;
+    }
+    cwtx_get(&wpm, &weight, &busy, &e);
+    if (i == MI_CWWPM) {
+        cwtx_speed(wpm + d, 0);
+    } else {
+        cwtx_speed(0, weight + 5 * d);
+    }
+}
+
+/* ---- what ui.c does for the HF receiver and CW (ui_app_t) ---- */
+static const help_t help_hf[] = {
+    {"knob", "tune (UP DN too)"}, {"LT RT", "step"},           {"OK", "AM / USB / LSB"},
+    {"ABC *", "band up / down"},  {"0-9", "kHz, OK: go there"}, {"BACK", "Home"},
+};
+static const help_t help_cw[] = {
+    {"knob", "tune"},           {"LT RT", "step"},           {"UP DN", "RIT"},
+    {"*", "zero on a signal"},  {"OK", "CW settings"},       {"1-4", "send a message"},
+    {"5", "clear the text"},    {"0 0-9", "kHz, OK: go there"}, {"ABC", "next ham band"},
+};
+
+static uint32_t hf_hz(void) { return radio_hfrx_get().hz; }
+
+static void hf_title(char *t, size_t n)
+{
+    hfrx_t h = radio_hfrx_get();
+    char k[12];
+    hfrx_format_khz(h.hz, k, sizeof k);
+    snprintf(t, n, "%s %s", k, hfrx_mode_name(h.mode));
+}
+
+static void hf_idle(int r)
+{
+    radio_status_t rs = radio_status();
+    if (rs.err && radio_hfrx_err()) {
+        rowf(r, C_LRED, C_DGRAY, " %s", rs.err);
+    } else {
+        row(r, " Receive only", C_GRAY, C_DGRAY);
+    }
+}
+
+static void cw_idle(int r)
+{
+    radio_status_t rs = radio_status();
+    if (rs.err) {
+        rowf(r, C_LRED, C_DGRAY, " %s", rs.err);
+    } else {
+        row(r, " 1 CQ  2 Call  3 5NN  4 73", C_GRAY, C_DGRAY);
+    }
+}
+
+/* side key 2 does nothing here (no CQ slot) */
+static bool hf_side(const key_ev_t *e) { return e->key == K_SIDE2; }
+
+/* side key 1 held: calibrate the receiver */
+static bool cw_side(const key_ev_t *e)
+{
+    if (e->key == K_SIDE1 && e->kind == KE_LONG) {
+        radio_cw_calibrate();
+        toast("Calibrating the receiver");
+        return true;
+    }
+    return e->key == K_SIDE2;
+}
+
+const ui_app_t ui_hfrx = {.screen = SC_HFRX, .name = "HF receiver", .help = HELP(help_hf), .menu = ML_MAIN,
+                          .log_mode = QLOG_SSB, .hz = hf_hz, .title = hf_title, .idle = hf_idle, .side = hf_side};
+const ui_app_t ui_cw = {.screen = SC_HFRX, .name = "CW", .help = HELP(help_cw), .menu = ML_CW, .log_mode = QLOG_CW,
+                        .hz = hf_hz, .title = hf_title, .idle = cw_idle, .side = cw_side};
