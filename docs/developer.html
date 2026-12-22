@@ -124,7 +124,7 @@ answers <code>ERR</code> with the values it takes.</p>
 <code>D023I</code> (inverted). Frequencies and shifts in Hz.</p>
 <table>
   <tr><th>Command</th><th>Does</th></tr>
-  <tr><td><code>fm</code></td><td>State: both VFOs, squelch, mic, TX</td></tr>
+  <tr><td><code>fm</code></td><td>State: both VFOs (<code>dbm</code>, <code>open</code>, <code>ant</code>; <code>weak 1</code>: 2 m + 10 m, the VFO not selected hears through the relay, ~30 dB lower), squelch, mic, TX</td></tr>
   <tr><td><code>fm a|b &lt;Hz&gt;</code></td><td>A VFO's frequency (VFO A 2 m, VFO B 70 cm or 10 m). Every <code>fm a|b ...</code> also selects that VFO</td></tr>
   <tr><td><code>fm a|b active|mute|off</code></td><td>The VFO's state: heard, muted, or off</td></tr>
   <tr><td><code>fm a|b shift &lt;Hz&gt;</code></td><td>Repeater shift (negative below; 0 simplex)</td></tr>

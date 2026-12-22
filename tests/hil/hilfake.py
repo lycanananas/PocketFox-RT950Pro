@@ -30,7 +30,7 @@ MODE_APPS = {"FT8": "rx", "FT4": "rx", "CW": "hf", "HF_receiver": "hf", "FM": "f
 # tests the fake does not model: --dry lists them as SKIP with the reason
 DRY_SKIP = {
     **{n: "FM: VFOs, memories and the FM signal not in the fake" for n in (
-        "fm_keys", "fm_mem", "rx_fm_10m", "rx_fm_2m", "rx_fm_70cm", "tx_fm_10m", "tx_fm_shift_10m", "tx_fm_2m",
+        "fm_keys", "fm_mem", "rx_fm_10m", "rx_fm_dual_10m", "rx_fm_2m", "rx_fm_70cm", "tx_fm_10m", "tx_fm_shift_10m", "tx_fm_2m",
         "tx_fm_70cm")},
     "quick_menu": "the apps' settings menus not in the fake",
     "workbench_cmds": "the Workbench's console commands (get keys, log edit, fm step) not in the fake",
@@ -343,7 +343,7 @@ class FakeConsole:
             for x in rep:
                 if x and not (x.isdigit() and 2 <= len(x) <= 3 and "1" <= x[0] <= "5"):
                     _err("ERR report: RST (599) or RS (59)")
-            return [f"log added no. {self._hand_add(a[2], rep[0], rep[1], a[4], mode, (a[7:8] or [''])[0])}"]
+            return [f"log added no. {self._hand_add(a[2].upper(), rep[0], rep[1], a[4], mode, (a[7:8] or [''])[0])}"]
         if len(a) > 1 and a[1] == "adif":
             hand = [f"<CALL:{len(h[1])}>{h[1]} <MODE:{len(h[5])}>{h[5]} <BAND:3>40m <RST_SENT:{len(h[2])}>{h[2]} "
                     f"<RST_RCVD:{len(h[3])}>{h[3]} <COMMENT:40>PocketFox-RT950Pro no. {h[0]}, entered by hand <EOR>"

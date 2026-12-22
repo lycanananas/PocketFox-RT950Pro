@@ -5,7 +5,7 @@
 
 <p align="center"><img src="docs/img/logo.png" alt="PocketFox logo" width="128"></p>
 
-A stand-alone firmware for the RT-950 Pro handheld: FT8 and FT4, CW, FM, a WSPR receiver and an HF receiver, with
+A stand-alone firmware for the RT-950 Pro handheld: FT8 and FT4, CW, FM and an HF receiver, with
 a QSO log. It works without a computer: the radio receives, decodes, shows the band and holds QSOs on its own
 display, from its own keys. The apps start from a Home screen of tiles.
 
@@ -43,8 +43,8 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
 - **Long callsigns** (`PJ4/SP9ABC`, `SP9ABC/MM`): sent in full or hashed the way the FT8 protocol defines.
 - **Tune signal**: a steady carrier for up to 30 s (menu *Tune signal*); any key stops it.
 - **FT4** on the same bands (key `2` on Home), **CW** (keyer, paddle, messages, decoder, RIT, 160-10 m receive),
-  **FM** (two VFOs, 2 m / 70 cm / 10 m, CTCSS and DCS, repeater shift, 16 memories per band), **WSPR** receive
-  (beta, no transmit), **HF receiver** (AM, USB, LSB, 150 kHz to 30 MHz).
+  **FM** (two VFOs receiving together: 2 m + 70 cm, or 2 m + 10 m with the other VFO weaker; CTCSS and DCS,
+  repeater shift, 16 memories per band), **HF receiver** (AM, USB, LSB, 150 kHz to 30 MHz).
 - **Battery** voltage in the top line (or percent, menu *General, Battery*), on the Status screen too.
 - **QSO log** in the MCU's internal flash, about 480 QSOs in a ring. Each entry has the date and time once the clock
   has a date (from the GPS, the Workbench, the console or the Clock screen); otherwise the time is marked unknown and

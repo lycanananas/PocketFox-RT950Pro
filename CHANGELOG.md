@@ -142,6 +142,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - FM with B on 10 m: both VFOs receive. The antenna relay goes with the selected VFO (A/B moves it); the other VFO
   hears through the relay about 30 dB weaker (measured: 2 m -79 dBm on its own, -108 dBm with the relay on 10 m) and
   says "weak". Before, the other VFO had no antenna at all. `fm` prints `weak 0|1`; the paths `hf-vhf` / `vhf-hf`.
+  HIL test `rx_fm_dual_10m`.
 - The RF relay may switch 60 times a minute (was 10): FM's A/B with B on 10 m ran out of it.
 - FM: the chips show "LR Mute/Off" (the selected VFO Active, Muted or Off) in place of "knob Tune".
 - Home: WSPR is gone from the grid while it is off (its place 3 is empty; it said "later").

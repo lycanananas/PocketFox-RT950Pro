@@ -1152,7 +1152,7 @@ def fm_status(c):
         w = line.split()
         if len(w) > 2 and w[0] == "fm" and w[1] in ("a", "b"):
             d = {"hz": int(w[2])}
-            for k in ("shift", "txtone", "rxtone", "power", "step", "squelch", "mem", "dbm", "noise", "open", "ant"):
+            for k in ("shift", "txtone", "rxtone", "power", "step", "squelch", "mem", "dbm", "noise", "open", "ant", "weak"):
                 if k in w:
                     d[k] = w[w.index(k) + 1]
             d["wide"] = "wide" in w
@@ -1231,6 +1231,41 @@ def rx_fm_10m(c, r):
     """FM receive on 10 m: VFO B 29.600 MHz (the BK4829 through the relay), squelch 3."""
     with fm_kept(c):
         fm_rx_at(c, r, "b", 29_600_000)
+
+
+@test("radio", "hackrf")
+def rx_fm_dual_10m(c, r):
+    """FM 2 m + 10 m: A 145.500 MHz and B 29.600 MHz both active. The relay goes with the selected VFO: a HackRF
+    carrier on the selected VFO's band is heard in full, the other VFO is marked weak and hears its band's carrier
+    much lower (the relay's leak, ~29 dB on the bench, 2026-12-22). RX only."""
+    with fm_kept(c):
+        c.cmd("fm a 145500000")
+        c.cmd("fm b 29600000")
+        c.cmd("fm a active")
+        c.cmd("fm b active")
+        res = {}
+        for sel in ("a", "b"):
+            c.cmd(f"fm {sel}")
+            time.sleep(1.5)
+            for v, f in (("a", 145_500_000), ("b", 29_600_000)):
+                h = RF.carrier(f, amp=40, vga=20)
+                try:
+                    time.sleep(2.0)
+                    st = fm_status(c)
+                finally:
+                    h.stop()
+                time.sleep(0.5)
+                res[f"sel {sel}, {v}"] = {"dbm": int(st[v]["dbm"]), "ant": st[v].get("ant"),
+                                          "weak": st[v].get("weak")}
+        r["res"] = res
+    full_a, full_b = res["sel a, a"], res["sel b, b"]
+    leak_a, leak_b = res["sel b, a"], res["sel a, b"]
+    assert full_a["weak"] == "0" and full_b["weak"] == "0", f"the selected VFO marked weak: {res}"
+    assert leak_a["weak"] == "1" and leak_b["weak"] == "1", f"the other VFO not marked weak: {res}"
+    assert all(x["ant"] == "1" for x in res.values()), f"a VFO without a path: {res}"
+    assert full_a["dbm"] > -95 and full_b["dbm"] > -95, f"the selected VFO not heard in full: {res}"
+    assert full_a["dbm"] - leak_a["dbm"] > 15 and full_b["dbm"] - leak_b["dbm"] > 15, f"no relay difference: {res}"
+    r["cell"] = f"2 m {full_a['dbm']}/{leak_a['dbm']}, 10 m {full_b['dbm']}/{leak_b['dbm']} dBm"
 
 
 @test("radio", "hackrf")
@@ -2555,7 +2590,7 @@ TX_COLS = ("FT8", "FT4", "CW", "FM", "Tune")
 RX_ROWS = [
     ("40 m (RX only, Si4732)", [("F", ["rx_ft8_40m"]), ("F", ["rx_ft4_40m"]), ("F", ["rx_cw_40m"]), ("F", ["rx_hf_40m"]), "-"]),
     ("10 m (Si4732)", [("Q", ["rx_ft8_10m"]), ("F", ["rx_ft4_10m"]),
-                       ("Q", ["rx_cw_10m", "rx_cw_decode_10m"]), ("F", ["rx_hf_10m", "hf_cw_keys"]), ("Q", ["rx_fm_10m"])]),
+                       ("Q", ["rx_cw_10m", "rx_cw_decode_10m"]), ("F", ["rx_hf_10m", "hf_cw_keys"]), ("Q", ["rx_fm_10m", "rx_fm_dual_10m"])]),
     ("2 m (BK4829)", [("Q", ["rx_ft8_2m"]), ("F", ["rx_ft4_2m"]), ("Q", ["rx_cw_2m"]), "-",
                       ("Q", ["rx_fm_2m"])]),
     ("70 cm (BK4829)", [("F", ["rx_ft8_70cm"]), ("F", ["rx_ft4_70cm"]),

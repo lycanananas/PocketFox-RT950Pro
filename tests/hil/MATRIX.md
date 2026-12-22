@@ -21,7 +21,8 @@ VFO B); on 2 m and 70 cm the BK4829. Transmit is always the BK4829 and the PA.
 | 2 m (BK4829) | Q | F | Q | - | Q |
 | 70 cm (BK4829) | F | F | F | - | F |
 
-\* FM on 10 m: the BK4829, VFO B.
+\* FM on 10 m: the BK4829, VFO B. Also 2 m + 10 m together (`rx_fm_dual_10m`): the selected VFO hears in full,
+the other one is marked weak and hears ~29 dB lower (the relay goes with the selected VFO).
 
 | Mode | What a cell checks |
 |---|---|
@@ -47,7 +48,7 @@ back afterwards.
 | 2 m | Q | F | Q | Q (CTCSS + DCS) | Q  |
 | 70 cm | F | F  | F | F | F  |
 
-WSPR is off (2026-12-22: grey tile, not in the matrix); its four receive tests stay and report SKIP.
+WSPR is off (2026-12-22: not on Home, not in the matrix); its four receive tests stay and report SKIP.
 
 | Mode | What a cell checks |
 |---|---|
