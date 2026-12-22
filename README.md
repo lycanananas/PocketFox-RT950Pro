@@ -63,7 +63,7 @@ The screens come from the firmware's own drawing code, run on a PC (`sim/build.s
 - **Debug console** on the programming cable (115200 8N1). Type `help` for the command list, `get` for all settings.
 
 **Status: beta.** See [CHANGELOG.md](CHANGELOG.md) for the version and what changed. Builds carry the git commit in
-their version (`0.9.6-1a2b3c4`, `-dirty` with uncommitted changes). RX, TX, calibration and full QSOs in both directions are tested against an SDR transceiver and an
+their version (`1.0.0-rc1-1a2b3c4`, `-dirty` with uncommitted changes). RX, TX, calibration and full QSOs in both directions are tested against an SDR transceiver and an
 independent reference decoder.
 
 ## Measured on the bench
@@ -101,7 +101,7 @@ about 96 % of the stations are decoded in the slot after our CQ, against about 9
 it; the weakest ones still lose a little more there (85 % against 95 %).
 
 **Does it work on 2 m and 70 cm?**
-Yes, from 0.9.6. On HF the Si4732 receives FT8 (single sideband). It does not tune 2 m or 70 cm, so there the
+Yes, from 1.0.0-rc1. On HF the Si4732 receives FT8 (single sideband). It does not tune 2 m or 70 cm, so there the
 radio's BK4829 chips receive and transmit. They receive both sidebands, so the band noise counts twice (about 3 dB
 worse than a single-sideband receiver). The transmitter's harmonics were measured 60-73 dB down
 (agent-docs/vhf-uhf-tx-spectrum.md).

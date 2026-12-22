@@ -12,7 +12,7 @@
 #define FMVFO_NAME_CHARS " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/." /* a memory's name: these only */
 
 bool fmvfo_hz_ok(int v, uint32_t hz); /* A: 2 m; B: 70 cm or 10 m */
-const char *fmvfo_range(int v);       /* "VFO A: 136-174 MHz" ... (the error when not ok) */
+const char *fmvfo_range(int v);       /* "VFO A: 2m only", "VFO B: 10m and 70cm only" (the error) */
 /* A new frequency (VFO mode, the band plan's repeater offset); NULL, or why not (cfg unchanged) */
 const char *fmvfo_set_hz(int v, uint32_t hz);
 void fmvfo_tune(int v, int d);       /* knob: VFO mode a step (round the band), memory mode the next memory */

@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 out=${1:-docs/img/screens}
 mkdir -p build-sim/gen "$out" "$out/frames"
-base=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+base=$(tools/version.sh)
 # the pictures go into the docs: the plain version, no commit
 printf '#define FW_VERSION_BASE "%s"\n#define FW_VERSION "%s"\n' "$base" "$base" > build-sim/gen/version.h
 gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Isim/freertos -Ibuild-sim/gen -Isrc/apps/ftx -Isrc/apps/wspr -Isrc/apps/cw -Isrc/apps/fm -Isrc/apps/hfrx -Isrc/services/console -Isrc/services/qlog -Isrc/core -Isrc/drivers -Isrc/memtool -Isrc/platform -Isrc/radio -Isrc/ui -Isim sim/sim.c src/drivers/font8x16.c src/ui/logo.c -o build-sim/uisim -lm

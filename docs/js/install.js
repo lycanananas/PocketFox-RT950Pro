@@ -69,30 +69,31 @@ async function backup(id) {
 $('bk-cal').onclick = () => backup('bk-cal');
 $('bk-all').onclick = () => backup('bk-all');
 
-// ---- firmware: the release this site belongs to, or a local file ----
-let release = null; // release.json, when this site is a release
-let releaseFw = null; // its firmware, downloaded and checked once
+// ---- firmware: a release this site offers (release.json: stable, rc), or a local file ----
+let releases = {}; // release.json: { stable, rc }, each { version, date, url, firmware, memtool }
+const releaseFw = {}; // their firmware, downloaded and checked once
 
-async function useRelease() {
+async function useRelease(which) {
+  const rel = releases[which];
   firmware = null;
   canFlash();
   try {
-    if (!releaseFw) {
-      $('fwcheck').textContent = `Downloading ${release.version}...`;
-      const r = await fetch(release.firmware.file, { cache: 'no-cache' });
+    if (!releaseFw[which]) {
+      $('fwcheck').textContent = `Downloading ${rel.version}...`;
+      const r = await fetch(rel.firmware.file, { cache: 'no-cache' });
       if (!r.ok) throw new Error(`download failed (${r.status})`);
       const bytes = new Uint8Array(await r.arrayBuffer());
-      if (release.firmware.sha256 && (await sha256hex(bytes)) !== release.firmware.sha256) {
+      if (rel.firmware.sha256 && (await sha256hex(bytes)) !== rel.firmware.sha256) {
         throw new Error('the downloaded file does not match its checksum');
       }
-      releaseFw = PocketFox.firmwareImage(release.firmware.file, bytes);
+      releaseFw[which] = PocketFox.firmwareImage(rel.firmware.file, bytes);
     }
-    if (!$('src-rel').checked) return;
-    firmware = releaseFw;
-    $('fwcheck').textContent = `${release.version}: ${(firmware.length / 1024).toFixed(0)} KB, checksum OK.`;
+    if (!$(which === 'rc' ? 'src-rc' : 'src-rel').checked) return;
+    firmware = releaseFw[which];
+    $('fwcheck').textContent = `${rel.version}: ${(firmware.length / 1024).toFixed(0)} KB, checksum OK.`;
     ssbNote();
   } catch (e) {
-    $('fwcheck').textContent = `${release.version}: ${e.message}`;
+    $('fwcheck').textContent = `${rel.version}: ${e.message}`;
   }
   canFlash();
 }
@@ -113,17 +114,32 @@ async function useFile() {
   canFlash();
 }
 
-$('src-rel').onchange = useRelease;
+$('src-rel').onchange = () => useRelease('stable');
+$('src-rc').onchange = () => useRelease('rc');
 $('src-file').onchange = useFile;
 $('fwfile').onchange = () => { $('src-file').checked = true; useFile(); };
 
+const RELEASES_URL = 'https://github.com/lycanananas/PocketFox-RT950Pro/releases';
 window.PocketFoxRelease.then((rel) => {
-  if (rel && rel.firmware && rel.firmware.file) {
-    release = rel;
-    $('relname').textContent = rel.version + (rel.date ? ` (${rel.date})` : '');
-    $('relnotes').href = rel.url || 'https://github.com/lycanananas/PocketFox-RT950Pro/releases';
-    $('src-rel-row').hidden = false;
-    useRelease();
+  releases = pfReleases(rel);
+  const show = (key, row, name, notes) => {
+    const r = releases[key];
+    if (!r) return false;
+    $(name).textContent = r.version + (r.date ? ` (${r.date})` : '');
+    $(notes).href = r.url || RELEASES_URL;
+    $(row).hidden = false;
+    return true;
+  };
+  const st = show('stable', 'src-rel-row', 'relname', 'relnotes');
+  const rc = show('rc', 'src-rc-row', 'rcname', 'rcnotes');
+  const mt = memtoolRelease();
+  $('mtname').textContent = mt ? mt.version : 'none: choose a memory tool file in step 2';
+  if (st) {
+    $('src-rel').checked = true;
+    useRelease('stable');
+  } else if (rc) {
+    $('src-rc').checked = true;
+    useRelease('rc');
   } else {
     $('src-file').checked = true;
     $('norel').hidden = false;
@@ -214,6 +230,8 @@ $('flash').onclick = async () => {
 // ---- back to the original firmware: the memory tool sets 96 KB of RAM (src/memtool/memtool.c, src/platform/memsetup.h) ----
 const MEMTOOL_MARK = 'PocketFox memory tool';
 const isMemtool = (img) => PocketFox.findText(img, MEMTOOL_MARK) >= 0;
+// the memory tool from the newest release offered: the release candidate's, else the stable one's
+const memtoolRelease = () => [releases.rc, releases.stable].find((r) => r && r.memtool) || null;
 
 // After the memory tool was installed: ask it until it reports 96 KB (it restarts once while switching).
 async function memtoolWatch(log) {
@@ -241,13 +259,14 @@ $('memtool').onclick = async () => {
   $('memtool').disabled = true;
   try {
     let img;
-    if (release && release.memtool) {
-      log('Downloading the memory tool...');
-      const r = await fetch(release.memtool.file, { cache: 'no-cache' });
+    const mt = memtoolRelease();
+    if (mt) {
+      log(`Downloading the memory tool (${mt.version})...`);
+      const r = await fetch(mt.memtool.file, { cache: 'no-cache' });
       if (!r.ok) throw new Error(`download failed (${r.status})`);
       const bytes = new Uint8Array(await r.arrayBuffer());
-      if ((await sha256hex(bytes)) !== release.memtool.sha256) throw new Error('the download does not match its checksum');
-      img = PocketFox.firmwareImage(release.memtool.file, bytes);
+      if ((await sha256hex(bytes)) !== mt.memtool.sha256) throw new Error('the download does not match its checksum');
+      img = PocketFox.firmwareImage(mt.memtool.file, bytes);
     } else if (firmware && isMemtool(firmware)) {
       img = firmware;
     } else {

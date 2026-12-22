@@ -7,7 +7,14 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
   set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(pocketfox_rt950pro VERSION 0.9.6 LANGUAGES C ASM)
+project(pocketfox_rt950pro VERSION 1.0.0 LANGUAGES C ASM)
+# A release candidate: "rc1" makes the version 1.0.0-rc1; empty for the final release (tools/version.sh reads both).
+set(PF_PRERELEASE "rc1")
+if(PF_PRERELEASE)
+  set(PF_VERSION "${PROJECT_VERSION}-${PF_PRERELEASE}")
+else()
+  set(PF_VERSION "${PROJECT_VERSION}")
+endif()
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -147,7 +154,7 @@ set(FT8_SRC
 # Release builds (-DFW_RELEASE=ON, the release workflow) carry the plain version and refuse a dirty tree.
 option(FW_RELEASE "Release build: plain x.y.z version" OFF)
 add_custom_target(fw_version ALL
-  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBASE=${PROJECT_VERSION} -DRELEASE=${FW_RELEASE}
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBASE=${PF_VERSION} -DRELEASE=${FW_RELEASE}
           -DOUT=${CMAKE_BINARY_DIR}/gen/version.h
           -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
   BYPRODUCTS ${CMAKE_BINARY_DIR}/gen/version.h)

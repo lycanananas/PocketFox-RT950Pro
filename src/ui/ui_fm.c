@@ -349,7 +349,7 @@ void ui_fm_key(const key_ev_t *e)
     if (!fm_ne.on && e->key == K_0) { /* no frequency starts with 0: VFO B's band */
         int nb = fmvfo_band_swap(v);
         if (nb < 0) {
-            toast("VFO A: 2m only");
+            toast(fmvfo_range(0));
         } else {
             char t[COLS + 1];
             snprintf(t, sizeof t, "VFO B %s", fm_bands[nb].name);

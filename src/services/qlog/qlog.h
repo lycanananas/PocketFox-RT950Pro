@@ -24,7 +24,7 @@ typedef struct {
     int8_t rst_sent, rst_rcvd;
     uint8_t flags;
     uint8_t band;
-    uint8_t mode;      /* qlog_mode_t; records before 0.9.6 hold 0: FT8 */
+    uint8_t mode;      /* qlog_mode_t; records before 1.0.0-rc1 hold 0: FT8 */
     uint8_t rsv;       /* the T digits of RST (see above) */
     char call[12];
     char grid[8];

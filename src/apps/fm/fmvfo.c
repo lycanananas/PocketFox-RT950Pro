@@ -23,18 +23,7 @@ bool fmvfo_hz_ok(int v, uint32_t hz)
     return (v & 1) == 0 ? b == FMB_2M : b == FMB_70CM || b == FMB_10M;
 }
 
-const char *fmvfo_range(int v) { return (v & 1) == 0 ? "VFO A: 136-174 MHz" : "VFO B: 400-480 / 28-29.7 MHz"; }
-
-/* Why hz is refused on VFO v: the other VFO's band says which VFO takes it (ABC switches), else the range. */
-static const char *why_not(int v, uint32_t hz)
-{
-    switch (fm_band_of(hz)) {
-    case FMB_2M: return "2m on VFO A: ABC switches";
-    case FMB_70CM: return (v & 1) == 0 ? "70cm on VFO B: ABC switches" : NULL;
-    case FMB_10M: return (v & 1) == 0 ? "10m on VFO B: ABC switches" : NULL;
-    default: return fmvfo_range(v);
-    }
-}
+const char *fmvfo_range(int v) { return (v & 1) == 0 ? "VFO A: 2m only" : "VFO B: 10m and 70cm only"; }
 
 static void set_hz(int v, uint32_t hz)
 {
@@ -49,7 +38,7 @@ const char *fmvfo_set_hz(int v, uint32_t hz)
 {
     hz = hz / 10u * 10u;
     if (!fmvfo_hz_ok(v, hz)) {
-        return why_not(v, hz);
+        return fmvfo_range(v);
     }
     set_hz(v, hz);
     return NULL;

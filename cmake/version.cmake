@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Adrian Grzeca SQ5FOX (Lycanananas)
 # SPDX-License-Identifier: GPL-3.0-only
-# Writes OUT (version.h): FW_VERSION_BASE "x.y.z" and FW_VERSION "x.y.z-<commit>[-dirty]", or "x.y.z" when RELEASE
+# Writes OUT (version.h): FW_VERSION_BASE "x.y.z[-rcN]" and FW_VERSION "x.y.z[-rcN]-<commit>[-dirty]", or the base when RELEASE
 # is on (a release build; a dirty tree is refused). Run at every build;
 # the file is rewritten only when the text changes, so an unchanged tree does not rebuild.
 execute_process(COMMAND git rev-parse --short=7 HEAD WORKING_DIRECTORY ${SRC} OUTPUT_VARIABLE commit

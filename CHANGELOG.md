@@ -6,7 +6,7 @@
 Versions are `x.y.z`; a build adds the git commit it was made from (`0.9.0-1a2b3c4`), and `-dirty` when the tree had
 uncommitted changes. The full version shows on the start screen, in About, in `info` and in ADIF exports.
 
-## 0.9.6 (unreleased)
+## 1.0.0-rc1 (unreleased)
 
 ### Fixed
 - Home: the FM tile showed the FT8 frequency while FM ran; it shows the selected VFO's frequency.
@@ -97,7 +97,7 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
 - The TX status line starts at the left edge (no space before its text).
 - FM: with VFO B selected the chips show "0 10m/70cm", its two bands.
 - The start screen says "Weak signal and POTA / SOTA" (was "FT8 for RT-950 Pro").
-- FM: a frequency typed on the wrong VFO says which VFO takes it ("2m on VFO A: ABC switches"), not only the range.
+- FM: a frequency typed on the wrong VFO says that VFO's bands ("VFO B: 10m and 70cm only").
 - A frequency typed in the HF receiver, CW and FM takes a point with # (7074.5 kHz, 145.5 MHz).
 - Settings > Advanced: "Chip pref." (the long name pushed its value off the column).
 - CW: side key 2 opens the messages (CQ, your call, TU 5NN, TU 73 SK, clear the decoded text), each shown in full;
