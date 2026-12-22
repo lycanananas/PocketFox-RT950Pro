@@ -52,8 +52,10 @@
   lines and has the system commands; an app's commands are its own group, `apps/<name>/<name>_cmd.c`, the radio's in
   `console/cmd_radio.c`, all listed in `cmd.c`'s `groups`; the console reaches into every layer, as a debug tool
   may). The console switches apps only through the UI task (`ui_open_app`), as Home does.
+- Every transmission opens and closes at the radio's TX gate (`radio_tx_open` / `radio_tx_close`, `radio_app.h`:
+  amateur band, pause, power table, path, state) and keys with `txleak`; tones are keyed with `radio/tonetx.c`.
 - Known exceptions, to be removed rather than added to: the radio uses the FT8 app for calibration and the tune
-  signal (`ftxtx` keying, `rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
+  signal (`rx` tone measurement and skipped slots, `qso_halt`; listed in `src/radio/radio.c`) and
   runs its transmitter (`ftxradio_poll`); the radio runs the FM app (`fm_enter`, `fm_leave`, `fm_poll`,
   `fm_audio`) and the CW keyer; `rx.c` (in `apps/ftx/`) is the audio service every receiver uses (`radio/agc.c`
   reads `rx_stats`, the CW and WSPR apps include `rx.h`); `core/app.h` includes `hfrx.h` and `core/app.c`

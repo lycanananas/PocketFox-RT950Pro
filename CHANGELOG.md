@@ -91,6 +91,12 @@ uncommitted changes. The full version shows on the start screen, in About, in `i
   line `console lines N rx_err N`: the lines taken and the overruns seen.
 - Settings, FM memories and the QSO log are written to the MCU's flash by one module (`platform/iflash.c`: erase,
   write, read back, one lock) instead of three copies of the same code.
+- One TX gate for every transmission (tune, FT8 / FT4, CW, FM): the amateur-band, pause and power-table checks, the
+  path and the state in one place (`radio_tx_open` / `radio_tx_close`). The refusals read alike in every mode
+  ("<mode>: not in an amateur band we key", "... wait, pause after TX", "... no power value for this frequency").
+  FM now holds a channel's whole width inside the band also at the gate. Tone keying (FT8 / FT4, calibration, tune)
+  is the radio's own (`radio/tonetx.c`); the three calibrations (band, CW, grid) count their keys alike; every key
+  turns the BK4829's FSK modem off (only FM did).
 - `info`: the GPS line ends with `rx_err N`, the UART overruns seen (a byte lost drops its sentence).
 - The battery shows in volts on the top line by default (Settings, General, Battery: percent still there).
 - HF receiver: AM, USB and LSB only; CW belongs to the CW app (OK no longer steps into CW). Console `hf` takes

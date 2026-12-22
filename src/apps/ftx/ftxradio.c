@@ -87,17 +87,14 @@ static const char *tx_params(const char *text, uint16_t hz, bool ft4, ftxtx_t *p
     float m0 = (off / b - 1.0f) * 256.0f;
     float step = (ft4 ? 20.8333f : 6.25f) / b * 256.0f;
     p->hz = c;
-    p->drive = power_drive(cfg.power, c);
+    p->drive = 0; /* the TX gate's (transmit) */
     p->exp = ft4 ? 3 : 2;
     p->ft4 = ft4;
     p->m0_x16 = (uint32_t)(m0 * 16.0f + 0.5f);
     p->step_x16 = (uint32_t)(step * 16.0f + 0.5f);
     p->sym = sym;
     p->first = 0;
-    if (!p->drive) {
-        return "TX: no power value for this frequency"; /* 2 m / 70 cm outside the radio's power table */
-    }
-    return bandplan_tx_ok(c, c + (ft4 ? 200u : 120u), (region_t)settings_region()) ? NULL : "TX refused: RX-only band";
+    return NULL;
 }
 
 /* The first symbol a message can start with if it is keyed at `pos` ms into the slot (+ TX_PREP_MS), and when
@@ -162,11 +159,11 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     text[sizeof text - 1u] = 0;
     ftxtx_t p;
     /* state and slot together: ftxradio_recheck looks at both. A swap left from an earlier transmission is dropped,
-     * and radio_halt() (ftxtx_abort) counts from here on: the UI sees RS_TX from this point. */
+     * and radio_halt() (radio_abort) counts from here on: the UI sees RS_TX from this point. */
     xSemaphoreTake(radio_lock, portMAX_DELAY);
     ftxtx_swap_clear();
     swap_posted = false;
-    ftxtx_abort = false;
+    radio_abort = false;
     tx_ft4 = rx_ft4();
     radio_rs.tx_slot = slot;
     strncpy(radio_rs.tx_text, text, sizeof radio_rs.tx_text - 1u);
@@ -183,10 +180,16 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     rx_skip_slot(slot);
     int rc = -101;
     uint32_t first = 0;
-    radio_speaker(false);
-    radio_tx_begin(hz);
-    if (path_set(radio_dial_path(band_dial(cfg.band))) == PATH_OK) {
-        vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
+    uint32_t held = 0;
+    radio_tx_t gate = {"TX", p.hz, p.hz + (tx_ft4 ? 200u : 120u), p.hz, radio_dial_path(band_dial(cfg.band)), hz, text};
+    if (radio_tx_open(&gate, &p.drive)) {
+        qso_tx_done(slot, text, -100, 0, false);
+        return;
+    }
+    xSemaphoreTake(radio_lock, portMAX_DELAY);
+    radio_rs.tx_slot = slot; /* the gate wrote the slot it opened in: this is the one the message is for */
+    xSemaphoreGive(radio_lock);
+    { /* the key, timed to the slot */
         uint64_t s0 = (uint64_t)slot * RX_SLOT_MS;
         int64_t pos_ms = (int64_t)utc_ms() - (int64_t)s0; /* < 0 if the clock was just set back a little */
         uint32_t pos = pos_ms < 0 ? 0u : (uint32_t)pos_ms;
@@ -201,18 +204,16 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
                 vTaskDelay((TickType_t)wait);
             }
             int32_t start = (int32_t)(utc_ms() - s0) + TX_GLIDE_MS;
-            uint32_t held = 0;
             p.sym = sym;
             p.first = first;
-            /* TX turned off (PTT, the TX key, console) between qso_tx_for() and RS_TX, before ftxtx_abort counted:
+            /* TX turned off (PTT, the TX key, console) between qso_tx_for() and RS_TX, before radio_abort counted:
              * check it here too */
-            if (!ftxtx_abort && qso_get().tx_enabled) {
+            if (!radio_abort && qso_get().tx_enabled) {
                 rc = ftxtx_run(&p, &held);
             } else {
                 rc = -102;
             }
             xSemaphoreTake(radio_lock, portMAX_DELAY);
-            radio_rs.tx_ms = held;
             radio_rs.tx_rc = rc;
             radio_rs.tx_start_ms = start;
             radio_rs.tx_first = (uint8_t)first;
@@ -238,12 +239,8 @@ static void transmit(int32_t slot, const char *text_in, uint16_t hz)
     swap_posted = false;
     radio_rx_path();
     radio_rx_retune();
-    radio_tx_end();
-    if (rc == 0 || rc == RADIO_TX_TOO_LATE) {
-        radio_clear_state(RS_RX); /* too late for this slot, the next one will do */
-    } else {
-        radio_set_state(RS_RX, "TX cut or refused");
-    }
+    /* too late for this slot: no error, the next one will do */
+    radio_tx_close(held, rc == 0 || rc == RADIO_TX_TOO_LATE ? NULL : "TX cut or refused");
     qso_tx_done(slot, text, rc, (uint8_t)first, swapped);
 }
 

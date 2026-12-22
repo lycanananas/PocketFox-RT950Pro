@@ -6,10 +6,9 @@
 #ifndef FTXTX_H
 #define FTXTX_H
 
-#include <stdint.h>
+#include "tonetx.h" /* the keying: src/radio/tonetx.h */
 
-/* Tone k of the BK4829 tone generator: carrier + B (1 + m/256) Hz, REG_40 exponent 2 (measured with an SDR). */
-#define FTXTX_TONE_B 55.33f
+#define FTXTX_TONE_B TONETX_TONE_B
 
 #define FT8_SYMBOLS 79
 #define FT4_SYMBOLS 105
@@ -37,14 +36,5 @@ void ftxtx_swap(const uint8_t *sym);
 enum { FTXTX_SWAP_NONE = 0, FTXTX_SWAP_DONE, FTXTX_SWAP_LATE };
 int ftxtx_swap_result(void);
 void ftxtx_swap_clear(void);
-
-/* Also used by the radio itself (radio.c): to be moved to src/radio/ with the keying they share. */
-/* Calibration reference: tone m held; drive < 0: stage B1 without the PA (path si-am), else the PA stage at that
- * drive (path hf). Returns the tone offset in mHz, < 0 on error. */
-int32_t ftxtx_cal_start(uint32_t hz, uint8_t m, int drive);
-void ftxtx_cal_stop(void);
-/* Tuning carrier: tone 0 held at `hz` on the PA stage, at most TXPA_TUNE_MAX_MS (amateur bands only); stop with
- * ftxtx_cal_stop. */
-int32_t ftxtx_tune_start(uint32_t hz, uint8_t drive);
 
 #endif

@@ -241,7 +241,7 @@ after each.
 | `src/apps/ftx/ftxradio.c` | the FT8 / FT4 app's transmitter in the radio task: slot timing, late start, swap |
 | `src/apps/ftx/qso.c` | QSO sequencing, caller pick, auto CQ, idle stop |
 | `src/services/qlog/qlog.c` | the QSO log service, in flash |
-| `src/apps/ftx/ftxtx.c`, `src/radio/txleak.c` | FT8 / FT4 tone generation, BK4829 keying and PA path |
+| `src/apps/ftx/ftxtx.c`, `src/radio/tonetx.c`, `src/radio/txleak.c` | FT8 / FT4 tone generation, the tone keying (also calibration and tune), BK4829 keying and PA path |
 | `src/ui/ui.c`, `src/drivers/lcd.c`, `src/drivers/keys.c` | GUI, ST7789 display, keypad and encoder |
 | `src/services/console/cmd.c` | debug console |
 | `src/drivers/si4732.c`, `src/drivers/bk4829.c`, `src/drivers/rfpath.c`, `src/platform/board.c` | chip drivers and board support |

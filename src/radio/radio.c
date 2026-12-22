@@ -14,11 +14,10 @@
 #include "dac1.h"
 #include "hfrx.h"
 #include "rfpath.h"
-/* The FT8 app, still used by the radio itself: ftxradio (its transmitter, asked every 10 ms), ftxtx (the keyed
- * tone for calibration and the tune signal), rx (the tone measured on the waterfall, slots not decoded), qso (the
- * sequencer off while tuning). AGENTS.md, Source layout. */
+#include "tonetx.h"
+/* The FT8 app, still used by the radio itself: ftxradio (its transmitter, asked every 10 ms), rx (the tone measured
+ * on the waterfall, slots not decoded), qso (the sequencer off while tuning). AGENTS.md, Source layout. */
 #include "ftxradio.h"
-#include "ftxtx.h"
 #include "qso.h"
 #include "rx.h"
 #include "si4732.h"
@@ -65,7 +64,7 @@ static bool si_grid_ok;
 static volatile radio_fn_t call_fn;
 static void *volatile call_arg;
 static TaskHandle_t call_waiter, radio_task_h;
-volatile bool ftxtx_abort;
+volatile bool radio_abort;
 /* Calibration reference. The PA stage at a low drive (path hf; the Si4732 hears it by leakage) is what we transmit
  * with, so RX lands exactly on our own TX (3 readings within 0.2 Hz). Stage B1 without the PA (path si-am) was off
  * from the PA's frequency by a different 250-500 Hz at every power-up (measured 2026-12-09). */
@@ -168,7 +167,7 @@ void radio_speaker(bool on)
 static volatile bool tune_req, tune_on;
 static volatile uint32_t tune_left_ms;
 /* radio_halt() counts here; a tune or CW request keeps the count it was made at and is not keyed if a halt came
- * after it (a halt between the request and the key would otherwise be lost: the key clears ftxtx_abort). */
+ * after it (a halt between the request and the key would otherwise be lost: the key clears radio_abort). */
 static volatile uint32_t halt_epoch, tune_epoch, cw_epoch;
 static volatile bool cw_req;
 
@@ -189,19 +188,7 @@ int32_t radio_tune_left_ms(void) { return tune_on ? (int32_t)tune_left_ms : -1; 
 /* A steady carrier at the dial + 1500 Hz, TXPA_TUNE_MAX_MS at most, until radio_tune(false) or radio_halt(). */
 static void tune(void)
 {
-    uint32_t hz = (band_dial(cfg.band) + 1500u - 56u) / 10u * 10u;
-    if (!band_tx_ok(cfg.band) || !txleak_ham_band(hz)) {
-        radio_set_state(RS_RX, "Tune: not an amateur band");
-        return;
-    }
-    if (txleak_pause_left_ms() > 0u) {
-        radio_set_state(RS_RX, "Tune: wait, pause after TX");
-        return;
-    }
-    if (!power_drive(cfg.power, hz)) {
-        radio_set_state(RS_RX, "Tune: no power value for this frequency");
-        return;
-    }
+    uint32_t dial = band_dial(cfg.band), hz = (dial + 1500u - 56u) / 10u * 10u;
     if (rx_sink_active()) {
         radio_set_state(RS_RX, "Tune: not while WSPR runs");
         return;
@@ -209,31 +196,23 @@ static void tune(void)
     uint32_t ep = tune_epoch;
     qso_set_tx_quiet(false); /* the sequencer stays off while tuning (not radio_halt(): that would stop this) */
     rx_skip_slot(utc_slot());
-    ftxtx_abort = false; /* a halt from here on stops the key loop */
+    radio_abort = false; /* a halt from here on stops the key loop */
     if (ep != halt_epoch) {
         radio_set_state(RS_RX, "Tune: stopped");
         return;
     }
-    radio_speaker(false);
-    radio_tx_begin((uint16_t)(1500u - 56u));
-    if (path_set(radio_dial_path(band_dial(cfg.band))) != PATH_OK) {
-        radio_tx_end();
-        radio_set_state(RS_RX, "Tune: relay");
+    /* the channel: the band's whole FT8 passband (as band_tx_ok), the carrier inside it */
+    radio_tx_t t = {"Tune", dial + 200u, dial + 3000u, hz, radio_dial_path(dial), (int32_t)(1500u - 56u), "TUNE"};
+    uint8_t drive;
+    if (radio_tx_open(&t, &drive)) {
         return;
     }
-    vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
-    xSemaphoreTake(radio_lock, portMAX_DELAY);
-    radio_rs.state = RS_TX;
-    strcpy(radio_rs.tx_text, "TUNE");
-    radio_rs.tx_slot = utc_slot();
-    xSemaphoreGive(radio_lock);
     TickType_t t0 = xTaskGetTickCount();
-    int32_t tm = ftxtx_tune_start(hz, power_drive(cfg.power, hz));
+    int32_t tm = tonetx_tune_start(hz, drive);
     if (tm < 0) {
-        ftxtx_cal_stop();
+        tonetx_end();
         radio_rx_path();
-        radio_tx_end();
-        radio_set_state(RS_RX, "Tune: refused");
+        radio_tx_close(0, "Tune: refused");
         if (cfg.uart_log) {
             console_printf("K tune refused %ld\r\n", (long)tm);
         }
@@ -241,22 +220,18 @@ static void tune(void)
     }
     tune_on = true;
     uint32_t held = 0;
-    while (!ftxtx_abort && txleak_keyed() && held < TXPA_TUNE_MAX_MS) {
+    while (!radio_abort && txleak_keyed() && held < TXPA_TUNE_MAX_MS) {
         vTaskDelay(pdMS_TO_TICKS(50));
         held = (uint32_t)((xTaskGetTickCount() - t0) * portTICK_PERIOD_MS);
         tune_left_ms = held < TXPA_TUNE_MAX_MS ? TXPA_TUNE_MAX_MS - held : 0;
         rx_skip_slot(utc_slot());
     }
-    ftxtx_cal_stop();
+    tonetx_end();
     tune_on = false;
-    ftxtx_abort = false;
-    xSemaphoreTake(radio_lock, portMAX_DELAY);
-    radio_rs.tx_ms = held;
-    xSemaphoreGive(radio_lock);
+    radio_abort = false;
     radio_rx_path();
     radio_rx_retune();
-    radio_tx_end();
-    radio_clear_state(RS_RX);
+    radio_tx_close(held, NULL);
     if (cfg.uart_log) {
         console_printf("K tune %lu ms\r\n", (unsigned long)held);
     }
@@ -307,7 +282,7 @@ void radio_halt(void)
     halt_epoch++;
     tune_req = false;
     cw_req = false;
-    ftxtx_abort = true;
+    radio_abort = true;
 }
 
 bool radio_busy(void) { return radio_rs.state == RS_TX || radio_rs.state == RS_CAL; }
@@ -573,7 +548,7 @@ static void cw_put(void *ctx, bool on, uint32_t ms)
     if (k->stop) {
         return;
     }
-    if (ftxtx_abort || !txleak_keyed()) {
+    if (radio_abort || !txleak_keyed()) {
         k->stop = true;
         return;
     }
@@ -594,39 +569,24 @@ static uint32_t cw_key_begin(const char *what)
     cw_err = NULL;
     if (hf_now.mode != HFRX_CW) {
         cw_err = "CW: the receiver is not in CW";
-    } else if (!bandplan_tx_ok(f - 100u, f + 100u, (region_t)settings_region())) {
-        cw_err = "CW: not in an amateur band we key";
-    } else if (txleak_pause_left_ms() > 0u) {
-        cw_err = "CW: wait, pause after TX";
-    } else if (!power_drive(cfg.power, f)) {
-        cw_err = "CW: no power value for this frequency";
-    }
-    if (cw_err) {
         radio_set_state(RS_RX, cw_err);
         return 0;
     }
-    radio_speaker(false);
+    char text[sizeof radio_rs.tx_text];
+    snprintf(text, sizeof text, "CW %.32s", what);
     int tone = cw_pitch_hz() - hf_now.rit; /* our key in the audio; off it (RIT far up): no blanking */
-    radio_tx_begin((uint16_t)(tone > 0 ? tone : 0));
-    if (path_set(PATH_HF) != PATH_OK) {
-        radio_tx_end();
-        cw_err = "CW: relay";
-        radio_set_state(RS_RX, cw_err);
+    radio_tx_t t = {"CW", f - 100u, f + 100u, f, PATH_HF, tone > 0 ? tone : 0, text};
+    uint8_t drive;
+    cw_err = radio_tx_open(&t, &drive);
+    if (cw_err) {
         return 0;
     }
-    vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
-    xSemaphoreTake(radio_lock, portMAX_DELAY);
-    radio_rs.state = RS_TX;
-    snprintf(radio_rs.tx_text, sizeof radio_rs.tx_text, "CW %.32s", what);
-    radio_rs.tx_slot = utc_slot();
-    xSemaphoreGive(radio_lock);
     txleak_err_t e = txleak_start_pa(f, 0, cw_tot_ms(), 0, 0); /* keyed, the PA at 0: key up */
     if (e != TXLEAK_OK) {
         cw_err = txleak_strerror(e);
         txleak_stop();
         path_set(PATH_SI_AM);
-        radio_tx_end();
-        radio_set_state(RS_RX, cw_err);
+        radio_tx_close(0, cw_err);
         return 0;
     }
     st_begin();
@@ -646,19 +606,11 @@ static void cw_key_end(bool stopped)
     } else if (timed_out) {
         cw_err = "CW: TOT";
     }
-    ftxtx_abort = false;
-    xSemaphoreTake(radio_lock, portMAX_DELAY);
-    radio_rs.tx_ms = held;
-    xSemaphoreGive(radio_lock);
+    radio_abort = false;
     path_set(PATH_SI_AM);
-    radio_tx_end();
     hf_now.mode = 0xFFu; /* tune again (a full tune after our TX) */
     hf_new = true;
-    if (cw_err) {
-        radio_set_state(RS_RX, cw_err);
-    } else {
-        radio_clear_state(RS_RX);
-    }
+    radio_tx_close(held, cw_err);
     if (cfg.uart_log) {
         console_printf("K cw %lu ms %s\r\n", (unsigned long)held, cw_err ? cw_err : "sent");
     }
@@ -666,7 +618,7 @@ static void cw_key_end(bool stopped)
 
 static void cw_send(void)
 {
-    ftxtx_abort = false; /* a halt from here on stops the elements (cw_put) */
+    radio_abort = false; /* a halt from here on stops the elements (cw_put) */
     if (cw_epoch != halt_epoch) {
         cw_err = "CW: stopped";
         radio_set_state(RS_RX, cw_err);
@@ -684,7 +636,7 @@ static void cw_send(void)
 /* The paddle (cfg.cw_keyer): one transmission from the first contact until it has been quiet for the hang time. */
 static void cw_paddle(void)
 {
-    ftxtx_abort = false;
+    radio_abort = false;
     uint32_t f = cw_key_begin("paddle");
     if (!f) {
         while (paddle_read()) {
@@ -700,7 +652,7 @@ static void cw_paddle(void)
     uint32_t quiet = 0;
     bool was = false;
     TickType_t t = xTaskGetTickCount();
-    while (!ftxtx_abort && txleak_keyed()) {
+    while (!radio_abort && txleak_keyed()) {
         unsigned p = paddle_read();
         bool on = cwp_tick(&k, p);
         if (on != was) {
@@ -714,13 +666,14 @@ static void cw_paddle(void)
         }
         vTaskDelayUntil(&t, 1);
     }
-    cw_key_end(ftxtx_abort);
+    cw_key_end(radio_abort);
 }
 
 /* Coarse calibration of the CW receiver against our own transmitter: a calibration key (PA at a low drive, short)
  * CAL_OFFSET_HZ above where the receiver's zero-beat should be, heard by the Si4732 through the full 3 kHz filter;
  * what it hears off is added to the tuning near this frequency (cw_fix_hz). */
 static int32_t cal_key_err_mhz(uint32_t fref, const char *what, int rep, uint32_t *held_ms);
+static int cal_keys(uint32_t fref, const char *what, int rep, int32_t errs[CAL_REPS], int32_t *median);
 static void cw_calibrate(void)
 {
     uint32_t zb = hf_now.hz - (uint32_t)cw_pitch_hz() + (uint32_t)(int32_t)hf_now.rit; /* the intended zero-beat */
@@ -743,31 +696,11 @@ static void cw_calibrate(void)
         return;
     }
     vTaskDelay(pdMS_TO_TICKS(300)); /* the filter and the relay settle */
-    int32_t ev[CAL_REPS];
-    int good = 0;
-    uint32_t held = 0;
-    for (int k = 0; k < CAL_REPS; k++) {
-        if (k > 0) {
-            vTaskDelay(pdMS_TO_TICKS((held > TXLEAK_PAUSE_MS ? held : TXLEAK_PAUSE_MS) + 100u));
-        }
-        int32_t e = cal_key_err_mhz(fref, "cw", k, &held);
-        if (e == INT32_MIN && !held) {
-            break;
-        }
-        if (e != INT32_MIN) {
-            ev[good++] = e - off_mhz;
-        }
-    }
+    int32_t ev[CAL_REPS], m;
+    int good = cal_keys(fref, "cw", 0, ev, &m);
     path_set(PATH_SI_AM);
-    if (good >= 2) {
-        for (int i = 1; i < good; i++) { /* sorted: the median */
-            for (int j = i; j > 0 && ev[j - 1] > ev[j]; j--) {
-                int32_t x = ev[j];
-                ev[j] = ev[j - 1];
-                ev[j - 1] = x;
-            }
-        }
-        int32_t m = good == 3 ? ev[1] : (ev[0] + ev[1]) / 2;
+    if (good >= 2) { /* a CW correction: two of three heard will do */
+        m -= off_mhz;
         cw_fix_hz = (cw_fix_at ? cw_fix_hz : 0) + (m + (m >= 0 ? 500 : -500)) / 1000;
         cw_fix_hz = cw_fix_hz > 2000 ? 2000 : cw_fix_hz < -2000 ? -2000 : cw_fix_hz;
         cw_fix_at = hf_now.hz;
@@ -865,6 +798,69 @@ void radio_tx_end(void)
 {
     agc_tx(false);
     rx_tx_hold(false, 0);
+}
+
+/* ---- the TX gate (radio_app.h) ---- */
+static char tx_why[48];  /* the last refusal: radio_rs.err points here (one gate, in the radio task) */
+static bool tx_held_rx; /* radio_tx_open held the receiver */
+
+static const char *tx_refuse(const radio_tx_t *t, const char *what)
+{
+    snprintf(tx_why, sizeof tx_why, "%s: %s", t->who, what);
+    radio_set_state(RS_RX, tx_why);
+    return tx_why;
+}
+
+const char *radio_tx_open(const radio_tx_t *t, uint8_t *drive)
+{
+    *drive = 0;
+    if (!bandplan_tx_ok(t->lo, t->hi, (region_t)settings_region())) {
+        return tx_refuse(t, "not in an amateur band we key");
+    }
+    if (txleak_pause_left_ms() > 0u) {
+        return tx_refuse(t, "wait, pause after TX");
+    }
+    uint8_t d = power_drive(cfg.power, t->hz);
+    if (!d) {
+        return tx_refuse(t, "no power value for this frequency");
+    }
+    radio_speaker(false);
+    tx_held_rx = t->audio_hz >= 0;
+    if (tx_held_rx) {
+        radio_tx_begin((uint16_t)t->audio_hz);
+    }
+    if (path_set(t->path) != PATH_OK) {
+        if (tx_held_rx) {
+            radio_tx_end();
+            tx_held_rx = false;
+        }
+        return tx_refuse(t, "relay switched too often");
+    }
+    vTaskDelay(pdMS_TO_TICKS(20)); /* relay settle */
+    xSemaphoreTake(radio_lock, portMAX_DELAY);
+    radio_rs.state = RS_TX;
+    snprintf(radio_rs.tx_text, sizeof radio_rs.tx_text, "%s", t->text);
+    radio_rs.tx_slot = utc_slot();
+    radio_rs.tx_ms = 0;
+    xSemaphoreGive(radio_lock);
+    *drive = d;
+    return NULL;
+}
+
+void radio_tx_close(uint32_t held_ms, const char *err)
+{
+    xSemaphoreTake(radio_lock, portMAX_DELAY);
+    radio_rs.tx_ms = held_ms;
+    xSemaphoreGive(radio_lock);
+    if (tx_held_rx) {
+        radio_tx_end();
+        tx_held_rx = false;
+    }
+    if (err) {
+        radio_set_state(RS_RX, err);
+    } else {
+        radio_clear_state(RS_RX);
+    }
 }
 
 path_t radio_dial_path(uint32_t dial)
@@ -1034,11 +1030,11 @@ static int cmp_i32(const void *a, const void *b)
  * pause after the previous key. */
 static int32_t cal_key_err_mhz(uint32_t fref, const char *what, int rep, uint32_t *held_ms)
 {
-    int32_t tone_mhz = (int32_t)(FTXTX_TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
+    int32_t tone_mhz = (int32_t)(TONETX_TONE_B * (1.0f + (float)CAL_M / 256.0f) * 1000.0f + 0.5f);
     TickType_t t_on = xTaskGetTickCount();
-    int32_t tm = ftxtx_cal_start(fref, CAL_M, cal_drive);
+    int32_t tm = tonetx_cal_start(fref, CAL_M, cal_drive);
     if (tm < 0) {
-        ftxtx_cal_stop();
+        tonetx_end();
         if (cfg.uart_log) {
             console_printf("C key failed %ld: %s\r\n", (long)tm,
                            tm <= -100 ? txleak_strerror((txleak_err_t)(-100 - tm)) : "already keyed");
@@ -1048,13 +1044,37 @@ static int32_t cal_key_err_mhz(uint32_t fref, const char *what, int rep, uint32_
     }
     vTaskDelay(pdMS_TO_TICKS(CAL_SETTLE_MS));
     uint32_t f = rx_measure_tone(CAL_OFFSET_HZ - 300u, CAL_OFFSET_HZ + 400u, CAL_ROWS);
-    ftxtx_cal_stop();
+    tonetx_end();
     *held_ms = (uint32_t)((xTaskGetTickCount() - t_on) * portTICK_PERIOD_MS);
     if (cfg.uart_log) {
         console_printf("C %s rep %d tone %lu mHz std %d cHz\r\n", what, rep, (unsigned long)f, (int)(rx_meas_std * 100.0f));
     }
     /* expected: CAL_OFFSET_HZ + tone; heard higher = the Si's zero-beat is below the dial */
     return f ? (int32_t)f - (int32_t)(CAL_OFFSET_HZ * 1000u) - tone_mhz : INT32_MIN;
+}
+
+/* The calibration's keys: CAL_REPS of them at fref, each after txleak's pause, the Si4732 measuring. errs[]: the
+ * errors heard (mHz, sorted), *median: the middle one (of two: their mean). Returns how many were heard, or -1 when
+ * a key failed (not keyed). Band calibration, CW calibration and the grid measurement all count with this. */
+static int cal_keys(uint32_t fref, const char *what, int rep, int32_t errs[CAL_REPS], int32_t *median)
+{
+    int good = 0;
+    for (int k = 0; k < CAL_REPS; k++) {
+        while (txleak_pause_left_ms() > 0u) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        uint32_t held = 0;
+        int32_t e = cal_key_err_mhz(fref, what, rep + k, &held);
+        if (e == INT32_MIN && !held) {
+            return -1;
+        }
+        if (e != INT32_MIN) {
+            errs[good++] = e;
+        }
+    }
+    qsort(errs, (size_t)good, sizeof errs[0], cmp_i32);
+    *median = good == 3 ? errs[1] : good == 2 ? (errs[0] + errs[1]) / 2 : good ? errs[0] : 0;
+    return good;
 }
 
 static void calibrate(int32_t slot)
@@ -1075,7 +1095,6 @@ static void calibrate(int32_t slot)
     /* not decoded: this slot, and the next one if the calibration runs into it */
     rx_skip_slots(slot, slot + ((utc_ms() % RX_SLOT_MS) + CAL_LONG_MS >= RX_SLOT_MS ? 1 : 0));
     int32_t err_mhz[CAL_REPS];
-    int good = 0;
     radio_speaker(false);
     if (cal_drive >= 0 && path_set(PATH_HF) != PATH_OK) {
         radio_set_state(RS_RX, "calibration: relay");
@@ -1084,26 +1103,12 @@ static void calibrate(int32_t slot)
     if (cal_drive >= 0) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
-    uint32_t held_ms = 0;
-    for (int k = 0; k < CAL_REPS; k++) {
-        if (k > 0) {
-            /* txleak's pause after a key: TXLEAK_PAUSE_MS, or as long as the key was held if longer */
-            vTaskDelay(pdMS_TO_TICKS((held_ms > TXLEAK_PAUSE_MS ? held_ms : TXLEAK_PAUSE_MS) + 100u));
-        }
-        int32_t e = cal_key_err_mhz(fref, band_name(b), k, &held_ms);
-        if (e == INT32_MIN && !held_ms) {
-            break; /* the key failed */
-        }
-        if (e != INT32_MIN) {
-            err_mhz[good++] = e;
-        }
-    }
+    int32_t e;
+    int good = cal_keys(fref, band_name(b), 0, err_mhz, &e);
     if (cal_drive >= 0) {
         radio_rx_path();
     }
-    if (good == CAL_REPS) {
-        qsort(err_mhz, (size_t)good, sizeof err_mhz[0], cmp_i32);
-        int32_t e = err_mhz[good / 2];
+    if (good == CAL_REPS) { /* a band's correction: all three heard */
         /* zero-beat low by e: the Si runs fast by e/dial more than corrected */
         int32_t ppb_old = si_corr_ppb(); /* the correction the key was heard with */
         int64_t resid = -(int64_t)e * 1000000 / (int64_t)dial;
@@ -1175,23 +1180,11 @@ static int si_grid_point(int32_t khz, int32_t *err_hz)
     if (si_ssb_set(khz, 0, true) != SI_OK) {
         return -2;
     }
-    int32_t ev[CAL_REPS];
-    int good = 0;
-    for (int k = 0; k < CAL_REPS; k++) { /* the median of three keys, as a calibration */
-        while (txleak_pause_left_ms() > 0u) {
-            vTaskDelay(pdMS_TO_TICKS(50));
-        }
-        uint32_t held_ms;
-        int32_t e1 = cal_key_err_mhz(fref, "grid", (int)khz, &held_ms);
-        if (e1 != INT32_MIN) {
-            ev[good++] = e1;
-        }
-    }
-    if (good < 2) {
+    int32_t ev[CAL_REPS], e;
+    if (cal_keys(fref, "grid", 0, ev, &e) < 2) {
         return -4;
     }
-    qsort(ev, (size_t)good, sizeof ev[0], cmp_i32);
-    int32_t e = (good == 3 ? ev[1] : (ev[0] + ev[1]) / 2) - off_mhz;
+    e -= off_mhz;
     int32_t c = (e + (e >= 0 ? 500 : -500)) / 1000;
     if (c < -SIVFO_CORR_MAX || c > SIVFO_CORR_MAX) {
         return -6;

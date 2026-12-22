@@ -210,10 +210,7 @@ static void key(void)
     } else if (fm_band_of(hz) != vfo_band(v)) {
         err = "TX: shift leaves the band";
     }
-    txleak_fm_t f = {chip, hz, power_drive(cfg.power, hz), mic_word(), !c->wide, 0, 0, 0, fm_tot_ms()};
-    if (!err && !f.drive) {
-        err = "TX: no power value for this frequency";
-    }
+    txleak_fm_t f = {chip, hz, 0, mic_word(), !c->wide, 0, 0, 0, fm_tot_ms()};
     uint16_t t = c->tone_tx;
     if (t & FM_DCS) {
         f.reg51 = (uint16_t)(((t & FM_DCS_INV) ? 0x8000u : 0xA000u) | dev_dcs);
@@ -224,27 +221,22 @@ static void key(void)
         f.reg07 = fm_ctcss_rx_word(fm_ctcss_dhz[t - 1]);
     }
     if (!err) {
-        /* only the transmitting chip's path, the other chip asleep (as stock) */
-        path_t p = chip == 0 ? PATH_VHF : vfo_band(1) == FMB_10M ? PATH_HF : PATH_UHF;
+        /* only the transmitting chip's path, the other chip asleep (as stock); the whole channel in the band */
+        uint32_t half = c->wide ? 8000u : 6000u;
+        char text[20];
+        snprintf(text, sizeof text, "FM %lu.%04lu", (unsigned long)(hz / 1000000u),
+                 (unsigned long)(hz / 100u % 10000u));
+        radio_tx_t g = {"TX", hz - half, hz + half, hz,
+                        chip == 0 ? PATH_VHF : vfo_band(1) == FMB_10M ? PATH_HF : PATH_UHF, -1, text};
         bk_off(chip ^ 1);
         heard = -1;
-        radio_speaker(false);
-        if (path_get() != p && path_set(p) != PATH_OK) {
-            err = "TX: relay switched too often";
-        }
+        err = radio_tx_open(&g, &f.drive);
     }
     if (!err) {
-        xSemaphoreTake(radio_lock, portMAX_DELAY);
-        radio_rs.state = RS_TX;
-        snprintf(radio_rs.tx_text, sizeof radio_rs.tx_text, "FM %lu.%04lu", (unsigned long)(hz / 1000000u),
-                 (unsigned long)(hz / 100u % 10000u));
-        xSemaphoreGive(radio_lock);
         txleak_err_t e = txleak_start_fm(&f);
         if (e != TXLEAK_OK) {
-            radio_set_state(RS_RX, NULL);
-            err = e == TXLEAK_EBAND ? "TX: not in an amateur band we key"
-                  : e == TXLEAK_EPAUSE ? "TX: wait, pause after TX"
-                                       : txleak_strerror(e);
+            err = txleak_strerror(e);
+            radio_tx_close(0, err);
         } else {
             keyed = true;
             key_v = v;
@@ -283,7 +275,7 @@ static void unkey(void)
     txleak_stop();
     bk_write(chip, 0x51, 0); /* sub-tone off (bit 15 clear: allowed) */
     keyed = false;
-    radio_set_state(RS_RX, NULL);
+    radio_tx_close(held, NULL);
     taskENTER_CRITICAL();
     st.tx = false;
     st.tx_ms = held;
@@ -353,8 +345,8 @@ void fm_poll(void)
     if (keyed) {
         uint32_t held = (uint32_t)(xTaskGetTickCount() - key_t0) * portTICK_PERIOD_MS;
         st.tx_ms = held;
-        if (!ptt_held() || !txleak_keyed() || ftxtx_abort) {
-            ftxtx_abort = false;
+        if (!ptt_held() || !txleak_keyed() || radio_abort) {
+            radio_abort = false;
             if (!txleak_keyed()) {
                 err = "TOT: release PTT";
             }
@@ -366,7 +358,7 @@ void fm_poll(void)
     if (!ptt_held()) {
         ptt_latched = false;
     } else if (!ptt_latched) {
-        ftxtx_abort = false; /* a halt from before this press (an app switch) does not cut it */
+        radio_abort = false; /* a halt from before this press (an app switch) does not cut it */
         key();
         return;
     }

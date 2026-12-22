@@ -78,6 +78,7 @@ set(APP_SRC
   src/core/apps.c
   src/drivers/dac1.c
   src/apps/ftx/ftxtx.c
+  src/radio/tonetx.c
   src/apps/ftx/ftxradio.c
   src/apps/ftx/tables.c
   src/apps/ftx/ftxdec_ldpc.c

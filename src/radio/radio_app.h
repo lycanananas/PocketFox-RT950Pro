@@ -15,7 +15,7 @@
 
 extern SemaphoreHandle_t radio_lock; /* guards radio_rs */
 extern radio_status_t radio_rs;
-extern volatile bool ftxtx_abort; /* radio_halt(): stop the key now (read by ftxtx_run, ftxradio.c) */
+extern volatile bool radio_abort; /* radio_halt(): stop the key now (every mode's key loop reads it) */
 
 void radio_set_state(radio_state_t s, const char *err); /* err NULL: keep the last error */
 void radio_clear_state(radio_state_t s);                /* after a success: the last error no longer applies */
@@ -25,5 +25,24 @@ path_t radio_dial_path(uint32_t dial); /* the TX (and BK4829 RX) path of a dial:
 void radio_rx_retune(void); /* the receiver (cfg.rx) on the band; the Si4732 with its correction */
 void radio_tx_begin(uint16_t hz); /* before a key: the waterfall blanked (our tone 0 at hz), the chip's AGC held */
 void radio_tx_end(void);          /* after radio_rx_path and radio_rx_retune */
+
+/* The TX gate: every transmission (tune, FT8 / FT4, CW, FM) opens and closes here, in the radio task, and keys with
+ * txleak (txleak.h) in between. Open checks, in this order: the whole channel lo..hi inside an amateur band of the
+ * region we key (never CB), the pause after a calibration key, a power-table value at hz. Then the speaker off, the
+ * receiver held (audio_hz >= 0: the waterfall blanked at our tone, the AGC held; < 0: not, FM), the TX path and the
+ * relay's 20 ms, RS_TX with `text`. Returns NULL and *drive, or why not ("<who>: ...", also the radio's last error;
+ * RS_RX). */
+typedef struct {
+    const char *who;  /* "Tune", "TX", "CW", ...: the error's prefix */
+    uint32_t lo, hi;  /* the channel, Hz */
+    uint32_t hz;      /* the power table's frequency */
+    path_t path;      /* the TX path */
+    int32_t audio_hz; /* our tone in the receiver's audio; < 0: the receiver not held */
+    const char *text; /* radio_rs.tx_text */
+} radio_tx_t;
+const char *radio_tx_open(const radio_tx_t *t, uint8_t *drive);
+/* After the key (txleak_stop) and the receive path back: the time keyed, the receiver released, RS_RX with err
+ * (NULL: success, the last error cleared). */
+void radio_tx_close(uint32_t held_ms, const char *err);
 
 #endif

@@ -132,6 +132,68 @@ static void unkey_chip(int n)
     bk_write(n, REG_POWER, 0);
 }
 
+static bool pause_over(void)
+{
+    return !ever_keyed || (uint32_t)(xTaskGetTickCount() - unkey_tick) * portTICK_PERIOD_MS >= pause_ms;
+}
+
+/* Every key starts so: the PA drive and every TX select low, the chip's audio muted and out of transmit, its LDO and
+ * frequency, tone generators, the FSK modem (left on, it goes out on air), sub-tones and PACTL off. */
+static void key_prep(int chip, uint32_t hz, uint16_t ldo)
+{
+    pa_paths_low();
+    dac2_pa_off();
+    bk_af(chip, BK_AF_MUTE);
+    bk_write(chip, REG_POWER, 0);
+    delay_us(GAP_US);
+    bk_write(chip, REG_LDO, ldo);
+    uint32_t w = hz / 10u;
+    bk_write(chip, REG_FREQ_LO, (uint16_t)(w & 0xFFFFu));
+    bk_write(chip, REG_FREQ_HI, (uint16_t)(w >> 16));
+    bk_write(chip, REG_TONE, 0);
+    bk_write(chip, 0x58, 0);
+    bk_write(chip, REG_SUBTONE, 0);
+    bk_write(chip, REG_PA, 0);
+}
+
+/* The key itself, the TX path already selected: the guard's state set (keyed from now, at most max_ms), the
+ * interlock armed only for the writes that key (REG_30's stage word, the sub-tone with bit 15, the PA bias, read
+ * back). False: a write was refused, unkeyed again. */
+static bool key_now(int chip, bool pa, uint32_t max_ms, uint16_t power_word, uint16_t reg51)
+{
+    taskENTER_CRITICAL();
+    key_chip = chip;
+    pa_mode = pa;
+    key_max_ms = max_ms;
+    key_tick = xTaskGetTickCount();
+    armed = true;
+    taskEXIT_CRITICAL();
+    bool ok = bk_write(chip, REG_POWER, power_word); /* 0 -> 1 of bit 15: VCO calibration */
+    if (ok && reg51) {
+        ok = bk_write(chip, REG_SUBTONE, reg51);
+    }
+    if (ok && pa) {
+        ok = bk_write(chip, REG_PA, PA_BIAS) && bk_read(chip, REG_PA) == PA_BIAS;
+    }
+    armed = false;
+    if (!ok) {
+        txleak_stop();
+        return false;
+    }
+    board_led(true, false);
+    return true;
+}
+
+/* The PA drive up along the raised cosine to drive */
+static void ramp_up(uint8_t drive)
+{
+    for (uint32_t k = 0; drive > 0 && k <= ramp_ms; k++) {
+        dac2_pa_set(ramp_at(drive, k, ramp_ms));
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    pa_now = drive;
+}
+
 static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive, uint32_t max_ms, uint16_t tone70,
                           uint16_t word71)
 {
@@ -176,58 +238,26 @@ static txleak_err_t start(int chip, uint32_t hz, txleak_stage_t stage, int drive
     } else if (path_get() != PATH_SI_AM || path_relay()) {
         return TXLEAK_EPATH;
     }
-    TickType_t now = xTaskGetTickCount();
-    if (ever_keyed && (uint32_t)(now - unkey_tick) * portTICK_PERIOD_MS < pause_ms) {
+    if (!pause_over()) {
         return TXLEAK_EPAUSE;
     }
 
-    pa_paths_low();
-    bk_af(chip, BK_AF_MUTE);
-    bk_write(chip, REG_POWER, 0);
-    delay_us(GAP_US);
-    bk_write(chip, REG_LDO, pa ? pa_ldo : LDO_RX);
-    uint32_t w = hz / 10u;
-    bk_write(chip, REG_FREQ_LO, (uint16_t)(w & 0xFFFFu));
-    bk_write(chip, REG_FREQ_HI, (uint16_t)(w >> 16));
-    bk_write(chip, REG_TONE, 0);    /* tone generators off */
-    bk_write(chip, REG_SUBTONE, 0); /* no CTCSS/DCS */
-    bk_write(chip, REG_PA, 0);      /* PACTL off, gains 0 */
+    key_prep(chip, hz, pa ? pa_ldo : LDO_RX);
     if (pa) {
-        dac2_pa_off();
         pin_clr(rx);
         pin_set(tx); /* the TX path before the chip keys (order: path, chip, then the PA) */
     }
     bk_write(chip, REG_POWER, POWER_STEP);
     delay_us(GAP_US);
-
-    taskENTER_CRITICAL();
-    key_chip = chip;
-    pa_mode = pa;
-    key_max_ms = (pa && max_ms > TXLEAK_MAX_MS) ? max_ms : TXLEAK_MAX_MS;
-    key_tick = xTaskGetTickCount();
-    armed = true;
-    taskEXIT_CRITICAL();
-    bool ok = bk_write(chip, REG_POWER, stage_power[stage]); /* 0 -> 1 of bit 15: VCO calibration */
-    if (ok && pa) {
-        ok = bk_write(chip, REG_PA, PA_BIAS) && bk_read(chip, REG_PA) == PA_BIAS;
-    }
-    armed = false;
-
-    if (!ok) {
-        txleak_stop();
+    if (!key_now(chip, pa, (pa && max_ms > TXLEAK_MAX_MS) ? max_ms : TXLEAK_MAX_MS, stage_power[stage], 0)) {
         return TXLEAK_EREFUSED;
     }
-    board_led(true, false);
     if (tone70) { /* the caller's tone generator set-up, started before the PA comes up */
         bk_write(chip, 0x71, word71);
         bk_write(chip, 0x70, tone70);
     }
     if (pa) {
-        for (uint32_t k = 0; drive > 0 && k <= ramp_ms; k++) {
-            dac2_pa_set(ramp_at((uint8_t)drive, k, ramp_ms));
-            vTaskDelay(pdMS_TO_TICKS(1));
-        }
-        pa_now = (uint8_t)drive;
+        ramp_up((uint8_t)drive);
     }
     return TXLEAK_OK;
 }
@@ -290,24 +320,11 @@ txleak_err_t txleak_start_fm(const txleak_fm_t *f)
     if (!bandplan_tx_ok(hz - half, hz + half, (region_t)settings_region())) {
         return TXLEAK_EBAND;
     }
-    TickType_t now = xTaskGetTickCount();
-    if (ever_keyed && (uint32_t)(now - unkey_tick) * portTICK_PERIOD_MS < pause_ms) {
+    if (!pause_over()) {
         return TXLEAK_EPAUSE;
     }
 
-    pa_paths_low();
-    dac2_pa_off();
-    bk_af(chip, BK_AF_MUTE);
-    bk_write(chip, REG_POWER, 0);
-    delay_us(GAP_US);
-    bk_write(chip, REG_LDO, pa_ldo);
-    uint32_t w = hz / 10u;
-    bk_write(chip, REG_FREQ_LO, (uint16_t)(w & 0xFFFFu));
-    bk_write(chip, REG_FREQ_HI, (uint16_t)(w >> 16));
-    bk_write(chip, REG_TONE, 0);  /* tone generators off */
-    bk_write(chip, 0x58, 0);      /* the FSK modem off: left on, it goes out on air */
-    bk_write(chip, REG_SUBTONE, 0);
-    bk_write(chip, REG_PA, 0);
+    key_prep(chip, hz, pa_ldo);
     bk_write(chip, 0x43, f->narrow ? 0x4008u : 0x3028u);
     bk_write(chip, 0x7D, (uint16_t)((bk_read(chip, 0x7D) & ~0x3Fu) | f->mic));
     bk_write(chip, 0x40, (uint16_t)((bk_read(chip, 0x40) & 0xF000u) | 0x050Au)); /* deviation; narrow halves it (REG_43) */
@@ -324,32 +341,12 @@ txleak_err_t txleak_start_fm(const txleak_fm_t *f)
     pin_set(tx); /* the TX path before the chip keys (path, chip, then the PA) */
     bk_write(chip, REG_POWER, f->narrow ? 0u : POWER_STEP);
     delay_us(GAP_US);
-
-    taskENTER_CRITICAL();
-    key_chip = chip;
-    pa_mode = true;
-    key_max_ms = f->max_ms && f->max_ms < TXPA_FM_MAX_MS ? f->max_ms : TXPA_FM_MAX_MS;
-    key_tick = xTaskGetTickCount();
-    armed = true;
-    taskEXIT_CRITICAL();
-    bool ok = bk_write(chip, REG_POWER, stage_power[TXLEAK_B1M]); /* 0xC1FE: microphone ADC on */
-    if (ok && f->reg51) {
-        ok = bk_write(chip, REG_SUBTONE, f->reg51);
-    }
-    if (ok) {
-        ok = bk_write(chip, REG_PA, PA_BIAS) && bk_read(chip, REG_PA) == PA_BIAS;
-    }
-    armed = false;
-    if (!ok) {
-        txleak_stop();
+    /* 0xC1FE: the microphone ADC on */
+    if (!key_now(chip, true, f->max_ms && f->max_ms < TXPA_FM_MAX_MS ? f->max_ms : TXPA_FM_MAX_MS,
+                 stage_power[TXLEAK_B1M], f->reg51)) {
         return TXLEAK_EREFUSED;
     }
-    board_led(true, false);
-    for (uint32_t k = 0; k <= ramp_ms; k++) {
-        dac2_pa_set(ramp_at(f->drive, k, ramp_ms));
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
-    pa_now = f->drive;
+    ramp_up(f->drive);
     return TXLEAK_OK;
 }
 
