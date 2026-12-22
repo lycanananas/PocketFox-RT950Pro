@@ -68,11 +68,7 @@ static void wspr_waterfall(int r0, int height, bool force)
 void ui_wspr_screen(void)
 {
     wspr_stat_t s = wspr_stats();
-    if (toast_on()) {
-        row(1, toast_text, C_CY, C_DARK);
-    } else {
-        row(1, " WSPR  receive only (beta)", C_YELLOW, C_DARK);
-    }
+    title_row(" WSPR  receive only (beta)");
     uint64_t now = utc_ms();
     uint32_t pos = (uint32_t)(now % WSPR_PERIOD_MS) / 1000u;
     if (s.decoding) {

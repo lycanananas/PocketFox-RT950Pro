@@ -125,6 +125,11 @@ extern const ui_app_t ui_ft8, ui_ft4, ui_wspr, ui_hfrx, ui_cw, ui_fm;
 void row_seg(int r, const char *s, uint16_t fg, uint16_t bg, int seg0, int segn, uint16_t segfg);
 void row(int r, const char *s, uint16_t fg, uint16_t bg);
 void row_gfx(int r);
+void title_row(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void big_text(int r, uint16_t x, const char *t, uint16_t fg);
+#define METER_X 4
+#define METER_W 232
+void meter_bar(uint16_t y, uint16_t h, int v, int lo, int hi, uint16_t c);
 void rowf(int r, uint16_t fg, uint16_t bg, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
 void sig_text(char *b, size_t n, uint8_t dbuv);
 uint16_t sig_colour(uint8_t dbuv);

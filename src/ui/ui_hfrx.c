@@ -126,16 +126,14 @@ void ui_hfrx_screen(void)
     radio_status_t rs = radio_status();
     bool all = scr_drawn != SC_HFRX;
     bool cw = apps_running() == APP_CW;
-    if (toast_on()) {
-        row(1, toast_text, C_CY, C_DARK);
-    } else if (cw) {
+    if (cw) {
         int wpm, weight;
         bool busy;
         const char *e;
         cwtx_get(&wpm, &weight, &busy, &e);
-        rowf(1, C_YELLOW, C_DARK, " CW  %d WPM  Filter %s", wpm, cw_filter_names[cfg.cw_filter % CWF_TYPES]);
+        title_row(" CW  %d WPM  Filter %s", wpm, cw_filter_names[cfg.cw_filter % CWF_TYPES]);
     } else {
-        row(1, " HF receiver", C_YELLOW, C_DARK);
+        title_row(" HF receiver");
     }
     /* the frequency, big (rows 2-3) */
     static char drawn_f[16];
@@ -146,15 +144,11 @@ void ui_hfrx_screen(void)
         hfrx_format_khz(h.hz, f, sizeof f);
     }
     if (all || strcmp(f, drawn_f) || !rc[2].valid) {
-        row_gfx(2);
-        row_gfx(3);
-        lcd_fill(0, 2 * CH, LCD_W, 2 * CH, C_BLACK);
         char p[16];
         snprintf(p, sizeof p, "%9s", f);
-        lcd_text(4, 2 * CH, p, hf_ne.on ? C_YELLOW : C_WHITE, C_BLACK, 2);
+        big_text(2, 4, p, hf_ne.on ? C_YELLOW : C_WHITE);
         lcd_text(4 + 9 * 2 * CW + 4, 3 * CH, "kHz", C_GRAY, C_BLACK, 1);
         snprintf(drawn_f, sizeof drawn_f, "%s", f);
-        rc[2].valid = rc[3].valid = true;
     }
     int b = hfrx_band_of(h.hz);
     char st[12];
@@ -181,11 +175,10 @@ void ui_hfrx_screen(void)
     }
     row_seg(5, t, C_GRAY, C_BLACK, 1, (int)strlen(sig), sig_colour(rs.rssi));
     static int drawn_bar = -1;
-    int w = rs.rssi > 80u ? 232 : rs.rssi * 232 / 80;
+    int w = rs.rssi > 80u ? 80 : rs.rssi; /* dBuV */
     if (all || w != drawn_bar || !rc[6].valid) {
         lcd_fill(0, 6 * CH, LCD_W, CH, C_BLACK);
-        lcd_fill(4, (uint16_t)(6 * CH + 4), (uint16_t)w, 8, sig_colour(rs.rssi));
-        lcd_fill((uint16_t)(4 + w), (uint16_t)(6 * CH + 4), (uint16_t)(232 - w), 8, C_DGRAY);
+        meter_bar((uint16_t)(6 * CH + 4), 8, w, 0, 80, sig_colour(rs.rssi));
         drawn_bar = w;
         rc[6].valid = true;
     }

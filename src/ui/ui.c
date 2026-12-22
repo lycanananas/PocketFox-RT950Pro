@@ -91,6 +91,39 @@ void rowf(int r, uint16_t fg, uint16_t bg, const char *fmt, ...)
     row(r, b, fg, bg);
 }
 
+/* An app screen's title (row 1), or the toast over it */
+void title_row(const char *fmt, ...)
+{
+    if (toast_on()) {
+        row(1, toast_text, C_CY, C_DARK);
+        return;
+    }
+    char b[64];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(b, sizeof b, fmt, ap);
+    va_end(ap);
+    row(1, b, C_YELLOW, C_DARK);
+}
+
+/* Double-size text over rows r and r+1, from x (the caller draws it only when it changed) */
+void big_text(int r, uint16_t x, const char *t, uint16_t fg)
+{
+    row_gfx(r);
+    row_gfx(r + 1);
+    lcd_fill(0, (uint16_t)(r * CH), LCD_W, 2 * CH, C_BLACK);
+    lcd_text(x, (uint16_t)(r * CH), t, fg, C_BLACK, 2);
+    rc[r].valid = rc[r + 1].valid = true;
+}
+
+/* A signal bar METER_W pixels wide at y, h high: v from lo (empty) to hi (full) in colour c, the rest dark grey */
+void meter_bar(uint16_t y, uint16_t h, int v, int lo, int hi, uint16_t c)
+{
+    int w = v <= lo ? 0 : v >= hi ? METER_W : (v - lo) * METER_W / (hi - lo);
+    lcd_fill(METER_X, y, (uint16_t)w, h, c);
+    lcd_fill((uint16_t)(METER_X + w), y, (uint16_t)(METER_W - w), h, C_DGRAY);
+}
+
 
 /* ---- pieces ---- */
 static void header(void)

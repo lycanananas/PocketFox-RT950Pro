@@ -176,12 +176,8 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
     char key[40];
     snprintf(key, sizeof key, "%s%x", f, fg);
     if (all || strcmp(key, drawn[v]) || !rc[r0 + 1].valid) {
-        row_gfx(r0 + 1);
-        row_gfx(r0 + 2);
-        lcd_fill(0, (uint16_t)((r0 + 1) * CH), LCD_W, 2 * CH, C_BLACK);
-        lcd_text(10, (uint16_t)((r0 + 1) * CH), f, fg, C_BLACK, 2);
+        big_text(r0 + 1, 10, f, fg);
         snprintf(drawn[v], sizeof drawn[v], "%s", key);
-        rc[r0 + 1].valid = rc[r0 + 2].valid = true;
     }
     /* RX and TX, the same two lines always: the frequency, the squelch (RX) or the offset (TX), each one's
      * sub-tone */
@@ -215,9 +211,7 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
         snprintf(sig, sizeof sig, " S%d  %d dBm%s", su, dbm, s->open[v] ? "  open" : "");
     }
     row(r0 + 5, sig, s->open[v] ? C_LGREEN : C_WHITE, C_BLACK);
-    int w = !s->ant[v] || dbm < -141 ? 0 : dbm > -53 ? 232 : (dbm + 141) * 232 / 88;
-    lcd_fill(4, (uint16_t)((r0 + 5) * CH + 13), (uint16_t)w, 3, s->open[v] ? C_LGREEN : C_CY);
-    lcd_fill((uint16_t)(4 + w), (uint16_t)((r0 + 5) * CH + 13), (uint16_t)(232 - w), 3, C_DGRAY);
+    meter_bar((uint16_t)((r0 + 5) * CH + 13), 3, s->ant[v] ? dbm : -141, -141, -53, s->open[v] ? C_LGREEN : C_CY);
     /* S1 S3 S5 S7 S9 +20 +40 under their places on the bar */
     if (all || !rc[r0 + 6].valid) {
         static const struct {
@@ -226,7 +220,7 @@ static void fm_vfo_rows(int v, int r0, const fm_stat_t *s, bool all)
         } tick[] = {{-141, "1"}, {-129, "3"}, {-117, "5"}, {-105, "7"}, {-93, "9"}, {-73, "+20"}, {-53, "+40"}};
         lcd_fill(0, (uint16_t)((r0 + 6) * CH), LCD_W, CH, C_BLACK);
         for (unsigned k = 0; k < sizeof tick / sizeof tick[0]; k++) {
-            int x = 4 + (tick[k].dbm + 141) * 232 / 88;
+            int x = METER_X + (tick[k].dbm + 141) * METER_W / 88;
             lcd_fill((uint16_t)x, (uint16_t)((r0 + 6) * CH), 1, 3, C_GRAY);
             int tw = (int)strlen(tick[k].t) * (int)CW, lx = x - tw / 2;
             lx = lx < 8 ? 8 : lx + tw > (int)LCD_W ? (int)LCD_W - tw : lx;
@@ -242,12 +236,7 @@ void ui_fm_screen(void)
 {
     fm_stat_t s = fm_stat();
     bool all = scr_drawn != SC_FM;
-    if (toast_on()) {
-        row(1, toast_text, C_CY, C_DARK);
-    } else {
-        rowf(1, C_YELLOW, C_DARK, " FM  TX power %s  Mic %u", power_names[cfg.power % PWR_LEVELS],
-             fmvfo_mic());
-    }
+    title_row(" FM  TX power %s  Mic %u", power_names[cfg.power % PWR_LEVELS], fmvfo_mic());
     fm_vfo_rows(0, 2, &s, all);
     fm_vfo_rows(1, 9, &s, all);
     for (int v = 0; v < 2; v++) { /* the selected VFO's bar over the rows just drawn: header to signal, not the scale */
